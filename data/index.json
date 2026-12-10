@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T18:10:57.895Z",
+  "generatedAt": "2026-12-10T18:11:12.974Z",
   "stats": {
     "totalCases": 1,
     "banned": 0,
@@ -8,7 +8,7 @@
     "unbanned": 0,
     "rejected": 0,
     "bedolagaCount": 1215,
-    "bedolagaSyncedAt": "2026-12-10T18:10:53.103Z"
+    "bedolagaSyncedAt": "2026-12-10T18:11:07.786Z"
   },
   "cases": [
     {
@@ -45,7 +45,7 @@
         "voterCount": 0
       },
       "createdAt": "2026-12-10T18:10:43Z",
-      "updatedAt": "2026-12-10T18:10:57.888Z"
+      "updatedAt": "2026-12-10T18:11:12.967Z"
     }
   ]
 }
