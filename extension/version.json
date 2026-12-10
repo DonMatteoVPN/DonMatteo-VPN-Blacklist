@@ -1,11 +1,11 @@
 {
-  "version": "4.5.1",
-  "releasedAt": "2026-12-10T18:00:49.818Z",
+  "version": "4.5.2",
+  "releasedAt": "2026-12-10T19:15:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлен парсинг пути EXT_DIR в install-autoupdate.bat (избавились от !EXT_DIR:~0,-1! внутри EnableDelayedExpansion)",
-    "Добавлена автоматическая распаковка папки extension при запуске из каталога релиза"
+    "Исправлено открытие модального окна уведомлений по клику на колокольчик 🔔 (защита от отсутствующих элементов + делегирование кликов)",
+    "Красивые и информативные Telegram-сообщения с inline-кнопкой перехода прямо к событию/теме"
   ]
 }

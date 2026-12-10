@@ -1,11 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Per-User Configurable Telegram Notification Dispatcher
- *  Respects each user's personal event filters, categories, ID watch & status!
- *
- *  GitHub Secrets required to send Telegram messages:
- *    TELEGRAM_BOT_TOKEN — token from @BotFather (optional; gracefully skips if unset)
+ *  DonMatteo Eco System — VPN Blacklist — Rich Telegram Alert Dispatcher with Inline Action Button
  * ============================================================================
  */
 import fs from 'node:fs';
@@ -30,18 +26,59 @@ function writeJson(p, d) {
   fs.writeFileSync(p, JSON.stringify(d, null, 2) + '\n', 'utf8');
 }
 
-function formatMessage(ev, pagesUrl) {
-  const lines = [
-    `🔔 <b>${ev.title}</b>`,
-    `🆔 Telegram ID: <code>${ev.telegramId}</code>${ev.username ? ` (@${ev.username})` : ''}`,
-    `📂 Категория: <b>${ev.categoryLabel || ev.category || '—'}</b>`,
-    `📌 Статус: <b>${ev.status || '—'}</b>`,
-  ];
-  if (ev.summary) {
-    lines.push(`📝 ${String(ev.summary).slice(0, 220)}`);
+function escapeHtml(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function resolveCategoryLabel(config, catId) {
+  const cats = Array.isArray(config?.categories) ? config.categories : [];
+  const found = cats.find((c) => c.id === catId);
+  if (found) return `${found.icon ? found.icon + ' ' : ''}${found.label}`;
+  if (catId === 'appeals') return '🟣 Апелляция на разбан';
+  return catId || '📎 Другое нарушение';
+}
+
+function buildEventUrl(ev, pagesUrl) {
+  const cleanBase = String(pagesUrl || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist').replace(/\/+$/, '');
+  if (ev.issueUrl && /^https?:\/\//i.test(ev.issueUrl)) {
+    return `${cleanBase}/#/case/${ev.telegramId}`;
   }
-  lines.push(`<a href="${pagesUrl}/#/case/${ev.telegramId}">Открыть тему на форуме ↗</a>`);
-  return lines.join('\n');
+  return `${cleanBase}/#/case/${ev.telegramId}`;
+}
+
+function formatRichMessage(ev, config, pagesUrl) {
+  const eventUrl = buildEventUrl(ev, pagesUrl);
+  const catText = resolveCategoryLabel(config, ev.category);
+  const userPart = ev.username ? ` (@${escapeHtml(ev.username)})` : '';
+  const votesFor = ev.votes?.scoreFor ?? 0;
+  const votesAgainst = ev.votes?.scoreAgainst ?? 0;
+
+  const lines = [
+    `${ev.badgeIcon || '🔔'} <b>${escapeHtml(ev.title)}</b>`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `👤 <b>Нарушитель:</b> <code>${escapeHtml(ev.telegramId)}</code>${userPart}`,
+    `📂 <b>Категория:</b> ${escapeHtml(catText)}`,
+    `📌 <b>Статус:</b> <code>${escapeHtml(ev.status || '—')}</code>`,
+    `🗳 <b>Голоса:</b> 👍 <b>${votesFor}</b> · 👎 <b>${votesAgainst}</b> · 📎 Пруфов: <b>${ev.evidenceCount ?? 0}</b>`,
+  ];
+
+  if (ev.author) {
+    lines.push(`✍️ <b>Автор:</b> @${escapeHtml(ev.author)}`);
+  }
+  if (ev.summary) {
+    const cleanSum = String(ev.summary).replace(/\s+/g, ' ').trim().slice(0, 260);
+    lines.push('', `💬 <i>«${escapeHtml(cleanSum)}»</i>`);
+  }
+  lines.push('', `🔗 <a href="${escapeHtml(eventUrl)}">${escapeHtml(eventUrl)}</a>`);
+
+  return {
+    text: lines.join('\n'),
+    eventUrl,
+    buttonText: ev.buttonText || 'Открыть событие на форуме ↗',
+  };
 }
 
 function userWantsEvent(sub, ev) {
@@ -68,20 +105,27 @@ function userWantsEvent(sub, ev) {
   return true;
 }
 
-async function sendTelegram(chatId, htmlText) {
+async function sendTelegramRich(chatId, payload) {
+  const body = {
+    chat_id: String(chatId).trim(),
+    text: payload.text,
+    parse_mode: 'HTML',
+    disable_web_page_preview: true,
+    reply_markup: {
+      inline_keyboard: [
+        [{ text: payload.buttonText, url: payload.eventUrl }],
+      ],
+    },
+  };
+
   const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      chat_id: String(chatId).trim(),
-      text: htmlText,
-      parse_mode: 'HTML',
-      disable_web_page_preview: true,
-    }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) {
     const err = await res.text().catch(() => '');
-    console.warn(`Telegram send failed for ${chatId}: ${err.slice(0, 160)}`);
+    console.warn(`Telegram send failed for ${chatId}: ${err.slice(0, 180)}`);
   }
 }
 
@@ -105,30 +149,33 @@ async function run() {
       telegramId: String(c.telegramId),
       username: (c.usernames || [])[0] || '',
       category: c.category || 'other',
-      categoryLabel: c.category || 'other',
       status: c.status,
       summary: c.summary || '',
+      author: c.author || '',
+      votes: c.votes || { scoreFor: 0, scoreAgainst: 0 },
+      evidenceCount: c.evidenceCount || 0,
+      issueUrl: c.activeIssue?.url || '',
     };
 
     if (c.status === 'PENDING') {
       const k = `report:${c.telegramId}:${c.updatedAt}`;
       if (!sentSet.has(k)) {
-        events.push({ ...base, key: k, kind: 'new_report', title: 'Новая заявка на блокировку' });
+        events.push({ ...base, key: k, kind: 'new_report', badgeIcon: '🟡', title: 'Новая заявка на блокировку', buttonText: 'Открыть голосование ↗' });
       }
     } else if (c.status === 'APPEALED') {
       const k = `appeal:${c.telegramId}:${c.updatedAt}`;
       if (!sentSet.has(k)) {
-        events.push({ ...base, key: k, kind: 'new_appeal', title: 'Открыта апелляция на разбан' });
+        events.push({ ...base, key: k, kind: 'new_appeal', badgeIcon: '🟣', title: 'Открыта апелляция на разбан', buttonText: 'Открыть апелляцию ↗' });
       }
     } else if (c.status === 'BANNED') {
       const k = `banned:${c.telegramId}:${c.updatedAt}`;
       if (!sentSet.has(k)) {
-        events.push({ ...base, key: k, kind: 'ban_decided', title: 'Вынесен бан (в чёрном списке)' });
+        events.push({ ...base, key: k, kind: 'ban_decided', badgeIcon: '🔴', title: 'Вынесен бан (чёрный список)', buttonText: 'Открыть карточку бана ↗' });
       }
     } else if (c.status === 'UNBANNED') {
       const k = `unbanned:${c.telegramId}:${c.updatedAt}`;
       if (!sentSet.has(k)) {
-        events.push({ ...base, key: k, kind: 'unban_decided', title: 'Пользователь разбанен по апелляции' });
+        events.push({ ...base, key: k, kind: 'unban_decided', badgeIcon: '🟢', title: 'Пользователь разбанен', buttonText: 'Открыть историю кейса ↗' });
       }
     }
   }
@@ -144,10 +191,10 @@ async function run() {
   }
 
   for (const ev of events) {
-    const htmlMsg = formatMessage(ev, pagesUrl);
+    const rich = formatRichMessage(ev, config, pagesUrl);
     for (const [, sub] of subs) {
       if (userWantsEvent(sub, ev)) {
-        await sendTelegram(sub.chatId, htmlMsg);
+        await sendTelegramRich(sub.chatId, rich);
       }
     }
     sentSet.add(ev.key);
@@ -155,7 +202,7 @@ async function run() {
 
   const trimmedKeys = Array.from(sentSet).slice(-500);
   writeJson(SENT_STATE_PATH, { updatedAt: new Date().toISOString(), sentKeys: trimmedKeys });
-  console.log(`Dispatched ${events.length} Telegram event(s) across ${subs.length} subscriber(s).`);
+  console.log(`Dispatched ${events.length} rich Telegram notification(s) across ${subs.length} subscriber(s).`);
 }
 
 run().catch((err) => {
