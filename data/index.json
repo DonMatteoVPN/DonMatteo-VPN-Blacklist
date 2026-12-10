@@ -1,14 +1,51 @@
 {
-  "generatedAt": "2026-12-10T18:05:19.680Z",
+  "generatedAt": "2026-12-10T18:10:57.895Z",
   "stats": {
-    "totalCases": 0,
+    "totalCases": 1,
     "banned": 0,
-    "pending": 0,
+    "pending": 1,
     "appealed": 0,
     "unbanned": 0,
     "rejected": 0,
     "bedolagaCount": 1215,
-    "bedolagaSyncedAt": "2026-12-10T18:05:19.569Z"
+    "bedolagaSyncedAt": "2026-12-10T18:10:53.103Z"
   },
-  "cases": []
+  "cases": [
+    {
+      "telegramId": "12345",
+      "usernames": [
+        "test"
+      ],
+      "status": "PENDING",
+      "inBedolagaUpstream": false,
+      "bedolagaReason": "",
+      "category": "sharing",
+      "author": "DonMatteoVPN",
+      "evidenceFolder": "evidence/sharing/12345_test",
+      "summary": "Тестовый \nааа",
+      "evidenceCount": 1,
+      "previewImages": [
+        "evidence/sharing/12345_test/20261210181041_1_dm-blacklist-512.png"
+      ],
+      "commentCount": 0,
+      "latestIssueNumber": 1,
+      "timelineCount": 1,
+      "activeIssue": {
+        "number": 1,
+        "type": "report",
+        "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/1",
+        "author": "DonMatteoVPN",
+        "authorEligible": true,
+        "createdAt": "2026-12-10T18:10:43Z",
+        "expiresAt": "2026-12-11T18:10:43.000Z"
+      },
+      "votes": {
+        "scoreFor": 0,
+        "scoreAgainst": 0,
+        "voterCount": 0
+      },
+      "createdAt": "2026-12-10T18:10:43Z",
+      "updatedAt": "2026-12-10T18:10:57.888Z"
+    }
+  ]
 }
