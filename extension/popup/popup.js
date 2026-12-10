@@ -61,13 +61,21 @@
     }
   }
 
+  const BRIDGE_FAIL_GUIDE =
+    'Автообновление не выполнено. Инструкция:\n' +
+    '1. Скопируйте папку extension в постоянную папку (например, C:\\DonMatteo-Extension на ПК или ~/DonMatteo-Extension на Mac — не из ZIP).\n' +
+    '2. На ПК дважды кликните install-autoupdate.bat; на Mac в Терминале выполните: cd ~/DonMatteo-Extension && chmod +x install-autoupdate.command native-updater/*.sh && ./install-autoupdate.command\n' +
+    '3. Нажмите ↻ на карточке расширения в браузере.\n' +
+    'Проверка: внизу окна расширения загорится зелёный индикатор «1-клик автообновление активно».';
+
   function triggerSelfUpdate() {
     const btn = document.getElementById('installUpdBtn');
     const msg = document.getElementById('updStatusMsg');
     msg.classList.remove('dm-hidden', 'ok');
+    msg.style.whiteSpace = 'pre-line';
 
     if (!nativeReady) {
-      msg.textContent = 'Сначала запустите 1 раз install-autoupdate.bat внутри папки расширения (права админа не нужны), либо скачайте ZIP кнопкой справа.';
+      msg.textContent = BRIDGE_FAIL_GUIDE;
       return;
     }
 
@@ -76,15 +84,15 @@
     msg.textContent = 'Загрузка архива с GitHub и обновление файлов...';
 
     chrome.runtime.sendMessage(
-      { type: 'BL_RUN_SELF_UPDATE', url: db.updateDownloadUrl || 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip' },
+      { type: 'BL_RUN_SELF_UPDATE', url: db.updateDownloadUrl || '__EXT_DOWNLOAD_URL__' },
       (res) => {
         if (chrome.runtime.lastError || !res || !res.ok) {
           btn.disabled = false;
           btn.textContent = '⚡ Обновить сейчас';
-          const errText = res?.notInstalled
-            ? 'Мост не подключён: запустите 1 раз install-autoupdate.bat в папке расширения.'
-            : (res?.error || chrome.runtime.lastError?.message || 'Не удалось обновить');
-          msg.textContent = `Ошибка: ${errText}`;
+          const detail = res?.error || chrome.runtime.lastError?.message || '';
+          msg.textContent = detail && detail.includes('Инструкция:')
+            ? `${BRIDGE_FAIL_GUIDE}\nПричина: ${detail}`
+            : `${BRIDGE_FAIL_GUIDE}${detail ? `\nПричина: ${detail}` : ''}`;
           return;
         }
         msg.classList.add('ok');

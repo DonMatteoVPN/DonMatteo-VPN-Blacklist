@@ -1,5 +1,18 @@
 #!/bin/bash
 set -e
+
+on_err() {
+  echo ""
+  echo "[ОШИБКА] Не удалось настроить мост автообновления."
+  echo "Инструкция по настройке моста (ПК и Mac):"
+  echo "  1. Переместите папку расширения в постоянное место (например, ~/DonMatteo-Extension на Mac или C:\\DonMatteo-Extension на ПК)."
+  echo "  2. На Mac выполните: cd ~/DonMatteo-Extension && chmod +x install-autoupdate.command native-updater/*.sh && ./install-autoupdate.command"
+  echo "  3. На ПК (Windows) дважды кликните install-autoupdate.bat внутри постоянной папки расширения."
+  echo "  4. Нажмите ↻ на карточке расширения в браузере."
+  echo "  Проверка: внизу окна расширения загорится зелёный индикатор «1-клик автообновление активно»."
+  echo ""
+}
+trap on_err ERR
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 HOST_NAME="com.donmatteo.vpnblacklist.updater"
 EXT_ID="ijgdapkbdamnefboageaamjeejdpffhd"
@@ -50,7 +63,7 @@ done
 echo ""
 echo "[OK] Мост 1-клик автообновления установлен для Mac!"
 echo "Папка расширения: $SCRIPT_DIR"
-echo "Обновите расширение в браузере (кнопка ↻) и нажмите «⚡ Обновить сейчас»."
+echo "Проверка: 1) Нажмите ↻ на карточке расширения в браузере; 2) Внизу окна расширения должен гореть зелёный индикатор «1-клик автообновление активно»."
 echo ""
 read -n 1 -s -r -p "Нажмите любую клавишу для выхода..."
 echo ""

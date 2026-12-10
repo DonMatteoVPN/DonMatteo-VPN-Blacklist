@@ -1,12 +1,11 @@
 {
-  "version": "4.4.0",
-  "releasedAt": "2026-12-10T17:43:30.919Z",
+  "version": "4.4.1",
+  "releasedAt": "2026-12-10T18:55:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Полностью исправлен install-autoupdate.bat (ASCII-безопасный, без проблем с кодировкой)",
-    "Добавлен установщик моста для macOS: install-autoupdate.command",
-    "Улучшенный дизайн бокового меню и категорий на ПК и мобильных"
+    "Полные инструкции по настройке моста (ПК и Mac) встроены прямо в сообщения о неудачном автообновлении и в скрипты",
+    "Автоматическая регистрация моста при неудачном автообновлении"
   ]
 }

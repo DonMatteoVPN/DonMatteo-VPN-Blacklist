@@ -2,7 +2,7 @@
 setlocal
 title DonMatteo Eco System - 1-Click Auto-Updater Setup
 echo ============================================================================
-echo   DonMatteo Eco System - VPN Blacklist (Auto-Updater Setup)
+echo   DonMatteo Eco System - VPN Blacklist (1-Click Auto-Updater Setup)
 echo ============================================================================
 echo.
 echo [1/2] Registering Native Messaging bridge for Chromium browsers...
@@ -36,7 +36,20 @@ powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command ^
 
 if errorlevel 1 (
   echo.
-  echo [ERROR] Failed to configure Native Messaging host.
+  echo [ERROR] Failed to configure Native Messaging host automatically.
+  echo.
+  echo Manual setup steps (Windows PC):
+  echo   1. Copy the 'extension' folder to a permanent path, e.g. C:\DonMatteo-Extension
+  echo      (do not run from inside a .zip archive).
+  echo   2. Double-click install-autoupdate.bat inside that permanent folder.
+  echo   3. Open chrome://extensions/, enable Developer mode, load unpacked folder,
+  echo      and click the Reload button on the extension card.
+  echo   Verification: Window ends with '[2/2] Done! Bridge installed...', and
+  echo   the extension popup shows green '1-click auto-update active'.
+  echo.
+  echo Mac (macOS) setup:
+  echo   Open Terminal in the extension folder and run:
+  echo   chmod +x install-autoupdate.command native-updater/*.sh ^&^& ./install-autoupdate.command
   pause
   exit /b 1
 )
@@ -44,7 +57,11 @@ if errorlevel 1 (
 echo.
 echo [2/2] Done! Bridge installed to: %HOST_DIR%
 echo Extension folder: %EXT_DIR%
-echo Reload the extension in browser extensions page and click "Update now"!
+echo.
+echo Next steps:
+echo   - Make sure this folder is a permanent folder (e.g. C:\DonMatteo-Extension), not inside a ZIP.
+echo   - Reload the extension (reload icon) on the browser extensions page.
+echo   - Verification: Green dot '1-click auto-update active' appears in extension popup.
 echo.
 pause
 endlocal

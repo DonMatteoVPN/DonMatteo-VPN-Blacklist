@@ -3,6 +3,13 @@ HOST_DIR="$(cd "$(dirname "$0")" && pwd)"
 python3 - "$HOST_DIR/update.sh" << 'PY'
 import sys, json, struct, subprocess
 
+GUIDE = (
+    "Инструкция для Mac: 1. Скопируйте папку extension в постоянную папку (например, ~/DonMatteo-Extension — не из архива). "
+    "2. В Терминале выполните: cd ~/DonMatteo-Extension && chmod +x install-autoupdate.command native-updater/*.sh && ./install-autoupdate.command. "
+    "3. Нажмите ↻ на карточке расширения в браузере. "
+    "Проверка: внизу расширения загорится зелёный индикатор «1-клик автообновление активно»."
+)
+
 script_path = sys.argv[1]
 stdin_buf = sys.stdin.buffer
 stdout_buf = sys.stdout.buffer
@@ -33,8 +40,8 @@ elif action == "update":
         except Exception:
             send_msg({"ok": True})
     else:
-        err = (proc.stderr or proc.stdout or "Ошибка обновления").strip()[-240:]
-        send_msg({"ok": False, "error": err})
+        err = (proc.stderr or proc.stdout or "Ошибка обновления").strip()[-220:]
+        send_msg({"ok": False, "error": f"{err}. {GUIDE}"})
 else:
-    send_msg({"ok": False, "error": "Неизвестная команда"})
+    send_msg({"ok": False, "error": f"Неизвестная команда. {GUIDE}"})
 PY

@@ -1,12 +1,13 @@
 # ============================================================================
 # DonMatteo Eco System — VPN Blacklist Native Messaging Auto-Updater Host
-# Strictly validates GitHub Release URL, downloads ZIP, replaces files & replies
 # ============================================================================
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $stdin = [Console]::OpenStandardInput()
 $stdout = [Console]::OpenStandardOutput()
+
+$SETUP_GUIDE_SHORT = "1. Скопируйте папку extension в постоянную папку (например, C:\DonMatteo-Extension — не из ZIP). 2. Запустите install-autoupdate.bat на ПК или ./install-autoupdate.command на Mac. 3. Нажмите ↻ на карточке расширения в браузере. Проверка: внизу расширения загорится зелёный индикатор «1-клик автообновление активно»."
 
 function Read-ExactBytes([System.IO.Stream]$stream, [int]$count) {
   $buf = New-Object byte[] $count
@@ -26,8 +27,7 @@ function Read-NativeMessage {
   if ($len -le 0 -or $len -gt 1048576) { return $null }
   $msgBytes = Read-ExactBytes $stdin $len
   if ($null -eq $msgBytes) { return $null }
-  $json = [System.Text.Encoding]::UTF8.GetString($msgBytes)
-  return ($json | ConvertFrom-Json)
+  return ([System.Text.Encoding]::UTF8.GetString($msgBytes) | ConvertFrom-Json)
 }
 
 function Send-NativeMessage($obj) {
@@ -45,14 +45,20 @@ try {
 
   $configPath = Join-Path $PSScriptRoot 'config.json'
   if (-not (Test-Path $configPath)) {
-    Send-NativeMessage @{ ok = $false; error = 'Не найден config.json. Запустите install-autoupdate.bat' }
+    Send-NativeMessage @{
+      ok = $false
+      error = "Мост ещё не настроен. $SETUP_GUIDE_SHORT"
+    }
     exit 0
   }
 
   $cfg = Get-Content $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
   $extDir = [string]$cfg.extensionDir
   if (-not $extDir -or -not (Test-Path $extDir)) {
-    Send-NativeMessage @{ ok = $false; error = "Папка расширения не найдена: $extDir" }
+    Send-NativeMessage @{
+      ok = $false
+      error = "Папка расширения не найдена ($extDir). $SETUP_GUIDE_SHORT"
+    }
     exit 0
   }
 
@@ -65,9 +71,8 @@ try {
     $url = [string]$req.url
     if (-not $url) { $url = 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip' }
 
-    # Strict allowlist: only official repository releases
     if ($url -notmatch '^https://github\.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/') {
-      Send-NativeMessage @{ ok = $false; error = 'Запрещённый источник загрузки' }
+      Send-NativeMessage @{ ok = $false; error = "Недопустимый источник релиза. $SETUP_GUIDE_SHORT" }
       exit 0
     }
 
@@ -80,7 +85,6 @@ try {
       Invoke-WebRequest -Uri $url -OutFile $zipPath -UseBasicParsing -TimeoutSec 45
       Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
 
-      # Support both flat ZIP (manifest.json in root) and nested single folder
       $sourceRoot = $extractDir
       if (-not (Test-Path (Join-Path $sourceRoot 'manifest.json'))) {
         $sub = Get-ChildItem -Path $extractDir -Directory | Select-Object -First 1
@@ -93,7 +97,6 @@ try {
 
       Copy-Item -Path (Join-Path $sourceRoot '*') -Destination $extDir -Recurse -Force
 
-      # Self-refresh host.ps1 in LocalAppData if updated in new release
       $newHostPs1 = Join-Path $sourceRoot 'native-updater\host.ps1'
       if (Test-Path $newHostPs1) {
         Copy-Item -Path $newHostPs1 -Destination (Join-Path $PSScriptRoot 'host.ps1') -Force -ErrorAction SilentlyContinue
@@ -108,7 +111,10 @@ try {
     exit 0
   }
 
-  Send-NativeMessage @{ ok = $false; error = 'Неизвестная команда' }
+  Send-NativeMessage @{ ok = $false; error = "Неизвестная команда. $SETUP_GUIDE_SHORT" }
 } catch {
-  Send-NativeMessage @{ ok = $false; error = $_.Exception.Message }
+  Send-NativeMessage @{
+    ok = $false
+    error = "$($_.Exception.Message). Инструкция: $SETUP_GUIDE_SHORT"
+  }
 }
