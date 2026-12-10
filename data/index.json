@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T17:31:19.166Z",
+  "generatedAt": "2026-12-10T00:00:00.000Z",
   "stats": {
     "totalCases": 0,
     "banned": 0,
@@ -7,8 +7,7 @@
     "appealed": 0,
     "unbanned": 0,
     "rejected": 0,
-    "bedolagaCount": 1215,
-    "bedolagaSyncedAt": "2026-12-10T17:31:19.079Z"
+    "bedolagaCount": 0
   },
   "cases": []
 }

@@ -1086,3 +1086,87 @@ body.sidebar-collapsed .sidebar-left {
     padding: 28px 16px;
   }
 }
+
+/* ============================================================================
+   v4.4.0 REFINED SIDEBAR DESIGN, CATEGORY PILLS & MOBILE DRAWER FIX
+   ============================================================================ */
+.nav-group {
+  background: rgba(18, 20, 29, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 13px;
+  padding: 10px 8px;
+  gap: 3px;
+}
+.nav-group-title {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #79839e;
+  padding: 2px 8px 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.nav-item {
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 12.8px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.nav-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  transform: translateX(2px);
+}
+.nav-item.active {
+  background: linear-gradient(90deg, rgba(255, 122, 24, 0.2), rgba(255, 122, 24, 0.05));
+  border-color: rgba(255, 122, 24, 0.42);
+  color: #fff;
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.cat-nav-item {
+  font-size: 12.3px !important;
+  padding: 7px 10px !important;
+}
+.cat-nav-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+@media (max-width: 860px) {
+  .sidebar-left,
+  body.sidebar-collapsed .sidebar-left {
+    display: flex !important;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 292px;
+    max-width: 85vw;
+    z-index: 75;
+    background: #0e1018;
+    padding: 16px 14px 32px;
+    overflow-y: auto;
+    border-right: 1px solid var(--border-strong);
+    box-shadow: 18px 0 50px rgba(0, 0, 0, 0.72);
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    transform: translateX(-104%);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .sidebar-left.open,
+  body.sidebar-collapsed .sidebar-left.open {
+    transform: translateX(0);
+  }
+  .sidebar-backdrop {
+    z-index: 70;
+  }
+  .nav-group {
+    background: rgba(21, 24, 36, 0.72);
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+}

@@ -693,8 +693,8 @@
       .map((cat) => {
         const count = cases.filter((c) => c.category === cat.id).length;
         return `
-          <a href="#/feed?cat=${encodeURIComponent(cat.id)}" data-nav="cat-${escapeHtml(cat.id)}" class="nav-item">
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(cat.icon || '📎')} ${escapeHtml(cat.label)}</span>
+          <a href="#/feed?cat=${encodeURIComponent(cat.id)}" data-nav="cat-${escapeHtml(cat.id)}" class="nav-item cat-nav-item">
+            <span class="cat-nav-label">${escapeHtml(cat.icon || '📎')} ${escapeHtml(cat.label)}</span>
             <span class="nav-count">${count}</span>
           </a>
         `;
