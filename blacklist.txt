@@ -1,7 +1,7 @@
 # ============================================================================
-# DonMatteo Eco System — VPN Blacklist — Global Verified VPN Blacklist
+# DonMatteo Eco System — VPN Blacklist — Verified VPN Blacklist (with proofs)
 # Portal & Evidence: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
 # Repository:        https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist
-# Format:            100% compatible with BEDOLAGA-DEV/VPN-BLACKLIST
-# Updated:           auto-managed by GitHub Actions (do not edit manually)
+# Active Bans:       0
+# Updated (UTC):     2026-12-10T15:51:22.199Z
 # ============================================================================
