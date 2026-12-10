@@ -5,7 +5,7 @@
   "repoOwner": "DonMatteoVPN",
   "repoName": "DonMatteo-VPN-Blacklist",
   "pagesUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
-  "oauthWorkerUrl": "",
+  "oauthWorkerUrl": "https://donmatteo-blacklist-oauth.donmatteogame.workers.dev",
   "upstreamRepo": "BEDOLAGA-DEV/VPN-BLACKLIST",
   "upstreamBlacklistUrl": "https://raw.githubusercontent.com/BEDOLAGA-DEV/VPN-BLACKLIST/main/blacklist.txt",
   "governance": {
