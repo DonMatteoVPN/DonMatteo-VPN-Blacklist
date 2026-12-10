@@ -640,9 +640,88 @@ function rebuildFeedsAndIndex() {
     '',
   ].join('\n'), 'utf8');
 
-  const cleanJsonFeed = {};
-  for (const id of mergedSorted) cleanJsonFeed[id] = mergedMap.get(id);
-  writeJson(FEEDS_JSON_PATH, cleanJsonFeed);
+  let bedolagaMtimeForApi = null;
+  try { if (fs.existsSync(BEDOLAGA_TXT_PATH)) bedolagaMtimeForApi = fs.statSync(BEDOLAGA_TXT_PATH).mtime.toISOString(); } catch {}
+
+  const richEntries = [];
+  let bothSourcesCount = 0;
+
+  for (const id of mergedSorted) {
+    const dmCase = activeBannedMap.get(id);
+    const inBed = bedolagaMap.has(id);
+
+    if (dmCase) {
+      if (inBed) bothSourcesCount += 1;
+      const sourceKey = inBed ? 'donmatteo+bedolaga-dev/vpn-blacklist' : 'donmatteo';
+      const sourceLabel = inBed
+        ? 'DonMatteo Eco System (с доказательствами) + BEDOLAGA-DEV/VPN-BLACKLIST'
+        : 'DonMatteo Eco System (с доказательствами)';
+      richEntries.push({
+        telegramId: id,
+        usernames: dmCase.usernames || [],
+        status: dmCase.status,
+        source: sourceKey,
+        sourceLabel,
+        inDonMatteo: true,
+        inBedolaga: inBed,
+        category: dmCase.category || 'other',
+        categoryLabel: getCategoryLabel(dmCase.category),
+        reason: buildCaseReasonLine(dmCase),
+        bedolagaReason: inBed ? (bedolagaMap.get(id) || '') : null,
+        evidenceCount: (dmCase.evidence || []).length,
+        evidenceFolder: dmCase.evidenceFolder || null,
+        caseUrl: `${pagesUrl}/#/case/${id}`,
+        updatedAt: dmCase.updatedAt || nowIso,
+      });
+    } else {
+      const origReason = bedolagaMap.get(id) || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST';
+      richEntries.push({
+        telegramId: id,
+        usernames: [],
+        status: 'BEDOLAGA_UPSTREAM',
+        source: 'bedolaga-dev/vpn-blacklist',
+        sourceLabel: 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST',
+        inDonMatteo: false,
+        inBedolaga: true,
+        category: 'upstream',
+        categoryLabel: 'BEDOLAGA-DEV/VPN-BLACKLIST',
+        reason: origReason,
+        bedolagaReason: origReason,
+        evidenceCount: 0,
+        evidenceFolder: null,
+        caseUrl: `${pagesUrl}/#/bedolaga/${id}`,
+        updatedAt: bedolagaMtimeForApi || nowIso,
+      });
+    }
+  }
+
+  writeJson(FEEDS_JSON_PATH, {
+    schemaVersion: '4.1',
+    service: 'DonMatteo Eco System — VPN Blacklist',
+    portalUrl: pagesUrl,
+    repository: `https://github.com/${REPOSITORY}`,
+    generatedAt: nowIso,
+    note: 'Структурированный JSON API с источниками и доказательствами для веб-панелей, CRM и аналитики. Для VPN-ботов используйте blacklist.txt или feeds/blacklist-merged.txt.',
+    stats: {
+      totalActive: richEntries.length,
+      donmatteoVerified: verifiedSorted.length,
+      bedolagaUpstreamOnly: bedolagaOnlyIds.length,
+      bothSources: bothSourcesCount,
+    },
+    sources: {
+      donmatteo: {
+        name: 'DonMatteo Eco System (с доказательствами)',
+        feedUrl: `https://github.com/${REPOSITORY}/blob/main/blacklist.txt`,
+        portalUrl: pagesUrl,
+      },
+      bedolaga: {
+        name: 'BEDOLAGA-DEV/VPN-BLACKLIST',
+        feedUrl: 'https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST/blob/main/blacklist.txt',
+        syncedAt: bedolagaMtimeForApi,
+      },
+    },
+    entries: richEntries,
+  });
 
   let bedolagaMtime = null;
   try { if (fs.existsSync(BEDOLAGA_TXT_PATH)) bedolagaMtime = fs.statSync(BEDOLAGA_TXT_PATH).mtime.toISOString(); } catch {}

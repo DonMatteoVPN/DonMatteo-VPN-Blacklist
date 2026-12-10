@@ -3,6 +3,7 @@
 
   const PORTAL_URL = 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
   let db = { cases: [], bedolagaMap: {}, stats: {} };
+  let nativeReady = false;
 
   function openTab(url) {
     if (!url) return;
@@ -10,13 +11,34 @@
     else window.open(url, '_blank', 'noopener,noreferrer');
   }
 
-  function renderDb(nextDb) {
+  function renderUpdaterStatus(isReady, prefs) {
+    nativeReady = Boolean(isReady);
+    const dot = document.getElementById('updaterStatusDot');
+    const txt = document.getElementById('updaterStatusText');
+    const toggleWrap = document.getElementById('autoInstallToggleWrap');
+    const cb = document.getElementById('autoInstallCheckbox');
+
+    if (nativeReady) {
+      dot.className = 'dm-dot dm-dot-on';
+      txt.textContent = '1-клик автообновление активно';
+      toggleWrap.classList.remove('dm-hidden');
+      cb.checked = prefs?.autoInstall !== false;
+    } else {
+      dot.className = 'dm-dot dm-dot-off';
+      txt.textContent = 'Для 1-клик обновления запустите 1 раз install-autoupdate.bat';
+      toggleWrap.classList.add('dm-hidden');
+    }
+  }
+
+  function renderDb(nextDb, prefs, isReady) {
+    if (typeof isReady === 'boolean') renderUpdaterStatus(isReady, prefs);
     if (!nextDb) return;
     db = nextDb;
+    if (typeof db.nativeUpdaterReady === 'boolean') renderUpdaterStatus(db.nativeUpdaterReady, prefs);
+
     document.getElementById('stBanned').textContent = db.stats?.banned ?? 0;
     document.getElementById('stPending').textContent = db.stats?.pending ?? 0;
     document.getElementById('stBedolaga').textContent = db.bedolagaCount ?? 0;
-
     if (db.localVersion) document.getElementById('verPill').textContent = `v${db.localVersion}`;
 
     const banner = document.getElementById('updateBanner');
@@ -25,7 +47,6 @@
       document.getElementById('newVerText').textContent = `v${db.latestVersion}`;
       const notes = (db.updateChangelog || []).slice(0, 2).join(' · ');
       document.getElementById('updChangelog').textContent = notes || 'Новые функции и улучшения.';
-      document.getElementById('downloadUpdBtn').onclick = () => openTab(db.updateDownloadUrl || 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip');
     } else {
       banner.classList.add('dm-hidden');
     }
@@ -35,9 +56,42 @@
       const hh = String(dt.getHours()).padStart(2, '0');
       const mm = String(dt.getMinutes()).padStart(2, '0');
       document.getElementById('syncLine').textContent = db.hasUpdate
-        ? `Обновлено ${hh}:${mm} · Доступна новая версия v${db.latestVersion}`
-        : `База актуальна (${hh}:${mm}) · Версия v${db.localVersion || '3.1.0'}`;
+        ? `Обновлено ${hh}:${mm} · Доступна v${db.latestVersion}`
+        : `База актуальна (${hh}:${mm}) · Версия v${db.localVersion || '4.2.0'}`;
     }
+  }
+
+  function triggerSelfUpdate() {
+    const btn = document.getElementById('installUpdBtn');
+    const msg = document.getElementById('updStatusMsg');
+    msg.classList.remove('dm-hidden', 'ok');
+
+    if (!nativeReady) {
+      msg.textContent = 'Сначала запустите 1 раз install-autoupdate.bat внутри папки расширения (права админа не нужны), либо скачайте ZIP кнопкой справа.';
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = '⏳ Скачивание и установка...';
+    msg.textContent = 'Загрузка архива с GitHub и обновление файлов...';
+
+    chrome.runtime.sendMessage(
+      { type: 'BL_RUN_SELF_UPDATE', url: db.updateDownloadUrl || 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip' },
+      (res) => {
+        if (chrome.runtime.lastError || !res || !res.ok) {
+          btn.disabled = false;
+          btn.textContent = '⚡ Обновить сейчас';
+          const errText = res?.notInstalled
+            ? 'Мост не подключён: запустите 1 раз install-autoupdate.bat в папке расширения.'
+            : (res?.error || chrome.runtime.lastError?.message || 'Не удалось обновить');
+          msg.textContent = `Ошибка: ${errText}`;
+          return;
+        }
+        msg.classList.add('ok');
+        msg.textContent = `✅ Установлена v${res.version || db.latestVersion}! Перезапуск расширения...`;
+        btn.textContent = '✅ Готово';
+      }
+    );
   }
 
   function checkQuery() {
@@ -88,6 +142,14 @@
     box.appendChild(link);
   }
 
+  document.getElementById('installUpdBtn').addEventListener('click', triggerSelfUpdate);
+  document.getElementById('manualDownloadBtn').addEventListener('click', () => {
+    openTab(db.updateDownloadUrl || 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip');
+  });
+  document.getElementById('autoInstallCheckbox').addEventListener('change', (e) => {
+    chrome.runtime.sendMessage({ type: 'BL_SET_PREFS', prefs: { autoInstall: e.target.checked } });
+  });
+
   document.querySelectorAll('[data-url]').forEach((el) => {
     el.addEventListener('click', (e) => { e.preventDefault(); openTab(el.getAttribute('data-url')); });
   });
@@ -96,15 +158,16 @@
   document.getElementById('syncBtn').addEventListener('click', () => {
     document.getElementById('syncLine').textContent = 'Проверка базы и обновлений...';
     chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (res) => {
-      if (!chrome.runtime.lastError && res?.db) renderDb(res.db);
+      if (!chrome.runtime.lastError && res?.db) renderDb(res.db, res.prefs, res.nativeUpdaterReady);
     });
   });
 
   chrome.runtime.sendMessage({ type: 'BL_GET_DB' }, (res) => {
-    if (!chrome.runtime.lastError && res?.db) renderDb(res.db);
-    else {
+    if (!chrome.runtime.lastError && res?.db) {
+      renderDb(res.db, res.prefs, res.nativeUpdaterReady);
+    } else {
       chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (r2) => {
-        if (!chrome.runtime.lastError && r2?.db) renderDb(r2.db);
+        if (!chrome.runtime.lastError && r2?.db) renderDb(r2.db, r2.prefs, r2.nativeUpdaterReady);
       });
     }
   });

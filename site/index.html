@@ -13,6 +13,61 @@
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
+  <!-- Auth-First / Guest Read-Only Welcome Gateway -->
+  <div id="authGate" class="auth-gate hidden" role="dialog" aria-modal="true" aria-label="Вход на форум">
+    <div class="auth-gate-card">
+      <div class="auth-gate-brand">
+        <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="auth-gate-logo" />
+        <div>
+          <div class="brand-eco">DONMATTEO ECO SYSTEM</div>
+          <h1 class="auth-gate-title">VPN Blacklist Forum</h1>
+        </div>
+      </div>
+
+      <p class="auth-gate-desc">
+        Централизованный реестр недобросовестных пользователей VPN с доказательствами в Git,
+        голосованием сообщества, апелляциями и синхронизацией с <code>BEDOLAGA-DEV/VPN-BLACKLIST</code>.
+      </p>
+
+      <div class="auth-gate-options">
+        <div class="gate-option gate-option-primary">
+          <div class="gate-opt-head">
+            <strong>🔐 Авторизация через GitHub</strong>
+            <span class="badge badge-green">Полный доступ</span>
+          </div>
+          <p class="muted" style="font-size:12.5px;margin-bottom:12px;">
+            Создание жалоб и подача апелляций, загрузка скриншотов в репозиторий, голосование и комментарии.
+          </p>
+          <button id="gateOauthBtn" class="btn btn-primary btn-full" type="button">
+            Войти в 1 клик через GitHub
+          </button>
+          <button id="gatePatToggleBtn" class="gate-text-link" type="button">или войти по GitHub Token (PAT)</button>
+          <div id="gatePatBox" class="gate-pat-box hidden">
+            <input id="gatePatInput" class="input input-sm" type="password" placeholder="ghp_... или github_pat_..." />
+            <div id="gatePatError" class="alert alert-err hidden" style="margin-top:6px;"></div>
+            <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:8px;">
+              <a href="https://github.com/settings/tokens/new?scopes=public_repo&description=DonMatteo%20VPN%20Blacklist" target="_blank" rel="noopener noreferrer" class="link" style="font-size:12px;">Создать токен ↗</a>
+              <button id="gatePatLoginBtn" class="btn btn-primary btn-xs" type="button">Войти по токену</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="gate-option">
+          <div class="gate-opt-head">
+            <strong>👁 Войти как гость</strong>
+            <span class="badge badge-gray">Только просмотр и чтение</span>
+          </div>
+          <p class="muted" style="font-size:12.5px;margin-bottom:12px;">
+            Поиск и пробивка Telegram ID, просмотр тем, доказательств, базы BEDOLAGA-DEV и ссылок для подключения ботов. Без подачи заявок и голосования.
+          </p>
+          <button id="gateGuestBtn" class="btn btn-secondary btn-full" type="button">
+            Продолжить как гость →
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
 
   <!-- Sticky Modern Topbar -->
   <header class="topbar">
@@ -58,6 +113,7 @@
           </svg>
         </button>
         <a href="#/create" class="btn btn-primary btn-sm desktop-create-btn">+ Создать тему</a>
+        <span id="guestPill" class="guest-pill hidden" title="Гостевой режим: только просмотр и чтение">👁 Гость</span>
         <button id="authLoginBtn" class="btn btn-secondary btn-sm" type="button">
           <svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.475 2 2 6.588 2 12.253c0 4.53 2.863 8.374 6.838 9.73.5.095.687-.222.687-.494 0-.244-.012-1.053-.012-1.91-2.513.475-3.163-.628-3.363-1.203-.112-.294-.6-1.203-1.025-1.445-.35-.193-.85-.669-.012-.681.787-.013 1.35.744 1.537 1.052.9 1.55 2.338 1.115 2.913.846.087-.668.35-1.115.637-1.371-2.225-.257-4.55-1.142-4.55-5.067 0-1.115.388-2.037 1.025-2.755-.1-.256-.45-1.307.1-2.716 0 0 .837-.27 2.75 1.051A9.38 9.38 0 0 1 12 6.844c.85.004 1.705.118 2.504.346 1.909-1.334 2.746-1.051 2.746-1.051.55 1.409.2 2.46.1 2.716.637.718 1.025 1.627 1.025 2.755 0 3.938-2.337 4.81-4.562 5.067.362.32.675.936.675 1.896 0 1.372-.013 2.474-.013 2.82 0 .272.188.59.688.494C19.138 20.627 22 16.77 22 12.253 22 6.588 17.525 2 12 2Z"/>
@@ -135,7 +191,7 @@
         <a href="#/integrate" data-nav="integrate" class="nav-item"><span>🔌 Подключение к боту</span></a>
         <a href="#/extension" data-nav="extension" class="nav-item">
           <span>🧩 Расширение Chrome</span>
-          <span id="extVerSidebar" class="nav-count nav-count-green">v4.0.0</span>
+          <span id="extVerSidebar" class="nav-count nav-count-green">v4.2.0</span>
         </a>
         <a href="#/rules" data-nav="rules" class="nav-item"><span>⚖️ Правила форума</span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
@@ -235,14 +291,28 @@
         <div id="bedolagaPagination" class="pagination hidden"></div>
       </section>
 
-      <!-- VIEW 4: CREATE TOPIC / APPEAL (#/create) -->
+      <!-- VIEW 4: CREATE TOPIC / APPEAL (#/create) — REGISTERED USERS ONLY -->
       <section id="view-create" class="view hidden">
         <div class="thread-topbar">
           <a href="#/feed" class="btn btn-secondary btn-sm">← Назад к ленте</a>
           <span class="muted">Создание новой темы с сохранением доказательств в репозиторий</span>
         </div>
 
-        <div class="panel-card">
+        <!-- Auth Guard for Guests -->
+        <div id="createAuthGuard" class="panel-card auth-guard-card hidden">
+          <div style="font-size:34px;margin-bottom:8px;">🔒</div>
+          <h2 class="card-h2">Доступно только зарегистрированным пользователям</h2>
+          <p class="muted" style="max-width:500px;margin:6px auto 18px;">
+            В гостевом режиме доступен только просмотр и чтение форума.
+            Чтобы подать жалобу на блокировку или открыть апелляцию с доказательствами, войдите через GitHub.
+          </p>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+            <button id="createGuardLoginBtn" class="btn btn-primary" type="button">Войти через GitHub</button>
+            <a href="#/feed" class="btn btn-secondary">Вернуться в ленту</a>
+          </div>
+        </div>
+
+        <div id="createFormCard" class="panel-card">
           <div class="mode-pills">
             <button id="modeReportBtn" class="mode-pill active" type="button">🔴 Новая жалоба на блокировку</button>
             <button id="modeAppealBtn" class="mode-pill" type="button">🟣 Апелляция на разбан</button>
@@ -316,67 +386,130 @@
         </div>
       </section>
 
-      <!-- VIEW 5: BOT INTEGRATION (#/integrate) -->
+      <!-- VIEW 5: BOT INTEGRATION & DEVELOPER JSON API (#/integrate) -->
       <section id="view-integrate" class="view hidden">
         <div class="feed-header">
           <div>
-            <h1 class="view-title">Подключение к VPN-боту за 30 секунд</h1>
-            <p class="view-sub">100% совместимый формат <code>&lt;telegram_id&gt; # &lt;причина бана&gt;</code> для Bedolaga Bot, Cabinet и RosPanel.</p>
+            <h1 class="view-title">Подключение к VPN-боту или веб-кабинету</h1>
+            <p class="view-sub">
+              Вставьте одну из двух ссылок ниже в <code>.env</code> вашего бота (<code>BLACKLIST_GITHUB_URL</code>) или в настройки чёрного списка в веб-кабинете. Формат полностью совместим с <code>BEDOLAGA-DEV/VPN-BLACKLIST</code> (<code>&lt;telegram_id&gt; # &lt;причина&gt;</code>).
+            </p>
           </div>
         </div>
 
         <div class="stack-cards">
-          <div class="panel-card">
+          <!-- Bot Feed 1: DonMatteo Verified Only -->
+          <div class="panel-card feed-card-accent-green">
             <div class="code-card-top">
               <div>
-                <span class="badge badge-green">Только проверенные с доказательствами</span>
-                <h3 class="card-h3">Основной список blacklist.txt</h3>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+                  <span class="badge badge-green">Для бота и веб-кабинета</span>
+                  <span class="badge badge-gray">Только проверенные с доказательствами</span>
+                </div>
+                <h3 class="card-h3">Основной список <code>blacklist.txt</code></h3>
               </div>
-              <button class="btn btn-secondary btn-sm copy-btn" data-copy="envVerifiedCode" type="button">Копировать</button>
+              <button class="btn btn-primary btn-sm copy-btn" data-copy="urlVerifiedOnly" type="button">Копировать ссылку</button>
             </div>
-            <p class="card-desc">Содержит только пользователей с доказательствами и причинами бана, утверждённых голосованием или модератором/управляющим.</p>
-            <pre id="envVerifiedCode" class="code-block">BLACKLIST_CHECK_ENABLED=true
+            <p class="card-desc">Содержит только пользователей с подтверждёнными доказательствами и причинами бана, прошедших голосование или проверку модератора/управляющего.</p>
+            <pre id="urlVerifiedOnly" class="code-block">https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/blacklist.txt</pre>
+            <details class="env-details">
+              <summary>Пример для файла <code>.env</code> бота</summary>
+              <div class="env-details-body">
+                <pre id="envVerifiedCode" class="code-block">BLACKLIST_CHECK_ENABLED=true
 BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/blacklist.txt</pre>
+                <button class="btn btn-secondary btn-xs copy-btn" data-copy="envVerifiedCode" type="button" style="margin-top:8px;">Копировать .env</button>
+              </div>
+            </details>
           </div>
 
-          <div class="panel-card">
+          <!-- Bot Feed 2: Merged (DonMatteo + BEDOLAGA-DEV) -->
+          <div class="panel-card feed-card-accent-blue">
             <div class="code-card-top">
               <div>
-                <span class="badge badge-blue">Максимальный охват</span>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+                  <span class="badge badge-blue">Для бота и веб-кабинета</span>
+                  <span class="badge badge-orange">Максимальный охват</span>
+                </div>
                 <h3 class="card-h3">Объединённый список (DonMatteo + BEDOLAGA-DEV)</h3>
               </div>
-              <button class="btn btn-secondary btn-sm copy-btn" data-copy="envMergedCode" type="button">Копировать</button>
+              <button class="btn btn-primary btn-sm copy-btn" data-copy="urlMergedOnly" type="button">Копировать ссылку</button>
             </div>
-            <p class="card-desc">Объединяет проверенные баны DonMatteo и актуальную базу <code>BEDOLAGA-DEV/VPN-BLACKLIST</code> с сохранением всех причин бана справа.</p>
-            <pre id="envMergedCode" class="code-block">BLACKLIST_CHECK_ENABLED=true
+            <p class="card-desc">Объединяет нашу проверенную базу и актуальный реестр <code>BEDOLAGA-DEV/VPN-BLACKLIST</code> с сохранением всех причин бана справа (разбаненные по апелляции автоматически исключаются).</p>
+            <pre id="urlMergedOnly" class="code-block">https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/feeds/blacklist-merged.txt</pre>
+            <details class="env-details">
+              <summary>Пример для файла <code>.env</code> бота</summary>
+              <div class="env-details-body">
+                <pre id="envMergedCode" class="code-block">BLACKLIST_CHECK_ENABLED=true
 BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/feeds/blacklist-merged.txt</pre>
+                <button class="btn btn-secondary btn-xs copy-btn" data-copy="envMergedCode" type="button" style="margin-top:8px;">Копировать .env</button>
+              </div>
+            </details>
           </div>
 
-          <div class="panel-card">
+          <!-- Separate Developer JSON API (NOT for bot .env!) -->
+          <div class="panel-card feed-card-accent-purple">
             <div class="code-card-top">
               <div>
-                <span class="badge badge-purple">Чистый плоский JSON</span>
-                <h3 class="card-h3">Фид feeds/blacklist.json (<code>{"id": "причина"}</code>)</h3>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+                  <span class="badge badge-purple">JSON API с источниками</span>
+                  <span class="badge badge-amber">Не для .env бота · Для панелей и интеграций</span>
+                </div>
+                <h3 class="card-h3">Структурированный фид <code>feeds/blacklist.json</code></h3>
               </div>
               <button class="btn btn-secondary btn-sm copy-btn" data-copy="jsonFeedCode" type="button">Копировать URL</button>
             </div>
-            <p class="card-desc">Плоский JSON-словарь «Telegram ID → причина бана» без лишних обёрток.</p>
+            <p class="card-desc">
+              Полноценный API-фид для веб-панелей, CRM, аналитики и собственных скриптов: содержит статистику, метаданные источников, массив записей с категориями, причинами, количеством доказательств и прямыми ссылками на досье.
+            </p>
             <pre id="jsonFeedCode" class="code-block">https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/blacklist.json</pre>
+            <details class="env-details">
+              <summary>Посмотреть структуру ответа <code>feeds/blacklist.json</code></summary>
+              <div class="env-details-body">
+                <pre class="code-block">{
+  "schemaVersion": "4.1",
+  "service": "DonMatteo Eco System — VPN Blacklist",
+  "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
+  "stats": {
+    "totalActive": 1220,
+    "donmatteoVerified": 5,
+    "bedolagaUpstreamOnly": 1215,
+    "bothSources": 2
+  },
+  "sources": {
+    "donmatteo": { "name": "DonMatteo Eco System", "feedUrl": ".../blacklist.txt" },
+    "bedolaga":  { "name": "BEDOLAGA-DEV/VPN-BLACKLIST", "syncedAt": "2026-12-10T..." }
+  },
+  "entries": [
+    {
+      "telegramId": "123456789",
+      "usernames": ["baduser"],
+      "status": "BANNED",
+      "source": "donmatteo",
+      "category": "sharing",
+      "reason": "Шаринг подписок — слив ключей",
+      "evidenceCount": 3,
+      "evidenceFolder": "evidence/sharing/123456789_baduser",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/123456789"
+    }
+  ]
+}</pre>
+              </div>
+            </details>
           </div>
         </div>
       </section>
 
-      <!-- VIEW 6: CHROME EXTENSION & AUTO-UPDATE (#/extension) -->
+      <!-- VIEW 6: CHROME EXTENSION & HOW IT WORKS (#/extension) -->
       <section id="view-extension" class="view hidden">
         <div class="panel-card ext-hero-card">
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Opera</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v4.0.0</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v4.2.0</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">
-              Мгновенно пробивает Telegram ID, показывает причины бана из <code>BEDOLAGA-DEV</code>, подсвечивает нарушителей прямо в <strong>Telegram Web</strong> и само проверяет выход новых версий по OTA.
+              Помощник для владельцев VPN-сервисов и поддержки: мгновенно пробивает Telegram ID, автоматически предупреждает о нарушителях прямо в <strong>Telegram Web</strong> и обновляет базу без вашего участия.
             </p>
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
               <a id="extDownloadLink" href="https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
@@ -390,14 +523,43 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <img src="assets/dm-blacklist-128.png" alt="Extension Icon" class="ext-big-icon" />
         </div>
 
+        <!-- Detailed "How It Works" Section -->
+        <div class="panel-card" style="margin-top:14px;">
+          <h2 class="card-h2" style="margin-bottom:4px;">Как работает расширение</h2>
+          <p class="card-desc" style="margin-bottom:14px;">Четыре ключевых механизма, которые работают в фоне сразу после установки:</p>
+          <div class="rules-grid">
+            <div class="howto-step-card">
+              <span class="rule-idx">01 · АВТОБАЗА (OTA)</span>
+              <h3 class="card-h3">Синхронизация каждые 15 минут</h3>
+              <p class="card-desc" style="margin-bottom:0;">Фоновый сервис-воркер сам скачивает свежий индекс тем форума и базу <code>BEDOLAGA-DEV</code> с оригинальными причинами бана и кэширует их локально в браузере — поиск срабатывает мгновенно.</p>
+            </div>
+            <div class="howto-step-card">
+              <span class="rule-idx">02 · TELEGRAM WEB РАДАР</span>
+              <h3 class="card-h3">Автоподсветка нарушителей в чате</h3>
+              <p class="card-desc" style="margin-bottom:0;">Когда вы открываете диалог в <code>web.telegram.org</code>, расширение считывает ID или <code>@username</code> собеседника и выводит в углу карточку: 🔴 в ЧС DonMatteo, 🟡 идёт голосование или 📦 бан из <code>BEDOLAGA-DEV</code> с причиной.</p>
+            </div>
+            <div class="howto-step-card">
+              <span class="rule-idx">03 · БЫСТРЫЙ ПОИСК</span>
+              <h3 class="card-h3">Пробивка любого ID в 1 клик</h3>
+              <p class="card-desc" style="margin-bottom:0;">Нажмите на иконку расширения в панели браузера, введите Telegram ID или <code>@username</code> и сразу получите вердикт, причину бана и прямую кнопку перехода к доказательствам на форуме.</p>
+            </div>
+            <div class="howto-step-card">
+              <span class="rule-idx">04 · АВТООБНОВЛЕНИЕ</span>
+              <h3 class="card-h3">Бейдж UPD и скрипт в 1 клик</h3>
+              <p class="card-desc" style="margin-bottom:0;">Запустите 1 раз <code>install-autoupdate.bat</code> в папке расширения (без прав админа). После этого кнопка <strong>«⚡ Обновить сейчас»</strong> прямо внутри расширения сама скачивает, устанавливает новую версию и перезапускает его — либо всё происходит автоматически в фоне.</p>
+            </div>
+          </div>
+        </div>
+
         <div class="two-col-cards" style="margin-top:14px;">
           <div class="panel-card">
-            <h3 class="card-h3">Как работает автообновление</h3>
-            <ul class="bullet-list">
-              <li><strong>Автосинхронизация базы (OTA):</strong> каждые 15 минут расширение само обновляет списки банов, голосований и <code>BEDOLAGA-DEV</code>.</li>
-              <li><strong>Автопроверка версии:</strong> при выходе обновления на иконке появляется бейдж <strong>UPD</strong> и баннер со списком изменений.</li>
-              <li><strong>1-клик обновление на Windows:</strong> внутри папки расширения есть скрипт <code>update-extension.bat</code> — двойной клик сам скачивает и распаковывает новую версию.</li>
-            </ul>
+            <h3 class="card-h3">Установка за 30 секунд</h3>
+            <ol class="bullet-list">
+              <li>Скачайте ZIP-архив по кнопке выше и распакуйте в постоянную папку (например, <code>C:\DonMatteo-Extension</code>).</li>
+              <li>Откройте в браузере <code>chrome://extensions/</code> и включите тумблер <strong>Режим разработчика</strong> справа вверху.</li>
+              <li>Нажмите <strong>Загрузить распакованное расширение</strong> и выберите распакованную папку.</li>
+              <li>Запустите 1 раз <code>install-autoupdate.bat</code> внутри папки расширения — это подключит <strong>автообновление в 1 клик</strong> (и тихое фоновое автообновление) для Chrome, Edge, Brave, Vivaldi и Яндекс.Браузера.</li>
+            </ol>
           </div>
 
           <div class="panel-card">
@@ -604,23 +766,15 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
         <div id="statSyncFooter" class="widget-foot">Синхронизация активна</div>
       </div>
 
-      <div class="widget-card">
-        <div class="widget-title">🌐 Экосистема DonMatteo</div>
-        <a class="eco-mini eco-shop" href="https://reshala-app-portal.ru/" target="_blank" rel="noopener noreferrer">
-          <div class="eco-mini-head">
-            <strong>DonMatteo Shop</strong>
-            <span class="badge badge-orange">Магазин</span>
-          </div>
-          <p>Лицензии на автоустановщики под оригинальные сборки Remnawave, VPN-ноды, Telegram-бота, веб-кабинет и форки: наши разработки для полной автоматической установки и настройки серверов под продакшен.</p>
-          <span class="eco-mini-url">reshala-app-portal.ru ↗</span>
+      <div class="eco-subtle-box">
+        <div class="eco-subtle-title">Экосистема DonMatteo</div>
+        <a class="eco-subtle-row" href="https://reshala-app-portal.ru/" target="_blank" rel="noopener noreferrer">
+          <span class="eco-subtle-name">DonMatteo Shop</span>
+          <span class="eco-subtle-meta">Автоустановщики ↗</span>
         </a>
-        <a class="eco-mini eco-gh" href="https://github.com/DonMatteoVPN" target="_blank" rel="noopener noreferrer">
-          <div class="eco-mini-head">
-            <strong>GitHub Экосистемы</strong>
-            <span class="badge badge-blue">GitHub</span>
-          </div>
-          <p>Автоустановщики, Go-агенты (Panel · Node · Bot), мониторинг и релизы.</p>
-          <span class="eco-mini-url">github.com/DonMatteoVPN ↗</span>
+        <a class="eco-subtle-row" href="https://github.com/DonMatteoVPN" target="_blank" rel="noopener noreferrer">
+          <span class="eco-subtle-name">GitHub Профиль</span>
+          <span class="eco-subtle-meta">Go-агенты и релизы ↗</span>
         </a>
       </div>
 

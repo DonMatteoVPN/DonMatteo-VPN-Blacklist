@@ -11,21 +11,22 @@
       <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="dm-logo" />
       <div class="dm-brand">
         <span class="dm-tag">DONMATTEO ECO SYSTEM</span>
-        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v4.0.0</span></h1>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v4.2.0</span></h1>
       </div>
       <button id="syncBtn" class="dm-sync-btn" type="button" title="Проверить базу и обновления">↻</button>
     </header>
 
-    <!-- OTA Update Banner (shown automatically when newer version is released on GitHub) -->
+    <!-- 1-Click Self-Update Banner -->
     <div id="updateBanner" class="dm-update-banner dm-hidden">
       <div class="dm-upd-top">
         <strong>🚀 Доступно обновление <span id="newVerText"></span></strong>
       </div>
       <div id="updChangelog" class="dm-upd-desc"></div>
       <div class="dm-upd-actions">
-        <button id="downloadUpdBtn" class="dm-upd-btn" type="button">Скачать обновление ↗</button>
-        <span class="dm-upd-tip">или запустите <code>update-extension.bat</code></span>
+        <button id="installUpdBtn" class="dm-upd-btn" type="button">⚡ Обновить сейчас</button>
+        <button id="manualDownloadBtn" class="dm-upd-sec" type="button">ZIP ↗</button>
       </div>
+      <div id="updStatusMsg" class="dm-upd-status dm-hidden"></div>
     </div>
 
     <section class="dm-search-box">
@@ -48,18 +49,37 @@
 
     <div id="syncLine" class="dm-sync-line">Проверка базы и обновлений...</div>
 
-    <section class="dm-promo">
-      <a class="dm-card dm-shop" href="https://reshala-app-portal.ru/" data-url="https://reshala-app-portal.ru/" target="_blank" rel="noopener noreferrer">
-        <div class="dm-card-top"><strong>DonMatteo Shop</strong><span class="dm-pill hot">Магазин</span></div>
-        <p>Лицензии на автоустановщики под оригинальные сборки Remnawave, VPN-ноды, Telegram-бота, веб-кабинет и форки: наши разработки для полной автоматической установки и настройки серверов под продакшен.</p>
-        <span class="dm-url">reshala-app-portal.ru ↗</span>
-      </a>
-      <a class="dm-card dm-gh" href="https://github.com/DonMatteoVPN" data-url="https://github.com/DonMatteoVPN" target="_blank" rel="noopener noreferrer">
-        <div class="dm-card-top"><strong>Профиль экосистемы</strong><span class="dm-pill eco">GitHub</span></div>
-        <p>Автоустановщики, Go-агенты (Panel · Node · Bot), мониторинг и релизы.</p>
-        <span class="dm-url">github.com/DonMatteoVPN ↗</span>
-      </a>
-    </section>
+    <!-- Auto-Update Bridge Status & Silent Mode Toggle -->
+    <div class="dm-updater-box">
+      <div class="dm-updater-row">
+        <span id="updaterStatusDot" class="dm-dot dm-dot-off"></span>
+        <span id="updaterStatusText" class="dm-updater-text">Проверка автообновления...</span>
+      </div>
+      <label id="autoInstallToggleWrap" class="dm-auto-toggle dm-hidden">
+        <input id="autoInstallCheckbox" type="checkbox" checked />
+        <span>Обновлять автоматически в фоне</span>
+      </label>
+    </div>
+
+    <details class="dm-howto">
+      <summary>ℹ️ Как работает расширение</summary>
+      <ul>
+        <li><strong>Автообновление в 1 клик:</strong> запустите 1 раз <code>install-autoupdate.bat</code> в папке расширения — после этого кнопка <b>«Обновить сейчас»</b> сама скачает и установит обновление и перезапустит расширение.</li>
+        <li><strong>Автобаза OTA:</strong> база форума и <code>BEDOLAGA-DEV</code> обновляется сама каждые 15 мин.</li>
+        <li><strong>Радар Telegram Web:</strong> автоматически подсвечивает нарушителей с причиной бана в <code>web.telegram.org</code>.</li>
+      </ul>
+    </details>
+
+    <footer class="dm-eco-mini">
+      <span class="dm-eco-lbl">Экосистема DonMatteo:</span>
+      <div class="dm-eco-links">
+        <a href="https://reshala-app-portal.ru/" data-url="https://reshala-app-portal.ru/" target="_blank" rel="noopener noreferrer">Shop ↗</a>
+        <span>·</span>
+        <a href="https://github.com/DonMatteoVPN" data-url="https://github.com/DonMatteoVPN" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        <span>·</span>
+        <a href="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension" target="_blank" rel="noopener noreferrer">Гайд ↗</a>
+      </div>
+    </footer>
   </div>
   <script src="popup.js"></script>
 </body>

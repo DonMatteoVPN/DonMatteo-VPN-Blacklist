@@ -717,3 +717,144 @@ body.sidebar-collapsed .sidebar-left {
   .brand-eco, .forum-pill, .user-info { display: none; }
   .hero-banner { padding: 16px; }
 }
+
+/* ============================================================================
+   v4.1.0 ADDITIONS: Auth-First Gate, Subtle Ecosystem, Integrate & How-To
+   ============================================================================ */
+.auth-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background:
+    radial-gradient(ellipse 65% 45% at 20% 10%, rgba(255, 122, 24, 0.16), transparent 60%),
+    radial-gradient(ellipse 60% 45% at 85% 90%, rgba(168, 85, 247, 0.16), transparent 60%),
+    rgba(8, 9, 14, 0.94);
+  backdrop-filter: blur(18px);
+  overflow-y: auto;
+}
+.auth-gate-card {
+  width: 100%;
+  max-width: 540px;
+  padding: 26px;
+  border-radius: 20px;
+  background: rgba(18, 20, 30, 0.96);
+  border: 1px solid rgba(255, 122, 24, 0.32);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.8);
+}
+.auth-gate-brand {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 14px;
+}
+.auth-gate-logo {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 122, 24, 0.5);
+  box-shadow: 0 0 24px rgba(255, 122, 24, 0.22);
+}
+.auth-gate-title { font-size: 22px; font-weight: 900; color: #fff; line-height: 1.15; }
+.auth-gate-desc { font-size: 13.5px; color: var(--text-2); margin-bottom: 18px; }
+.auth-gate-options { display: flex; flex-direction: column; gap: 12px; }
+.gate-option {
+  padding: 16px;
+  border-radius: 14px;
+  background: rgba(12, 14, 22, 0.85);
+  border: 1px solid var(--border-strong);
+}
+.gate-option-primary {
+  border-color: rgba(255, 122, 24, 0.42);
+  background: linear-gradient(180deg, rgba(255, 122, 24, 0.08), rgba(12, 14, 22, 0.9));
+}
+.gate-opt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+.gate-text-link {
+  display: block;
+  margin: 10px auto 0;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+.gate-text-link:hover { color: #fff; text-decoration: underline; }
+.gate-pat-box { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+
+.guest-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+.auth-guard-card { text-align: center; padding: 38px 24px; }
+
+/* Subtle, compact, unobtrusive Ecosystem block */
+.eco-subtle-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(18, 20, 29, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.eco-subtle-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.9px;
+  color: #6b748c;
+  margin-bottom: 2px;
+}
+.eco-subtle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--text-2);
+  font-size: 12px;
+  transition: background 0.13s ease, color 0.13s ease;
+}
+.eco-subtle-row:hover { background: rgba(255, 255, 255, 0.05); color: #fff; }
+.eco-subtle-name { font-weight: 600; }
+.eco-subtle-meta { font-size: 11px; color: var(--muted); }
+.eco-subtle-row:hover .eco-subtle-meta { color: var(--accent); }
+
+/* Integrate Cards & How-To Step Cards */
+.feed-card-accent-green { border-color: rgba(16, 185, 129, 0.34); }
+.feed-card-accent-blue { border-color: rgba(56, 189, 248, 0.34); }
+.feed-card-accent-purple { border-color: rgba(168, 85, 247, 0.34); }
+.env-details { margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+.env-details summary { cursor: pointer; font-weight: 600; color: var(--text-2); user-select: none; }
+.env-details-body { margin-top: 8px; }
+.howto-step-card {
+  padding: 15px;
+  border-radius: 12px;
+  background: #0d0f17;
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 560px) {
+  .auth-gate-card { padding: 20px 16px; }
+  .guest-pill { display: none; }
+}

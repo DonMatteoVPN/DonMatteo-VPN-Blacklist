@@ -5,9 +5,13 @@ const BL_SYNC = Object.freeze({
   bedolagaUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/bedolaga-upstream.json',
   versionUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/extension/version.json',
   storageKey: 'dm_vpn_blacklist_db_v3',
+  prefsKey: 'dm_vpn_blacklist_prefs_v42',
+  nativeHost: 'com.donmatteo.vpnblacklist.updater',
   alarmName: 'dm_vpn_blacklist_sync_alarm',
   intervalMinutes: 15,
 });
+
+let updateInProgress = false;
 
 function compareSemver(a, b) {
   const pa = String(a || '0.0.0').split('.').map((n) => parseInt(n, 10) || 0);
@@ -36,6 +40,27 @@ function normalizeBedolaga(raw) {
   return map;
 }
 
+function sendNative(payload) {
+  return new Promise((resolve) => {
+    try {
+      chrome.runtime.sendNativeMessage(BL_SYNC.nativeHost, payload, (response) => {
+        if (chrome.runtime.lastError) {
+          resolve({ ok: false, notInstalled: true, error: chrome.runtime.lastError.message });
+          return;
+        }
+        resolve(response || { ok: false, error: 'Пустой ответ от службы обновления' });
+      });
+    } catch (err) {
+      resolve({ ok: false, notInstalled: true, error: err?.message || 'NativeMessaging unavailable' });
+    }
+  });
+}
+
+async function getPrefs() {
+  const r = await chrome.storage.local.get(BL_SYNC.prefsKey);
+  return { autoInstall: true, ...(r[BL_SYNC.prefsKey] || {}) };
+}
+
 async function updateBadge(hasUpdate) {
   try {
     await chrome.action.setBadgeText({ text: hasUpdate ? 'UPD' : '' });
@@ -43,15 +68,39 @@ async function updateBadge(hasUpdate) {
   } catch (_) {}
 }
 
+async function runSelfUpdate(explicitUrl) {
+  if (updateInProgress) return { ok: false, error: 'Обновление уже выполняется...' };
+  updateInProgress = true;
+
+  try {
+    const stored = (await chrome.storage.local.get(BL_SYNC.storageKey))[BL_SYNC.storageKey] || {};
+    const url = explicitUrl || stored.updateDownloadUrl || 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip';
+    const res = await sendNative({ action: 'update', url });
+
+    if (res && res.ok) {
+      await updateBadge(false);
+      // Schedule clean self-reload so popup receives success confirmation first
+      setTimeout(() => {
+        try { chrome.runtime.reload(); } catch (_) {}
+      }, 450);
+      return { ok: true, version: res.version || stored.latestVersion || '' };
+    }
+    return res || { ok: false, error: 'Ошибка службы обновления' };
+  } finally {
+    updateInProgress = false;
+  }
+}
+
 async function fetchDatabaseAndCheckUpdate() {
   const ts = Date.now();
   const localVersion = chrome.runtime.getManifest().version;
 
   try {
-    const [idxRes, bedRes, verRes] = await Promise.all([
+    const [idxRes, bedRes, verRes, pingRes] = await Promise.all([
       fetch(`${BL_SYNC.indexUrl}?t=${ts}`, { cache: 'no-store' }),
       fetch(`${BL_SYNC.bedolagaUrl}?t=${ts}`, { cache: 'no-store' }),
       fetch(`${BL_SYNC.versionUrl}?t=${ts}`, { cache: 'no-store' }),
+      sendNative({ action: 'ping' }),
     ]);
 
     const index = idxRes.ok ? await idxRes.json() : { stats: {}, cases: [] };
@@ -61,6 +110,7 @@ async function fetchDatabaseAndCheckUpdate() {
     const bedolagaMap = normalizeBedolaga(bedRaw);
     const latestVersion = remoteVer?.version || localVersion;
     const hasUpdate = Boolean(remoteVer?.version && compareSemver(latestVersion, localVersion) > 0);
+    const nativeUpdaterReady = Boolean(pingRes && pingRes.ok && pingRes.ready);
 
     await updateBadge(hasUpdate);
 
@@ -70,6 +120,7 @@ async function fetchDatabaseAndCheckUpdate() {
       localVersion,
       latestVersion,
       hasUpdate,
+      nativeUpdaterReady,
       updateDownloadUrl: remoteVer?.downloadUrl || 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip',
       updateChangelog: Array.isArray(remoteVer?.changelog) ? remoteVer.changelog : [],
       stats: index.stats || {},
@@ -79,6 +130,15 @@ async function fetchDatabaseAndCheckUpdate() {
     };
 
     await chrome.storage.local.set({ [BL_SYNC.storageKey]: db });
+
+    // If Native Updater is connected AND user enabled silent background updates -> install automatically!
+    if (hasUpdate && nativeUpdaterReady) {
+      const prefs = await getPrefs();
+      if (prefs.autoInstall) {
+        await runSelfUpdate(db.updateDownloadUrl);
+      }
+    }
+
     return db;
   } catch (err) {
     const prev = (await chrome.storage.local.get(BL_SYNC.storageKey))[BL_SYNC.storageKey] || {};
@@ -101,13 +161,41 @@ chrome.alarms.onAlarm.addListener((alarm) => { if (alarm?.name === BL_SYNC.alarm
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg || typeof msg !== 'object') return false;
+
   if (msg.type === 'BL_GET_DB') {
-    chrome.storage.local.get(BL_SYNC.storageKey).then((r) => sendResponse({ ok: true, db: r[BL_SYNC.storageKey] || null }));
+    Promise.all([
+      chrome.storage.local.get(BL_SYNC.storageKey),
+      getPrefs(),
+      sendNative({ action: 'ping' }),
+    ]).then(([r, prefs, pingRes]) => {
+      const db = r[BL_SYNC.storageKey] || null;
+      if (db) db.nativeUpdaterReady = Boolean(pingRes && pingRes.ok && pingRes.ready);
+      sendResponse({ ok: true, db, prefs, nativeUpdaterReady: Boolean(pingRes && pingRes.ok && pingRes.ready) });
+    });
     return true;
   }
+
   if (msg.type === 'BL_SYNC_NOW') {
-    fetchDatabaseAndCheckUpdate().then((db) => sendResponse({ ok: db.status === 'ok', db }));
+    fetchDatabaseAndCheckUpdate().then(async (db) => {
+      const prefs = await getPrefs();
+      sendResponse({ ok: db.status === 'ok', db, prefs, nativeUpdaterReady: Boolean(db.nativeUpdaterReady) });
+    });
     return true;
   }
+
+  if (msg.type === 'BL_RUN_SELF_UPDATE') {
+    runSelfUpdate(msg.url).then((res) => sendResponse(res));
+    return true;
+  }
+
+  if (msg.type === 'BL_SET_PREFS') {
+    getPrefs().then(async (prev) => {
+      const next = { ...prev, ...(msg.prefs || {}) };
+      await chrome.storage.local.set({ [BL_SYNC.prefsKey]: next });
+      sendResponse({ ok: true, prefs: next });
+    });
+    return true;
+  }
+
   return false;
 });

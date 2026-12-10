@@ -12,6 +12,7 @@
   const FALLBACK_REPO = 'DonMatteoVPN/DonMatteo-VPN-Blacklist';
   const UPSTREAM_RAW_URL = 'https://raw.githubusercontent.com/BEDOLAGA-DEV/VPN-BLACKLIST/main/blacklist.txt';
   const TOKEN_KEY = 'dm_vpn_blacklist_gh_token_v3';
+  const GUEST_KEY = 'dm_forum_guest_mode_v41';
   const SIDEBAR_PREF_KEY = 'dm_forum_sidebar_collapsed_v4';
   const BEDOLAGA_PAGE_SIZE = 24;
 
@@ -565,6 +566,19 @@
     }
   }
 
+  function syncAuthGateAndGuards() {
+    const isAuthed = Boolean(state.user && state.token);
+    const isGuestChosen = sessionStorage.getItem(GUEST_KEY) === '1';
+
+    // Show Welcome Auth/Guest Gateway on first visit if not authenticated and guest not chosen
+    $('authGate')?.classList.toggle('hidden', isAuthed || isGuestChosen);
+    $('guestPill')?.classList.toggle('hidden', isAuthed || !isGuestChosen);
+
+    // Strictly lock Create Topic / Appeal page for guests
+    $('createAuthGuard')?.classList.toggle('hidden', isAuthed);
+    $('createFormCard')?.classList.toggle('hidden', !isAuthed);
+  }
+
   function renderAuthUi() {
     const loginBtn = $('authLoginBtn');
     const chip = $('userChip');
@@ -582,6 +596,7 @@
     const workerUrl = (state.config?.oauthWorkerUrl || '').trim();
     $('oauthMissingHint')?.classList.toggle('hidden', Boolean(workerUrl));
     $('navRolesItem')?.classList.toggle('hidden', !state.canManageRoles);
+    syncAuthGateAndGuards();
   }
 
   // ---------------------------------------------------------------------------
@@ -1015,14 +1030,19 @@
           <div id="threadCommentsList" class="comments-list">
             <div class="muted">${discussionIssueNum ? 'Загрузка комментариев...' : 'Обсуждение откроется после публикации Issue.'}</div>
           </div>
-          ${discussionIssueNum ? `
-          <form id="commentForm" class="form-stack">
-            <textarea id="commentTextarea" class="input textarea" rows="3" placeholder="Напишите комментарий или приложите уточнение..." required></textarea>
-            <div class="form-footer">
-              <button id="postCommentBtn" class="btn btn-primary btn-sm" type="submit">Отправить комментарий</button>
-            </div>
-          </form>
-          ` : ''}
+          ${discussionIssueNum
+            ? (state.token
+                ? `<form id="commentForm" class="form-stack">
+                    <textarea id="commentTextarea" class="input textarea" rows="3" placeholder="Напишите комментарий или приложите уточнение..." required></textarea>
+                    <div class="form-footer">
+                      <button id="postCommentBtn" class="btn btn-primary btn-sm" type="submit">Отправить комментарий</button>
+                    </div>
+                  </form>`
+                : `<div class="alert" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                    <span>👁 Гостевой режим (только чтение). Войдите через GitHub, чтобы комментировать и голосовать.</span>
+                    <button class="btn btn-primary btn-xs" id="threadLoginBtn" type="button">Войти через GitHub</button>
+                  </div>`)
+            : ''}
         </div>
 
         <div class="panel-card">
@@ -1035,6 +1055,7 @@
     $('copyIdBtn')?.addEventListener('click', async () => {
       if (await copyTextReliable(fullCase.telegramId)) showToast(`ID ${fullCase.telegramId} скопирован`);
     });
+    $('threadLoginBtn')?.addEventListener('click', () => openModal('authModal'));
     wrap.querySelectorAll('[data-lb-url]').forEach((img) => {
       img.addEventListener('click', () => {
         $('lightboxImg').src = img.getAttribute('data-lb-url');
@@ -1230,6 +1251,7 @@
   }
 
   function setupCreatePage(mode, prefillId = '', prefillUser = '') {
+    syncAuthGateAndGuards();
     const isAppeal = mode === 'appeal';
     $('formType').value = isAppeal ? 'appeal' : 'report';
     $('modeReportBtn').classList.toggle('active', !isAppeal);
@@ -1359,6 +1381,11 @@
 
   async function handleCreateTopicSubmit(ev) {
     ev.preventDefault();
+    if (!state.token || !state.user) {
+      openModal('authModal');
+      showToast('Создавать жалобы и апелляции могут только авторизованные пользователи');
+      return;
+    }
     const type = $('formType').value;
     const tgId = $('formTgId').value.replace(/\D/g, '');
     const username = sanitizeUsername($('formUsername').value);
@@ -1413,16 +1440,7 @@
         `<!-- DM_BLACKLIST_DATA ${JSON.stringify(payload)} -->`,
       ].filter((x) => x !== null).join('\n');
 
-      if (!state.token) {
-        const ghUrl = new URL(`https://github.com/${state.repoFull}/issues/new`);
-        ghUrl.searchParams.set('labels', type);
-        ghUrl.searchParams.set('title', title);
-        ghUrl.searchParams.set('body', issueBody);
-        window.open(ghUrl.toString(), '_blank', 'noopener,noreferrer');
-        showToast('Открыта предзаполненная форма на GitHub.');
-        navigateTo('/feed');
-        return;
-      }
+
 
       btn.textContent = 'Публикация темы...';
       const created = await ghApi(`/repos/${state.repoFull}/issues`, {
@@ -1852,12 +1870,46 @@
     });
     $('globalSearchDropdown').addEventListener('click', () => $('globalSearchDropdown').classList.add('hidden'));
 
-    // Auth
+    // Auth & Entry Gateway
     $('authLoginBtn').addEventListener('click', () => openModal('authModal'));
+    $('createGuardLoginBtn')?.addEventListener('click', () => openModal('authModal'));
     $('authLogoutBtn').addEventListener('click', () => {
       localStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(GUEST_KEY);
       hydrateAuth(null);
       showToast('Вы вышли из аккаунта GitHub');
+    });
+
+    $('gateOauthBtn')?.addEventListener('click', () => {
+      const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
+      if (!worker) { $('gatePatBox')?.classList.remove('hidden'); showToast('Войдите по GitHub Token (PAT)'); return; }
+      window.location.href = `${worker}/login`;
+    });
+    $('gateGuestBtn')?.addEventListener('click', () => {
+      sessionStorage.setItem(GUEST_KEY, '1');
+      syncAuthGateAndGuards();
+      showToast('Вы вошли в гостевом режиме (только просмотр и чтение)');
+    });
+    $('gatePatToggleBtn')?.addEventListener('click', () => {
+      $('gatePatBox')?.classList.toggle('hidden');
+    });
+    $('gatePatLoginBtn')?.addEventListener('click', async () => {
+      const pat = $('gatePatInput').value.trim();
+      const errBox = $('gatePatError');
+      if (!pat) { errBox.textContent = 'Введите GitHub Personal Access Token.'; errBox.classList.remove('hidden'); return; }
+      errBox.classList.add('hidden');
+      try {
+        state.token = pat;
+        await ghApi('/user');
+        localStorage.setItem(TOKEN_KEY, pat);
+        sessionStorage.removeItem(GUEST_KEY);
+        await hydrateAuth(pat);
+        showToast(`Добро пожаловать, @${state.user.login}!`);
+      } catch (err) {
+        state.token = null;
+        errBox.textContent = `Неверный токен: ${err.message}`;
+        errBox.classList.remove('hidden');
+      }
     });
     $('oauthStartBtn').addEventListener('click', () => {
       const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
@@ -1873,6 +1925,7 @@
         state.token = pat;
         await ghApi('/user');
         localStorage.setItem(TOKEN_KEY, pat);
+        sessionStorage.removeItem(GUEST_KEY);
         await hydrateAuth(pat);
         closeModal('authModal');
         showToast(`Добро пожаловать, @${state.user.login}!`);
