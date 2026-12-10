@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Telegram Web Live Radar v3.0.0 (Shadow DOM, Trusted-Types Safe)
+ * DonMatteo Eco System — VPN Blacklist — Telegram Web Live Radar v3.1.0 (with exact BEDOLAGA reasons)
  */
 (function initTelegramWebGuard() {
   'use strict';
@@ -7,8 +7,7 @@
   const STORAGE_KEY = 'dm_vpn_blacklist_db_v3';
   const PORTAL_URL = 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
 
-  let cachedDb = { cases: [], bedolagaIds: [] };
-  let bedolagaSet = new Set();
+  let cachedDb = { cases: [], bedolagaMap: {} };
   let lastCheckedKey = '';
   let hostEl = null;
   let shadow = null;
@@ -17,7 +16,6 @@
   function hydrate(db) {
     if (!db) return;
     cachedDb = db;
-    bedolagaSet = new Set((db.bedolagaIds || []).map(String));
     scanCurrentChat();
   }
 
@@ -45,8 +43,7 @@
         display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px;
         background: #11131b; color: #f3f4f8;
         border: 1.5px solid rgba(239, 68, 68, 0.72);
-        box-shadow: 0 14px 36px rgba(0,0,0,0.62);
-        max-width: 360px;
+        box-shadow: 0 14px 36px rgba(0,0,0,0.62); max-width: 360px;
       }
       .card.warn { border-color: rgba(245, 158, 11, 0.75); }
       .card.info { border-color: rgba(56, 189, 248, 0.75); }
@@ -54,14 +51,8 @@
       .title { font-size: 13px; font-weight: 800; margin-bottom: 3px; }
       .desc { font-size: 11.5px; color: #aeb4c6; line-height: 1.38; }
       .actions { display: flex; gap: 6px; margin-top: 8px; }
-      .btn {
-        font-size: 11.5px; font-weight: 700; padding: 5px 10px; border-radius: 8px;
-        text-decoration: none; color: #ffffff; background: #ff7a18; border: none; cursor: pointer;
-      }
-      .btn-close {
-        background: rgba(255,255,255,0.08); color: #ccc; border: 1px solid rgba(255,255,255,0.14);
-        width: 24px; height: 24px; border-radius: 7px; cursor: pointer; flex-shrink: 0;
-      }
+      .btn { font-size: 11.5px; font-weight: 700; padding: 5px 10px; border-radius: 8px; text-decoration: none; color: #fff; background: #ff7a18; border: none; cursor: pointer; }
+      .btn-close { background: rgba(255,255,255,0.08); color: #ccc; border: 1px solid rgba(255,255,255,0.14); width: 24px; height: 24px; border-radius: 7px; cursor: pointer; flex-shrink: 0; }
     `;
     shadow.appendChild(style);
     badgeEl = document.createElement('div');
@@ -107,18 +98,14 @@
     badgeEl.appendChild(closeBtn);
   }
 
-  function hideAlert() {
-    if (badgeEl) badgeEl.classList.add('hidden');
-  }
+  function hideAlert() { if (badgeEl) badgeEl.classList.add('hidden'); }
 
   function extractTargetFromTelegram() {
     const hash = (window.location.hash || '').replace(/^#/, '');
     const idMatch = hash.match(/^(\d{5,15})$/);
     const userHashMatch = hash.match(/^@([A-Za-z0-9_]{4,64})$/);
-
     let tgId = idMatch ? idMatch[1] : '';
     let username = userHashMatch ? userHashMatch[1] : '';
-
     if (!username) {
       const profileLinks = document.querySelectorAll('.chat-info .subtitle, .profile-info a, [class*="Username"]');
       for (const node of profileLinks) {
@@ -159,9 +146,10 @@
       }
     }
 
-    if (tgId && bedolagaSet.has(tgId)) {
+    const bedReason = tgId && cachedDb.bedolagaMap ? cachedDb.bedolagaMap[tgId] : null;
+    if (bedReason) {
       renderAlert('info', `📦 Бан из BEDOLAGA-DEV/VPN-BLACKLIST`,
-        `Telegram ID ${tgId} числится в синхронизированной базе BEDOLAGA-DEV/VPN-BLACKLIST.`,
+        `ID ${tgId} — ${bedReason}`,
         `${PORTAL_URL}/#/bedolaga/${tgId}`, 'Открыть карточку ↗');
       return;
     }

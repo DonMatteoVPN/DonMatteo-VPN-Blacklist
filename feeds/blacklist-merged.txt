@@ -1,5 +1,3 @@
-# ============================================================================
-# DonMatteo Eco System — VPN Blacklist — Merged Blacklist (DonMatteo Verified + BEDOLAGA-DEV/VPN-BLACKLIST)
-# Portal & Evidence: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
-# Auto-synced every 6 hours by GitHub Actions
-# ============================================================================
+# DonMatteo Eco System — VPN Blacklist — Объединённый чёрный список (DonMatteo + BEDOLAGA-DEV/VPN-BLACKLIST)
+# Портал: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
+# Формат: <telegram_id> # <причина бана>

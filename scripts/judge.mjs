@@ -1,8 +1,12 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Automated Judge, Evidence Organizer & Forum Index Builder
- *  Zero external dependencies (Node.js 20+), BOM-safe
+ *  DonMatteo Eco System — VPN Blacklist — Automated Judge, Evidence Organizer & Bedolaga-Compatible Feed Builder
+ *  Roles:
+ *    - owner / admins:     ban/unban decisions + manage roles
+ *    - moderators:         ban/unban decisions ONLY (cannot manage roles)
+ *    - trusted:            ×3 vote weight
+ *    - member (>=30 days): ×1 vote weight
  * ============================================================================
  */
 import fs from 'node:fs';
@@ -18,7 +22,8 @@ const BLACKLIST_TXT_PATH = path.join(ROOT, 'blacklist.txt');
 const FEEDS_DIR = path.join(ROOT, 'feeds');
 const FEEDS_JSON_PATH = path.join(FEEDS_DIR, 'blacklist.json');
 const FEEDS_MERGED_PATH = path.join(FEEDS_DIR, 'blacklist-merged.txt');
-const BEDOLAGA_PATH = path.join(FEEDS_DIR, 'bedolaga-upstream.json');
+const BEDOLAGA_JSON_PATH = path.join(FEEDS_DIR, 'bedolaga-upstream.json');
+const BEDOLAGA_TXT_PATH = path.join(FEEDS_DIR, 'bedolaga-upstream.txt');
 
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
 const REPOSITORY = process.env.GITHUB_REPOSITORY || 'DonMatteoVPN/DonMatteo-VPN-Blacklist';
@@ -42,13 +47,50 @@ function writeJson(filePath, data) {
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2) + '\n', 'utf8');
 }
 
+function cleanSingleLine(str, maxLen = 160) {
+  const s = String(str || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return s.length > maxLen ? `${s.slice(0, maxLen - 1)}…` : s;
+}
+
+/**
+ * Loads BEDOLAGA-DEV entries as Map<telegramId, reason>.
+ * Supports both new flat format { "id": "reason" } and legacy { ids: [...] }.
+ */
+function loadBedolagaMap() {
+  const map = new Map();
+  const data = readJson(BEDOLAGA_JSON_PATH, null);
+  if (data && typeof data === 'object') {
+    if (Array.isArray(data.ids)) {
+      for (const id of data.ids) {
+        const clean = String(id).replace(/\D/g, '');
+        if (/^\d{5,15}$/.test(clean)) map.set(clean, 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST');
+      }
+    } else {
+      for (const [k, v] of Object.entries(data)) {
+        const clean = String(k).replace(/\D/g, '');
+        if (/^\d{5,15}$/.test(clean)) {
+          map.set(clean, cleanSingleLine(v) || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST');
+        }
+      }
+    }
+  }
+  return map;
+}
+
 const config = readJson(CONFIG_PATH, {});
-const roles = readJson(ROLES_PATH, { owner: REPO_OWNER, admins: [REPO_OWNER], trusted: [REPO_OWNER] });
+const roles = readJson(ROLES_PATH, {
+  owner: REPO_OWNER,
+  admins: [REPO_OWNER],
+  moderators: [],
+  trusted: [REPO_OWNER],
+});
 const gov = config.governance || {};
 
 const ADMINS = new Set((roles.admins || []).map((u) => String(u).toLowerCase()));
-const TRUSTED = new Set((roles.trusted || []).map((u) => String(u).toLowerCase()));
 if (roles.owner) ADMINS.add(String(roles.owner).toLowerCase());
+const MODERATORS = new Set((roles.moderators || []).map((u) => String(u).toLowerCase()));
+const DECIDERS = new Set([...ADMINS, ...MODERATORS]);
+const TRUSTED = new Set((roles.trusted || []).map((u) => String(u).toLowerCase()));
 
 const MIN_AGE_DAYS = Number(gov.minAccountAgeDays ?? 30);
 const MEMBER_WEIGHT = Number(gov.memberVoteWeight ?? 1);
@@ -87,11 +129,18 @@ function isImagePath(p) {
   return /\.(png|jpe?g|webp|gif|bmp)(\?.*)?$/i.test(String(p || ''));
 }
 
+function buildCaseReasonLine(c) {
+  const catLabel = getCategoryLabel(c.category);
+  const summary = cleanSingleLine(c.summary || '', 110);
+  if (summary) return `${catLabel} — ${summary}`;
+  return catLabel;
+}
+
 async function ghApi(endpoint, options = {}) {
   const url = endpoint.startsWith('https://') ? endpoint : `https://api.github.com${endpoint}`;
   const headers = {
     Accept: 'application/vnd.github+json',
-    'User-Agent': 'DonMatteo-VPN-Blacklist-Judge/3.0',
+    'User-Agent': 'DonMatteo-VPN-Blacklist-Judge/3.1',
     ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
     ...(options.headers || {}),
   };
@@ -122,7 +171,7 @@ const userCache = new Map();
 async function getUserAccountAgeDays(login) {
   const key = String(login || '').toLowerCase();
   if (!key) return 0;
-  if (ADMINS.has(key) || TRUSTED.has(key)) return 9999;
+  if (DECIDERS.has(key) || TRUSTED.has(key)) return 9999;
   if (userCache.has(key)) return userCache.get(key);
   try {
     const user = await ghApi(`/users/${encodeURIComponent(login)}`);
@@ -212,7 +261,7 @@ async function mirrorProofsIntoRepoFolder(caseObj, urls) {
       try {
         const res = await fetch(rawUrl, {
           headers: {
-            'User-Agent': 'DonMatteo-VPN-Blacklist-Judge/3.0',
+            'User-Agent': 'DonMatteo-VPN-Blacklist-Judge/3.1',
             ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
           },
         });
@@ -326,6 +375,7 @@ async function tallyReactions(issueNumber) {
     let role = 'newbie';
 
     if (ADMINS.has(lower)) { weight = TRUSTED_WEIGHT; role = 'admin'; }
+    else if (MODERATORS.has(lower)) { weight = TRUSTED_WEIGHT; role = 'moderator'; }
     else if (TRUSTED.has(lower)) { weight = TRUSTED_WEIGHT; role = 'trusted'; }
     else if (ageDays >= MIN_AGE_DAYS) { weight = MEMBER_WEIGHT; role = 'member'; }
 
@@ -344,12 +394,13 @@ async function tallyReactions(issueNumber) {
   return { scoreFor, scoreAgainst, voters };
 }
 
-async function detectAdminOverride(issueNumber) {
+async function detectStaffOverride(issueNumber) {
   const comments = await ghPaginate(`/repos/${REPOSITORY}/issues/${issueNumber}/comments`);
   let override = null;
   for (const c of comments) {
     const login = String(c.user?.login || '');
-    if (!ADMINS.has(login.toLowerCase())) continue;
+    const lower = login.toLowerCase();
+    if (!DECIDERS.has(lower)) continue;
     const text = String(c.body || '').trim();
     const m = text.match(/^\/(ban|approve|reject|unban|deny)\b(?:\s+([\s\S]+))?/i);
     if (m) {
@@ -357,6 +408,7 @@ async function detectAdminOverride(issueNumber) {
         command: m[1].toLowerCase(),
         note: (m[2] || '').trim(),
         actor: login,
+        actorRole: ADMINS.has(lower) ? 'admin' : 'moderator',
         at: c.created_at,
         commentId: c.id,
       };
@@ -391,8 +443,7 @@ async function processOpenIssues() {
     return;
   }
 
-  const bedolaga = readJson(BEDOLAGA_PATH, { ids: [] });
-  const bedolagaSet = new Set((bedolaga.ids || []).map(String));
+  const bedolagaMap = loadBedolagaMap();
   const openIssues = await ghPaginate(`/repos/${REPOSITORY}/issues?state=open`);
   const now = Date.now();
 
@@ -415,7 +466,7 @@ async function processOpenIssues() {
     const createdMs = Date.parse(issue.created_at || '') || now;
     const reporter = issue.user?.login || 'unknown';
     const reporterAge = await getUserAccountAgeDays(reporter);
-    const inBedolaga = bedolagaSet.has(tgId);
+    const inBedolaga = bedolagaMap.has(tgId);
 
     let caseObj = loadCase(tgId);
     if (!caseObj) {
@@ -431,6 +482,7 @@ async function processOpenIssues() {
         summary: parsed.reason,
         evidence: [],
         inBedolagaUpstream: inBedolaga,
+        bedolagaReason: inBedolaga ? bedolagaMap.get(tgId) : '',
         latestIssueNumber: issue.number,
         activeIssue: null,
         commentCount: issue.comments || 0,
@@ -442,6 +494,7 @@ async function processOpenIssues() {
     }
 
     caseObj.inBedolagaUpstream = inBedolaga;
+    if (inBedolaga) caseObj.bedolagaReason = bedolagaMap.get(tgId);
     caseObj.latestIssueNumber = issue.number;
     if (!caseObj.author) {
       caseObj.author = reporter;
@@ -495,7 +548,7 @@ async function processOpenIssues() {
     }
 
     const tally = await tallyReactions(issue.number);
-    const { override, commentCount } = await detectAdminOverride(issue.number);
+    const { override, commentCount } = await detectStaffOverride(issue.number);
     caseObj.commentCount = commentCount;
 
     const windowMs = parsed.type === 'appeal' ? APPEAL_WINDOW_MS : BAN_WINDOW_MS;
@@ -508,7 +561,7 @@ async function processOpenIssues() {
       author: reporter,
       authorEligible:
         reporterAge >= MIN_AGE_DAYS ||
-        ADMINS.has(reporter.toLowerCase()) ||
+        DECIDERS.has(reporter.toLowerCase()) ||
         TRUSTED.has(reporter.toLowerCase()),
       createdAt: issue.created_at,
       expiresAt,
@@ -522,22 +575,25 @@ async function processOpenIssues() {
 
     let decision = null;
     if (override) {
+      const roleTitle = override.actorRole === 'admin' ? 'главного управляющего' : 'модератора';
+      const prefix = override.actorRole === 'admin' ? 'ADMIN' : 'MOD';
+
       if (parsed.type === 'report') {
         if (override.command === 'ban' || override.command === 'approve') {
           decision = {
             nextStatus: 'BANNED',
             label: 'status:banned',
-            eventType: 'ADMIN_BANNED',
+            eventType: `${prefix}_BANNED`,
             actor: override.actor,
-            message: `🔨 **Решение главного управляющего (@${override.actor}):** пользователь \`${tgId}\` **ЗАБЛОКИРОВАН** и добавлен в \`blacklist.txt\`.${override.note ? `\n\nКомментарий: ${override.note}` : ''}`,
+            message: `🔨 **Решение ${roleTitle} (@${override.actor}):** пользователь \`${tgId}\` **ЗАБЛОКИРОВАН** и добавлен в \`blacklist.txt\`.${override.note ? `\n\nКомментарий: ${override.note}` : ''}`,
           };
         } else if (override.command === 'reject' || override.command === 'deny') {
           decision = {
             nextStatus: 'REJECTED',
             label: 'status:rejected',
-            eventType: 'ADMIN_REJECTED',
+            eventType: `${prefix}_REJECTED`,
             actor: override.actor,
-            message: `⚪ **Решение главного управляющего (@${override.actor}):** заявка на блокировку \`${tgId}\` **ОТКЛОНЕНА** и сохранена в архиве.${override.note ? `\n\nКомментарий: ${override.note}` : ''}`,
+            message: `⚪ **Решение ${roleTitle} (@${override.actor}):** заявка на блокировку \`${tgId}\` **ОТКЛОНЕНА** и сохранена в архиве.${override.note ? `\n\nКомментарий: ${override.note}` : ''}`,
           };
         }
       } else {
@@ -545,17 +601,17 @@ async function processOpenIssues() {
           decision = {
             nextStatus: 'UNBANNED',
             label: 'status:unbanned',
-            eventType: 'ADMIN_UNBANNED',
+            eventType: `${prefix}_UNBANNED`,
             actor: override.actor,
-            message: `✅ **Решение главного управляющего (@${override.actor}):** апелляция одобрена, \`${tgId}\` **РАЗБАНЕН** и исключён из активных списков. История сохранена.${override.note ? `\n\nКомментарий: ${override.note}` : ''}`,
+            message: `✅ **Решение ${roleTitle} (@${override.actor}):** апелляция одобрена, \`${tgId}\` **РАЗБАНЕН** и исключён из активных списков. История сохранена.${override.note ? `\n\nКомментарий: ${override.note}` : ''}`,
           };
         } else if (override.command === 'reject' || override.command === 'deny' || override.command === 'ban') {
           decision = {
             nextStatus: 'BANNED',
             label: 'status:appeal-denied',
-            eventType: 'ADMIN_APPEAL_DENIED',
+            eventType: `${prefix}_APPEAL_DENIED`,
             actor: override.actor,
-            message: `🔴 **Решение главного управляющего (@${override.actor}):** апелляция по \`${tgId}\` **ОТКЛОНЕНА**, блокировка остаётся в силе.${override.note ? `\n\nКомментарий: ${override.note}` : ''}`,
+            message: `🔴 **Решение ${roleTitle} (@${override.actor}):** апелляция по \`${tgId}\` **ОТКЛОНЕНА**, блокировка остаётся в силе.${override.note ? `\n\nКомментарий: ${override.note}` : ''}`,
           };
         }
       }
@@ -574,7 +630,7 @@ async function processOpenIssues() {
           label: 'status:rejected',
           eventType: 'AUTO_REJECTED',
           actor: 'DonMatteo Blacklist Judge',
-          message: `⚪ **Автоматическое решение:** заявка по \`${tgId}\` **отклонена** (${expired ? 'истекло время голосования без кворума' : 'большинство проголосовало против'}; ЗА: ${tally.scoreFor}, ПРОТИВ: ${tally.scoreAgainst}). Запись сохранена в истории.`,
+          message: `⚪ **Автоматическое решение:** заявка по \`${tgId}\` **отклонена** (${expired ? 'истекло время голосования без кворума' : 'большинство проголосовало против'}; ЗА: ${tally.scoreFor}, ПРОТИВ: ${tally.scoreAgainst}).`,
         };
       }
     } else {
@@ -620,9 +676,8 @@ async function processOpenIssues() {
 }
 
 function rebuildFeedsAndIndex() {
-  const bedolaga = readJson(BEDOLAGA_PATH, { ids: [], count: 0, syncedAt: null });
-  const bedolagaIds = (bedolaga.ids || []).map((x) => String(x).replace(/\D/g, '')).filter(Boolean);
-  const bedolagaSet = new Set(bedolagaIds);
+  const bedolagaMap = loadBedolagaMap();
+  const bedolagaIds = Array.from(bedolagaMap.keys()).sort((a, b) => Number(a) - Number(b));
 
   const caseFiles = fs.readdirSync(CASES_DIR).filter((f) => f.endsWith('.json'));
   const allCases = [];
@@ -630,7 +685,8 @@ function rebuildFeedsAndIndex() {
   for (const file of caseFiles) {
     const c = readJson(path.join(CASES_DIR, file), null);
     if (c && c.telegramId) {
-      c.inBedolagaUpstream = bedolagaSet.has(String(c.telegramId));
+      c.inBedolagaUpstream = bedolagaMap.has(String(c.telegramId));
+      if (c.inBedolagaUpstream) c.bedolagaReason = bedolagaMap.get(String(c.telegramId));
       if (!c.evidenceFolder) {
         c.evidenceFolder = getUserFolderRel(c.category, c.telegramId, (c.usernames || [])[0] || '');
       }
@@ -652,83 +708,62 @@ function rebuildFeedsAndIndex() {
   allCases.sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
 
   const activeBanned = allCases.filter((c) => c.status === 'BANNED' || c.status === 'APPEALED');
+  const activeBannedMap = new Map(activeBanned.map((c) => [String(c.telegramId), c]));
   const unbannedIds = new Set(allCases.filter((c) => c.status === 'UNBANNED').map((c) => String(c.telegramId)));
   const nowIso = new Date().toISOString();
   const pagesUrl = config.pagesUrl || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
 
-  const verifiedIds = activeBanned.map((c) => String(c.telegramId)).sort((a, b) => Number(a) - Number(b));
-
+  // 1. Verified blacklist.txt — 100% Bedolaga format: <telegram_id> # <причина бана>
+  const verifiedSorted = Array.from(activeBannedMap.keys()).sort((a, b) => Number(a) - Number(b));
   fs.writeFileSync(BLACKLIST_TXT_PATH, [
-    '# ============================================================================',
-    '# DonMatteo Eco System — VPN Blacklist — Verified VPN Blacklist (with proofs)',
-    `# Portal & Evidence: ${pagesUrl}`,
-    `# Repository:        https://github.com/${REPOSITORY}`,
-    `# Active Bans:       ${verifiedIds.length}`,
-    `# Updated (UTC):     ${nowIso}`,
-    '# ============================================================================',
-    ...verifiedIds,
+    '# DonMatteo Eco System — VPN Blacklist — Проверенный чёрный список (с доказательствами)',
+    `# Портал и доказательства: ${pagesUrl}`,
+    `# Активных банов: ${verifiedSorted.length} | Обновлено (UTC): ${nowIso}`,
+    '# Формат: <telegram_id> # <причина бана>',
+    ...verifiedSorted.map((id) => `${id} # ${buildCaseReasonLine(activeBannedMap.get(id))}`),
     '',
   ].join('\n'), 'utf8');
 
-  const mergedSet = new Set(verifiedIds);
-  const bedolagaActiveIds = [];
+  // 2. Merged blacklist-merged.txt — 100% Bedolaga format: <telegram_id> # <причина бана>
+  //    Preserves DonMatteo verified reasons + exact original BEDOLAGA-DEV reasons!
+  const mergedMap = new Map();
+  for (const id of verifiedSorted) {
+    mergedMap.set(id, `[DonMatteo] ${buildCaseReasonLine(activeBannedMap.get(id))}`);
+  }
+  const bedolagaOnlyIds = [];
   for (const id of bedolagaIds) {
-    if (!unbannedIds.has(id)) {
-      mergedSet.add(id);
-      if (!verifiedIds.includes(id)) bedolagaActiveIds.push(id);
+    if (unbannedIds.has(id)) continue;
+    if (!mergedMap.has(id)) {
+      const origReason = bedolagaMap.get(id) || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST';
+      mergedMap.set(id, origReason);
+      bedolagaOnlyIds.push(id);
     }
   }
-  const mergedIds = Array.from(mergedSet).sort((a, b) => Number(a) - Number(b));
+
+  const mergedSorted = Array.from(mergedMap.keys()).sort((a, b) => Number(a) - Number(b));
   fs.writeFileSync(FEEDS_MERGED_PATH, [
-    '# ============================================================================',
-    '# DonMatteo Eco System — VPN Blacklist — Merged Blacklist (DonMatteo + BEDOLAGA-DEV/VPN-BLACKLIST)',
-    `# Portal & Evidence: ${pagesUrl}`,
-    `# Total IDs:         ${mergedIds.length} (DonMatteo Verified: ${verifiedIds.length}, BEDOLAGA-DEV/VPN-BLACKLIST: ${bedolagaIds.length})`,
-    `# BEDOLAGA Sync:     ${bedolaga.syncedAt || 'pending'}`,
-    `# Updated (UTC):     ${nowIso}`,
-    '# ============================================================================',
-    ...mergedIds,
+    '# DonMatteo Eco System — VPN Blacklist — Объединённый чёрный список (DonMatteo + BEDOLAGA-DEV/VPN-BLACKLIST)',
+    `# Портал и доказательства: ${pagesUrl}`,
+    `# Всего записей: ${mergedSorted.length} (DonMatteo: ${verifiedSorted.length}, BEDOLAGA-DEV/VPN-BLACKLIST: ${bedolagaOnlyIds.length}) | Обновлено (UTC): ${nowIso}`,
+    '# Формат: <telegram_id> # <причина бана>',
+    ...mergedSorted.map((id) => `${id} # ${mergedMap.get(id)}`),
     '',
   ].join('\n'), 'utf8');
 
-  const jsonEntries = [
-    ...activeBanned.map((c) => ({
-      telegramId: c.telegramId,
-      usernames: c.usernames || [],
-      source: c.inBedolagaUpstream ? 'donmatteo+bedolaga-dev/vpn-blacklist' : 'donmatteo',
-      sourceLabel: c.inBedolagaUpstream
-        ? 'DonMatteo (пруфы) + BEDOLAGA-DEV/VPN-BLACKLIST'
-        : 'DonMatteo Eco System (с доказательствами)',
-      status: c.status,
-      category: c.category || 'other',
-      evidenceFolder: c.evidenceFolder,
-      summary: c.summary || '',
-      evidenceCount: (c.evidence || []).length,
-      caseUrl: `${pagesUrl}/#/case/${c.telegramId}`,
-      updatedAt: c.updatedAt,
-    })),
-    ...bedolagaActiveIds.map((id) => ({
-      telegramId: id,
-      usernames: [],
-      source: 'bedolaga-dev/vpn-blacklist',
-      sourceLabel: 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST',
-      status: 'BEDOLAGA_UPSTREAM',
-      category: 'upstream',
-      summary: 'Импортировано из внешнего репозитория BEDOLAGA-DEV/VPN-BLACKLIST',
-      evidenceCount: 0,
-      caseUrl: `${pagesUrl}/#/bedolaga/${id}`,
-      updatedAt: bedolaga.syncedAt || nowIso,
-    })),
-  ];
+  // 3. Clean structured JSON feed for panels/APIs: { "<telegram_id>": "<причина бана>" }
+  const cleanJsonFeed = {};
+  for (const id of mergedSorted) {
+    cleanJsonFeed[id] = mergedMap.get(id);
+  }
+  writeJson(FEEDS_JSON_PATH, cleanJsonFeed);
 
-  writeJson(FEEDS_JSON_PATH, {
-    generatedAt: nowIso,
-    source: pagesUrl,
-    verifiedCount: activeBanned.length,
-    bedolagaCount: bedolagaActiveIds.length,
-    totalCount: jsonEntries.length,
-    entries: jsonEntries,
-  });
+  // 4. Forum Searchable Index
+  let bedolagaMtime = null;
+  try {
+    if (fs.existsSync(BEDOLAGA_TXT_PATH)) {
+      bedolagaMtime = fs.statSync(BEDOLAGA_TXT_PATH).mtime.toISOString();
+    }
+  } catch {}
 
   const stats = {
     totalCases: allCases.length,
@@ -738,7 +773,7 @@ function rebuildFeedsAndIndex() {
     unbanned: allCases.filter((c) => c.status === 'UNBANNED').length,
     rejected: allCases.filter((c) => c.status === 'REJECTED').length,
     bedolagaCount: bedolagaIds.length,
-    bedolagaSyncedAt: bedolaga.syncedAt || null,
+    bedolagaSyncedAt: bedolagaMtime,
   };
 
   writeJson(INDEX_PATH, {
@@ -749,6 +784,7 @@ function rebuildFeedsAndIndex() {
       usernames: c.usernames || [],
       status: c.status,
       inBedolagaUpstream: Boolean(c.inBedolagaUpstream),
+      bedolagaReason: c.bedolagaReason || '',
       category: c.category || 'other',
       author: c.author || (c.timeline && c.timeline[0]?.actor) || 'DonMatteoVPN',
       evidenceFolder: c.evidenceFolder,
@@ -769,7 +805,7 @@ function rebuildFeedsAndIndex() {
     })),
   });
 
-  console.log(`Rebuilt forum index: ${verifiedIds.length} DonMatteo verified, ${bedolagaIds.length} BEDOLAGA-DEV, ${mergedIds.length} merged.`);
+  console.log(`Rebuilt feeds: ${verifiedSorted.length} DonMatteo verified, ${bedolagaIds.length} BEDOLAGA-DEV, ${mergedSorted.length} merged total.`);
 }
 
 (async () => {

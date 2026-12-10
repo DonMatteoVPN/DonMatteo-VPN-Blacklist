@@ -1,0 +1,2 @@
+# DonMatteo Eco System — VPN Blacklist — Зеркало BEDOLAGA-DEV/VPN-BLACKLIST
+# Формат: <telegram_id> # <причина бана>

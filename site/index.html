@@ -100,9 +100,13 @@
         <a href="#/integrate" data-nav="integrate" class="nav-item"><span>🔌 Подключение к боту</span></a>
         <a href="#/extension" data-nav="extension" class="nav-item">
           <span>🧩 Расширение Chrome</span>
-          <span id="extVerSidebar" class="nav-count nav-count-green">v3.0.0</span>
+          <span id="extVerSidebar" class="nav-count nav-count-green">v3.1.0</span>
         </a>
-        <a href="#/governance" data-nav="governance" class="nav-item"><span>⚖️ Правила и Роли</span></a>
+        <a href="#/rules" data-nav="rules" class="nav-item"><span>⚖️ Правила форума</span></a>
+        <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item hidden">
+          <span>👑 Управление ролями</span>
+          <span class="nav-count" style="background:rgba(239,68,68,0.18);color:#fca5a5;">ADMIN</span>
+        </a>
       </div>
     </aside>
 
@@ -310,7 +314,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Opera</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v3.0.0</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v3.1.0</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">
@@ -353,12 +357,12 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
         </div>
       </section>
 
-      <!-- VIEW 7: GOVERNANCE & ON-SITE ROLE MANAGER (#/governance) -->
-      <section id="view-governance" class="view hidden">
+      <!-- VIEW 7: PUBLIC RULES & TEAM (#/rules) -->
+      <section id="view-rules" class="view hidden">
         <div class="feed-header">
           <div>
-            <h1 class="view-title">Правила форума и Управление ролями</h1>
-            <p class="view-sub">Прозрачный подсчёт голосов, анти-фрод защита и назначение прав прямо с сайта.</p>
+            <h1 class="view-title">Правила форума и система ролей</h1>
+            <p class="view-sub">Прозрачный подсчёт голосов, анти-фрод защита и иерархия принятия решений.</p>
           </div>
         </div>
 
@@ -371,68 +375,121 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <div class="panel-card">
             <span class="rule-idx">02</span>
             <h3 class="card-h3">Автоматический бан</h3>
-            <p class="card-desc">Тема с доказательствами утверждается автоматически при <strong>≥ 6 баллах «ЗА»</strong> и перевесе <strong>≥ 75%</strong> (окно 24 часа) либо мгновенно главным управляющим.</p>
+            <p class="card-desc">Тема с доказательствами утверждается автоматически при <strong>≥ 6 баллах «ЗА»</strong> и перевесе <strong>≥ 75%</strong> (окно 24 часа) либо мгновенно модератором / управляющим.</p>
           </div>
           <div class="panel-card">
             <span class="rule-idx">03</span>
             <h3 class="card-h3">Честные апелляции</h3>
-            <p class="card-desc">Оспорить можно любой бан — наш или из <code>BEDOLAGA-DEV</code>. При <strong>≥ 8 баллах (≥ 75%)</strong> или решении управляющего ID убирается из активных списков.</p>
+            <p class="card-desc">Оспорить можно любой бан — наш или из <code>BEDOLAGA-DEV</code>. При <strong>≥ 8 баллах (≥ 75%)</strong> или решении модератора / управляющего ID убирается из активных списков.</p>
           </div>
           <div class="panel-card">
             <span class="rule-idx">04</span>
-            <h3 class="card-h3">Вечная история в Git</h3>
-            <p class="card-desc">Все файлы доказательств в <code>evidence/</code>, комментарии, отклонённые заявки и прошлые баны после разбана сохраняются навсегда.</p>
+            <h3 class="card-h3">Иерархия полномочий</h3>
+            <p class="card-desc"><strong>Главный управляющий</strong> — баны, разбаны и выдача ролей. <strong>Модератор (Судья)</strong> — принимает решения по банам и разбанам, но не может назначать роли. <strong>Админ VPN</strong> — вес голоса ×3.</p>
           </div>
         </div>
 
-        <!-- Chief Admin Role Manager -->
-        <div id="adminRoleManager" class="panel-card admin-role-card hidden">
-          <span class="badge badge-red" style="margin-bottom:8px;">⚡ Панель главного управляющего</span>
-          <h2 class="card-h2">Выдача и управление правами доступа</h2>
-          <p class="card-desc" style="margin-bottom:14px;">
-            Назначайте верифицированных админов VPN (голос ×3) или главных управляющих с правом вето. Все изменения сразу коммитятся в <code>data/roles.json</code>.
-          </p>
-
-          <form id="grantRoleForm" class="form-stack">
-            <div class="form-grid-2">
-              <label class="field">
-                <span>GitHub логин пользователя *</span>
-                <input id="roleUsernameInput" class="input" type="text" placeholder="Например: username" autocomplete="off" required />
-              </label>
-              <label class="field">
-                <span>Назначаемая роль *</span>
-                <select id="roleLevelSelect" class="input">
-                  <option value="trusted">Верифицированный админ VPN (голос ×3)</option>
-                  <option value="admin">Главный управляющий (Вето + выдача прав)</option>
-                </select>
-              </label>
-            </div>
-            <div id="roleUserPreview" class="role-preview hidden"></div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button id="checkGhUserBtn" class="btn btn-secondary btn-sm" type="button">Проверить аккаунт GitHub</button>
-              <button id="grantRoleBtn" class="btn btn-primary btn-sm" type="submit">Выдать права</button>
-            </div>
-          </form>
-        </div>
-
-        <div class="two-col-cards" style="margin-top:16px;">
+        <div class="three-col-cards" style="margin-top:16px;">
           <div class="panel-card">
-            <div style="margin-bottom:12px;">
-              <span class="badge badge-red">Вето и выдача ролей</span>
+            <div style="margin-bottom:10px;">
+              <span class="badge badge-red">Баны + выдача ролей</span>
               <h3 class="card-h3" style="margin-top:6px;">Главные управляющие</h3>
             </div>
-            <div id="adminsListContainer" class="members-list">Загрузка...</div>
+            <div id="publicAdminsList" class="members-list">Загрузка...</div>
           </div>
 
           <div class="panel-card">
-            <div style="margin-bottom:12px;">
-              <span class="badge badge-purple">Вес голоса ×3</span>
-              <h3 class="card-h3" style="margin-top:6px;">Верифицированные админы VPN</h3>
+            <div style="margin-bottom:10px;">
+              <span class="badge badge-orange">Баны и разбаны</span>
+              <h3 class="card-h3" style="margin-top:6px;">Модераторы (Судьи)</h3>
             </div>
-            <div id="trustedListContainer" class="members-list">Загрузка...</div>
+            <div id="publicModeratorsList" class="members-list">Загрузка...</div>
+          </div>
+
+          <div class="panel-card">
+            <div style="margin-bottom:10px;">
+              <span class="badge badge-purple">Вес голоса ×3</span>
+              <h3 class="card-h3" style="margin-top:6px;">Верифицированные админы</h3>
+            </div>
+            <div id="publicTrustedList" class="members-list">Загрузка...</div>
           </div>
         </div>
       </section>
+
+      <!-- VIEW 8: ADMIN-ONLY ROLE MANAGEMENT (#/roles) -->
+      <section id="view-roles" class="view hidden">
+        <div class="feed-header">
+          <div>
+            <span class="badge badge-red" style="margin-bottom:6px;">👑 Только для главных управляющих</span>
+            <h1 class="view-title">Управление ролями и доступом</h1>
+            <p class="view-sub">Назначайте модераторов (право банить/разбанивать без выдачи ролей), верифицированных админов (голос ×3) и главных управляющих.</p>
+          </div>
+        </div>
+
+        <div id="rolesDeniedCard" class="empty-card hidden">
+          <div style="font-size:28px;margin-bottom:8px;">🔒</div>
+          <div style="font-weight:800;color:#fff;margin-bottom:6px;">Доступ ограничен</div>
+          <p class="muted">Этот раздел доступен только главному управляющему с правом выдачи ролей.</p>
+        </div>
+
+        <div id="rolesAdminContent" class="hidden">
+          <div class="panel-card admin-role-card" style="margin-bottom:16px;">
+            <h2 class="card-h2">Выдать роль пользователю GitHub</h2>
+            <p class="card-desc" style="margin-bottom:14px;">
+              Изменения сохраняются напрямую в <code>data/roles.json</code> и вступают в силу сразу после пересборки портала.
+            </p>
+
+            <form id="grantRoleForm" class="form-stack">
+              <div class="form-grid-2">
+                <label class="field">
+                  <span>GitHub логин пользователя *</span>
+                  <input id="roleUsernameInput" class="input" type="text" placeholder="Например: username" autocomplete="off" required />
+                </label>
+                <label class="field">
+                  <span>Назначаемая роль *</span>
+                  <select id="roleLevelSelect" class="input">
+                    <option value="moderator">🛡 Модератор / Судья (баны и разбаны, без выдачи ролей)</option>
+                    <option value="trusted">⭐ Верифицированный админ VPN (голос ×3)</option>
+                    <option value="admin">👑 Главный управляющий (баны + выдача ролей)</option>
+                  </select>
+                </label>
+              </div>
+              <div id="roleUserPreview" class="role-preview hidden"></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button id="checkGhUserBtn" class="btn btn-secondary btn-sm" type="button">Проверить аккаунт GitHub</button>
+                <button id="grantRoleBtn" class="btn btn-primary btn-sm" type="submit">Выдать права</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="stack-cards">
+            <div class="panel-card">
+              <div style="margin-bottom:10px;">
+                <span class="badge badge-red">Баны + выдача ролей</span>
+                <h3 class="card-h3" style="margin-top:6px;">Главные управляющие (admins)</h3>
+              </div>
+              <div id="adminsListContainer" class="members-list">Загрузка...</div>
+            </div>
+
+            <div class="panel-card">
+              <div style="margin-bottom:10px;">
+                <span class="badge badge-orange">Только баны и разбаны (без доступа к ролям)</span>
+                <h3 class="card-h3" style="margin-top:6px;">Модераторы / Судьи (moderators)</h3>
+              </div>
+              <div id="moderatorsListContainer" class="members-list">Загрузка...</div>
+            </div>
+
+            <div class="panel-card">
+              <div style="margin-bottom:10px;">
+                <span class="badge badge-purple">Вес голоса ×3</span>
+                <h3 class="card-h3" style="margin-top:6px;">Верифицированные админы VPN (trusted)</h3>
+              </div>
+              <div id="trustedListContainer" class="members-list">Загрузка...</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
     </main>
 
     <!-- RIGHT UTILITY SIDEBAR: Quick ID Checker, Live Stats, Ecosystem -->
@@ -492,7 +549,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
       <div class="sidebar-footer-links">
         <a href="blacklist.txt" target="_blank">blacklist.txt</a> ·
         <a href="feeds/blacklist-merged.txt" target="_blank">merged.txt</a> ·
-        <a href="feeds/blacklist.json" target="_blank">json</a>
+        <a href="feeds/bedolaga-upstream.txt" target="_blank">bedolaga.txt</a> · <a href="feeds/blacklist.json" target="_blank">json</a>
       </div>
     </aside>
   </div>

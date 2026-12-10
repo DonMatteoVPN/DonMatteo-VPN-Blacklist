@@ -19,14 +19,27 @@ function compareSemver(a, b) {
   return 0;
 }
 
+function normalizeBedolaga(raw) {
+  const map = {};
+  if (!raw || typeof raw !== 'object') return map;
+  if (Array.isArray(raw.ids)) {
+    for (const id of raw.ids) {
+      const clean = String(id).replace(/\D/g, '');
+      if (clean) map[clean] = 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST';
+    }
+  } else {
+    for (const [k, v] of Object.entries(raw)) {
+      const clean = String(k).replace(/\D/g, '');
+      if (/^\d{5,15}$/.test(clean)) map[clean] = String(v || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST');
+    }
+  }
+  return map;
+}
+
 async function updateBadge(hasUpdate) {
   try {
-    if (hasUpdate) {
-      await chrome.action.setBadgeText({ text: 'UPD' });
-      await chrome.action.setBadgeBackgroundColor({ color: '#ff7a18' });
-    } else {
-      await chrome.action.setBadgeText({ text: '' });
-    }
+    await chrome.action.setBadgeText({ text: hasUpdate ? 'UPD' : '' });
+    if (hasUpdate) await chrome.action.setBadgeBackgroundColor({ color: '#ff7a18' });
   } catch (_) {}
 }
 
@@ -42,9 +55,10 @@ async function fetchDatabaseAndCheckUpdate() {
     ]);
 
     const index = idxRes.ok ? await idxRes.json() : { stats: {}, cases: [] };
-    const bedolaga = bedRes.ok ? await bedRes.json() : { count: 0, ids: [] };
+    const bedRaw = bedRes.ok ? await bedRes.json() : {};
     const remoteVer = verRes.ok ? await verRes.json() : null;
 
+    const bedolagaMap = normalizeBedolaga(bedRaw);
     const latestVersion = remoteVer?.version || localVersion;
     const hasUpdate = Boolean(remoteVer?.version && compareSemver(latestVersion, localVersion) > 0);
 
@@ -60,8 +74,8 @@ async function fetchDatabaseAndCheckUpdate() {
       updateChangelog: Array.isArray(remoteVer?.changelog) ? remoteVer.changelog : [],
       stats: index.stats || {},
       cases: Array.isArray(index.cases) ? index.cases : [],
-      bedolagaIds: Array.isArray(bedolaga.ids) ? bedolaga.ids : [],
-      bedolagaCount: bedolaga.count || 0,
+      bedolagaMap,
+      bedolagaCount: Object.keys(bedolagaMap).length,
     };
 
     await chrome.storage.local.set({ [BL_SYNC.storageKey]: db });
@@ -76,36 +90,19 @@ async function scheduleSync() {
   try {
     const existing = await chrome.alarms.get(BL_SYNC.alarmName);
     if (!existing) {
-      chrome.alarms.create(BL_SYNC.alarmName, {
-        delayInMinutes: 1,
-        periodInMinutes: BL_SYNC.intervalMinutes,
-      });
+      chrome.alarms.create(BL_SYNC.alarmName, { delayInMinutes: 1, periodInMinutes: BL_SYNC.intervalMinutes });
     }
   } catch (_) {}
 }
 
-chrome.runtime.onInstalled.addListener(() => {
-  scheduleSync();
-  fetchDatabaseAndCheckUpdate();
-});
-
-chrome.runtime.onStartup.addListener(() => {
-  scheduleSync();
-  fetchDatabaseAndCheckUpdate();
-});
-
-chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm && alarm.name === BL_SYNC.alarmName) {
-    fetchDatabaseAndCheckUpdate();
-  }
-});
+chrome.runtime.onInstalled.addListener(() => { scheduleSync(); fetchDatabaseAndCheckUpdate(); });
+chrome.runtime.onStartup.addListener(() => { scheduleSync(); fetchDatabaseAndCheckUpdate(); });
+chrome.alarms.onAlarm.addListener((alarm) => { if (alarm?.name === BL_SYNC.alarmName) fetchDatabaseAndCheckUpdate(); });
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg || typeof msg !== 'object') return false;
   if (msg.type === 'BL_GET_DB') {
-    chrome.storage.local.get(BL_SYNC.storageKey).then((r) => {
-      sendResponse({ ok: true, db: r[BL_SYNC.storageKey] || null });
-    });
+    chrome.storage.local.get(BL_SYNC.storageKey).then((r) => sendResponse({ ok: true, db: r[BL_SYNC.storageKey] || null }));
     return true;
   }
   if (msg.type === 'BL_SYNC_NOW') {
