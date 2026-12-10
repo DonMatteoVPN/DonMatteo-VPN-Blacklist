@@ -1,7 +1,7 @@
 {
   "serviceName": "DonMatteo Eco System — VPN Blacklist",
   "shortName": "VPN Blacklist",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "repoOwner": "DonMatteoVPN",
   "repoName": "DonMatteo-VPN-Blacklist",
   "pagesUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
@@ -12,7 +12,6 @@
   "governance": {
     "minAccountAgeDays": 30,
     "memberVoteWeight": 1,
-    "trustedVoteWeight": 3,
     "banQuorumScore": 6,
     "banMinApprovalRatio": 0.75,
     "banVotingWindowHours": 24,

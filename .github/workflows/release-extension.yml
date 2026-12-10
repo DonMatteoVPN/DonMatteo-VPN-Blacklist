@@ -59,6 +59,6 @@ jobs:
             gh release upload "$TAG" "dist/DonMatteo-VPN-Blacklist-Chrome.zip" --clobber
           else
             gh release create "$TAG" "dist/DonMatteo-VPN-Blacklist-Chrome.zip" \
-              --title "DonMatteo Eco System — VPN Blacklist Chrome Extension v$VERSION" \
+              --title "DonMatteo Eco System — VPN Blacklist — Chrome Extension v$VERSION" \
               --notes "Расширение **DonMatteo Eco System — VPN Blacklist v$VERSION** с автообновлением базы и проверкой версий."
           fi

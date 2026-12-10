@@ -1,11 +1,11 @@
 {
-  "version": "3.1.0",
-  "releasedAt": "2026-12-10T16:42:42.512Z",
+  "version": "4.0.0",
+  "releasedAt": "2026-12-10T16:30:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "changelog": [
-    "Поддержка оригинальных причин бана из BEDOLAGA-DEV/VPN-BLACKLIST прямо в карточках и радаре Telegram Web",
-    "Совместимость с новой ролью Модератор (Судья) и скрытой вкладкой выдачи ролей",
-    "Автоматическое OTA-обновление базы каждые 15 минут + 1-клик update-extension.bat"
+    "Обновлённый современный дизайн форума v4.0.0 с адаптацией под ПК и мобильные",
+    "Конструктор пользовательских ролей с настраиваемым + весом голоса (Модераторы +2)",
+    "Мгновенное отображение оригинальных банов и причин из BEDOLAGA-DEV/VPN-BLACKLIST"
   ]
 }

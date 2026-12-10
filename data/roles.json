@@ -1,5 +1,40 @@
 {
   "owner": "DonMatteoVPN",
+  "roleDefinitions": [
+    {
+      "id": "admin",
+      "name": "Главный управляющий",
+      "icon": "👑",
+      "color": "#ef4444",
+      "voteWeight": 3,
+      "canDecideBans": true,
+      "canManageRoles": true,
+      "system": true
+    },
+    {
+      "id": "moderator",
+      "name": "Модератор / Судья",
+      "icon": "🛡",
+      "color": "#f97316",
+      "voteWeight": 2,
+      "canDecideBans": true,
+      "canManageRoles": false,
+      "system": true
+    },
+    {
+      "id": "trusted",
+      "name": "Верифицированный админ VPN",
+      "icon": "⭐",
+      "color": "#a855f7",
+      "voteWeight": 3,
+      "canDecideBans": false,
+      "canManageRoles": false,
+      "system": true
+    }
+  ],
+  "assignments": {
+    "DonMatteoVPN": "admin"
+  },
   "admins": [
     "DonMatteoVPN"
   ],

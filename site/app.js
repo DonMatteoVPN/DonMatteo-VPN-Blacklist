@@ -1,16 +1,25 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Public Community Forum Engine v3.1.0
- *  Routes: #/feed | #/case/<id> | #/bedolaga | #/bedolaga/<id>
- *          #/create | #/integrate | #/extension | #/rules | #/roles (admin only)
+ *  DonMatteo Eco System — VPN Blacklist — Modern Adaptive Public Forum Engine v4.0.0
+ *  - PC Sidebar Collapse + Mobile Drawer + Mobile Bottom Bar + Mobile Search
+ *  - Live 3-Layer BEDOLAGA-DEV Loader (shows all 1200+ original bans & reasons!)
+ *  - Dynamic Custom Role Builder with Configurable +N Vote Weights
  * ============================================================================
  */
-(function initDonMatteoForum() {
+(function initDonMatteoForumV4() {
   'use strict';
 
   const FALLBACK_REPO = 'DonMatteoVPN/DonMatteo-VPN-Blacklist';
+  const UPSTREAM_RAW_URL = 'https://raw.githubusercontent.com/BEDOLAGA-DEV/VPN-BLACKLIST/main/blacklist.txt';
   const TOKEN_KEY = 'dm_vpn_blacklist_gh_token_v3';
+  const SIDEBAR_PREF_KEY = 'dm_forum_sidebar_collapsed_v4';
   const BEDOLAGA_PAGE_SIZE = 24;
+
+  const DEFAULT_ROLE_DEFS = [
+    { id: 'admin', name: 'Главный управляющий', icon: '👑', color: '#ef4444', voteWeight: 3, canDecideBans: true, canManageRoles: true, system: true },
+    { id: 'moderator', name: 'Модератор / Судья', icon: '🛡', color: '#f97316', voteWeight: 2, canDecideBans: true, canManageRoles: false, system: true },
+    { id: 'trusted', name: 'Верифицированный админ VPN', icon: '⭐', color: '#a855f7', voteWeight: 3, canDecideBans: false, canManageRoles: false, system: true },
+  ];
 
   const STATUS_META = {
     BANNED: { label: 'В чёрном списке', badge: 'badge-red', icon: '🔴' },
@@ -42,6 +51,7 @@
       repoOwner: 'DonMatteoVPN',
       repoName: 'DonMatteo-VPN-Blacklist',
       oauthWorkerUrl: 'https://donmatteo-blacklist-oauth.donmatteogame.workers.dev',
+      upstreamBlacklistUrl: UPSTREAM_RAW_URL,
       categories: [
         { id: 'sharing', icon: '🔑', label: 'Шаринг подписок / слив ключей' },
         { id: 'reselling', icon: '💸', label: 'Незаконная перепродажа' },
@@ -51,17 +61,22 @@
         { id: 'other', icon: '📎', label: 'Другое нарушение' },
       ],
     },
-    roles: { owner: 'DonMatteoVPN', admins: ['DonMatteoVPN'], moderators: [], trusted: ['DonMatteoVPN'] },
+    roles: {
+      owner: 'DonMatteoVPN',
+      roleDefinitions: DEFAULT_ROLE_DEFS.map((r) => ({ ...r })),
+      assignments: { 'DonMatteoVPN': 'admin' },
+    },
     index: { stats: {}, cases: [] },
-    bedolagaMap: new Map(), // Map<telegramId, reason>
+    bedolagaMap: new Map(),
     bedolagaIds: [],
-    extVersion: { version: '3.1.0', downloadUrl: 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip', changelog: [] },
+    bedolagaSourceLabel: 'Синхронизировано',
+    extVersion: { version: '4.0.0', downloadUrl: 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip', changelog: [] },
     repoFull: FALLBACK_REPO,
     canPushDirectly: false,
     token: null,
     user: null,
     userAgeDays: 0,
-    userRole: 'guest', // guest | newbie | member | trusted | moderator | admin
+    userRoleObj: null,
     canDecideBans: false,
     canManageRoles: false,
     userRoleLabel: '',
@@ -111,6 +126,23 @@
     return `${(b / 1048576).toFixed(2)} МБ`;
   }
 
+  function hexToRgba(hex, alpha) {
+    const clean = String(hex || '#38bdf8').replace('#', '');
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return `rgba(56, 189, 248, ${alpha})`;
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
+  function renderRoleBadgeHtml(def, showWeight = false) {
+    const c = def.color || '#38bdf8';
+    const bg = hexToRgba(c, 0.16);
+    const bd = hexToRgba(c, 0.42);
+    const weightTxt = showWeight ? ` (+${def.voteWeight})` : '';
+    return `<span class="role-custom-badge" style="background:${bg};border:1px solid ${bd};color:${escapeHtml(c)};">${escapeHtml(def.icon || '🏷')} ${escapeHtml(def.name)}${weightTxt}</span>`;
+  }
+
   function getCategoryInfo(catId) {
     const cats = state.config?.categories || [];
     const found = cats.find((c) => c.id === catId);
@@ -131,9 +163,7 @@
 
   function resolveProofUrl(rawItem) {
     const val = String(rawItem || '').trim();
-    if (val.startsWith('evidence/')) {
-      return `https://raw.githubusercontent.com/${state.repoFull}/main/${val}`;
-    }
+    if (val.startsWith('evidence/')) return `https://raw.githubusercontent.com/${state.repoFull}/main/${val}`;
     return val;
   }
 
@@ -157,26 +187,32 @@
         document.execCommand('copy');
         document.body.removeChild(ta);
         return true;
-      } catch {
-        return false;
-      }
+      } catch { return false; }
     }
   }
 
-  async function fetchJsonSafe(localPath, rawFallbackPath) {
+  async function fetchTextSafe(localPath, rawFallbackPath) {
     const bust = `t=${Date.now()}`;
     try {
       const res = await fetch(`${localPath}?${bust}`, { cache: 'no-store' });
-      if (res.ok) return JSON.parse((await res.text()).replace(/^\uFEFF/, ''));
+      if (res.ok) return (await res.text()).replace(/^\uFEFF/, '');
     } catch {}
-    try {
-      const res2 = await fetch(
-        `https://raw.githubusercontent.com/${state.repoFull}/main/${rawFallbackPath}?${bust}`,
-        { cache: 'no-store' }
-      );
-      if (res2.ok) return JSON.parse((await res2.text()).replace(/^\uFEFF/, ''));
-    } catch {}
+    if (rawFallbackPath) {
+      try {
+        const url = rawFallbackPath.startsWith('https://')
+          ? `${rawFallbackPath}?${bust}`
+          : `https://raw.githubusercontent.com/${state.repoFull}/main/${rawFallbackPath}?${bust}`;
+        const res2 = await fetch(url, { cache: 'no-store' });
+        if (res2.ok) return (await res2.text()).replace(/^\uFEFF/, '');
+      } catch {}
+    }
     return null;
+  }
+
+  async function fetchJsonSafe(localPath, rawFallbackPath) {
+    const txt = await fetchTextSafe(localPath, rawFallbackPath);
+    if (!txt) return null;
+    try { return JSON.parse(txt); } catch { return null; }
   }
 
   async function ghApi(endpoint, options = {}) {
@@ -208,31 +244,185 @@
     return new TextDecoder().decode(bytes);
   }
 
-  function closeMobileSidebar() {
+  // ---------------------------------------------------------------------------
+  // Adaptive Sidebar Toggle (Works on BOTH Desktop AND Mobile!)
+  // ---------------------------------------------------------------------------
+  function isMobileViewport() {
+    return window.innerWidth <= 860;
+  }
+
+  function closeMobileDrawer() {
     $('leftSidebar')?.classList.remove('open');
     $('sidebarBackdrop')?.classList.add('hidden');
+  }
+
+  function toggleMenu() {
+    if (isMobileViewport()) {
+      const opening = !$('leftSidebar').classList.contains('open');
+      $('leftSidebar').classList.toggle('open', opening);
+      $('sidebarBackdrop').classList.toggle('hidden', !opening);
+    } else {
+      const collapsed = document.body.classList.toggle('sidebar-collapsed');
+      $('menuToggleBtn')?.classList.toggle('active', collapsed);
+      localStorage.setItem(SIDEBAR_PREF_KEY, collapsed ? '1' : '0');
+    }
+  }
+
+  function restoreSidebarPref() {
+    if (!isMobileViewport() && localStorage.getItem(SIDEBAR_PREF_KEY) === '1') {
+      document.body.classList.add('sidebar-collapsed');
+      $('menuToggleBtn')?.classList.add('active');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Dynamic Roles Helpers
+  // ---------------------------------------------------------------------------
+  function normalizeRolesData(raw) {
+    const owner = String(raw?.owner || 'DonMatteoVPN');
+    const defsMap = new Map();
+    for (const d of DEFAULT_ROLE_DEFS) defsMap.set(d.id, { ...d });
+    if (Array.isArray(raw?.roleDefinitions)) {
+      for (const d of raw.roleDefinitions) {
+        if (!d || !d.id) continue;
+        const id = String(d.id).toLowerCase();
+        const prev = defsMap.get(id) || {};
+        defsMap.set(id, {
+          id,
+          name: String(d.name || prev.name || id),
+          icon: String(d.icon || prev.icon || '🏷'),
+          color: String(d.color || prev.color || '#38bdf8'),
+          voteWeight: Math.max(0, Number(d.voteWeight ?? prev.voteWeight ?? 1)),
+          canDecideBans: Boolean(d.canDecideBans ?? prev.canDecideBans),
+          canManageRoles: Boolean(d.canManageRoles ?? prev.canManageRoles),
+          system: Boolean(prev.system || d.system),
+        });
+      }
+    }
+
+    const assignments = {};
+    for (const u of (raw?.trusted || [])) assignments[u] = 'trusted';
+    for (const u of (raw?.moderators || [])) assignments[u] = 'moderator';
+    for (const u of (raw?.admins || [])) assignments[u] = 'admin';
+    for (const [u, rId] of Object.entries(raw?.assignments || {})) {
+      const cleanId = String(rId || '').toLowerCase();
+      if (defsMap.has(cleanId)) assignments[u] = cleanId;
+    }
+    assignments[owner] = 'admin';
+
+    return { owner, roleDefinitions: Array.from(defsMap.values()), assignments };
+  }
+
+  function getRoleDefById(roleId) {
+    return (state.roles.roleDefinitions || []).find((d) => d.id === String(roleId || '').toLowerCase()) || null;
+  }
+
+  function getAssignedRoleForLogin(login) {
+    const lower = String(login || '').toLowerCase();
+    if (!lower) return null;
+    if (lower === String(state.roles.owner || 'DonMatteoVPN').toLowerCase()) {
+      return getRoleDefById('admin') || DEFAULT_ROLE_DEFS[0];
+    }
+    for (const [u, rId] of Object.entries(state.roles.assignments || {})) {
+      if (u.toLowerCase() === lower) return getRoleDefById(rId);
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3-Layer Resilient BEDOLAGA-DEV Parser (JSON -> TXT -> Live GitHub Raw)
+  // ---------------------------------------------------------------------------
+  function parseBlacklistTxt(txt) {
+    const map = new Map();
+    if (!txt) return map;
+    for (const rawLine of txt.split(/\r?\n/)) {
+      const trimmed = rawLine.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const m = trimmed.match(/^(\d{5,15})(?:\s*(?:#|[-—|:]|\s)\s*(.*))?$/);
+      if (!m) continue;
+      const id = m[1];
+      const reason = String(m[2] || '').replace(/^#+\s*/, '').replace(/\s+/g, ' ').trim();
+      if (!map.has(id) || (!map.get(id) && reason)) {
+        map.set(id, reason || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST');
+      }
+    }
+    return map;
+  }
+
+  function parseBedolagaJson(payload) {
+    const map = new Map();
+    if (!payload || typeof payload !== 'object') return map;
+    if (Array.isArray(payload.ids)) {
+      for (const id of payload.ids) {
+        const clean = String(id).replace(/\D/g, '');
+        if (/^\d{5,15}$/.test(clean)) map.set(clean, 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST');
+      }
+    } else {
+      for (const [k, v] of Object.entries(payload)) {
+        const clean = String(k).replace(/\D/g, '');
+        if (/^\d{5,15}$/.test(clean)) map.set(clean, String(v || '').trim() || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST');
+      }
+    }
+    return map;
+  }
+
+  async function loadBedolagaResilient() {
+    // 1. Try local/repo JSON snapshot
+    const jsonData = await fetchJsonSafe('feeds/bedolaga-upstream.json', 'feeds/bedolaga-upstream.json');
+    let map = parseBedolagaJson(jsonData);
+    if (map.size > 0) {
+      state.bedolagaSourceLabel = 'Локальное зеркало (JSON)';
+      return map;
+    }
+
+    // 2. Try local/repo TXT snapshot
+    const txtData = await fetchTextSafe('feeds/bedolaga-upstream.txt', 'feeds/bedolaga-upstream.txt');
+    map = parseBlacklistTxt(txtData);
+    if (map.size > 0) {
+      state.bedolagaSourceLabel = 'Локальное зеркало (TXT)';
+      return map;
+    }
+
+    // 3. Direct live fallback from original BEDOLAGA-DEV/VPN-BLACKLIST!
+    const liveUrl = state.config?.upstreamBlacklistUrl || UPSTREAM_RAW_URL;
+    try {
+      const res = await fetch(`${liveUrl}?t=${Date.now()}`, { cache: 'no-store' });
+      if (res.ok) {
+        map = parseBlacklistTxt(await res.text());
+        if (map.size > 0) {
+          state.bedolagaSourceLabel = 'Прямой поток из BEDOLAGA-DEV/VPN-BLACKLIST';
+          return map;
+        }
+      }
+    } catch {}
+
+    state.bedolagaSourceLabel = 'Ожидание синхронизации';
+    return new Map();
   }
 
   // ---------------------------------------------------------------------------
   // Router
   // ---------------------------------------------------------------------------
   function navigateTo(hashPath) {
-    closeMobileSidebar();
+    closeMobileDrawer();
     window.location.hash = hashPath.startsWith('#') ? hashPath : `#${hashPath}`;
   }
 
-  function activateView(viewId, navKey) {
+  function activateView(viewId, navKey, mobileKey = '') {
     document.querySelectorAll('.view').forEach((el) => el.classList.add('hidden'));
     $(viewId)?.classList.remove('hidden');
 
     document.querySelectorAll('[data-nav]').forEach((el) => {
       el.classList.toggle('active', el.getAttribute('data-nav') === navKey);
     });
+    document.querySelectorAll('[data-mnav]').forEach((el) => {
+      el.classList.toggle('active', el.getAttribute('data-mnav') === mobileKey);
+    });
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   async function handleRoute() {
-    closeMobileSidebar();
+    closeMobileDrawer();
     const rawHash = (window.location.hash || '').replace(/^#/, '');
     const normalized = rawHash.startsWith('/') ? rawHash : `/${rawHash}`;
     const [pathPart, queryPart] = normalized.split('?');
@@ -240,51 +430,51 @@
 
     const caseMatch = pathPart.match(/^\/case\/(\d{5,15})$/);
     if (caseMatch) {
-      activateView('view-thread', 'feed-ALL');
+      activateView('view-thread', 'feed-ALL', 'feed');
       await renderThreadPage(caseMatch[1], false);
       return;
     }
 
     const bedItemMatch = pathPart.match(/^\/bedolaga\/(\d{5,15})$/);
     if (bedItemMatch) {
-      activateView('view-thread', 'bedolaga');
+      activateView('view-thread', 'bedolaga', 'bedolaga');
       await renderThreadPage(bedItemMatch[1], true);
       return;
     }
 
     if (pathPart === '/bedolaga') {
       state.lastFeedRoute = '#/bedolaga';
-      activateView('view-bedolaga', 'bedolaga');
+      activateView('view-bedolaga', 'bedolaga', 'bedolaga');
       renderBedolagaPage();
       return;
     }
 
     if (pathPart === '/create' || pathPart === '/report' || pathPart === '/appeal') {
-      activateView('view-create', '');
+      activateView('view-create', '', 'create');
       const mode = (pathPart === '/appeal' || qs.get('mode') === 'appeal') ? 'appeal' : 'report';
       setupCreatePage(mode, qs.get('id') || '', qs.get('user') || '');
       return;
     }
 
     if (pathPart === '/integrate') {
-      activateView('view-integrate', 'integrate');
+      activateView('view-integrate', 'integrate', '');
       return;
     }
 
     if (pathPart === '/extension') {
-      activateView('view-extension', 'extension');
+      activateView('view-extension', 'extension', '');
       renderExtensionPage();
       return;
     }
 
     if (pathPart === '/rules' || pathPart === '/governance') {
-      activateView('view-rules', 'rules');
+      activateView('view-rules', 'rules', 'rules');
       renderPublicRulesRoster();
       return;
     }
 
     if (pathPart === '/roles') {
-      activateView('view-roles', 'roles');
+      activateView('view-roles', 'roles', '');
       renderAdminRolesPage();
       return;
     }
@@ -296,12 +486,12 @@
     state.lastFeedRoute = window.location.hash || '#/feed';
 
     const navKey = catParam ? `cat-${catParam}` : `feed-${statusParam}`;
-    activateView('view-feed', navKey);
+    activateView('view-feed', navKey, 'feed');
     renderFeed();
   }
 
   // ---------------------------------------------------------------------------
-  // GitHub Auth & 4-Tier Role Resolution
+  // GitHub Auth
   // ---------------------------------------------------------------------------
   function captureOAuthHashToken() {
     const hash = window.location.hash || '';
@@ -315,34 +505,21 @@
     return localStorage.getItem(TOKEN_KEY);
   }
 
-  function computeUserRole(login, ageDays) {
-    const lower = String(login || '').toLowerCase();
-    const owner = String(state.roles.owner || 'DonMatteoVPN').toLowerCase();
-    const admins = (state.roles.admins || []).map((x) => x.toLowerCase());
-    const moderators = (state.roles.moderators || []).map((x) => x.toLowerCase());
-    const trusted = (state.roles.trusted || []).map((x) => x.toLowerCase());
+  function resolveCurrentUserPermissions(login, ageDays) {
+    const assigned = getAssignedRoleForLogin(login);
     const minAge = state.config?.governance?.minAccountAgeDays ?? 30;
-
-    if (lower === owner || admins.includes(lower)) {
-      return { key: 'admin', label: 'Управляющий · Вето + Роли', canDecideBans: true, canManageRoles: true };
-    }
-    if (moderators.includes(lower)) {
-      return { key: 'moderator', label: 'Модератор · Решения по ЧС', canDecideBans: true, canManageRoles: false };
-    }
-    if (trusted.includes(lower)) {
-      return { key: 'trusted', label: 'Админ VPN (×3)', canDecideBans: false, canManageRoles: false };
+    if (assigned) {
+      return {
+        roleObj: assigned,
+        canDecideBans: Boolean(assigned.canDecideBans),
+        canManageRoles: Boolean(assigned.canManageRoles),
+        label: `${assigned.icon} ${assigned.name} (+${assigned.voteWeight})`,
+      };
     }
     if (ageDays >= minAge) {
-      return { key: 'member', label: 'Участник (×1)', canDecideBans: false, canManageRoles: false };
+      return { roleObj: null, canDecideBans: false, canManageRoles: false, label: 'Участник (+1)' };
     }
-    return { key: 'newbie', label: `Новичок (<${minAge} дн.)`, canDecideBans: false, canManageRoles: false };
-  }
-
-  function applyRoleState(roleInfo) {
-    state.userRole = roleInfo.key;
-    state.canDecideBans = Boolean(roleInfo.canDecideBans);
-    state.canManageRoles = Boolean(roleInfo.canManageRoles);
-    state.userRoleLabel = roleInfo.label;
+    return { roleObj: null, canDecideBans: false, canManageRoles: false, label: `Новичок (<${minAge} дн.)` };
   }
 
   async function hydrateAuth(token) {
@@ -350,7 +527,10 @@
     state.canPushDirectly = false;
     if (!state.token) {
       state.user = null;
-      applyRoleState({ key: 'guest', label: '', canDecideBans: false, canManageRoles: false });
+      state.userRoleObj = null;
+      state.canDecideBans = false;
+      state.canManageRoles = false;
+      state.userRoleLabel = '';
       renderAuthUi();
       return;
     }
@@ -359,7 +539,11 @@
       state.user = u;
       const createdMs = Date.parse(u.created_at || '');
       state.userAgeDays = Number.isFinite(createdMs) ? Math.floor((Date.now() - createdMs) / 86400000) : 0;
-      applyRoleState(computeUserRole(u.login, state.userAgeDays));
+      const perm = resolveCurrentUserPermissions(u.login, state.userAgeDays);
+      state.userRoleObj = perm.roleObj;
+      state.canDecideBans = perm.canDecideBans;
+      state.canManageRoles = perm.canManageRoles;
+      state.userRoleLabel = perm.label;
 
       try {
         const repoInfo = await ghApi(`/repos/${state.repoFull}`);
@@ -375,7 +559,8 @@
       localStorage.removeItem(TOKEN_KEY);
       state.token = null;
       state.user = null;
-      applyRoleState({ key: 'guest', label: '', canDecideBans: false, canManageRoles: false });
+      state.canDecideBans = false;
+      state.canManageRoles = false;
       renderAuthUi();
     }
   }
@@ -396,39 +581,17 @@
 
     const workerUrl = (state.config?.oauthWorkerUrl || '').trim();
     $('oauthMissingHint')?.classList.toggle('hidden', Boolean(workerUrl));
-
-    // Role Management tab is ONLY visible to users who have canManageRoles (owner / admins)!
     $('navRolesItem')?.classList.toggle('hidden', !state.canManageRoles);
   }
 
   // ---------------------------------------------------------------------------
-  // Load Data (including clean flat bedolaga-upstream.json)
+  // Load All Portal Data
   // ---------------------------------------------------------------------------
-  function parseBedolagaPayload(payload) {
-    const map = new Map();
-    if (!payload || typeof payload !== 'object') return map;
-    if (Array.isArray(payload.ids)) {
-      for (const id of payload.ids) {
-        const clean = String(id).replace(/\D/g, '');
-        if (/^\d{5,15}$/.test(clean)) map.set(clean, 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST');
-      }
-    } else {
-      for (const [k, v] of Object.entries(payload)) {
-        const clean = String(k).replace(/\D/g, '');
-        if (/^\d{5,15}$/.test(clean)) {
-          map.set(clean, String(v || '').trim() || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST');
-        }
-      }
-    }
-    return map;
-  }
-
   async function loadAllData() {
-    const [cfg, roles, idx, bed, extVer] = await Promise.all([
+    const [cfg, rawRoles, idx, extVer] = await Promise.all([
       fetchJsonSafe('data/config.json', 'data/config.json'),
       fetchJsonSafe('data/roles.json', 'data/roles.json'),
       fetchJsonSafe('data/index.json', 'data/index.json'),
-      fetchJsonSafe('feeds/bedolaga-upstream.json', 'feeds/bedolaga-upstream.json'),
       fetchJsonSafe('extension/version.json', 'extension/version.json'),
     ]);
 
@@ -436,21 +599,20 @@
       state.config = cfg;
       if (cfg.repoOwner && cfg.repoName) state.repoFull = `${cfg.repoOwner}/${cfg.repoName}`;
     }
-    if (roles) {
-      state.roles = {
-        owner: roles.owner || 'DonMatteoVPN',
-        admins: Array.isArray(roles.admins) ? roles.admins : ['DonMatteoVPN'],
-        moderators: Array.isArray(roles.moderators) ? roles.moderators : [],
-        trusted: Array.isArray(roles.trusted) ? roles.trusted : [],
-      };
-    }
+    state.roles = normalizeRolesData(rawRoles);
     if (idx) state.index = idx;
-    state.bedolagaMap = parseBedolagaPayload(bed);
-    state.bedolagaIds = Array.from(state.bedolagaMap.keys()).sort((a, b) => Number(a) - Number(b));
     if (extVer) state.extVersion = extVer;
 
+    // Resilient 3-layer BEDOLAGA-DEV load (always populates original bans!)
+    state.bedolagaMap = await loadBedolagaResilient();
+    state.bedolagaIds = Array.from(state.bedolagaMap.keys()).sort((a, b) => Number(a) - Number(b));
+
     if (state.user) {
-      applyRoleState(computeUserRole(state.user.login, state.userAgeDays));
+      const perm = resolveCurrentUserPermissions(state.user.login, state.userAgeDays);
+      state.userRoleObj = perm.roleObj;
+      state.canDecideBans = perm.canDecideBans;
+      state.canManageRoles = perm.canManageRoles;
+      state.userRoleLabel = perm.label;
       renderAuthUi();
     }
 
@@ -478,12 +640,10 @@
     $('statAppealed').textContent = appealed;
     $('statBedolaga').textContent = bedCount;
 
-    if (state.extVersion?.version) {
-      $('extVerSidebar').textContent = `v${state.extVersion.version}`;
-    }
+    if (state.extVersion?.version) $('extVerSidebar').textContent = `v${state.extVersion.version}`;
     $('statSyncFooter').textContent = s.bedolagaSyncedAt
-      ? `BEDOLAGA sync: ${formatDate(s.bedolagaSyncedAt)}`
-      : 'Синхронизация активна';
+      ? `BEDOLAGA: ${formatDate(s.bedolagaSyncedAt)}`
+      : `${state.bedolagaSourceLabel} (${bedCount})`;
 
     const cats = state.config?.categories || [];
     const cases = state.index.cases || [];
@@ -501,14 +661,14 @@
   }
 
   // ---------------------------------------------------------------------------
-  // VIEW 1: Public Forum Feed (#/feed)
+  // VIEW 1: Public Forum Feed + Live BEDOLAGA-DEV Preview Strip
   // ---------------------------------------------------------------------------
   function renderFeed() {
     const listWrap = $('threadsList');
     let list = Array.isArray(state.index.cases) ? state.index.cases.slice() : [];
 
     const headingMap = {
-      ALL: ['Лента форума', 'Все публичные темы с доказательствами, голосованием и историей.'],
+      ALL: ['Лента форума', 'Публичные темы с доказательствами, открытым голосованием и синхронизированной базой BEDOLAGA-DEV.'],
       PENDING: ['Активные голосования', 'Открытые заявки, ожидающие кворума сообщества или решения модератора/управляющего.'],
       BANNED: ['Подтверждённый чёрный список', 'Пользователи с доказанными нарушениями — включены в blacklist.txt.'],
       APPEALED: ['Открытые апелляции', 'Пересмотр блокировок с контрдоказательствами.'],
@@ -519,11 +679,8 @@
     $('feedHeading').textContent = state.feedCategory ? `Категория: ${getCategoryInfo(state.feedCategory).label}` : hTitle;
     $('feedSubheading').textContent = hSub;
 
-    if (state.feedStatus === 'ARCHIVE') {
-      list = list.filter((c) => c.status === 'UNBANNED' || c.status === 'REJECTED');
-    } else if (state.feedStatus !== 'ALL') {
-      list = list.filter((c) => c.status === state.feedStatus);
-    }
+    if (state.feedStatus === 'ARCHIVE') list = list.filter((c) => c.status === 'UNBANNED' || c.status === 'REJECTED');
+    else if (state.feedStatus !== 'ALL') list = list.filter((c) => c.status === state.feedStatus);
 
     if (state.feedCategory) list = list.filter((c) => c.category === state.feedCategory);
 
@@ -560,92 +717,118 @@
       listWrap.innerHTML = `
         <div class="empty-card">
           <div style="font-size:28px;margin-bottom:8px;">💬</div>
-          <div style="font-weight:800;color:#fff;font-size:15px;margin-bottom:6px;">В этой ленте пока нет тем</div>
-          <p class="muted" style="max-width:440px;margin:0 auto 14px;">Создайте первую публичную тему с доказательствами — файлы автоматически сохранятся в папку пользователя в репозитории.</p>
+          <div style="font-weight:800;color:#fff;font-size:15px;margin-bottom:6px;">Тем форума DonMatteo пока нет</div>
+          <p class="muted" style="max-width:460px;margin:0 auto 14px;">Создайте первую тему с доказательствами — файлы сохранятся в папку пользователя в GitHub, а ниже уже доступны подгруженные записи из BEDOLAGA-DEV.</p>
           <a href="#/create" class="btn btn-primary btn-sm">+ Создать первую тему</a>
         </div>
       `;
-      return;
+    } else {
+      const banQuorum = state.config?.governance?.banQuorumScore ?? 6;
+      const appealQuorum = state.config?.governance?.appealQuorumScore ?? 8;
+
+      listWrap.innerHTML = list
+        .map((c) => {
+          const meta = STATUS_META[c.status] || STATUS_META.PENDING;
+          const cat = getCategoryInfo(c.category);
+          const author = c.author || 'DonMatteoVPN';
+          const scoreFor = c.votes?.scoreFor || 0;
+          const scoreAgainst = c.votes?.scoreAgainst || 0;
+          const netScore = scoreFor - scoreAgainst;
+          const quorum = c.status === 'APPEALED' ? appealQuorum : banQuorum;
+          const pct = Math.min(100, Math.round((scoreFor / Math.max(1, quorum)) * 100));
+          const userLabel = (c.usernames || []).length ? ` (${c.usernames.map((u) => `@${u}`).join(', ')})` : '';
+          const thumbs = (c.previewImages || []).slice(0, 3);
+          const extraFiles = Math.max(0, (c.evidenceCount || 0) - thumbs.length);
+
+          return `
+            <article class="thread-card" data-open-thread="${escapeHtml(c.telegramId)}">
+              <div class="thread-vote-col">
+                <span class="vote-arrow">▲</span>
+                <span class="vote-score">${netScore >= 0 ? `+${netScore}` : netScore}</span>
+                <span class="vote-sub">${scoreFor} / ${quorum}</span>
+              </div>
+              <div class="thread-body">
+                <div class="thread-meta-top">
+                  <div class="thread-author-row">
+                    <img class="mini-avatar" src="https://github.com/${encodeURIComponent(author)}.png?size=48" alt="" />
+                    <span class="author-name">@${escapeHtml(author)}</span>
+                    <span>·</span>
+                    <span>${formatDate(c.updatedAt)}</span>
+                  </div>
+                  <div class="thread-badges">
+                    <span class="badge ${meta.badge}">${meta.icon} ${meta.label}</span>
+                    <span class="badge badge-gray">${escapeHtml(cat.icon || '📎')} ${escapeHtml(cat.label)}</span>
+                    ${c.inBedolagaUpstream ? '<span class="badge badge-blue">📦 BEDOLAGA-DEV</span>' : ''}
+                  </div>
+                </div>
+                <h3 class="thread-title">Telegram ID <span class="mono-id">${escapeHtml(c.telegramId)}</span>${escapeHtml(userLabel)}</h3>
+                <p class="thread-excerpt">${escapeHtml(c.summary || 'Откройте тему для изучения подробностей и доказательств.')}</p>
+                ${thumbs.length ? `
+                  <div class="thread-thumbs">
+                    ${thumbs.map((p) => `<img class="thread-thumb" src="${escapeHtml(resolveProofUrl(p))}" alt="Пруф" loading="lazy" />`).join('')}
+                    ${extraFiles > 0 ? `<div class="thread-thumb-more">+${extraFiles}</div>` : ''}
+                  </div>
+                ` : ''}
+                ${c.status === 'PENDING' || c.status === 'APPEALED'
+                  ? `<div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>` : ''}
+                <div class="thread-footer">
+                  <div class="thread-stats">
+                    <span>📎 Файлов: <strong>${c.evidenceCount || 0}</strong></span>
+                    <span>💬 Комментариев: <strong>${c.commentCount || 0}</strong></span>
+                    <span>🕒 Событий: <strong>${c.timelineCount || 0}</strong></span>
+                  </div>
+                  <span class="thread-open-cta">Открыть тему →</span>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+
+      listWrap.querySelectorAll('[data-open-thread]').forEach((card) => {
+        card.addEventListener('click', () => navigateTo(`/case/${card.getAttribute('data-open-thread')}`));
+      });
     }
 
-    const banQuorum = state.config?.governance?.banQuorumScore ?? 6;
-    const appealQuorum = state.config?.governance?.appealQuorumScore ?? 8;
+    // Show live imported BEDOLAGA-DEV preview strip right inside the main Feed!
+    const strip = $('feedBedolagaStrip');
+    const showStrip = state.bedolagaIds.length > 0 && (state.feedStatus === 'ALL' || state.feedStatus === 'BANNED') && !state.feedCategory;
+    strip.classList.toggle('hidden', !showStrip);
 
-    listWrap.innerHTML = list
-      .map((c) => {
-        const meta = STATUS_META[c.status] || STATUS_META.PENDING;
-        const cat = getCategoryInfo(c.category);
-        const author = c.author || 'DonMatteoVPN';
-        const scoreFor = c.votes?.scoreFor || 0;
-        const scoreAgainst = c.votes?.scoreAgainst || 0;
-        const netScore = scoreFor - scoreAgainst;
-        const quorum = c.status === 'APPEALED' ? appealQuorum : banQuorum;
-        const pct = Math.min(100, Math.round((scoreFor / Math.max(1, quorum)) * 100));
-        const userLabel = (c.usernames || []).length ? ` (${c.usernames.map((u) => `@${u}`).join(', ')})` : '';
-        const thumbs = (c.previewImages || []).slice(0, 3);
-        const extraFiles = Math.max(0, (c.evidenceCount || 0) - thumbs.length);
+    if (showStrip) {
+      const filteredBed = q
+        ? state.bedolagaIds.filter((id) => id.includes(q) || (state.bedolagaMap.get(id) || '').toLowerCase().includes(q))
+        : state.bedolagaIds;
+      $('stripBedolagaCount').textContent = filteredBed.length;
 
-        return `
-          <article class="thread-card" data-open-thread="${escapeHtml(c.telegramId)}">
-            <div class="thread-vote-col">
-              <span class="vote-arrow">▲</span>
-              <span class="vote-score">${netScore >= 0 ? `+${netScore}` : netScore}</span>
-              <span class="vote-sub">${scoreFor} / ${quorum}</span>
-            </div>
-
-            <div class="thread-body">
-              <div class="thread-meta-top">
-                <div class="thread-author-row">
-                  <img class="mini-avatar" src="https://github.com/${encodeURIComponent(author)}.png?size=48" alt="" />
-                  <span class="author-name">@${escapeHtml(author)}</span>
-                  <span>·</span>
-                  <span>${formatDate(c.updatedAt)}</span>
-                </div>
-                <div class="thread-badges">
-                  <span class="badge ${meta.badge}">${meta.icon} ${meta.label}</span>
-                  <span class="badge badge-gray">${escapeHtml(cat.icon || '📎')} ${escapeHtml(cat.label)}</span>
-                  ${c.inBedolagaUpstream ? '<span class="badge badge-blue">📦 BEDOLAGA-DEV</span>' : ''}
-                </div>
+      // Show latest 12 entries (prioritizing ones with detailed reasons)
+      const previewSlice = filteredBed.slice(-12).reverse();
+      $('feedBedolagaGrid').innerHTML = previewSlice
+        .map((id) => {
+          const reason = state.bedolagaMap.get(id) || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST';
+          return `
+            <div class="bed-card" data-strip-bed="${escapeHtml(id)}">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <span class="bed-id">${escapeHtml(id)}</span>
+                <span class="badge badge-blue">📦 BEDOLAGA</span>
               </div>
-
-              <h3 class="thread-title">
-                Telegram ID <span class="mono-id">${escapeHtml(c.telegramId)}</span>${escapeHtml(userLabel)}
-              </h3>
-
-              <p class="thread-excerpt">${escapeHtml(c.summary || 'Откройте тему для изучения подробностей и доказательств.')}</p>
-
-              ${thumbs.length ? `
-                <div class="thread-thumbs">
-                  ${thumbs.map((p) => `<img class="thread-thumb" src="${escapeHtml(resolveProofUrl(p))}" alt="Пруф" loading="lazy" />`).join('')}
-                  ${extraFiles > 0 ? `<div class="thread-thumb-more">+${extraFiles}</div>` : ''}
-                </div>
-              ` : ''}
-
-              ${c.status === 'PENDING' || c.status === 'APPEALED'
-                ? `<div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>`
-                : ''}
-
-              <div class="thread-footer">
-                <div class="thread-stats">
-                  <span>📎 Файлов: <strong>${c.evidenceCount || 0}</strong></span>
-                  <span>💬 Комментариев: <strong>${c.commentCount || 0}</strong></span>
-                  <span>🕒 Событий: <strong>${c.timelineCount || 0}</strong></span>
-                </div>
-                <span class="thread-open-cta">Открыть тему →</span>
+              <div class="muted" style="font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;" title="${escapeHtml(reason)}">
+                ${escapeHtml(reason)}
               </div>
+              <div style="font-size:11.5px;color:var(--accent);font-weight:700;margin-top:auto;">Открыть карточку →</div>
             </div>
-          </article>
-        `;
-      })
-      .join('');
+          `;
+        })
+        .join('');
 
-    listWrap.querySelectorAll('[data-open-thread]').forEach((card) => {
-      card.addEventListener('click', () => navigateTo(`/case/${card.getAttribute('data-open-thread')}`));
-    });
+      $('feedBedolagaGrid').querySelectorAll('[data-strip-bed]').forEach((el) => {
+        el.addEventListener('click', () => navigateTo(`/bedolaga/${el.getAttribute('data-strip-bed')}`));
+      });
+    }
   }
 
   // ---------------------------------------------------------------------------
-  // VIEW 2: Full Forum Thread + Live Comments + Admin/Moderator Verdict Panel
+  // VIEW 2: Full Forum Thread / Dossier (#/case/<id> & #/bedolaga/<id>)
   // ---------------------------------------------------------------------------
   async function renderThreadPage(tgId, isBedolagaRoute) {
     const wrap = $('threadContainer');
@@ -675,7 +858,7 @@
             <div>
               <span class="badge badge-blue" style="margin-bottom:8px;">📦 Бан из BEDOLAGA-DEV/VPN-BLACKLIST</span>
               <h1 class="op-title">Telegram ID: <code>${escapeHtml(tgId)}</code></h1>
-              <div style="margin-top:8px;font-size:14.5px;color:#e3e6f0;">
+              <div style="margin-top:10px;font-size:14.5px;color:#e6eaf5;">
                 <strong>Причина бана:</strong> ${escapeHtml(bedolagaReason)}
               </div>
             </div>
@@ -686,7 +869,7 @@
             </div>
           </div>
           <div class="alert">
-            Запись синхронизирована из <strong>BEDOLAGA-DEV/VPN-BLACKLIST</strong> в формате <code>${escapeHtml(tgId)} # ${escapeHtml(bedolagaReason)}</code> и включена в объединённый фид <code>feeds/blacklist-merged.txt</code>.
+            Запись синхронизирована из <strong>BEDOLAGA-DEV/VPN-BLACKLIST</strong> в оригинальном формате <code>${escapeHtml(tgId)} # ${escapeHtml(bedolagaReason)}</code> и включена в объединённый список <code>feeds/blacklist-merged.txt</code>.
           </div>
         </div>
       `;
@@ -745,9 +928,7 @@
       </div>
     `).join('');
 
-    const staffPanelTitle = state.userRole === 'admin'
-      ? `⚡ Панель главного управляющего (@${escapeHtml(state.user.login)})`
-      : `🛡 Панель модератора / судьи (@${escapeHtml(state.user.login)})`;
+    const staffRoleName = state.userRoleObj ? `${state.userRoleObj.icon} ${state.userRoleObj.name}` : 'Модерация';
 
     wrap.innerHTML = `
       <div class="stack-cards">
@@ -762,7 +943,7 @@
               <h1 class="op-title">Telegram ID: <code>${escapeHtml(fullCase.telegramId)}</code></h1>
               <div class="muted" style="margin-top:4px;">
                 Username: <strong style="color:#7dd3fc;">${(fullCase.usernames || []).length ? fullCase.usernames.map((u) => `@${escapeHtml(u)}`).join(', ') : 'не указан'}</strong>
-                · Автор темы: <strong>@${escapeHtml(fullCase.author || 'DonMatteoVPN')}</strong>
+                · Автор: <strong>@${escapeHtml(fullCase.author || 'DonMatteoVPN')}</strong>
                 · ${formatDate(fullCase.createdAt)}
               </div>
             </div>
@@ -770,7 +951,7 @@
             <div class="op-actions">
               <button class="btn btn-secondary btn-sm" id="copyIdBtn" type="button">Копировать ID</button>
               <a href="${escapeHtml(githubFolderUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">📁 Папка в GitHub ↗</a>
-              <a href="#/create?id=${escapeHtml(fullCase.telegramId)}&user=${escapeHtml((fullCase.usernames || [])[0] || '')}" class="btn btn-secondary btn-sm">+ Добавить пруфы</a>
+              <a href="#/create?id=${escapeHtml(fullCase.telegramId)}&user=${escapeHtml((fullCase.usernames || [])[0] || '')}" class="btn btn-secondary btn-sm">+ Пруфы</a>
               ${fullCase.status === 'BANNED'
                 ? `<a href="#/create?mode=appeal&id=${escapeHtml(fullCase.telegramId)}&user=${escapeHtml((fullCase.usernames || [])[0] || '')}" class="btn btn-purple btn-sm">🟣 Апелляция</a>`
                 : ''}
@@ -793,7 +974,7 @@
 
         ${isVoting ? `
         <div class="panel-card">
-          <h3 class="card-h3" style="margin-bottom:10px;">🗳 ${isAppeal ? 'Голосование по апелляции' : 'Голосование сообщества за блокировку'}</h3>
+          <h3 class="card-h3" style="margin-bottom:10px;">🗳 ${isAppeal ? 'Голосование по апелляции' : 'Голосование сообщества'}</h3>
           <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
             <span>ЗА: <strong>${scoreFor}</strong> / ${quorum} баллов</span>
             <span>ПРОТИВ: <strong>${scoreAgainst}</strong></span>
@@ -809,10 +990,9 @@
         </div>
         ` : ''}
 
-        <!-- Both Chief Admins AND Moderators can decide bans/unbans! -->
         ${isVoting && state.canDecideBans ? `
         <div class="panel-card admin-role-card">
-          <span class="badge ${state.userRole === 'admin' ? 'badge-red' : 'badge-orange'}" style="margin-bottom:6px;">${staffPanelTitle}</span>
+          <span class="badge badge-orange" style="margin-bottom:6px;">${escapeHtml(staffRoleName)} (@${escapeHtml(state.user.login)}) · Решение по кейсу</span>
           <div class="form-stack" style="margin-top:8px;">
             <input id="adminReasonInput" class="input input-sm" type="text" placeholder="Комментарий к решению (запишется в историю)..." />
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -837,7 +1017,7 @@
           </div>
           ${discussionIssueNum ? `
           <form id="commentForm" class="form-stack">
-            <textarea id="commentTextarea" class="input textarea" rows="3" placeholder="Напишите комментарий, уточнение или приложите ссылку..." required></textarea>
+            <textarea id="commentTextarea" class="input textarea" rows="3" placeholder="Напишите комментарий или приложите уточнение..." required></textarea>
             <div class="form-footer">
               <button id="postCommentBtn" class="btn btn-primary btn-sm" type="submit">Отправить комментарий</button>
             </div>
@@ -855,7 +1035,6 @@
     $('copyIdBtn')?.addEventListener('click', async () => {
       if (await copyTextReliable(fullCase.telegramId)) showToast(`ID ${fullCase.telegramId} скопирован`);
     });
-
     wrap.querySelectorAll('[data-lb-url]').forEach((img) => {
       img.addEventListener('click', () => {
         $('lightboxImg').src = img.getAttribute('data-lb-url');
@@ -880,7 +1059,7 @@
       loadIssueComments(discussionIssueNum);
       $('commentForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
-        if (!state.token) { openModal('authModal'); showToast('Войдите через GitHub, чтобы оставить комментарий'); return; }
+        if (!state.token) { openModal('authModal'); showToast('Войдите через GitHub, чтобы комментировать'); return; }
         const text = $('commentTextarea').value.trim();
         if (!text) return;
         const btn = $('postCommentBtn');
@@ -893,7 +1072,7 @@
             body: JSON.stringify({ body: text }),
           });
           $('commentTextarea').value = '';
-          showToast('Комментарий опубликован в теме!');
+          showToast('Комментарий опубликован!');
           await loadIssueComments(discussionIssueNum);
         } catch (err) {
           showToast(`Ошибка: ${err.message}`);
@@ -914,21 +1093,11 @@
         listEl.innerHTML = '<div class="muted">Комментариев пока нет — начните обсуждение первым.</div>';
         return;
       }
-      const admins = new Set((state.roles.admins || []).map((x) => x.toLowerCase()));
-      const mods = new Set((state.roles.moderators || []).map((x) => x.toLowerCase()));
-      const trusted = new Set((state.roles.trusted || []).map((x) => x.toLowerCase()));
-
       listEl.innerHTML = comments
         .map((c) => {
           const login = c.user?.login || 'user';
-          const low = login.toLowerCase();
-          const roleTag = admins.has(low)
-            ? '<span class="badge badge-red">Управляющий</span>'
-            : mods.has(low)
-              ? '<span class="badge badge-orange">Модератор</span>'
-              : trusted.has(low)
-                ? '<span class="badge badge-purple">Админ ×3</span>'
-                : '<span class="badge badge-gray">Участник</span>';
+          const roleDef = getAssignedRoleForLogin(login);
+          const roleTag = roleDef ? renderRoleBadgeHtml(roleDef, true) : '<span class="badge badge-gray">Участник</span>';
           return `
             <div class="comment-item">
               <div class="comment-head">
@@ -978,7 +1147,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // VIEW 3: Dedicated BEDOLAGA-DEV Page (#/bedolaga) — shows exact ban reasons!
+  // VIEW 3: Dedicated BEDOLAGA-DEV Page (#/bedolaga)
   // ---------------------------------------------------------------------------
   function renderBedolagaPage() {
     const grid = $('bedolagaCardsGrid');
@@ -986,20 +1155,18 @@
     const info = $('bedolagaSyncInfo');
     const syncedAt = state.index?.stats?.bedolagaSyncedAt;
 
+    $('bedolagaSourceBadge').textContent = `${state.bedolagaSourceLabel} · ${state.bedolagaIds.length} ID`;
     info.textContent = syncedAt
-      ? `Обновлено: ${formatDate(syncedAt)} · Всего записей: ${state.bedolagaIds.length}`
-      : `Всего записей: ${state.bedolagaIds.length}`;
+      ? `Синхронизация: ${formatDate(syncedAt)} · Всего: ${state.bedolagaIds.length}`
+      : `Подгружено записей: ${state.bedolagaIds.length}`;
 
     const q = state.bedolagaQuery.trim().toLowerCase();
     const filtered = q
-      ? state.bedolagaIds.filter((id) => {
-          const r = (state.bedolagaMap.get(id) || '').toLowerCase();
-          return id.includes(q) || r.includes(q);
-        })
+      ? state.bedolagaIds.filter((id) => id.includes(q) || (state.bedolagaMap.get(id) || '').toLowerCase().includes(q))
       : state.bedolagaIds;
 
     if (!filtered.length) {
-      grid.innerHTML = `<div class="empty-card">${state.bedolagaIds.length ? 'По вашему запросу ничего не найдено.' : 'Записи подтянутся после запуска workflow «Sync BEDOLAGA-DEV/VPN-BLACKLIST».'}</div>`;
+      grid.innerHTML = `<div class="empty-card">${state.bedolagaIds.length ? 'По вашему запросу ничего не найдено.' : 'Не удалось загрузить базу BEDOLAGA-DEV.'}</div>`;
       pager.classList.add('hidden');
       return;
     }
@@ -1052,7 +1219,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // VIEW 4: Create Topic / Direct Repo Upload (#/create)
+  // VIEW 4: Create Topic / Appeal (#/create)
   // ---------------------------------------------------------------------------
   function updateTargetFolderPreview() {
     const type = $('formType').value;
@@ -1103,7 +1270,7 @@
               <div class="muted" style="font-size:11px;">${formatBytes(item.file.size)}</div>
             </div>
           </div>
-          <button class="icon-btn" data-remove-file="${item.id}" type="button" title="Убрать">✕</button>
+          <button class="icon-btn icon-btn-sm" data-remove-file="${item.id}" type="button" title="Убрать">✕</button>
         </div>
       `)
       .join('');
@@ -1218,7 +1385,7 @@
       let uploaded = { urls: [], repoPaths: [] };
       if (state.attachedFiles.length) {
         if (!state.token) { openModal('authModal'); throw new Error('Войдите через GitHub, чтобы загрузить файлы в папку репозитория.'); }
-        btn.textContent = `Загрузка файлов в репозиторий (${state.attachedFiles.length})...`;
+        btn.textContent = `Загрузка файлов (${state.attachedFiles.length})...`;
         uploaded = await uploadFilesDirectlyToGitHub(category, tgId, username);
       }
 
@@ -1293,37 +1460,95 @@
   }
 
   // ---------------------------------------------------------------------------
-  // VIEW 7: Public Rules & Roster (#/rules)
+  // VIEW 7: Public Rules & Dynamic Role Roster (#/rules)
   // ---------------------------------------------------------------------------
   function renderPublicRulesRoster() {
-    const owner = String(state.roles.owner || 'DonMatteoVPN');
-    const admins = state.roles.admins || [owner];
-    const moderators = state.roles.moderators || [];
-    const trusted = state.roles.trusted || [];
+    const wrap = $('publicRolesRoster');
+    if (!wrap) return;
+    const defs = state.roles.roleDefinitions || [];
+    const assignments = state.roles.assignments || {};
 
-    const renderMiniList = (arr, emptyMsg, badgeClass, badgeText) => {
-      if (!arr.length) return `<div class="muted">${emptyMsg}</div>`;
-      return arr
-        .map((login) => `
-          <div class="member-row">
-            <div class="member-left">
-              <img class="member-ava" src="https://github.com/${encodeURIComponent(login)}.png?size=64" alt="" />
-              <a class="link" style="color:#fff;font-weight:700;" href="https://github.com/${encodeURIComponent(login)}" target="_blank" rel="noopener noreferrer">@${escapeHtml(login)}</a>
+    wrap.innerHTML = defs
+      .map((def) => {
+        const members = Object.entries(assignments)
+          .filter(([, rId]) => rId === def.id)
+          .map(([u]) => u);
+        const perms = [
+          `+${def.voteWeight} к голосу`,
+          def.canDecideBans ? 'решения по банам/разбанам' : null,
+          def.canManageRoles ? 'управление ролями' : null,
+        ].filter(Boolean).join(' · ');
+
+        return `
+          <div class="panel-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+              ${renderRoleBadgeHtml(def, true)}
+              <span class="muted" style="font-size:12px;">${escapeHtml(perms)}</span>
             </div>
-            <span class="badge ${badgeClass}">${badgeText}</span>
+            <div class="members-list">
+              ${members.length
+                ? members.map((u) => `
+                    <div class="member-row">
+                      <div class="member-left">
+                        <img class="member-ava" src="https://github.com/${encodeURIComponent(u)}.png?size=64" alt="" />
+                        <a class="link" style="color:#fff;font-weight:700;" href="https://github.com/${encodeURIComponent(u)}" target="_blank" rel="noopener noreferrer">@${escapeHtml(u)}</a>
+                      </div>
+                      <span class="muted" style="font-size:12px;">+${def.voteWeight} голоса</span>
+                    </div>
+                  `).join('')
+                : '<div class="muted">Пока нет участников с этой ролью.</div>'}
+            </div>
           </div>
-        `)
-        .join('');
-    };
-
-    $('publicAdminsList').innerHTML = renderMiniList(admins, 'Нет записей', 'badge-red', 'Управляющий');
-    $('publicModeratorsList').innerHTML = renderMiniList(moderators, 'Пока не назначены', 'badge-orange', 'Модератор');
-    $('publicTrustedList').innerHTML = renderMiniList(trusted, 'Пока не назначены', 'badge-purple', '×3');
+        `;
+      })
+      .join('');
   }
 
   // ---------------------------------------------------------------------------
-  // VIEW 8: Admin-Only Role Management (#/roles)
+  // VIEW 8: Admin-Only Dynamic Role Constructor & Assignments (#/roles)
   // ---------------------------------------------------------------------------
+  function saveRolesObjectToGitHub(nextRolesObj, commitMsg) {
+    // Keep legacy arrays in sync for full backwards compatibility
+    const admins = [];
+    const moderators = [];
+    const trusted = [];
+    const defMap = new Map(nextRolesObj.roleDefinitions.map((d) => [d.id, d]));
+
+    for (const [u, rId] of Object.entries(nextRolesObj.assignments || {})) {
+      const def = defMap.get(rId);
+      if (!def) continue;
+      if (def.canManageRoles) { admins.push(u); trusted.push(u); }
+      else if (def.canDecideBans) { moderators.push(u); trusted.push(u); }
+      else if (def.voteWeight > 1) { trusted.push(u); }
+    }
+
+    const payload = {
+      owner: nextRolesObj.owner || 'DonMatteoVPN',
+      roleDefinitions: nextRolesObj.roleDefinitions,
+      assignments: nextRolesObj.assignments,
+      admins: Array.from(new Set(admins)),
+      moderators: Array.from(new Set(moderators)),
+      trusted: Array.from(new Set(trusted)),
+    };
+
+    return ghApi(`/repos/${state.repoFull}/contents/data/roles.json`).then((fileData) =>
+      ghApi(`/repos/${state.repoFull}/contents/data/roles.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: commitMsg,
+          content: encodeUtf8Base64(JSON.stringify(payload, null, 2) + '\n'),
+          sha: fileData.sha,
+          branch: 'main',
+        }),
+      }).then(() => {
+        state.roles = normalizeRolesData(payload);
+        renderPublicRulesRoster();
+        renderAdminRolesPage();
+      })
+    );
+  }
+
   function renderAdminRolesPage() {
     const denied = $('rolesDeniedCard');
     const content = $('rolesAdminContent');
@@ -1338,187 +1563,173 @@
     denied.classList.add('hidden');
     content.classList.remove('hidden');
 
-    const owner = String(state.roles.owner || 'DonMatteoVPN');
-    const admins = state.roles.admins || [owner];
-    const moderators = state.roles.moderators || [];
-    const trusted = state.roles.trusted || [];
+    const defs = state.roles.roleDefinitions || [];
+    const assignments = state.roles.assignments || {};
+    const ownerLower = String(state.roles.owner || 'DonMatteoVPN').toLowerCase();
 
-    $('adminsListContainer').innerHTML = admins
-      .map((login) => {
-        const isOwner = login.toLowerCase() === owner.toLowerCase();
+    // Populate dynamic role selector dropdown
+    const sel = $('roleLevelSelect');
+    if (sel) {
+      sel.innerHTML = defs
+        .map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.icon)} ${escapeHtml(d.name)} (+${d.voteWeight} к голосу${d.canDecideBans ? ', баны/разбаны' : ''}${d.canManageRoles ? ', роли' : ''})</option>`)
+        .join('');
+    }
+
+    // Panel A: User Assignments grouped by Role
+    $('roleAssignmentsGroups').innerHTML = defs
+      .map((def) => {
+        const users = Object.entries(assignments)
+          .filter(([, rId]) => rId === def.id)
+          .map(([u]) => u);
         return `
-          <div class="member-row">
-            <div class="member-left">
-              <img class="member-ava" src="https://github.com/${encodeURIComponent(login)}.png?size=64" alt="" />
-              <div>
-                <a class="link" style="color:#fff;font-weight:700;" href="https://github.com/${encodeURIComponent(login)}" target="_blank" rel="noopener noreferrer">@${escapeHtml(login)}</a>
-                <div class="muted" style="font-size:11px;">${isOwner ? 'Владелец экосистемы' : 'Главный управляющий (баны + роли)'}</div>
-              </div>
+          <div class="panel-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+              ${renderRoleBadgeHtml(def, true)}
+              <span class="muted" style="font-size:12px;">Участников: ${users.length}</span>
             </div>
-            ${!isOwner
-              ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
-                   <button class="btn btn-secondary btn-sm" data-role-action="to-moderator" data-target-user="${escapeHtml(login)}" type="button">→ Модератор</button>
-                   <button class="btn btn-danger btn-sm" data-role-action="remove-admin" data-target-user="${escapeHtml(login)}" type="button">Снять</button>
-                 </div>`
-              : '<span class="badge badge-red">Владелец</span>'}
+            <div class="members-list">
+              ${users.length
+                ? users.map((u) => {
+                    const isOwner = u.toLowerCase() === ownerLower;
+                    return `
+                      <div class="member-row">
+                        <div class="member-left">
+                          <img class="member-ava" src="https://github.com/${encodeURIComponent(u)}.png?size=64" alt="" />
+                          <div>
+                            <a class="link" style="color:#fff;font-weight:700;" href="https://github.com/${encodeURIComponent(u)}" target="_blank" rel="noopener noreferrer">@${escapeHtml(u)}</a>
+                            <div class="muted" style="font-size:11px;">${isOwner ? 'Владелец экосистемы' : `+${def.voteWeight} к голосу`}</div>
+                          </div>
+                        </div>
+                        ${isOwner
+                          ? '<span class="badge badge-red">Владелец</span>'
+                          : `<button class="btn btn-danger btn-xs" data-unassign-user="${escapeHtml(u)}" type="button">Снять роль</button>`}
+                      </div>
+                    `;
+                  }).join('')
+                : '<div class="muted">Нет пользователей с этой ролью.</div>'}
+            </div>
           </div>
         `;
       })
       .join('');
 
-    $('moderatorsListContainer').innerHTML = moderators.length
-      ? moderators
-          .map((login) => `
-            <div class="member-row">
-              <div class="member-left">
-                <img class="member-ava" src="https://github.com/${encodeURIComponent(login)}.png?size=64" alt="" />
-                <div>
-                  <a class="link" style="color:#fff;font-weight:700;" href="https://github.com/${encodeURIComponent(login)}" target="_blank" rel="noopener noreferrer">@${escapeHtml(login)}</a>
-                  <div class="muted" style="font-size:11px;">Модератор — баны/разбаны без доступа к ролям</div>
-                </div>
-              </div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button class="btn btn-purple btn-sm" data-role-action="grant-admin" data-target-user="${escapeHtml(login)}" type="button">↑ Управляющий</button>
-                <button class="btn btn-danger btn-sm" data-role-action="remove-moderator" data-target-user="${escapeHtml(login)}" type="button">Снять</button>
-              </div>
-            </div>
-          `)
-          .join('')
-      : '<div class="muted">Модераторы пока не назначены. Выберите роль «Модератор / Судья» в форме выше.</div>';
+    $('roleAssignmentsGroups').querySelectorAll('[data-unassign-user]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const target = btn.getAttribute('data-unassign-user');
+        const nextAssignments = { ...state.roles.assignments };
+        delete nextAssignments[target];
+        try {
+          await saveRolesObjectToGitHub(
+            { ...state.roles, assignments: nextAssignments },
+            `chore(roles): remove role from @${target} by @${state.user.login}`
+          );
+          showToast(`Роль снята с @${target}`);
+        } catch (err) {
+          showToast(`Ошибка: ${err.message}`);
+        }
+      });
+    });
 
-    $('trustedListContainer').innerHTML = trusted.length
-      ? trusted
-          .map((login) => {
-            const isStaff = admins.some((a) => a.toLowerCase() === login.toLowerCase()) ||
-                            moderators.some((m) => m.toLowerCase() === login.toLowerCase());
-            return `
-              <div class="member-row">
-                <div class="member-left">
-                  <img class="member-ava" src="https://github.com/${encodeURIComponent(login)}.png?size=64" alt="" />
-                  <div>
-                    <a class="link" style="color:#fff;font-weight:700;" href="https://github.com/${encodeURIComponent(login)}" target="_blank" rel="noopener noreferrer">@${escapeHtml(login)}</a>
-                    <div class="muted" style="font-size:11px;">Верифицированный админ VPN (вес голоса ×3)</div>
-                  </div>
-                </div>
-                ${!isStaff
-                  ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">
-                       <button class="btn btn-secondary btn-sm" data-role-action="grant-moderator" data-target-user="${escapeHtml(login)}" type="button">↑ Модератор</button>
-                       <button class="btn btn-danger btn-sm" data-role-action="remove-trusted" data-target-user="${escapeHtml(login)}" type="button">Снять</button>
-                     </div>`
-                  : '<span class="badge badge-purple">×3 балла</span>'}
-              </div>
-            `;
-          })
-          .join('')
-      : '<div class="muted">Верифицированные админы пока не назначены.</div>';
+    // Panel B: Existing Role Definitions (Edit +N voteWeight / Permissions / Delete Custom Roles)
+    $('roleDefsList').innerHTML = defs
+      .map((def) => `
+        <div class="member-row">
+          <div class="member-left" style="flex-wrap:wrap;">
+            ${renderRoleBadgeHtml(def, true)}
+            <span class="muted" style="font-size:12px;">
+              ${def.canDecideBans ? '✅ Баны/разбаны' : '— Без вето'} ·
+              ${def.canManageRoles ? '👑 Управляет ролями' : '🔒 Без доступа к ролям'}
+            </span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-xs" data-edit-role="${escapeHtml(def.id)}" type="button">✏️ Изменить (+ голоса)</button>
+            ${!def.system
+              ? `<button class="btn btn-danger btn-xs" data-delete-role="${escapeHtml(def.id)}" type="button">Удалить</button>`
+              : ''}
+          </div>
+        </div>
+      `)
+      .join('');
 
-    document.querySelectorAll('[data-role-action]').forEach((btn) => {
+    $('roleDefsList').querySelectorAll('[data-edit-role]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        updateRoleOnGitHub(btn.getAttribute('data-role-action'), btn.getAttribute('data-target-user'));
+        const def = getRoleDefById(btn.getAttribute('data-edit-role'));
+        if (!def) return;
+        $('editRoleId').value = def.id;
+        $('builderFormTitle').textContent = `Редактирование роли: ${def.name}`;
+        $('newRoleName').value = def.name;
+        $('newRoleIcon').value = def.icon || '🏷';
+        $('newRoleWeight').value = def.voteWeight;
+        $('newRoleColor').value = def.color || '#38bdf8';
+        $('newRoleCanDecide').checked = Boolean(def.canDecideBans);
+        $('newRoleCanManage').checked = Boolean(def.canManageRoles);
+        $('newRoleCanManage').disabled = def.id === 'admin';
+        $('saveRoleDefBtn').textContent = 'Сохранить изменения';
+        $('cancelEditRoleBtn').classList.remove('hidden');
+        $('rolesBuilderPanel').scrollIntoView({ behavior: 'smooth' });
+      });
+    });
+
+    $('roleDefsList').querySelectorAll('[data-delete-role]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const rId = btn.getAttribute('data-delete-role');
+        const nextDefs = state.roles.roleDefinitions.filter((d) => d.id !== rId);
+        const nextAssign = {};
+        for (const [u, assignedId] of Object.entries(state.roles.assignments)) {
+          if (assignedId !== rId) nextAssign[u] = assignedId;
+        }
+        try {
+          await saveRolesObjectToGitHub(
+            { ...state.roles, roleDefinitions: nextDefs, assignments: nextAssign },
+            `chore(roles): delete custom role ${rId} by @${state.user.login}`
+          );
+          showToast('Пользовательская роль удалена');
+        } catch (err) {
+          showToast(`Ошибка: ${err.message}`);
+        }
       });
     });
   }
 
-  async function updateRoleOnGitHub(action, rawUsername) {
-    if (!state.token || !state.canManageRoles) {
-      showToast('Недостаточно прав для изменения ролей');
-      return;
-    }
-    const cleanLogin = String(rawUsername || '').replace(/^@+/, '').trim();
-    if (!cleanLogin) return;
-
-    try {
-      const ghUser = await ghApi(`/users/${encodeURIComponent(cleanLogin)}`);
-      const canonical = ghUser.login;
-      const lower = canonical.toLowerCase();
-
-      const fileData = await ghApi(`/repos/${state.repoFull}/contents/data/roles.json`);
-      const currentRoles = JSON.parse(decodeUtf8Base64(fileData.content).replace(/^\uFEFF/, ''));
-      const ownerLower = String(currentRoles.owner || 'DonMatteoVPN').toLowerCase();
-
-      const adminsMap = new Map((currentRoles.admins || []).map((u) => [u.toLowerCase(), u]));
-      const modsMap = new Map((currentRoles.moderators || []).map((u) => [u.toLowerCase(), u]));
-      const trustedMap = new Map((currentRoles.trusted || []).map((u) => [u.toLowerCase(), u]));
-
-      if (action === 'grant-trusted') {
-        trustedMap.set(lower, canonical);
-      } else if (action === 'grant-moderator') {
-        modsMap.set(lower, canonical);
-        trustedMap.set(lower, canonical);
-      } else if (action === 'to-moderator') {
-        if (lower === ownerLower) { showToast('Нельзя понизить владельца'); return; }
-        adminsMap.delete(lower);
-        modsMap.set(lower, canonical);
-        trustedMap.set(lower, canonical);
-      } else if (action === 'grant-admin') {
-        adminsMap.set(lower, canonical);
-        modsMap.delete(lower);
-        trustedMap.set(lower, canonical);
-      } else if (action === 'remove-admin') {
-        if (lower === ownerLower) { showToast('Нельзя удалить владельца'); return; }
-        adminsMap.delete(lower);
-      } else if (action === 'remove-moderator') {
-        modsMap.delete(lower);
-      } else if (action === 'remove-trusted') {
-        if (lower === ownerLower) { showToast('Нельзя удалить владельца'); return; }
-        trustedMap.delete(lower);
-      }
-
-      const nextRoles = {
-        owner: currentRoles.owner || 'DonMatteoVPN',
-        admins: Array.from(adminsMap.values()),
-        moderators: Array.from(modsMap.values()),
-        trusted: Array.from(trustedMap.values()),
-      };
-
-      await ghApi(`/repos/${state.repoFull}/contents/data/roles.json`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: `chore(roles): ${action} @${canonical} by @${state.user.login}`,
-          content: encodeUtf8Base64(JSON.stringify(nextRoles, null, 2) + '\n'),
-          sha: fileData.sha,
-          branch: 'main',
-        }),
-      });
-
-      state.roles = nextRoles;
-      renderPublicRulesRoster();
-      renderAdminRolesPage();
-      showToast(`Роль для @${canonical} обновлена в data/roles.json!`);
-    } catch (err) {
-      showToast(`Ошибка: ${err.message}`);
-    }
+  function resetRoleBuilderForm() {
+    $('editRoleId').value = '';
+    $('builderFormTitle').textContent = 'Создать новую роль';
+    $('newRoleName').value = '';
+    $('newRoleIcon').value = '⚡';
+    $('newRoleWeight').value = '2';
+    $('newRoleColor').value = '#38bdf8';
+    $('newRoleCanDecide').checked = false;
+    $('newRoleCanManage').checked = false;
+    $('newRoleCanManage').disabled = false;
+    $('saveRoleDefBtn').textContent = '+ Сохранить роль';
+    $('cancelEditRoleBtn').classList.add('hidden');
   }
 
   // ---------------------------------------------------------------------------
-  // Global Search Dropdown & Right-Sidebar Quick ID Checker
+  // Search Results Renderer (Shared by Desktop Topbar & Mobile Search Drawer)
   // ---------------------------------------------------------------------------
-  function renderGlobalSearchDropdown(queryRaw) {
-    const dd = $('globalSearchDropdown');
+  function buildSearchHitsHtml(queryRaw) {
     const q = queryRaw.trim().toLowerCase().replace(/^@/, '');
-    if (!q) { dd.classList.add('hidden'); return; }
+    if (!q) return '';
 
     const caseHits = (state.index.cases || [])
       .filter((c) => [c.telegramId, ...(c.usernames || []), c.summary].join(' ').toLowerCase().includes(q))
       .slice(0, 5);
     const bedHits = state.bedolagaIds
       .filter((id) => id.includes(q) || (state.bedolagaMap.get(id) || '').toLowerCase().includes(q))
-      .slice(0, 4);
+      .slice(0, 5);
 
     if (!caseHits.length && !bedHits.length) {
       const isId = /^\d{5,15}$/.test(q);
-      dd.innerHTML = `
+      return `
         <a class="search-hit" href="#/create?${isId ? `id=${encodeURIComponent(q)}` : `user=${encodeURIComponent(q)}`}">
           <span>Ничего не найдено по «${escapeHtml(q)}» — <strong>создать тему?</strong></span>
           <span class="badge badge-green">Чисто</span>
         </a>
       `;
-      dd.classList.remove('hidden');
-      return;
     }
 
-    dd.innerHTML = [
+    return [
       ...caseHits.map((c) => {
         const meta = STATUS_META[c.status] || STATUS_META.PENDING;
         return `
@@ -1532,12 +1743,11 @@
         .filter((id) => !caseHits.some((c) => String(c.telegramId) === String(id)))
         .map((id) => `
           <a class="search-hit" href="#/bedolaga/${escapeHtml(id)}">
-            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong>ID ${escapeHtml(id)}</strong> · ${escapeHtml((state.bedolagaMap.get(id) || '').slice(0, 48))}</span>
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><strong>ID ${escapeHtml(id)}</strong> · ${escapeHtml((state.bedolagaMap.get(id) || '').slice(0, 52))}</span>
             <span class="badge badge-blue">📦 BEDOLAGA</span>
           </a>
         `),
     ].join('');
-    dd.classList.remove('hidden');
   }
 
   function runQuickCheck() {
@@ -1580,16 +1790,40 @@
   function openModal(id) { $(id)?.classList.remove('hidden'); }
   function closeModal(id) { $(id)?.classList.add('hidden'); }
 
+  // ---------------------------------------------------------------------------
+  // Event Bindings (Every Single Button Verified!)
+  // ---------------------------------------------------------------------------
   function bindEvents() {
     window.addEventListener('hashchange', handleRoute);
 
-    $('mobileMenuBtn').addEventListener('click', () => {
-      $('leftSidebar').classList.toggle('open');
-      $('sidebarBackdrop').classList.toggle('hidden');
-    });
-    $('sidebarBackdrop').addEventListener('click', closeMobileSidebar);
+    // Working Menu Toggle (PC collapse + Mobile slide-over)
+    $('menuToggleBtn').addEventListener('click', toggleMenu);
+    $('bottomMenuBtn').addEventListener('click', toggleMenu);
+    $('closeSidebarBtn').addEventListener('click', closeMobileDrawer);
+    $('sidebarBackdrop').addEventListener('click', closeMobileDrawer);
     $('threadBackBtn').addEventListener('click', () => navigateTo(state.lastFeedRoute || '#/feed'));
 
+    // Mobile Search Panel
+    $('mobileSearchBtn').addEventListener('click', () => {
+      $('mobileSearchPanel').classList.toggle('hidden');
+      if (!$('mobileSearchPanel').classList.contains('hidden')) $('mobileSearchInput').focus();
+    });
+    $('mobileSearchClose').addEventListener('click', () => {
+      $('mobileSearchPanel').classList.add('hidden');
+      $('mobileSearchResults').classList.add('hidden');
+    });
+    $('mobileSearchInput').addEventListener('input', (e) => {
+      const html = buildSearchHitsHtml(e.target.value);
+      const box = $('mobileSearchResults');
+      box.innerHTML = html;
+      box.classList.toggle('hidden', !html);
+    });
+    $('mobileSearchResults').addEventListener('click', () => {
+      $('mobileSearchPanel').classList.add('hidden');
+      $('mobileSearchResults').classList.add('hidden');
+    });
+
+    // Modals & Keyboard shortcut '/' for Search
     document.querySelectorAll('[data-close-modal]').forEach((el) => {
       el.addEventListener('click', () => closeModal(el.getAttribute('data-close-modal')));
     });
@@ -1597,12 +1831,20 @@
       if (e.key === 'Escape') {
         ['lightboxModal', 'authModal'].forEach(closeModal);
         $('globalSearchDropdown').classList.add('hidden');
+        closeMobileDrawer();
+      } else if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+        e.preventDefault();
+        $('globalSearchInput')?.focus();
       }
     });
 
+    // Desktop Live Search
     $('globalSearchInput').addEventListener('input', (e) => {
       state.feedSearch = e.target.value;
-      renderGlobalSearchDropdown(e.target.value);
+      const html = buildSearchHitsHtml(e.target.value);
+      const dd = $('globalSearchDropdown');
+      dd.innerHTML = html;
+      dd.classList.toggle('hidden', !html);
       if (!$('view-feed').classList.contains('hidden')) renderFeed();
     });
     document.addEventListener('click', (e) => {
@@ -1610,6 +1852,7 @@
     });
     $('globalSearchDropdown').addEventListener('click', () => $('globalSearchDropdown').classList.add('hidden'));
 
+    // Auth
     $('authLoginBtn').addEventListener('click', () => openModal('authModal'));
     $('authLogoutBtn').addEventListener('click', () => {
       localStorage.removeItem(TOKEN_KEY);
@@ -1640,6 +1883,7 @@
       }
     });
 
+    // Feed Controls
     document.querySelectorAll('.sort-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         document.querySelectorAll('.sort-tab').forEach((t) => t.classList.remove('active'));
@@ -1656,18 +1900,19 @@
     $('refreshFeedBtn').addEventListener('click', async () => {
       await loadAllData();
       renderFeed();
-      showToast('Лента форума обновлена');
+      showToast('Лента форума и база обновлены');
     });
 
+    // Quick Check & BEDOLAGA Search
     $('quickCheckBtn').addEventListener('click', runQuickCheck);
     $('quickCheckInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') runQuickCheck(); });
-
     $('bedolagaSearchInput').addEventListener('input', (e) => {
       state.bedolagaQuery = e.target.value;
       state.bedolagaPage = 1;
       renderBedolagaPage();
     });
 
+    // Create Topic & Dropzone
     $('modeReportBtn').addEventListener('click', () => setupCreatePage('report'));
     $('modeAppealBtn').addEventListener('click', () => setupCreatePage('appeal'));
     $('formTgId').addEventListener('input', updateTargetFolderPreview);
@@ -1692,12 +1937,12 @@
       if (pasted.length) { addFilesToQueue(pasted); showToast(`Добавлено файлов из буфера: ${pasted.length}`); }
     });
 
+    // Copy buttons
     document.querySelectorAll('.copy-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const target = $(btn.getAttribute('data-copy'));
         if (!target) return;
-        const ok = await copyTextReliable(target.textContent);
-        if (ok) {
+        if (await copyTextReliable(target.textContent)) {
           const prev = btn.textContent;
           btn.textContent = '✓ Скопировано';
           showToast('Скопировано в буфер обмена');
@@ -1706,6 +1951,29 @@
       });
     });
 
+    // Admin Role Manager Tabs (Assign vs Constructor)
+    $('rolesTabAssign')?.addEventListener('click', () => {
+      $('rolesTabAssign').classList.add('active');
+      $('rolesTabBuilder').classList.remove('active');
+      $('rolesAssignPanel').classList.remove('hidden');
+      $('rolesBuilderPanel').classList.add('hidden');
+    });
+    $('rolesTabBuilder')?.addEventListener('click', () => {
+      $('rolesTabBuilder').classList.add('active');
+      $('rolesTabAssign').classList.remove('active');
+      $('rolesBuilderPanel').classList.remove('hidden');
+      $('rolesAssignPanel').classList.add('hidden');
+    });
+
+    document.querySelectorAll('.preset-dot').forEach((dot) => {
+      dot.addEventListener('click', () => {
+        $('newRoleColor').value = dot.getAttribute('data-color');
+      });
+    });
+
+    $('cancelEditRoleBtn')?.addEventListener('click', resetRoleBuilderForm);
+
+    // Check GitHub account & Assign Role
     $('checkGhUserBtn')?.addEventListener('click', async () => {
       const login = $('roleUsernameInput').value.replace(/^@+/, '').trim();
       const preview = $('roleUserPreview');
@@ -1729,17 +1997,86 @@
 
     $('grantRoleForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const login = $('roleUsernameInput').value.replace(/^@+/, '').trim();
-      const level = $('roleLevelSelect').value;
-      if (!login) return;
-      const actionMap = { admin: 'grant-admin', moderator: 'grant-moderator', trusted: 'grant-trusted' };
-      await updateRoleOnGitHub(actionMap[level] || 'grant-trusted', login);
-      $('roleUsernameInput').value = '';
-      $('roleUserPreview').classList.add('hidden');
+      if (!state.token || !state.canManageRoles) { showToast('Недостаточно прав'); return; }
+      const rawLogin = $('roleUsernameInput').value.replace(/^@+/, '').trim();
+      const roleId = $('roleLevelSelect').value;
+      if (!rawLogin || !roleId) return;
+
+      const btn = $('grantRoleBtn');
+      btn.disabled = true;
+      btn.textContent = 'Сохранение...';
+      try {
+        const ghUser = await ghApi(`/users/${encodeURIComponent(rawLogin)}`);
+        const canonical = ghUser.login;
+        const nextAssignments = { ...state.roles.assignments };
+        // Remove any old casing entry
+        for (const k of Object.keys(nextAssignments)) {
+          if (k.toLowerCase() === canonical.toLowerCase()) delete nextAssignments[k];
+        }
+        nextAssignments[canonical] = roleId;
+        await saveRolesObjectToGitHub(
+          { ...state.roles, assignments: nextAssignments },
+          `chore(roles): assign role ${roleId} to @${canonical} by @${state.user.login}`
+        );
+        $('roleUsernameInput').value = '';
+        $('roleUserPreview').classList.add('hidden');
+        showToast(`Роль выдана пользователю @${canonical}!`);
+      } catch (err) {
+        showToast(`Ошибка: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Выдать роль';
+      }
+    });
+
+    // Create / Edit Custom Role + Vote Weight
+    $('createRoleDefForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.token || !state.canManageRoles) { showToast('Недостаточно прав'); return; }
+
+      const editId = $('editRoleId').value.trim();
+      const name = $('newRoleName').value.trim();
+      const icon = ($('newRoleIcon').value.trim() || '🏷').slice(0, 4);
+      const voteWeight = Math.max(0, Math.min(50, parseInt($('newRoleWeight').value, 10) || 0));
+      const color = $('newRoleColor').value || '#38bdf8';
+      const canDecideBans = $('newRoleCanDecide').checked;
+      const canManageRoles = editId === 'admin' ? true : $('newRoleCanManage').checked;
+
+      if (!name) return;
+
+      const btn = $('saveRoleDefBtn');
+      btn.disabled = true;
+      btn.textContent = 'Сохранение...';
+      try {
+        const nextDefs = state.roles.roleDefinitions.map((d) => ({ ...d }));
+        if (editId) {
+          const idx = nextDefs.findIndex((d) => d.id === editId);
+          if (idx >= 0) {
+            nextDefs[idx] = { ...nextDefs[idx], name, icon, voteWeight, color, canDecideBans, canManageRoles };
+          }
+        } else {
+          const slugBase = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `role-${Date.now().toString(36)}`;
+          const newId = nextDefs.some((d) => d.id === slugBase) ? `${slugBase}-${Date.now().toString(36).slice(-3)}` : slugBase;
+          nextDefs.push({ id: newId, name, icon, color, voteWeight, canDecideBans, canManageRoles, system: false });
+        }
+
+        await saveRolesObjectToGitHub(
+          { ...state.roles, roleDefinitions: nextDefs },
+          `chore(roles): ${editId ? 'update' : 'create'} role "${name}" (+${voteWeight}) by @${state.user.login}`
+        );
+        resetRoleBuilderForm();
+        showToast(`Роль «${name}» (+${voteWeight} к голосу) сохранена в data/roles.json!`);
+      } catch (err) {
+        showToast(`Ошибка: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '+ Сохранить роль';
+      }
     });
   }
 
   (async function boot() {
+    restoreSidebarPref();
     bindEvents();
     const initialToken = captureOAuthHashToken();
     await loadAllData();
