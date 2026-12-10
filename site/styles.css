@@ -1170,3 +1170,23 @@ body.sidebar-collapsed .sidebar-left {
     border-color: rgba(255, 255, 255, 0.08);
   }
 }
+
+/* v4.5.0 Per-User Telegram Notifications Modal */
+.modal-card-wide { max-width: 580px; }
+.notif-checks-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #0d0f17;
+  border: 1px solid var(--border);
+}
+.notif-cats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+@media (max-width: 560px) {
+  .notif-checks-grid, .notif-cats-grid { grid-template-columns: minmax(0, 1fr); }
+}

@@ -14,6 +14,7 @@
   const TOKEN_KEY = 'dm_vpn_blacklist_gh_token_v3';
   const GUEST_KEY = 'dm_forum_guest_mode_v41';
   const SIDEBAR_PREF_KEY = 'dm_forum_sidebar_collapsed_v4';
+  const NOTIF_PREF_KEY = 'dm_tg_notif_prefs_v45';
   const BEDOLAGA_PAGE_SIZE = 24;
 
   const DEFAULT_ROLE_DEFS = [
@@ -2107,6 +2108,131 @@
     }
   }
 
+
+  // ---------------------------------------------------------------------------
+  // Per-User Configurable Telegram Notification Preferences
+  // ---------------------------------------------------------------------------
+  function defaultNotifPrefs() {
+    return {
+      enabled: true,
+      chatId: '',
+      events: {
+        newReport: true,
+        banDecided: true,
+        newAppeal: true,
+        unbanDecided: true,
+        bedolagaSync: false,
+      },
+      categories: [],
+      watchedIds: [],
+    };
+  }
+
+  function loadUserNotifPrefs() {
+    const base = defaultNotifPrefs();
+    try {
+      const saved = JSON.parse(localStorage.getItem(NOTIF_PREF_KEY) || 'null');
+      if (saved && typeof saved === 'object') {
+        return {
+          ...base,
+          ...saved,
+          events: { ...base.events, ...(saved.events || {}) },
+          categories: Array.isArray(saved.categories) ? saved.categories : [],
+          watchedIds: Array.isArray(saved.watchedIds) ? saved.watchedIds : [],
+        };
+      }
+    } catch {}
+    return base;
+  }
+
+  function openNotifModal() {
+    const prefs = loadUserNotifPrefs();
+    $('notifGuestNotice')?.classList.toggle('hidden', Boolean(state.user && state.token));
+    $('notifSaveMsg')?.classList.add('hidden');
+
+    $('notifChatId').value = prefs.chatId || '';
+    $('notifEnabled').checked = prefs.enabled !== false;
+    $('evNewReport').checked = prefs.events.newReport !== false;
+    $('evBanDecided').checked = prefs.events.banDecided !== false;
+    $('evNewAppeal').checked = prefs.events.newAppeal !== false;
+    $('evUnbanDecided').checked = prefs.events.unbanDecided !== false;
+    $('evBedolagaSync').checked = Boolean(prefs.events.bedolagaSync);
+    $('notifWatchedIds').value = (prefs.watchedIds || []).join(', ');
+
+    const selectedCats = new Set(prefs.categories || []);
+    const cats = state.config?.categories || [];
+    $('notifCategoriesBox').innerHTML = cats
+      .map((c) => `
+        <label class="delegation-pill">
+          <input type="checkbox" class="notif-cat-cb" value="${escapeHtml(c.id)}" ${selectedCats.has(c.id) ? 'checked' : ''} />
+          <span>${escapeHtml(c.icon || '📎')} ${escapeHtml(c.label)}</span>
+        </label>
+      `)
+      .join('');
+
+    openModal('notifModal');
+  }
+
+  async function saveUserNotifPrefs(ev) {
+    ev.preventDefault();
+    const chatId = $('notifChatId').value.trim();
+    const msgBox = $('notifSaveMsg');
+
+    if ($('notifEnabled').checked && !/^-?\d{5,20}$/.test(chatId)) {
+      msgBox.textContent = 'Укажите корректный числовой Telegram Chat ID (например, 123456789).';
+      msgBox.className = 'alert alert-err';
+      return;
+    }
+
+    const prefs = {
+      enabled: $('notifEnabled').checked,
+      chatId,
+      events: {
+        newReport: $('evNewReport').checked,
+        banDecided: $('evBanDecided').checked,
+        newAppeal: $('evNewAppeal').checked,
+        unbanDecided: $('evUnbanDecided').checked,
+        bedolagaSync: $('evBedolagaSync').checked,
+      },
+      categories: Array.from(document.querySelectorAll('.notif-cat-cb:checked')).map((el) => el.value),
+      watchedIds: Array.from(
+        new Set(
+          $('notifWatchedIds').value
+            .split(/[\s,;]+/)
+            .map((x) => x.replace(/\D/g, ''))
+            .filter((x) => /^\d{5,15}$/.test(x))
+        )
+      ),
+      updatedAt: new Date().toISOString(),
+    };
+
+    localStorage.setItem(NOTIF_PREF_KEY, JSON.stringify(prefs));
+
+    // If signed in with repo push permissions, also persist to data/notifications.json
+    if (state.token && state.user && state.canPushDirectly) {
+      try {
+        const fileData = await ghApi(`/repos/${state.repoFull}/contents/data/notifications.json`);
+        const store = JSON.parse(decodeUtf8Base64(fileData.content).replace(/^\uFEFF/, '') || '{"subscribers":{}}');
+        store.subscribers = store.subscribers || {};
+        store.subscribers[state.user.login] = { ...prefs, login: state.user.login };
+        await ghApi(`/repos/${state.repoFull}/contents/data/notifications.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: `chore(notify): update Telegram alert preferences for @${state.user.login}`,
+            content: encodeUtf8Base64(JSON.stringify(store, null, 2) + '\n'),
+            sha: fileData.sha,
+            branch: 'main',
+          }),
+        });
+      } catch {}
+    }
+
+    msgBox.textContent = '✅ Настройки уведомлений сохранены! Вы будете получать только выбранные события.';
+    msgBox.className = 'alert';
+    showToast('Настройки Telegram-уведомлений сохранены');
+  }
+
   function openModal(id) { $(id)?.classList.remove('hidden'); }
   function closeModal(id) { $(id)?.classList.add('hidden'); }
 
@@ -2149,7 +2275,7 @@
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        ['lightboxModal', 'authModal'].forEach(closeModal);
+        ['lightboxModal', 'authModal', 'notifModal'].forEach(closeModal);
         $('globalSearchDropdown').classList.add('hidden');
         closeMobileDrawer();
       } else if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
@@ -2174,6 +2300,13 @@
 
     // Auth & Entry Gateway
     $('authLoginBtn').addEventListener('click', () => openModal('authModal'));
+    $('notifSettingsBtn')?.addEventListener('click', openNotifModal);
+    $('notifPrefsForm')?.addEventListener('submit', saveUserNotifPrefs);
+    $('notifResetBtn')?.addEventListener('click', () => {
+      localStorage.removeItem(NOTIF_PREF_KEY);
+      openNotifModal();
+      showToast('Настройки уведомлений сброшены');
+    });
     $('createGuardLoginBtn')?.addEventListener('click', () => openModal('authModal'));
     $('authLogoutBtn').addEventListener('click', () => {
       localStorage.removeItem(TOKEN_KEY);

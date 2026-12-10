@@ -1,0 +1,46 @@
+name: Dispatch User Telegram Notifications
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'data/index.json'
+      - 'data/notifications.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dm-repo-write
+  cancel-in-progress: false
+
+jobs:
+  notify-users:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Send filtered Telegram alerts per user preferences
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: node scripts/notify-telegram.mjs
+
+      - name: Save delivery log state
+        run: |
+          git config user.name "DonMatteo VPN Blacklist Bot"
+          git config user.email "bot@donmatteo.ecosystem"
+          git add data/.tg-notified-state.json 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(notify): record dispatched Telegram notification keys"
+            for i in 1 2 3; do
+              git pull --rebase -X theirs origin main && git push origin main && break
+              sleep 5
+            done
+          fi
