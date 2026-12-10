@@ -650,6 +650,105 @@
     if (idx) state.index = idx;
     if (extVer) state.extVersion = extVer;
 
+    // Merge live open report/appeal issues so new reports appear on the forum right away
+    try {
+      const liveIssues = await ghApi(`/repos/${state.repoFull}/issues?state=open&per_page=100`);
+      if (Array.isArray(liveIssues) && liveIssues.length) {
+        const existingCases = Array.isArray(state.index.cases) ? state.index.cases.slice() : [];
+        const byTgId = new Map(existingCases.map((c) => [String(c.telegramId), { ...c }]));
+        let changedLive = false;
+
+        for (const iss of liveIssues) {
+          if (!iss || iss.pull_request) continue;
+          const labels = (iss.labels || []).map((l) => String(l.name || '').toLowerCase());
+          if (!labels.includes('report') && !labels.includes('appeal')) continue;
+
+          const body = String(iss.body || '');
+          let tgId = '';
+          let username = '';
+          let category = labels.includes('appeal') ? 'appeals' : 'other';
+          let reason = '';
+
+          const mData = body.match(/<!--\s*DM_BLACKLIST_DATA\s*([\s\S]*?)\s*-->/);
+          if (mData) {
+            try {
+              const p = JSON.parse(mData[1]);
+              tgId = String(p.telegramId || '').replace(/\D/g, '');
+              username = sanitizeUsername(p.username || '');
+              if (p.category) category = String(p.category);
+              reason = String(p.reason || '').trim();
+            } catch {}
+          }
+          if (!tgId) {
+            const mId = (iss.title || '').match(/\b([0-9]{5,15})\b/) || body.match(/\b([0-9]{5,15})\b/);
+            tgId = mId ? mId[1] : '';
+          }
+          if (!tgId) continue;
+
+          const isAppeal = labels.includes('appeal') || /^\[APPEAL\]/i.test(iss.title || '');
+          const cur = byTgId.get(tgId);
+          if (!cur) {
+            byTgId.set(tgId, {
+              telegramId: tgId,
+              usernames: username ? [username] : [],
+              status: isAppeal ? 'APPEALED' : 'PENDING',
+              inBedolagaUpstream: false,
+              bedolagaReason: '',
+              category,
+              author: iss.user?.login || 'DonMatteoVPN',
+              evidenceFolder: buildFolderPath(category, tgId, username),
+              summary: reason || (iss.title || '').replace(/^\[(REPORT|APPEAL)\]\s*/i, '').slice(0, 280),
+              evidenceCount: (body.match(/https?:\/\/[^\s)>\"']+/g) || []).length,
+              previewImages: [],
+              commentCount: iss.comments || 0,
+              latestIssueNumber: iss.number,
+              timelineCount: 1,
+              activeIssue: {
+                number: iss.number,
+                type: isAppeal ? 'appeal' : 'report',
+                url: iss.html_url,
+                author: iss.user?.login || 'DonMatteoVPN',
+                createdAt: iss.created_at,
+                expiresAt: '',
+              },
+              votes: { scoreFor: 0, scoreAgainst: 0, voterCount: 0 },
+              createdAt: iss.created_at,
+              updatedAt: iss.updated_at || iss.created_at,
+            });
+            changedLive = true;
+          } else if (!cur.activeIssue) {
+            cur.activeIssue = {
+              number: iss.number,
+              type: isAppeal ? 'appeal' : 'report',
+              url: iss.html_url,
+              author: iss.user?.login || cur.author || 'DonMatteoVPN',
+              createdAt: iss.created_at,
+              expiresAt: '',
+            };
+            cur.latestIssueNumber = iss.number;
+            changedLive = true;
+          }
+        }
+
+        if (changedLive) {
+          const mergedArr = Array.from(byTgId.values()).sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
+          state.index = {
+            ...state.index,
+            cases: mergedArr,
+            stats: {
+              ...(state.index.stats || {}),
+              totalCases: mergedArr.length,
+              pending: mergedArr.filter((x) => x.status === 'PENDING').length,
+              appealed: mergedArr.filter((x) => x.status === 'APPEALED').length,
+              banned: mergedArr.filter((x) => x.status === 'BANNED').length,
+              unbanned: mergedArr.filter((x) => x.status === 'UNBANNED').length,
+              rejected: mergedArr.filter((x) => x.status === 'REJECTED').length,
+            },
+          };
+        }
+      }
+    } catch {}
+
     // Resilient 3-layer BEDOLAGA-DEV load (always populates original bans!)
     state.bedolagaMap = await loadBedolagaResilient();
     state.bedolagaIds = Array.from(state.bedolagaMap.keys()).sort((a, b) => Number(a) - Number(b));
@@ -772,7 +871,7 @@
           <div style="font-size:28px;margin-bottom:8px;">💬</div>
           <div style="font-weight:800;color:#fff;font-size:15px;margin-bottom:6px;">Тем форума DonMatteo пока нет</div>
           <p class="muted" style="max-width:460px;margin:0 auto 14px;">Создайте первую тему с доказательствами — файлы сохранятся в папку пользователя в GitHub, а ниже уже доступны подгруженные записи из BEDOLAGA-DEV.</p>
-          <a href="#/create" class="btn btn-primary btn-sm">+ Создать первую тему</a>
+          <a href="#/create" class="btn btn-primary btn-sm">+ Подать первую жалобу</a>
         </div>
       `;
     } else {
@@ -1043,16 +1142,16 @@
         </div>
         ` : ''}
 
-        ${isVoting && state.canDecideBans ? `
+        ${state.canDecideBans ? `
         <div class="panel-card admin-role-card">
-          <span class="badge badge-orange" style="margin-bottom:6px;">${escapeHtml(staffRoleName)} (@${escapeHtml(state.user.login)}) · Решение по кейсу</span>
+          <span class="badge badge-orange" style="margin-bottom:6px;">${escapeHtml(staffRoleName)} (@${escapeHtml(state.user.login)}) · Выдача и снятие бана</span>
           <div class="form-stack" style="margin-top:8px;">
-            <input id="adminReasonInput" class="input input-sm" type="text" placeholder="Комментарий к решению (запишется в историю)..." />
+            <input id="adminReasonInput" class="input input-sm" type="text" placeholder="Причина или комментарий к решению (сохранится в истории кейса)..." />
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              ${isAppeal
-                ? `<button class="btn btn-success btn-sm" data-admin-cmd="/unban" type="button">✅ Одобрить апелляцию (Разбан)</button>
-                   <button class="btn btn-danger btn-sm" data-admin-cmd="/deny" type="button">🔴 Отклонить апелляцию</button>`
-                : `<button class="btn btn-danger btn-sm" data-admin-cmd="/ban" type="button">🔨 Забанить мгновенно</button>
+              ${fullCase.status === 'BANNED' || fullCase.status === 'APPEALED'
+                ? `<button class="btn btn-success btn-sm" data-admin-cmd="/unban" type="button">🔓 Снять бан (Разбанить)</button>
+                   <button class="btn btn-danger btn-sm" data-admin-cmd="/deny" type="button">🔴 Оставить в бане</button>`
+                : `<button class="btn btn-danger btn-sm" data-admin-cmd="/ban" type="button">🔨 Выдать бан</button>
                    <button class="btn btn-secondary btn-sm" data-admin-cmd="/reject" type="button">⚪ Отклонить заявку</button>`
               }
             </div>
@@ -1107,12 +1206,69 @@
       const issueNum = fullCase.activeIssue.number;
       $('voteForBtn')?.addEventListener('click', () => castVote(issueNum, '+1'));
       $('voteAgainstBtn')?.addEventListener('click', () => castVote(issueNum, '-1'));
-      wrap.querySelectorAll('[data-admin-cmd]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          sendStaffDecision(issueNum, btn.getAttribute('data-admin-cmd'), $('adminReasonInput')?.value.trim() || '');
-        });
-      });
     }
+
+    wrap.querySelectorAll('[data-admin-cmd]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const cmd = btn.getAttribute('data-admin-cmd');
+        const note = $('adminReasonInput')?.value.trim() || '';
+        const targetIssueNum = fullCase.activeIssue?.number || discussionIssueNum || null;
+
+        if (targetIssueNum) {
+          await sendStaffDecision(targetIssueNum, cmd, note);
+        }
+
+        if (state.canPushDirectly) {
+          try {
+            const casePath = `data/cases/${fullCase.telegramId}.json`;
+            const fileObj = await ghApi(`/repos/${state.repoFull}/contents/${casePath}`);
+            const latestCase = JSON.parse(decodeUtf8Base64(fileObj.content).replace(/^\uFEFF/, ''));
+            const nextStatus = (cmd === '/unban' || cmd === '/approve')
+              ? 'UNBANNED'
+              : ((cmd === '/ban') ? 'BANNED' : (cmd === '/reject' ? 'REJECTED' : latestCase.status));
+            const evType = nextStatus === 'UNBANNED'
+              ? 'ADMIN_UNBANNED'
+              : (nextStatus === 'BANNED' ? 'ADMIN_BANNED' : 'ADMIN_REJECTED');
+
+            latestCase.status = nextStatus;
+            latestCase.activeIssue = null;
+            latestCase.updatedAt = new Date().toISOString();
+            latestCase.timeline = Array.isArray(latestCase.timeline) ? latestCase.timeline : [];
+            latestCase.timeline.push({
+              eventKey: `direct-${Date.now()}`,
+              type: evType,
+              at: latestCase.updatedAt,
+              actor: state.user.login,
+              note: note || (nextStatus === 'UNBANNED' ? 'Бан снят через панель форума' : 'Решение вынесено через панель форума'),
+            });
+
+            await ghApi(`/repos/${state.repoFull}/contents/${casePath}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                message: `chore(judge): ${cmd} ${fullCase.telegramId} by @${state.user.login}`,
+                content: encodeUtf8Base64(JSON.stringify(latestCase, null, 2) + '\n'),
+                sha: fileObj.sha,
+                branch: 'main',
+              }),
+            });
+
+            await ghApi(`/repos/${state.repoFull}/actions/workflows/judge.yml/dispatches`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ref: 'main' }),
+            });
+            showToast(nextStatus === 'UNBANNED'
+              ? `Бан с ID ${fullCase.telegramId} снят! ID уйдёт из активного списка, история сохранена.`
+              : `Статус ${fullCase.telegramId} обновлён на ${nextStatus}!`);
+            await loadAllData();
+            await renderThreadPage(fullCase.telegramId, isBedolagaRoute);
+          } catch (err) {
+            showToast(`Команда отправлена: ${err.message}`);
+          }
+        }
+      });
+    });
 
     if (discussionIssueNum) {
       loadIssueComments(discussionIssueNum);
@@ -1294,7 +1450,7 @@
     $('formType').value = isAppeal ? 'appeal' : 'report';
     $('modeReportBtn').classList.toggle('active', !isAppeal);
     $('modeAppealBtn').classList.toggle('active', isAppeal);
-    $('createTitle').textContent = isAppeal ? 'Создать тему: апелляция на разбан' : 'Создать тему: жалоба на нарушителя';
+    $('createTitle').textContent = isAppeal ? 'Создать тему: апелляция на разбан' : 'Подать жалобу на нарушителя';
     $('reasonLabel').textContent = isAppeal ? 'Объяснение и контрдоказательства *' : 'Подробное описание нарушения *';
     $('categoryFieldWrap').classList.toggle('hidden', isAppeal);
 
@@ -1498,7 +1654,7 @@
       notice.className = 'alert alert-err';
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Опубликовать тему на форуме';
+      btn.textContent = 'Отправить жалобу';
     }
   }
 
@@ -1636,8 +1792,10 @@
   }
 
   async function saveConfigChange({ categories, governance, ensureFolderSlug, commitMsg }) {
+    const botUrlVal = $('setNotifBotUrl') ? $('setNotifBotUrl').value.trim() : (state.config?.notificationBotUrl || '');
     const nextCfg = {
       ...state.config,
+      notificationBotUrl: botUrlVal,
       ...(categories ? { categories } : {}),
       ...(governance ? { governance: { ...(state.config.governance || {}), ...governance } } : {}),
     };
@@ -1796,6 +1954,7 @@
 
   function renderSettingsForm() {
     const g = state.config?.governance || {};
+    if ($('setNotifBotUrl')) $('setNotifBotUrl').value = state.config?.notificationBotUrl || '';
     if (!$('setMinAgeDays')) return;
     $('setMinAgeDays').value = g.minAccountAgeDays ?? 30;
     $('setMemberWeight').value = g.memberVoteWeight ?? 1;
@@ -2145,31 +2304,67 @@
     return base;
   }
 
+  function updateNotifLivePreview() {
+    const prevEl = $('notifLivePreviewText');
+    if (!prevEl) return;
+    const rawIds = ($('notifWatchedIds')?.value || '').trim();
+    const idSample = rawIds ? rawIds.split(/[\s,;]+/).filter(Boolean)[0] : '123456789';
+    const checkedCats = Array.from(document.querySelectorAll('.notif-cat-cb:checked')).map((el) => el.value);
+    const catLabel = checkedCats.length ? checkedCats.join(', ') : 'Все категории';
+    const enabled = $('notifEnabled')?.checked !== false;
+
+    prevEl.textContent = enabled
+      ? `🔴 Вынесен бан (чёрный список)\n━━━━━━━━━━━━━━━━━━━━\n👤 Нарушитель: ${idSample} (@baduser)\n📂 Категория: ${catLabel}\n📌 Статус: BANNED\n🗳 Голоса: 👍 6 · 👎 0 · 📎 Пруфов: 2\n💬 «Замечен массовый слив ключей доступа»`
+      : '🔕 Уведомления в Telegram отключены.';
+  }
+
   function openNotifModal() {
     const prefs = loadUserNotifPrefs();
-    $('notifGuestNotice')?.classList.toggle('hidden', Boolean(state.user && state.token));
     $('notifSaveMsg')?.classList.add('hidden');
 
-    $('notifChatId').value = prefs.chatId || '';
-    $('notifEnabled').checked = prefs.enabled !== false;
-    $('evNewReport').checked = prefs.events.newReport !== false;
-    $('evBanDecided').checked = prefs.events.banDecided !== false;
-    $('evNewAppeal').checked = prefs.events.newAppeal !== false;
-    $('evUnbanDecided').checked = prefs.events.unbanDecided !== false;
-    $('evBedolagaSync').checked = Boolean(prefs.events.bedolagaSync);
-    $('notifWatchedIds').value = (prefs.watchedIds || []).join(', ');
+    const botUrl = String(state.config?.notificationBotUrl || '').trim();
+    const botLinkEl = $('notifBotLink');
+    if (botLinkEl) {
+      if (botUrl && /^https?:\/\//i.test(botUrl)) {
+        botLinkEl.href = botUrl;
+        botLinkEl.textContent = `Открыть бота в Telegram (${botUrl}) ↗`;
+      } else {
+        botLinkEl.href = '#';
+        botLinkEl.textContent = 'Ссылка на бота пока не задана администратором в настройках форума';
+      }
+    }
+    if ($('notifLocalHint')) {
+      $('notifLocalHint').textContent = (state.user && state.token)
+        ? 'Синхронизируется по вашему Chat ID'
+        : 'Укажите свой Chat ID ниже';
+    }
+
+    if ($('notifChatId')) $('notifChatId').value = prefs.chatId || '';
+    if ($('notifEnabled')) $('notifEnabled').checked = prefs.enabled !== false;
+    if ($('evNewReport')) $('evNewReport').checked = prefs.events.newReport !== false;
+    if ($('evBanDecided')) $('evBanDecided').checked = prefs.events.banDecided !== false;
+    if ($('evNewAppeal')) $('evNewAppeal').checked = prefs.events.newAppeal !== false;
+    if ($('evUnbanDecided')) $('evUnbanDecided').checked = prefs.events.unbanDecided !== false;
+    if ($('evBedolagaSync')) $('evBedolagaSync').checked = Boolean(prefs.events.bedolagaSync);
+    if ($('notifWatchedIds')) $('notifWatchedIds').value = (prefs.watchedIds || []).join(', ');
 
     const selectedCats = new Set(prefs.categories || []);
     const cats = state.config?.categories || [];
-    $('notifCategoriesBox').innerHTML = cats
-      .map((c) => `
-        <label class="delegation-pill">
-          <input type="checkbox" class="notif-cat-cb" value="${escapeHtml(c.id)}" ${selectedCats.has(c.id) ? 'checked' : ''} />
-          <span>${escapeHtml(c.icon || '📎')} ${escapeHtml(c.label)}</span>
-        </label>
-      `)
-      .join('');
+    if ($('notifCategoriesBox')) {
+      $('notifCategoriesBox').innerHTML = cats
+        .map((c) => `
+          <label class="delegation-pill">
+            <input type="checkbox" class="notif-cat-cb" value="${escapeHtml(c.id)}" ${selectedCats.has(c.id) ? 'checked' : ''} />
+            <span>${escapeHtml(c.icon || '📎')} ${escapeHtml(c.label)}</span>
+          </label>
+        `)
+        .join('');
+      $('notifCategoriesBox').querySelectorAll('.notif-cat-cb').forEach((cb) => {
+        cb.addEventListener('change', updateNotifLivePreview);
+      });
+    }
 
+    updateNotifLivePreview();
     openModal('notifModal');
   }
 
@@ -2301,6 +2496,13 @@
     // Auth & Entry Gateway
     $('authLoginBtn').addEventListener('click', () => openModal('authModal'));
     $('notifSettingsBtn')?.addEventListener('click', openNotifModal);
+    document.addEventListener('click', (e) => {
+      if (e.target && e.target.closest && e.target.closest('#notifSettingsBtn')) {
+        openNotifModal();
+      }
+    });
+    $('notifEnabled')?.addEventListener('change', updateNotifLivePreview);
+    $('notifWatchedIds')?.addEventListener('input', updateNotifLivePreview);
     $('notifPrefsForm')?.addEventListener('submit', saveUserNotifPrefs);
     $('notifResetBtn')?.addEventListener('click', () => {
       localStorage.removeItem(NOTIF_PREF_KEY);
