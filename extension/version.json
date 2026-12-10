@@ -1,11 +1,11 @@
 {
-  "version": "4.4.1",
-  "releasedAt": "2026-12-10T17:53:22.539Z",
+  "version": "4.5.1",
+  "releasedAt": "2026-12-10T19:05:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Полные инструкции по настройке моста (ПК и Mac) встроены прямо в сообщения о неудачном автообновлении и в скрипты",
-    "Автоматическая регистрация моста при неудачном автообновлении"
+    "Исправлен парсинг пути EXT_DIR в install-autoupdate.bat (избавились от !EXT_DIR:~0,-1! внутри EnableDelayedExpansion)",
+    "Добавлена автоматическая распаковка папки extension при запуске из каталога релиза"
   ]
 }

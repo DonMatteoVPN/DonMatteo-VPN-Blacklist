@@ -4,49 +4,50 @@ if not "%~1"=="--inner" (
   exit /b
 )
 
-setlocal EnableDelayedExpansion
+setlocal
 echo ============================================================================
 echo   DonMatteo Eco System - VPN Blacklist (1-Click Auto-Updater Setup)
 echo ============================================================================
 echo.
 
-set "EXT_DIR=%~dp0"
-if "!EXT_DIR:~-1!"=="\" set "EXT_DIR=!EXT_DIR:~0,-1%"
+set "RAW_EXT_DIR=%~dp0"
 set "HOST_DIR=%LOCALAPPDATA%\DonMatteo-VPN-Blacklist-Updater"
 set "HOST_NAME=com.donmatteo.vpnblacklist.updater"
 set "EXT_ID=ijgdapkbdamnefboageaamjeejdpffhd"
 
 echo [1/3] Checking extension folder:
-echo       !EXT_DIR!
-if not exist "!EXT_DIR!\manifest.json" (
+echo       %RAW_EXT_DIR%
+
+if not exist "%RAW_EXT_DIR%manifest.json" (
   echo.
-  echo [ERROR] manifest.json not found in !EXT_DIR!
+  echo [ERROR] manifest.json not found in %RAW_EXT_DIR%
   echo If you opened this script inside a .zip archive, extract the folder first.
+  echo Make sure install-autoupdate.bat is inside the 'extension' folder containing manifest.json.
   goto :finish_pause
 )
 
-if not exist "!EXT_DIR!\native-updater\host.ps1" (
+if not exist "%RAW_EXT_DIR%native-updater\host.ps1" (
   echo.
-  echo [ERROR] native-updater\host.ps1 not found in !EXT_DIR!
+  echo [ERROR] native-updater\host.ps1 not found in %RAW_EXT_DIR%
   goto :finish_pause
 )
 
 echo [2/3] Copying bridge files to %HOST_DIR%...
-if not exist "!HOST_DIR!" mkdir "!HOST_DIR!" 2>nul
-copy /Y "!EXT_DIR!\native-updater\host.bat" "!HOST_DIR!\host.bat" >nul 2>&1
-copy /Y "!EXT_DIR!\native-updater\host.ps1" "!HOST_DIR!\host.ps1" >nul 2>&1
+if not exist "%HOST_DIR%" mkdir "%HOST_DIR%" 2>nul
+copy /Y "%RAW_EXT_DIR%native-updater\host.bat" "%HOST_DIR%\host.bat" >nul 2>&1
+copy /Y "%RAW_EXT_DIR%native-updater\host.ps1" "%HOST_DIR%\host.ps1" >nul 2>&1
 
-if not exist "!HOST_DIR!\host.ps1" (
+if not exist "%HOST_DIR%\host.ps1" (
   echo.
-  echo [ERROR] Failed to copy host.ps1 to !HOST_DIR!
+  echo [ERROR] Failed to copy host.ps1 to %HOST_DIR%
   goto :finish_pause
 )
 
 echo [3/3] Registering Native Messaging host for Chrome, Edge, Brave, Vivaldi, Yandex...
 powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference='Stop';" ^
-  "$extDir = $env:EXT_DIR;" ^
-  "$hostDir = $env:HOST_DIR;" ^
+  "$extDir = $env:RAW_EXT_DIR.TrimEnd('\','/');" ^
+  "$hostDir = $env:HOST_DIR.TrimEnd('\','/');" ^
   "$hostName = $env:HOST_NAME;" ^
   "$extId = $env:EXT_ID;" ^
   "$utf8 = New-Object System.Text.UTF8Encoding($false);" ^
@@ -60,9 +61,9 @@ powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command ^
 
 if errorlevel 1 (
   echo.
-  echo [ERROR] PowerShell failed while registering registry keys.
+  echo [ERROR] Failed to register Native Messaging host in registry.
   echo Manual setup steps:
-  echo   1. Copy 'extension' to a permanent folder, e.g. C:\DonMatteo-Extension ^(not inside ZIP^).
+  echo   1. Copy the 'extension' folder to a permanent path, e.g. C:\DonMatteo-Extension ^(not inside ZIP^).
   echo   2. Double-click install-autoupdate.bat inside that folder.
   echo   3. Reload the extension in browser extensions page.
   echo   Verification: Popup shows green '1-click auto-update active'.
@@ -70,8 +71,8 @@ if errorlevel 1 (
 )
 
 echo.
-echo [OK] Done! Bridge installed to: !HOST_DIR!
-echo [OK] Extension folder:        !EXT_DIR!
+echo [OK] Done! Bridge installed to: %HOST_DIR%
+echo [OK] Extension folder:        %RAW_EXT_DIR%
 echo.
 echo Verification:
 echo   1. Open browser extensions page and click Reload on the extension card.
