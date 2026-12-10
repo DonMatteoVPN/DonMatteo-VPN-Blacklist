@@ -1,0 +1,53 @@
+name: Deploy VPN Blacklist Portal to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'data/**'
+      - 'feeds/**'
+      - 'blacklist.txt'
+      - 'assets/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: dm-blacklist-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Assemble static portal bundle
+        run: |
+          mkdir -p _site/data _site/feeds _site/assets
+          cp -R site/. _site/
+          cp -R data/. _site/data/
+          cp -R feeds/. _site/feeds/
+          cp -R assets/. _site/assets/
+          cp blacklist.txt _site/blacklist.txt
+          touch _site/.nojekyll
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

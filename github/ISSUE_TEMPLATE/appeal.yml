@@ -1,0 +1,19 @@
+name: "🟣 Апелляция на разблокировку (Appeal)"
+description: "Подать апелляцию с контрдоказательствами для пересмотра блокировки"
+labels: ["appeal"]
+body:
+  - type: input
+    id: telegram_id
+    attributes:
+      label: Telegram ID
+      description: Числовой Telegram ID, по которому подаётся апелляция
+      placeholder: "123456789"
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: Контрдоказательства
+      description: Объясните ситуацию и приложите ссылки/скриншоты, подтверждающие ошибочность блокировки
+    validations:
+      required: true

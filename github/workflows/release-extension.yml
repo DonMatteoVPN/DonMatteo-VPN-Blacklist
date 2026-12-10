@@ -1,0 +1,45 @@
+name: Auto-Release Chrome Extension
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'extension/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-extension:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read extension version
+        id: meta
+        run: |
+          VERSION=$(node -p "require('./extension/manifest.json').version")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=ext-v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Package Chrome extension archive
+        run: |
+          mkdir -p dist
+          cd extension
+          zip -r "../dist/DonMatteo-VPN-Blacklist-Chrome.zip" .
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist/DonMatteo-VPN-Blacklist-Chrome.zip" --clobber
+          else
+            gh release create "$TAG" "dist/DonMatteo-VPN-Blacklist-Chrome.zip" \
+              --title "DonMatteo Eco System — VPN Blacklist — Chrome Extension v$VERSION" \
+              --notes "Расширение **DonMatteo Eco System — VPN Blacklist v$VERSION** для мгновенной проверки Telegram ID и автоматической подсветки нарушителей (включая базу BEDOLAGA-DEV/VPN-BLACKLIST) прямо в Telegram Web."
+          fi

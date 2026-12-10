@@ -1,0 +1,45 @@
+name: "🔴 Заявка на блокировку (Report)"
+description: "Подать заявку на добавление нарушителя в глобальный чёрный список с доказательствами"
+labels: ["report"]
+body:
+  - type: input
+    id: telegram_id
+    attributes:
+      label: Telegram ID
+      description: Числовой ID нарушителя (только цифры, например 123456789)
+      placeholder: "123456789"
+    validations:
+      required: true
+  - type: input
+    id: username
+    attributes:
+      label: Username
+      description: Текущий @username (если известен)
+      placeholder: "@baduser"
+  - type: dropdown
+    id: category
+    attributes:
+      label: Категория
+      options:
+        - sharing
+        - reselling
+        - fraud
+        - scanning
+        - spam
+        - other
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: Описание
+      description: Подробно опишите суть нарушения
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Доказательства
+      description: Перетащите сюда скриншоты или вставьте ссылки на доказательства и логи
+    validations:
+      required: true

@@ -1,0 +1,48 @@
+name: Automated Blacklist Judge
+
+on:
+  issues:
+    types: [opened, edited, labeled, reopened]
+  issue_comment:
+    types: [created, edited]
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: dm-blacklist-judge
+  cancel-in-progress: false
+
+jobs:
+  evaluate-cases:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run Automated Judge & Rebuild Feeds
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/judge.mjs
+
+      - name: Commit updated ledger & blacklist files
+        run: |
+          git config user.name "DonMatteo VPN Blacklist Bot"
+          git config user.email "bot@donmatteo.ecosystem"
+          git add blacklist.txt data/ feeds/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(judge): update cases, votes and blacklist feeds"
+            git push
+          else
+            echo "No ledger changes to commit."
+          fi
