@@ -3,5 +3,5 @@
 # Portal & Evidence: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
 # Repository:        https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist
 # Active Bans:       0
-# Updated (UTC):     2026-12-10T15:51:22.199Z
+# Updated (UTC):     2026-12-10T16:11:18.952Z
 # ============================================================================

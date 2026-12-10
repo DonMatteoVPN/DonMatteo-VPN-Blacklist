@@ -2,8 +2,8 @@
 # DonMatteo Eco System — VPN Blacklist — Merged Blacklist (DonMatteo + BEDOLAGA-DEV/VPN-BLACKLIST)
 # Portal & Evidence: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
 # Total IDs:         1215 (DonMatteo Verified: 0, BEDOLAGA-DEV/VPN-BLACKLIST: 1215)
-# BEDOLAGA Sync:     2026-12-10T15:51:22.120Z
-# Updated (UTC):     2026-12-10T15:51:22.199Z
+# BEDOLAGA Sync:     2026-12-10T16:11:18.838Z
+# Updated (UTC):     2026-12-10T16:11:18.952Z
 # ============================================================================
 777000
 79156181
