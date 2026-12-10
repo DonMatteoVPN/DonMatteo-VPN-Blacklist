@@ -9,6 +9,9 @@
       "voteWeight": 3,
       "canDecideBans": true,
       "canManageRoles": true,
+      "canManageCategories": true,
+      "canManageSettings": true,
+      "assignableRoles": [],
       "system": true
     },
     {
@@ -19,6 +22,11 @@
       "voteWeight": 2,
       "canDecideBans": true,
       "canManageRoles": false,
+      "canManageCategories": false,
+      "canManageSettings": false,
+      "assignableRoles": [
+        "trusted"
+      ],
       "system": true
     },
     {
@@ -29,6 +37,9 @@
       "voteWeight": 3,
       "canDecideBans": false,
       "canManageRoles": false,
+      "canManageCategories": false,
+      "canManageSettings": false,
+      "assignableRoles": [],
       "system": true
     }
   ],

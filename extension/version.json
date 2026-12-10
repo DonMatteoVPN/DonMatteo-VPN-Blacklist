@@ -1,12 +1,12 @@
 {
-  "version": "4.2.0",
-  "releasedAt": "2026-12-10T17:20:32.941Z",
+  "version": "4.3.0",
+  "releasedAt": "2026-12-10T18:30:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Обновление в 1 клик прямо из расширения (кнопка «⚡ Обновить сейчас») без ручной распаковки",
-    "Опция тихого автообновления в фоне — расширение само скачивает новую версию и перезапускается",
-    "Постоянный Extension ID и одноразовая настройка моста через install-autoupdate.bat без прав админа"
+    "Делегирование выдачи конкретных ролей (например, Модератор +2 может выдавать Верифицированный админ VPN +3)",
+    "Конструктор категорий нарушений и папок evidence/ прямо на сайте + права на управление категориями и настройками",
+    "Автообновление в 1 клик прямо из расширения (Native Messaging)"
   ]
 }

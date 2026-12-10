@@ -101,7 +101,10 @@ const APPEAL_QUORUM = Number(gov.appealQuorumScore ?? 8);
 const APPEAL_RATIO = Number(gov.appealMinApprovalRatio ?? 0.75);
 const APPEAL_WINDOW_MS = Number(gov.appealVotingWindowHours ?? 48) * 3600 * 1000;
 
-const ALLOWED_CATEGORIES = new Set(['sharing', 'reselling', 'fraud', 'scanning', 'spam', 'other', 'appeals']);
+const ALLOWED_CATEGORIES = new Set([
+  'sharing', 'reselling', 'fraud', 'scanning', 'spam', 'other', 'appeals',
+  ...(Array.isArray(config.categories) ? config.categories.map((c) => String(c.id || '').toLowerCase()) : []),
+]);
 
 function loadBedolagaMap() {
   const map = new Map();
@@ -123,8 +126,9 @@ function loadBedolagaMap() {
 }
 
 function sanitizeCategory(rawCat) {
-  const clean = String(rawCat || 'other').toLowerCase().replace(/[^a-z0-9_-]/g, '');
-  return ALLOWED_CATEGORIES.has(clean) ? clean : 'other';
+  const clean = String(rawCat || 'other').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32);
+  if (ALLOWED_CATEGORIES.has(clean)) return clean;
+  return /^[a-z0-9][a-z0-9_-]{1,31}$/.test(clean) ? clean : 'other';
 }
 
 function sanitizeUsername(rawUser) {

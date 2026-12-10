@@ -858,3 +858,32 @@ body.sidebar-collapsed .sidebar-left {
   .auth-gate-card { padding: 20px 16px; }
   .guest-pill { display: none; }
 }
+
+/* v4.3.0 Delegated Role Assignment Matrix */
+.delegation-box {
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(10, 12, 19, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+.delegation-title { font-size: 13px; font-weight: 800; color: #e2e8f0; margin-bottom: 4px; }
+.delegation-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+.delegation-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #121521;
+  border: 1px solid var(--border-strong);
+  font-size: 12.5px;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.delegation-pill:hover { border-color: var(--accent); background: #171b2a; }
+.delegation-pill input { width: 15px; height: 15px; accent-color: var(--accent); flex-shrink: 0; }

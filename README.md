@@ -12,7 +12,7 @@
 ## 👉 [**donmatteovpn.github.io/DonMatteo-VPN-Blacklist ↗**](https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist)
 
 [![Открыть портал](https://img.shields.io/badge/ОТКРЫТЬ_ФОРУМ-DonMatteo_VPN_Blacklist-ff7a18?style=for-the-badge&logo=githubpages&logoColor=white)](https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist)
-[![Расширение Chrome](https://img.shields.io/badge/Расширение_Chrome-v4.2.0-10b981?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip)
+[![Расширение Chrome](https://img.shields.io/badge/Расширение_Chrome-v4.3.0-10b981?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip)
 [![Релизы](https://img.shields.io/badge/GitHub-Releases-38bdf8?style=for-the-badge&logo=github&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases)
 
 </div>
@@ -55,13 +55,13 @@ https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feed
 
 ---
 
-## Возможности портала v4.2.0
+## Возможности портала v4.3.0
 
 * **Вход через GitHub и гостевой режим:** при первом входе можно авторизоваться через GitHub (полный доступ: подача жалоб, апелляций, загрузка пруфов, голосование и комментарии) либо зайти как гость в режиме «только просмотр и чтение».
 * **Загрузка доказательств прямо в репозиторий:** скриншоты и логи сохраняются без сторонних фотохостингов в каталог `evidence/<категория>/<TelegramID>_<@username>/` с автоматической карточкой `README.md`.
 * **Гибкая система ролей и конструктор `+N` к голосу:**
   * GitHub-аккаунты младше 30 дней имеют вес `0` (защита от накрутки), обычные участники — `+1`.
-  * **Модератор / Судья (`+2` к голосу)** принимает решения по банам и разбанам, не имея доступа к выдаче ролей.
+  * **Модератор / Судья (`+2` к голосу)** принимает решения по банам и разбанам и может получать от админа делегированные права на выдачу конкретных ролей (например, `⭐ Верифицированный админ VPN (+3)`), создание категорий и управление настройками.
   * **Главный управляющий** видит скрытую вкладку **«Управление ролями»**, где может создавать новые роли, настраивать `+N` к голосу и назначать права прямо с сайта.
 * **Автосинхронизация `BEDOLAGA-DEV/VPN-BLACKLIST`:** каждые 6 часов подтягиваются актуальные ID и оригинальные причины бана, которые отображаются в отдельном разделе форума и в объединённом фиде.
 * **Вечная история в Git:** ни один кейс, отклонённая жалоба или прошлый бан после разбана не удаляются.

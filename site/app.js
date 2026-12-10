@@ -17,9 +17,9 @@
   const BEDOLAGA_PAGE_SIZE = 24;
 
   const DEFAULT_ROLE_DEFS = [
-    { id: 'admin', name: 'Главный управляющий', icon: '👑', color: '#ef4444', voteWeight: 3, canDecideBans: true, canManageRoles: true, system: true },
-    { id: 'moderator', name: 'Модератор / Судья', icon: '🛡', color: '#f97316', voteWeight: 2, canDecideBans: true, canManageRoles: false, system: true },
-    { id: 'trusted', name: 'Верифицированный админ VPN', icon: '⭐', color: '#a855f7', voteWeight: 3, canDecideBans: false, canManageRoles: false, system: true },
+    { id: 'admin', name: 'Главный управляющий', icon: '👑', color: '#ef4444', voteWeight: 3, canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSettings: true, assignableRoles: [], system: true },
+    { id: 'moderator', name: 'Модератор / Судья', icon: '🛡', color: '#f97316', voteWeight: 2, canDecideBans: true, canManageRoles: false, canManageCategories: false, canManageSettings: false, assignableRoles: ['trusted'], system: true },
+    { id: 'trusted', name: 'Верифицированный админ VPN', icon: '⭐', color: '#a855f7', voteWeight: 3, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSettings: false, assignableRoles: [], system: true },
   ];
 
   const STATUS_META = {
@@ -80,6 +80,10 @@
     userRoleObj: null,
     canDecideBans: false,
     canManageRoles: false,
+    canManageCategories: false,
+    canManageSettings: false,
+    assignableRoles: [],
+    activeManageTab: '',
     userRoleLabel: '',
     feedStatus: 'ALL',
     feedCategory: '',
@@ -296,6 +300,11 @@
           voteWeight: Math.max(0, Number(d.voteWeight ?? prev.voteWeight ?? 1)),
           canDecideBans: Boolean(d.canDecideBans ?? prev.canDecideBans),
           canManageRoles: Boolean(d.canManageRoles ?? prev.canManageRoles),
+          canManageCategories: Boolean(d.canManageCategories ?? prev.canManageCategories ?? d.canManageRoles),
+          canManageSettings: Boolean(d.canManageSettings ?? prev.canManageSettings ?? d.canManageRoles),
+          assignableRoles: Array.isArray(d.assignableRoles)
+            ? Array.from(new Set(d.assignableRoles.map((x) => String(x).toLowerCase()).filter(Boolean)))
+            : (Array.isArray(prev.assignableRoles) ? prev.assignableRoles.slice() : []),
           system: Boolean(prev.system || d.system),
         });
       }
@@ -510,17 +519,42 @@
     const assigned = getAssignedRoleForLogin(login);
     const minAge = state.config?.governance?.minAccountAgeDays ?? 30;
     if (assigned) {
+      const fullRoles = Boolean(assigned.canManageRoles);
       return {
         roleObj: assigned,
         canDecideBans: Boolean(assigned.canDecideBans),
-        canManageRoles: Boolean(assigned.canManageRoles),
+        canManageRoles: fullRoles,
+        canManageCategories: Boolean(fullRoles || assigned.canManageCategories),
+        canManageSettings: Boolean(fullRoles || assigned.canManageSettings),
+        assignableRoles: fullRoles
+          ? (state.roles.roleDefinitions || []).map((d) => d.id)
+          : (Array.isArray(assigned.assignableRoles) ? assigned.assignableRoles.slice() : []),
         label: `${assigned.icon} ${assigned.name} (+${assigned.voteWeight})`,
       };
     }
     if (ageDays >= minAge) {
-      return { roleObj: null, canDecideBans: false, canManageRoles: false, label: 'Участник (+1)' };
+      return { roleObj: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSettings: false, assignableRoles: [], label: 'Участник (+1)' };
     }
-    return { roleObj: null, canDecideBans: false, canManageRoles: false, label: `Новичок (<${minAge} дн.)` };
+    return { roleObj: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSettings: false, assignableRoles: [], label: `Новичок (<${minAge} дн.)` };
+  }
+
+  function applyResolvedPermissions(perm) {
+    state.userRoleObj = perm.roleObj;
+    state.canDecideBans = Boolean(perm.canDecideBans);
+    state.canManageRoles = Boolean(perm.canManageRoles);
+    state.canManageCategories = Boolean(perm.canManageCategories);
+    state.canManageSettings = Boolean(perm.canManageSettings);
+    state.assignableRoles = Array.isArray(perm.assignableRoles) ? perm.assignableRoles : [];
+    state.userRoleLabel = perm.label || '';
+  }
+
+  function hasAnyManagementAccess() {
+    return Boolean(
+      state.canManageRoles ||
+      state.canManageCategories ||
+      state.canManageSettings ||
+      (state.assignableRoles && state.assignableRoles.length > 0)
+    );
   }
 
   async function hydrateAuth(token) {
@@ -528,10 +562,7 @@
     state.canPushDirectly = false;
     if (!state.token) {
       state.user = null;
-      state.userRoleObj = null;
-      state.canDecideBans = false;
-      state.canManageRoles = false;
-      state.userRoleLabel = '';
+      applyResolvedPermissions({ roleObj: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSettings: false, assignableRoles: [], label: '' });
       renderAuthUi();
       return;
     }
@@ -540,11 +571,7 @@
       state.user = u;
       const createdMs = Date.parse(u.created_at || '');
       state.userAgeDays = Number.isFinite(createdMs) ? Math.floor((Date.now() - createdMs) / 86400000) : 0;
-      const perm = resolveCurrentUserPermissions(u.login, state.userAgeDays);
-      state.userRoleObj = perm.roleObj;
-      state.canDecideBans = perm.canDecideBans;
-      state.canManageRoles = perm.canManageRoles;
-      state.userRoleLabel = perm.label;
+      applyResolvedPermissions(resolveCurrentUserPermissions(u.login, state.userAgeDays));
 
       try {
         const repoInfo = await ghApi(`/repos/${state.repoFull}`);
@@ -560,8 +587,7 @@
       localStorage.removeItem(TOKEN_KEY);
       state.token = null;
       state.user = null;
-      state.canDecideBans = false;
-      state.canManageRoles = false;
+      applyResolvedPermissions({ roleObj: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSettings: false, assignableRoles: [], label: '' });
       renderAuthUi();
     }
   }
@@ -595,7 +621,12 @@
 
     const workerUrl = (state.config?.oauthWorkerUrl || '').trim();
     $('oauthMissingHint')?.classList.toggle('hidden', Boolean(workerUrl));
-    $('navRolesItem')?.classList.toggle('hidden', !state.canManageRoles);
+        const canAccessHub = hasAnyManagementAccess();
+    $('navRolesItem')?.classList.toggle('hidden', !canAccessHub);
+    if (canAccessHub) {
+      $('navRolesLabel').textContent = state.canManageRoles ? '👑 Управление' : '🛡 Управление';
+      $('navRolesBadge').textContent = state.canManageRoles ? 'ADMIN' : 'STAFF';
+    }
     syncAuthGateAndGuards();
   }
 
@@ -623,11 +654,7 @@
     state.bedolagaIds = Array.from(state.bedolagaMap.keys()).sort((a, b) => Number(a) - Number(b));
 
     if (state.user) {
-      const perm = resolveCurrentUserPermissions(state.user.login, state.userAgeDays);
-      state.userRoleObj = perm.roleObj;
-      state.canDecideBans = perm.canDecideBans;
-      state.canManageRoles = perm.canManageRoles;
-      state.userRoleLabel = perm.label;
+      applyResolvedPermissions(resolveCurrentUserPermissions(state.user.login, state.userAgeDays));
       renderAuthUi();
     }
 
@@ -673,6 +700,16 @@
         `;
       })
       .join('');
+
+    // Keep #formCategory dropdown 100% synced with dynamic categories!
+    const formCatSel = $('formCategory');
+    if (formCatSel && cats.length) {
+      const prevVal = formCatSel.value;
+      formCatSel.innerHTML = cats
+        .map((cat) => `<option value="${escapeHtml(cat.id)}">${escapeHtml(cat.icon || '📎')} ${escapeHtml(cat.id)} — ${escapeHtml(cat.label)}</option>`)
+        .join('');
+      if (cats.some((c) => c.id === prevVal)) formCatSel.value = prevVal;
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -1491,10 +1528,14 @@
         const members = Object.entries(assignments)
           .filter(([, rId]) => rId === def.id)
           .map(([u]) => u);
+        const assignableNames = (def.assignableRoles || [])
+          .map((id) => getRoleDefById(id)?.name || id);
         const perms = [
           `+${def.voteWeight} к голосу`,
-          def.canDecideBans ? 'решения по банам/разбанам' : null,
-          def.canManageRoles ? 'управление ролями' : null,
+          def.canDecideBans ? 'баны/разбаны' : null,
+          def.canManageRoles ? 'все роли и конструктор' : (assignableNames.length ? `выдаёт: ${assignableNames.join(', ')}` : null),
+          def.canManageCategories ? 'категории/папки' : null,
+          def.canManageSettings ? 'настройки форума' : null,
         ].filter(Boolean).join(' · ');
 
         return `
@@ -1523,10 +1564,9 @@
   }
 
   // ---------------------------------------------------------------------------
-  // VIEW 8: Admin-Only Dynamic Role Constructor & Assignments (#/roles)
+  // VIEW 8: Management Hub — Delegated Roles, Role Constructor, Categories & Settings
   // ---------------------------------------------------------------------------
-  function saveRolesObjectToGitHub(nextRolesObj, commitMsg) {
-    // Keep legacy arrays in sync for full backwards compatibility
+  function buildSyncedRolesPayload(nextRolesObj) {
     const admins = [];
     const moderators = [];
     const trusted = [];
@@ -1540,7 +1580,7 @@
       else if (def.voteWeight > 1) { trusted.push(u); }
     }
 
-    const payload = {
+    return {
       owner: nextRolesObj.owner || 'DonMatteoVPN',
       roleDefinitions: nextRolesObj.roleDefinitions,
       assignments: nextRolesObj.assignments,
@@ -1548,9 +1588,14 @@
       moderators: Array.from(new Set(moderators)),
       trusted: Array.from(new Set(trusted)),
     };
+  }
 
-    return ghApi(`/repos/${state.repoFull}/contents/data/roles.json`).then((fileData) =>
-      ghApi(`/repos/${state.repoFull}/contents/data/roles.json`, {
+  async function saveRolesChange({ op, targetLogin, roleId, nextRolesObj, commitMsg }) {
+    // 1. Direct GitHub Contents API if user has direct push rights
+    if (state.canPushDirectly) {
+      const payload = buildSyncedRolesPayload(nextRolesObj);
+      const fileData = await ghApi(`/repos/${state.repoFull}/contents/data/roles.json`);
+      await ghApi(`/repos/${state.repoFull}/contents/data/roles.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1559,12 +1604,206 @@
           sha: fileData.sha,
           branch: 'main',
         }),
-      }).then(() => {
-        state.roles = normalizeRolesData(payload);
-        renderPublicRulesRoster();
-        renderAdminRolesPage();
+      });
+      state.roles = normalizeRolesData(payload);
+    } else {
+      // 2. Delegated role save via secure role-verified Cloudflare Worker
+      const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
+      if (!worker) throw new Error('Для делегированных ролей без push-прав на репозиторий нужен подключённый Cloudflare Worker.');
+      const res = await fetch(`${worker}/admin/update-roles`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
+        body: JSON.stringify({
+          op,
+          targetLogin,
+          roleId,
+          rolesPayload: op === 'replace_full' ? buildSyncedRolesPayload(nextRolesObj) : undefined,
+          commitMessage: commitMsg,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      state.roles = normalizeRolesData(data.roles);
+    }
+
+    if (state.user) {
+      applyResolvedPermissions(resolveCurrentUserPermissions(state.user.login, state.userAgeDays));
+      renderAuthUi();
+    }
+    renderPublicRulesRoster();
+    renderAdminRolesPage();
+  }
+
+  async function saveConfigChange({ categories, governance, ensureFolderSlug, commitMsg }) {
+    const nextCfg = {
+      ...state.config,
+      ...(categories ? { categories } : {}),
+      ...(governance ? { governance: { ...(state.config.governance || {}), ...governance } } : {}),
+    };
+
+    if (state.canPushDirectly) {
+      const cfgFile = await ghApi(`/repos/${state.repoFull}/contents/data/config.json`);
+      await ghApi(`/repos/${state.repoFull}/contents/data/config.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: commitMsg,
+          content: encodeUtf8Base64(JSON.stringify(nextCfg, null, 2) + '\n'),
+          sha: cfgFile.sha,
+          branch: 'main',
+        }),
+      });
+      if (ensureFolderSlug) {
+        const keepPath = `evidence/${ensureFolderSlug}/.gitkeep`;
+        try {
+          await ghApi(`/repos/${state.repoFull}/contents/${keepPath}`);
+        } catch {
+          await ghApi(`/repos/${state.repoFull}/contents/${keepPath}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              message: `chore(evidence): create category folder evidence/${ensureFolderSlug}/ by @${state.user.login}`,
+              content: '',
+              branch: 'main',
+            }),
+          });
+        }
+      }
+      state.config = nextCfg;
+    } else {
+      const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
+      if (!worker) throw new Error('Для сохранения без push-прав на репозиторий нужен подключённый Cloudflare Worker.');
+      const res = await fetch(`${worker}/admin/update-config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
+        body: JSON.stringify({ categories, governance, ensureFolderSlug, commitMessage: commitMsg }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      state.config = data.config || nextCfg;
+    }
+
+    renderSidebarAndStats();
+    renderCategoriesManager();
+    renderSettingsForm();
+  }
+
+  function switchManageTab(tabKey) {
+    state.activeManageTab = tabKey;
+    const map = {
+      assign: ['rolesTabAssign', 'rolesAssignPanel'],
+      builder: ['rolesTabBuilder', 'rolesBuilderPanel'],
+      categories: ['rolesTabCategories', 'rolesCategoriesPanel'],
+      settings: ['rolesTabSettings', 'rolesSettingsPanel'],
+    };
+    for (const [k, [tabId, panelId]] of Object.entries(map)) {
+      $(tabId)?.classList.toggle('active', k === tabKey);
+      $(panelId)?.classList.toggle('hidden', k !== tabKey);
+    }
+  }
+
+  function renderAssignableRolesCheckboxes(selectedIds = [], excludeRoleId = '') {
+    const wrap = $('assignableRolesCheckboxes');
+    if (!wrap) return;
+    const selectedSet = new Set((selectedIds || []).map((x) => String(x).toLowerCase()));
+    const defs = state.roles.roleDefinitions || [];
+
+    wrap.innerHTML = defs
+      .map((def) => {
+        const disabled = def.id === 'admin' || def.id === excludeRoleId;
+        const checked = selectedSet.has(def.id);
+        return `
+          <label class="delegation-pill" style="${disabled ? 'opacity:0.5;' : ''}">
+            <input type="checkbox" class="assignable-role-cb" value="${escapeHtml(def.id)}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} />
+            <span>${escapeHtml(def.icon)} <strong>${escapeHtml(def.name)}</strong> (+${def.voteWeight})</span>
+          </label>
+        `;
       })
-    );
+      .join('');
+  }
+
+  function renderCategoriesManager() {
+    const list = $('categoriesManageList');
+    if (!list) return;
+    const cats = state.config?.categories || [];
+
+    list.innerHTML = cats.length
+      ? cats.map((cat) => `
+          <div class="member-row">
+            <div class="member-left">
+              <span style="font-size:20px;">${escapeHtml(cat.icon || '📎')}</span>
+              <div>
+                <div style="font-weight:700;color:#fff;">${escapeHtml(cat.label)}</div>
+                <div class="muted" style="font-size:11.5px;">Папка: <code>evidence/${escapeHtml(cat.id)}/</code></div>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-secondary btn-xs" data-edit-cat="${escapeHtml(cat.id)}" type="button">✏️ Изменить</button>
+              ${cats.length > 1 && cat.id !== 'other'
+                ? `<button class="btn btn-danger btn-xs" data-delete-cat="${escapeHtml(cat.id)}" type="button">Удалить</button>`
+                : ''}
+            </div>
+          </div>
+        `).join('')
+      : '<div class="muted">Категории пока не добавлены.</div>';
+
+    list.querySelectorAll('[data-edit-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cat = (state.config?.categories || []).find((c) => c.id === btn.getAttribute('data-edit-cat'));
+        if (!cat) return;
+        $('editCatId').value = cat.id;
+        $('catFormTitle').textContent = `Редактирование категории: ${cat.label}`;
+        $('catSlugInput').value = cat.id;
+        $('catSlugInput').disabled = true;
+        $('catIconInput').value = cat.icon || '📁';
+        $('catLabelInput').value = cat.label;
+        $('catFolderPreview').textContent = `evidence/${cat.id}/`;
+        $('saveCatBtn').textContent = 'Сохранить изменения';
+        $('cancelEditCatBtn').classList.remove('hidden');
+      });
+    });
+
+    list.querySelectorAll('[data-delete-cat]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-delete-cat');
+        const nextCats = (state.config?.categories || []).filter((c) => c.id !== id);
+        if (!nextCats.length) return;
+        try {
+          await saveConfigChange({
+            categories: nextCats,
+            commitMsg: `chore(categories): remove category ${id} by @${state.user.login}`,
+          });
+          showToast(`Категория «${id}» удалена из меню (файлы в Git сохранены)`);
+        } catch (err) {
+          showToast(`Ошибка: ${err.message}`);
+        }
+      });
+    });
+  }
+
+  function resetCategoryForm() {
+    $('editCatId').value = '';
+    $('catFormTitle').textContent = 'Создать категорию нарушения (папку в репозитории)';
+    $('catSlugInput').value = '';
+    $('catSlugInput').disabled = false;
+    $('catIconInput').value = '📁';
+    $('catLabelInput').value = '';
+    $('catFolderPreview').textContent = 'evidence/<папка>/';
+    $('saveCatBtn').textContent = '+ Добавить категорию';
+    $('cancelEditCatBtn').classList.add('hidden');
+  }
+
+  function renderSettingsForm() {
+    const g = state.config?.governance || {};
+    if (!$('setMinAgeDays')) return;
+    $('setMinAgeDays').value = g.minAccountAgeDays ?? 30;
+    $('setMemberWeight').value = g.memberVoteWeight ?? 1;
+    $('setBanQuorum').value = g.banQuorumScore ?? 6;
+    $('setBanRatio').value = Math.round((g.banMinApprovalRatio ?? 0.75) * 100);
+    $('setBanHours').value = g.banVotingWindowHours ?? 24;
+    $('setAppealQuorum').value = g.appealQuorumScore ?? 8;
+    $('setAppealRatio').value = Math.round((g.appealMinApprovalRatio ?? 0.75) * 100);
+    $('setAppealHours').value = g.appealVotingWindowHours ?? 48;
   }
 
   function renderAdminRolesPage() {
@@ -1572,7 +1811,10 @@
     const content = $('rolesAdminContent');
     if (!denied || !content) return;
 
-    if (!state.canManageRoles) {
+    const canAssignSome = state.canManageRoles || (state.assignableRoles && state.assignableRoles.length > 0);
+    const hasAccess = hasAnyManagementAccess();
+
+    if (!hasAccess) {
       denied.classList.remove('hidden');
       content.classList.add('hidden');
       return;
@@ -1581,24 +1823,53 @@
     denied.classList.add('hidden');
     content.classList.remove('hidden');
 
+    $('rolesViewKicker').textContent = state.canManageRoles
+      ? '👑 Главный управляющий · Полный доступ'
+      : `🛡 ${state.userRoleObj?.name || 'Модерация'} · Делегированные права`;
+
+    // Show ONLY tabs permitted for the current user's role!
+    $('rolesTabAssign').classList.toggle('hidden', !canAssignSome);
+    $('rolesTabBuilder').classList.toggle('hidden', !state.canManageRoles);
+    $('rolesTabCategories').classList.toggle('hidden', !state.canManageCategories);
+    $('rolesTabSettings').classList.toggle('hidden', !state.canManageSettings);
+
+    const allowedTabs = [
+      canAssignSome ? 'assign' : null,
+      state.canManageRoles ? 'builder' : null,
+      state.canManageCategories ? 'categories' : null,
+      state.canManageSettings ? 'settings' : null,
+    ].filter(Boolean);
+
+    if (!allowedTabs.includes(state.activeManageTab)) {
+      switchManageTab(allowedTabs[0]);
+    } else {
+      switchManageTab(state.activeManageTab);
+    }
+
     const defs = state.roles.roleDefinitions || [];
     const assignments = state.roles.assignments || {};
     const ownerLower = String(state.roles.owner || 'DonMatteoVPN').toLowerCase();
+    const allowedAssignSet = new Set(state.canManageRoles ? defs.map((d) => d.id) : state.assignableRoles);
 
-    // Populate dynamic role selector dropdown
+    // Panel A: Role Selector (strictly filtered by caller's assignableRoles!)
+    const assignableDefs = defs.filter((d) => allowedAssignSet.has(d.id));
     const sel = $('roleLevelSelect');
     if (sel) {
-      sel.innerHTML = defs
-        .map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.icon)} ${escapeHtml(d.name)} (+${d.voteWeight} к голосу${d.canDecideBans ? ', баны/разбаны' : ''}${d.canManageRoles ? ', роли' : ''})</option>`)
+      sel.innerHTML = assignableDefs
+        .map((d) => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.icon)} ${escapeHtml(d.name)} (+${d.voteWeight} к голосу${d.canDecideBans ? ', баны' : ''})</option>`)
         .join('');
+    }
+    if ($('assignScopeHint')) {
+      $('assignScopeHint').textContent = state.canManageRoles
+        ? 'Вы можете назначать и снимать любые системные и пользовательские роли.'
+        : `Вашей роли разрешено выдавать и снимать: ${assignableDefs.map((d) => `${d.icon} ${d.name}`).join(', ')}.`;
     }
 
     // Panel A: User Assignments grouped by Role
     $('roleAssignmentsGroups').innerHTML = defs
       .map((def) => {
-        const users = Object.entries(assignments)
-          .filter(([, rId]) => rId === def.id)
-          .map(([u]) => u);
+        const users = Object.entries(assignments).filter(([, rId]) => rId === def.id).map(([u]) => u);
+        const canTouchThisRole = allowedAssignSet.has(def.id);
         return `
           <div class="panel-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
@@ -1620,7 +1891,9 @@
                         </div>
                         ${isOwner
                           ? '<span class="badge badge-red">Владелец</span>'
-                          : `<button class="btn btn-danger btn-xs" data-unassign-user="${escapeHtml(u)}" type="button">Снять роль</button>`}
+                          : (canTouchThisRole
+                              ? `<button class="btn btn-danger btn-xs" data-unassign-user="${escapeHtml(u)}" type="button">Снять роль</button>`
+                              : '<span class="badge badge-gray">Только просмотр</span>')}
                       </div>
                     `;
                   }).join('')
@@ -1637,10 +1910,12 @@
         const nextAssignments = { ...state.roles.assignments };
         delete nextAssignments[target];
         try {
-          await saveRolesObjectToGitHub(
-            { ...state.roles, assignments: nextAssignments },
-            `chore(roles): remove role from @${target} by @${state.user.login}`
-          );
+          await saveRolesChange({
+            op: 'unassign',
+            targetLogin: target,
+            nextRolesObj: { ...state.roles, assignments: nextAssignments },
+            commitMsg: `chore(roles): remove role from @${target} by @${state.user.login}`,
+          });
           showToast(`Роль снята с @${target}`);
         } catch (err) {
           showToast(`Ошибка: ${err.message}`);
@@ -1648,65 +1923,89 @@
       });
     });
 
-    // Panel B: Existing Role Definitions (Edit +N voteWeight / Permissions / Delete Custom Roles)
-    $('roleDefsList').innerHTML = defs
-      .map((def) => `
-        <div class="member-row">
-          <div class="member-left" style="flex-wrap:wrap;">
-            ${renderRoleBadgeHtml(def, true)}
-            <span class="muted" style="font-size:12px;">
-              ${def.canDecideBans ? '✅ Баны/разбаны' : '— Без вето'} ·
-              ${def.canManageRoles ? '👑 Управляет ролями' : '🔒 Без доступа к ролям'}
-            </span>
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn btn-secondary btn-xs" data-edit-role="${escapeHtml(def.id)}" type="button">✏️ Изменить (+ голоса)</button>
-            ${!def.system
-              ? `<button class="btn btn-danger btn-xs" data-delete-role="${escapeHtml(def.id)}" type="button">Удалить</button>`
-              : ''}
-          </div>
-        </div>
-      `)
-      .join('');
+    // Panel B: Role Builder List & Checkboxes
+    if (state.canManageRoles) {
+      if (!$('editRoleId').value) renderAssignableRolesCheckboxes([], '');
 
-    $('roleDefsList').querySelectorAll('[data-edit-role]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const def = getRoleDefById(btn.getAttribute('data-edit-role'));
-        if (!def) return;
-        $('editRoleId').value = def.id;
-        $('builderFormTitle').textContent = `Редактирование роли: ${def.name}`;
-        $('newRoleName').value = def.name;
-        $('newRoleIcon').value = def.icon || '🏷';
-        $('newRoleWeight').value = def.voteWeight;
-        $('newRoleColor').value = def.color || '#38bdf8';
-        $('newRoleCanDecide').checked = Boolean(def.canDecideBans);
-        $('newRoleCanManage').checked = Boolean(def.canManageRoles);
-        $('newRoleCanManage').disabled = def.id === 'admin';
-        $('saveRoleDefBtn').textContent = 'Сохранить изменения';
-        $('cancelEditRoleBtn').classList.remove('hidden');
-        $('rolesBuilderPanel').scrollIntoView({ behavior: 'smooth' });
-      });
-    });
+      $('roleDefsList').innerHTML = defs
+        .map((def) => {
+          const delegatedNames = (def.assignableRoles || []).map((id) => {
+            const targetDef = getRoleDefById(id);
+            return targetDef ? `${targetDef.icon} ${targetDef.name}` : id;
+          });
+          const summaryBits = [
+            def.canDecideBans ? '🔨 Баны/разбаны' : null,
+            def.canManageRoles ? '👑 Все роли' : (delegatedNames.length ? `🎯 Выдаёт: ${delegatedNames.join(', ')}` : null),
+            def.canManageCategories ? '📁 Категории/папки' : null,
+            def.canManageSettings ? '⚙️ Настройки' : null,
+          ].filter(Boolean);
 
-    $('roleDefsList').querySelectorAll('[data-delete-role]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const rId = btn.getAttribute('data-delete-role');
-        const nextDefs = state.roles.roleDefinitions.filter((d) => d.id !== rId);
-        const nextAssign = {};
-        for (const [u, assignedId] of Object.entries(state.roles.assignments)) {
-          if (assignedId !== rId) nextAssign[u] = assignedId;
-        }
-        try {
-          await saveRolesObjectToGitHub(
-            { ...state.roles, roleDefinitions: nextDefs, assignments: nextAssign },
-            `chore(roles): delete custom role ${rId} by @${state.user.login}`
-          );
-          showToast('Пользовательская роль удалена');
-        } catch (err) {
-          showToast(`Ошибка: ${err.message}`);
-        }
+          return `
+            <div class="member-row">
+              <div class="member-left" style="flex-wrap:wrap;gap:8px;">
+                ${renderRoleBadgeHtml(def, true)}
+                <span class="muted" style="font-size:12px;">${escapeHtml(summaryBits.join(' · ') || 'Только вес голоса')}</span>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-secondary btn-xs" data-edit-role="${escapeHtml(def.id)}" type="button">✏️ Настроить права / + голоса</button>
+                ${!def.system ? `<button class="btn btn-danger btn-xs" data-delete-role="${escapeHtml(def.id)}" type="button">Удалить</button>` : ''}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      $('roleDefsList').querySelectorAll('[data-edit-role]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const def = getRoleDefById(btn.getAttribute('data-edit-role'));
+          if (!def) return;
+          $('editRoleId').value = def.id;
+          $('builderFormTitle').textContent = `Настройка роли: ${def.name}`;
+          $('newRoleName').value = def.name;
+          $('newRoleIcon').value = def.icon || '🏷';
+          $('newRoleWeight').value = def.voteWeight;
+          $('newRoleColor').value = def.color || '#38bdf8';
+          $('newRoleCanDecide').checked = Boolean(def.canDecideBans);
+          $('newRoleCanManageCategories').checked = Boolean(def.canManageCategories);
+          $('newRoleCanManageSettings').checked = Boolean(def.canManageSettings);
+          $('newRoleCanManage').checked = Boolean(def.canManageRoles);
+          $('newRoleCanManage').disabled = def.id === 'admin';
+          renderAssignableRolesCheckboxes(def.assignableRoles || [], def.id);
+          $('saveRoleDefBtn').textContent = 'Сохранить изменения';
+          $('cancelEditRoleBtn').classList.remove('hidden');
+          $('rolesBuilderPanel').scrollIntoView({ behavior: 'smooth' });
+        });
       });
-    });
+
+      $('roleDefsList').querySelectorAll('[data-delete-role]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const rId = btn.getAttribute('data-delete-role');
+          const nextDefs = state.roles.roleDefinitions
+            .filter((d) => d.id !== rId)
+            .map((d) => ({ ...d, assignableRoles: (d.assignableRoles || []).filter((x) => x !== rId) }));
+          const nextAssign = {};
+          for (const [u, assignedId] of Object.entries(state.roles.assignments)) {
+            if (assignedId !== rId) nextAssign[u] = assignedId;
+          }
+          try {
+            await saveRolesChange({
+              op: 'replace_full',
+              nextRolesObj: { ...state.roles, roleDefinitions: nextDefs, assignments: nextAssign },
+              commitMsg: `chore(roles): delete custom role ${rId} by @${state.user.login}`,
+            });
+            showToast('Пользовательская роль удалена');
+          } catch (err) {
+            showToast(`Ошибка: ${err.message}`);
+          }
+        });
+      });
+    }
+
+    // Panel C: Categories & Repo Folders
+    if (state.canManageCategories) renderCategoriesManager();
+
+    // Panel D: Forum Settings
+    if (state.canManageSettings) renderSettingsForm();
   }
 
   function resetRoleBuilderForm() {
@@ -1717,8 +2016,11 @@
     $('newRoleWeight').value = '2';
     $('newRoleColor').value = '#38bdf8';
     $('newRoleCanDecide').checked = false;
+    $('newRoleCanManageCategories').checked = false;
+    $('newRoleCanManageSettings').checked = false;
     $('newRoleCanManage').checked = false;
     $('newRoleCanManage').disabled = false;
+    renderAssignableRolesCheckboxes([], '');
     $('saveRoleDefBtn').textContent = '+ Сохранить роль';
     $('cancelEditRoleBtn').classList.add('hidden');
   }
@@ -2004,29 +2306,24 @@
       });
     });
 
-    // Admin Role Manager Tabs (Assign vs Constructor)
-    $('rolesTabAssign')?.addEventListener('click', () => {
-      $('rolesTabAssign').classList.add('active');
-      $('rolesTabBuilder').classList.remove('active');
-      $('rolesAssignPanel').classList.remove('hidden');
-      $('rolesBuilderPanel').classList.add('hidden');
-    });
-    $('rolesTabBuilder')?.addEventListener('click', () => {
-      $('rolesTabBuilder').classList.add('active');
-      $('rolesTabAssign').classList.remove('active');
-      $('rolesBuilderPanel').classList.remove('hidden');
-      $('rolesAssignPanel').classList.add('hidden');
-    });
+    // Management Hub Sub-Tabs (Assign / Constructor / Categories / Settings)
+    $('rolesTabAssign')?.addEventListener('click', () => switchManageTab('assign'));
+    $('rolesTabBuilder')?.addEventListener('click', () => switchManageTab('builder'));
+    $('rolesTabCategories')?.addEventListener('click', () => switchManageTab('categories'));
+    $('rolesTabSettings')?.addEventListener('click', () => switchManageTab('settings'));
 
     document.querySelectorAll('.preset-dot').forEach((dot) => {
-      dot.addEventListener('click', () => {
-        $('newRoleColor').value = dot.getAttribute('data-color');
-      });
+      dot.addEventListener('click', () => { $('newRoleColor').value = dot.getAttribute('data-color'); });
+    });
+    $('cancelEditRoleBtn')?.addEventListener('click', resetRoleBuilderForm);
+    $('cancelEditCatBtn')?.addEventListener('click', resetCategoryForm);
+
+    $('catSlugInput')?.addEventListener('input', (e) => {
+      const clean = e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32);
+      $('catFolderPreview').textContent = `evidence/${clean || '<папка>'}/`;
     });
 
-    $('cancelEditRoleBtn')?.addEventListener('click', resetRoleBuilderForm);
-
-    // Check GitHub account & Assign Role
+    // Check GitHub User & Assign Role (Full or Delegated!)
     $('checkGhUserBtn')?.addEventListener('click', async () => {
       const login = $('roleUsernameInput').value.replace(/^@+/, '').trim();
       const preview = $('roleUserPreview');
@@ -2050,10 +2347,17 @@
 
     $('grantRoleForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!state.token || !state.canManageRoles) { showToast('Недостаточно прав'); return; }
+      const canAssign = state.canManageRoles || (state.assignableRoles && state.assignableRoles.length > 0);
+      if (!state.token || !canAssign) { showToast('Недостаточно прав'); return; }
+
       const rawLogin = $('roleUsernameInput').value.replace(/^@+/, '').trim();
       const roleId = $('roleLevelSelect').value;
       if (!rawLogin || !roleId) return;
+
+      if (!state.canManageRoles && !state.assignableRoles.includes(roleId)) {
+        showToast('У вашей роли нет права выдавать выбранную роль');
+        return;
+      }
 
       const btn = $('grantRoleBtn');
       btn.disabled = true;
@@ -2062,15 +2366,17 @@
         const ghUser = await ghApi(`/users/${encodeURIComponent(rawLogin)}`);
         const canonical = ghUser.login;
         const nextAssignments = { ...state.roles.assignments };
-        // Remove any old casing entry
         for (const k of Object.keys(nextAssignments)) {
           if (k.toLowerCase() === canonical.toLowerCase()) delete nextAssignments[k];
         }
         nextAssignments[canonical] = roleId;
-        await saveRolesObjectToGitHub(
-          { ...state.roles, assignments: nextAssignments },
-          `chore(roles): assign role ${roleId} to @${canonical} by @${state.user.login}`
-        );
+        await saveRolesChange({
+          op: 'assign',
+          targetLogin: canonical,
+          roleId,
+          nextRolesObj: { ...state.roles, assignments: nextAssignments },
+          commitMsg: `chore(roles): assign role ${roleId} to @${canonical} by @${state.user.login}`,
+        });
         $('roleUsernameInput').value = '';
         $('roleUserPreview').classList.add('hidden');
         showToast(`Роль выдана пользователю @${canonical}!`);
@@ -2082,7 +2388,7 @@
       }
     });
 
-    // Create / Edit Custom Role + Vote Weight
+    // Role Constructor Submit (with +N Vote Weight, Category/Settings Perms & Delegated assignableRoles!)
     $('createRoleDefForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!state.token || !state.canManageRoles) { showToast('Недостаточно прав'); return; }
@@ -2094,6 +2400,9 @@
       const color = $('newRoleColor').value || '#38bdf8';
       const canDecideBans = $('newRoleCanDecide').checked;
       const canManageRoles = editId === 'admin' ? true : $('newRoleCanManage').checked;
+      const canManageCategories = canManageRoles || $('newRoleCanManageCategories').checked;
+      const canManageSettings = canManageRoles || $('newRoleCanManageSettings').checked;
+      const assignableRoles = Array.from(document.querySelectorAll('.assignable-role-cb:checked')).map((el) => el.value);
 
       if (!name) return;
 
@@ -2105,25 +2414,111 @@
         if (editId) {
           const idx = nextDefs.findIndex((d) => d.id === editId);
           if (idx >= 0) {
-            nextDefs[idx] = { ...nextDefs[idx], name, icon, voteWeight, color, canDecideBans, canManageRoles };
+            nextDefs[idx] = {
+              ...nextDefs[idx],
+              name, icon, voteWeight, color,
+              canDecideBans, canManageRoles, canManageCategories, canManageSettings,
+              assignableRoles,
+            };
           }
         } else {
           const slugBase = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `role-${Date.now().toString(36)}`;
           const newId = nextDefs.some((d) => d.id === slugBase) ? `${slugBase}-${Date.now().toString(36).slice(-3)}` : slugBase;
-          nextDefs.push({ id: newId, name, icon, color, voteWeight, canDecideBans, canManageRoles, system: false });
+          nextDefs.push({
+            id: newId, name, icon, color, voteWeight,
+            canDecideBans, canManageRoles, canManageCategories, canManageSettings,
+            assignableRoles, system: false,
+          });
         }
 
-        await saveRolesObjectToGitHub(
-          { ...state.roles, roleDefinitions: nextDefs },
-          `chore(roles): ${editId ? 'update' : 'create'} role "${name}" (+${voteWeight}) by @${state.user.login}`
-        );
+        await saveRolesChange({
+          op: 'replace_full',
+          nextRolesObj: { ...state.roles, roleDefinitions: nextDefs },
+          commitMsg: `chore(roles): ${editId ? 'update' : 'create'} role "${name}" (+${voteWeight}) by @${state.user.login}`,
+        });
         resetRoleBuilderForm();
-        showToast(`Роль «${name}» (+${voteWeight} к голосу) сохранена в data/roles.json!`);
+        showToast(`Роль «${name}» (+${voteWeight} к голосу) сохранена!`);
       } catch (err) {
         showToast(`Ошибка: ${err.message}`);
       } finally {
         btn.disabled = false;
         btn.textContent = '+ Сохранить роль';
+      }
+    });
+
+    // Dynamic Category & Folder Creator Submit
+    $('categoryForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.token || !state.canManageCategories) { showToast('Нет прав на управление категориями'); return; }
+
+      const editId = $('editCatId').value.trim();
+      const rawSlug = ($('catSlugInput').value || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32);
+      const icon = ($('catIconInput').value.trim() || '📁').slice(0, 4);
+      const label = $('catLabelInput').value.trim();
+
+      if (!/^[a-z0-9][a-z0-9_-]{1,31}$/.test(rawSlug)) {
+        showToast('Папка должна состоять из латинских букв, цифр, _ или - (от 2 символов)');
+        return;
+      }
+      if (!label) return;
+
+      const btn = $('saveCatBtn');
+      btn.disabled = true;
+      btn.textContent = 'Сохранение...';
+      try {
+        const nextCats = (state.config?.categories || []).map((c) => ({ ...c }));
+        if (editId) {
+          const idx = nextCats.findIndex((c) => c.id === editId);
+          if (idx >= 0) nextCats[idx] = { id: editId, icon, label };
+        } else {
+          if (nextCats.some((c) => c.id === rawSlug)) throw new Error(`Категория с папкой "${rawSlug}" уже существует`);
+          nextCats.push({ id: rawSlug, icon, label });
+        }
+
+        await saveConfigChange({
+          categories: nextCats,
+          ensureFolderSlug: editId ? null : rawSlug,
+          commitMsg: `chore(categories): ${editId ? 'update' : 'add'} category ${rawSlug} by @${state.user.login}`,
+        });
+        resetCategoryForm();
+        showToast(editId ? `Категория «${label}» обновлена!` : `Категория «${label}» и папка evidence/${rawSlug}/ созданы!`);
+      } catch (err) {
+        showToast(`Ошибка: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '+ Добавить категорию';
+      }
+    });
+
+    // Forum Governance Settings Submit
+    $('forumSettingsForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.token || !state.canManageSettings) { showToast('Нет прав на изменение настроек'); return; }
+
+      const btn = $('saveSettingsBtn');
+      btn.disabled = true;
+      btn.textContent = 'Сохранение...';
+      try {
+        const governance = {
+          minAccountAgeDays: Math.max(0, parseInt($('setMinAgeDays').value, 10) || 0),
+          memberVoteWeight: Math.max(0, parseInt($('setMemberWeight').value, 10) || 0),
+          banQuorumScore: Math.max(1, parseInt($('setBanQuorum').value, 10) || 6),
+          banMinApprovalRatio: Math.min(1, Math.max(0.5, (parseInt($('setBanRatio').value, 10) || 75) / 100)),
+          banVotingWindowHours: Math.max(1, parseInt($('setBanHours').value, 10) || 24),
+          appealQuorumScore: Math.max(1, parseInt($('setAppealQuorum').value, 10) || 8),
+          appealMinApprovalRatio: Math.min(1, Math.max(0.5, (parseInt($('setAppealRatio').value, 10) || 75) / 100)),
+          appealVotingWindowHours: Math.max(1, parseInt($('setAppealHours').value, 10) || 48),
+        };
+        await saveConfigChange({
+          governance,
+          commitMsg: `chore(settings): update governance settings by @${state.user.login}`,
+        });
+        showToast('Настройки форума сохранены в data/config.json!');
+      } catch (err) {
+        showToast(`Ошибка: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Сохранить настройки форума';
       }
     });
   }
