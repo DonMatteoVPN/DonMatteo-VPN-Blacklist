@@ -528,7 +528,10 @@ async function processOpenIssues() {
     if (override) {
       const prefix = override.actorRole === 'admin' ? 'ADMIN' : 'MOD';
       const who = `${override.actorRoleName} (@${override.actor})`;
-      if (parsed.type === 'report') {
+      if (override.command === 'unban') {
+        decision = { nextStatus: 'UNBANNED', label: 'status:unbanned', eventType: `${prefix}_UNBANNED`, actor: override.actor,
+          message: `✅ **Решение — ${who}:** бан с \`${tgId}\` **СНЯТ** (ID исключён из активных списков, история сохранена).${override.note ? `\n\nКомментарий: ${override.note}` : ''}` };
+      } else if (parsed.type === 'report') {
         if (override.command === 'ban' || override.command === 'approve') {
           decision = { nextStatus: 'BANNED', label: 'status:banned', eventType: `${prefix}_BANNED`, actor: override.actor,
             message: `🔨 **Решение — ${who}:** пользователь \`${tgId}\` **ЗАБЛОКИРОВАН** и добавлен в \`blacklist.txt\`.${override.note ? `\n\nКомментарий: ${override.note}` : ''}` };
@@ -744,30 +747,41 @@ function rebuildFeedsAndIndex() {
   writeJson(INDEX_PATH, {
     generatedAt: nowIso,
     stats,
-    cases: allCases.map((c) => ({
-      telegramId: c.telegramId,
-      usernames: c.usernames || [],
-      status: c.status,
-      inBedolagaUpstream: Boolean(c.inBedolagaUpstream),
-      bedolagaReason: c.bedolagaReason || '',
-      category: c.category || 'other',
-      author: c.author || (c.timeline && c.timeline[0]?.actor) || 'DonMatteoVPN',
-      evidenceFolder: c.evidenceFolder,
-      summary: (c.summary || '').slice(0, 280),
-      evidenceCount: (c.evidence || []).length,
-      previewImages: (c.evidence || []).filter(isImagePath).slice(0, 3),
-      commentCount: c.commentCount || 0,
-      latestIssueNumber: c.latestIssueNumber || c.activeIssue?.number || null,
-      timelineCount: (c.timeline || []).length,
-      activeIssue: c.activeIssue || null,
-      votes: {
-        scoreFor: c.votes?.scoreFor || 0,
-        scoreAgainst: c.votes?.scoreAgainst || 0,
-        voterCount: (c.votes?.voters || []).length,
-      },
-      createdAt: c.createdAt,
-      updatedAt: c.updatedAt,
-    })),
+    cases: allCases.map((c) => {
+      const lastVerdict = Array.isArray(c.timeline) && c.timeline.length
+        ? (c.timeline.slice().reverse().find((ev) => ev && /^((ADMIN|MOD|AUTO)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED))$/.test(ev.type || '')) || null)
+        : null;
+      return {
+        telegramId: c.telegramId,
+        usernames: c.usernames || [],
+        status: c.status,
+        inBedolagaUpstream: Boolean(c.inBedolagaUpstream),
+        bedolagaReason: c.bedolagaReason || '',
+        category: c.category || 'other',
+        author: c.author || (c.timeline && c.timeline[0]?.actor) || 'DonMatteoVPN',
+        evidenceFolder: c.evidenceFolder,
+        summary: (c.summary || '').slice(0, 280),
+        lastVerdict: lastVerdict ? {
+          type: lastVerdict.type,
+          actor: lastVerdict.actor,
+          at: lastVerdict.at,
+          note: lastVerdict.note || '',
+        } : null,
+        evidenceCount: (c.evidence || []).length,
+        previewImages: (c.evidence || []).filter(isImagePath).slice(0, 3),
+        commentCount: c.commentCount || 0,
+        latestIssueNumber: c.latestIssueNumber || c.activeIssue?.number || null,
+        timelineCount: (c.timeline || []).length,
+        activeIssue: c.activeIssue || null,
+        votes: {
+          scoreFor: c.votes?.scoreFor || 0,
+          scoreAgainst: c.votes?.scoreAgainst || 0,
+          voterCount: (c.votes?.voters || []).length,
+        },
+        createdAt: c.createdAt,
+        updatedAt: c.updatedAt,
+      };
+    }),
   });
 
   console.log(`Rebuilt feeds: ${verifiedSorted.length} DonMatteo verified, ${bedolagaIds.length} BEDOLAGA-DEV, ${mergedSorted.length} merged total.`);
