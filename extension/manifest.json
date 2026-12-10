@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "DonMatteo Eco System — VPN Blacklist",
+  "short_name": "DM VPN Blacklist",
+  "version": "1.0.0",
+  "description": "Мгновенная проверка Telegram ID по глобальному чёрному списку DonMatteo Eco System — VPN Blacklist и базе BEDOLAGA-DEV/VPN-BLACKLIST прямо в Telegram Web.",
+  "homepage_url": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
+  "permissions": [
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/*",
+    "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/*"
+  ],
+  "background": {
+    "service_worker": "background/sync.js"
+  },
+  "icons": {
+    "16": "assets/icons/dm-blacklist-16.png",
+    "32": "assets/icons/dm-blacklist-32.png",
+    "48": "assets/icons/dm-blacklist-48.png",
+    "128": "assets/icons/dm-blacklist-128.png"
+  },
+  "action": {
+    "default_title": "DonMatteo Eco System — VPN Blacklist",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "assets/icons/dm-blacklist-16.png",
+      "32": "assets/icons/dm-blacklist-32.png",
+      "48": "assets/icons/dm-blacklist-48.png",
+      "128": "assets/icons/dm-blacklist-128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://web.telegram.org/*"
+      ],
+      "js": [
+        "content/tg-guard.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

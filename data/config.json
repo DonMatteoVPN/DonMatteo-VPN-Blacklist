@@ -1,0 +1,49 @@
+{
+  "serviceName": "DonMatteo Eco System — VPN Blacklist",
+  "shortName": "VPN Blacklist",
+  "version": "1.0.0",
+  "repoOwner": "DonMatteoVPN",
+  "repoName": "DonMatteo-VPN-Blacklist",
+  "pagesUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
+  "oauthWorkerUrl": "",
+  "upstreamRepo": "BEDOLAGA-DEV/VPN-BLACKLIST",
+  "upstreamBlacklistUrl": "https://raw.githubusercontent.com/BEDOLAGA-DEV/VPN-BLACKLIST/main/blacklist.txt",
+  "governance": {
+    "minAccountAgeDays": 30,
+    "memberVoteWeight": 1,
+    "trustedVoteWeight": 3,
+    "banQuorumScore": 6,
+    "banMinApprovalRatio": 0.75,
+    "banVotingWindowHours": 24,
+    "appealQuorumScore": 8,
+    "appealMinApprovalRatio": 0.75,
+    "appealVotingWindowHours": 48,
+    "appealCooldownDays": 14
+  },
+  "categories": [
+    {
+      "id": "sharing",
+      "label": "Шаринг подписок / слив ключей"
+    },
+    {
+      "id": "reselling",
+      "label": "Незаконная перепродажа"
+    },
+    {
+      "id": "fraud",
+      "label": "Фрод / Чарджбэк / Мошенничество"
+    },
+    {
+      "id": "scanning",
+      "label": "Сканирование нод / Абуз / DDoS"
+    },
+    {
+      "id": "spam",
+      "label": "Спам / Вредительство в боте"
+    },
+    {
+      "id": "other",
+      "label": "Другое нарушение"
+    }
+  ]
+}

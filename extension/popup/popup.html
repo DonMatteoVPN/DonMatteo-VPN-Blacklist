@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>DonMatteo Eco System — VPN Blacklist</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="dm-shell">
+    <div class="dm-prism"></div>
+    <header class="dm-head">
+      <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="dm-logo" />
+      <div class="dm-brand">
+        <span class="dm-tag">DONMATTEO ECO SYSTEM</span>
+        <h1>VPN Blacklist</h1>
+      </div>
+      <button id="syncBtn" class="dm-sync-btn" type="button" title="Обновить базу">↻</button>
+    </header>
+
+    <section class="dm-search-box">
+      <input id="checkInput" type="text" placeholder="Telegram ID или @username..." autocomplete="off" />
+      <button id="checkBtn" type="button">Пробить</button>
+    </section>
+
+    <div id="resultBox" class="dm-result dm-hidden"></div>
+
+    <section class="dm-stats">
+      <div class="dm-chip"><span class="k">В ЧС</span><strong id="stBanned">0</strong></div>
+      <div class="dm-chip"><span class="k">Голосование</span><strong id="stPending">0</strong></div>
+      <div class="dm-chip"><span class="k">BEDOLAGA</span><strong id="stBedolaga">0</strong></div>
+    </section>
+
+    <div class="dm-btn-row">
+      <button class="dm-cta" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist" type="button">Открыть портал ↗</button>
+      <button class="dm-cta-sec" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#report" type="button">+ Жалоба</button>
+    </div>
+
+    <div id="syncLine" class="dm-sync-line">Синхронизация базы...</div>
+
+    <section class="dm-promo">
+      <a class="dm-card dm-shop" href="https://reshala-app-portal.ru/" data-url="https://reshala-app-portal.ru/" target="_blank" rel="noopener noreferrer">
+        <div class="dm-card-top"><strong>DonMatteo Shop</strong><span class="dm-pill hot">Магазин</span></div>
+        <p>Лицензии на автоустановщики под оригинальные сборки Remnawave, VPN-ноды, Telegram-бота, веб-кабинет и форки: наши разработки для полной автоматической установки и настройки серверов под продакшен.</p>
+        <span class="dm-url">reshala-app-portal.ru ↗</span>
+      </a>
+      <a class="dm-card dm-gh" href="https://github.com/DonMatteoVPN" data-url="https://github.com/DonMatteoVPN" target="_blank" rel="noopener noreferrer">
+        <div class="dm-card-top"><strong>Профиль экосистемы</strong><span class="dm-pill eco">GitHub</span></div>
+        <p>Автоустановщики, Go-агенты (Panel · Node · Bot), мониторинг и релизы.</p>
+        <span class="dm-url">github.com/DonMatteoVPN ↗</span>
+      </a>
+    </section>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+(function initExtPopup() {
+  'use strict';
+
+  const PORTAL_URL = 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
+  let db = { cases: [], bedolagaIds: [], stats: {} };
+
+  function openTab(url) {
+    if (!url) return;
+    if (chrome?.tabs?.create) chrome.tabs.create({ url });
+    else window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  function renderDb(nextDb) {
+    if (!nextDb) return;
+    db = nextDb;
+    document.getElementById('stBanned').textContent = db.stats?.banned ?? 0;
+    document.getElementById('stPending').textContent = db.stats?.pending ?? 0;
+    document.getElementById('stBedolaga').textContent = db.bedolagaCount ?? 0;
+    if (db.syncedAt) {
+      const dt = new Date(db.syncedAt);
+      const hh = String(dt.getHours()).padStart(2, '0');
+      const mm = String(dt.getMinutes()).padStart(2, '0');
+      document.getElementById('syncLine').textContent = `Синхронизация: ${hh}:${mm} · база актуальна`;
+    }
+  }
+
+  function checkQuery() {
+    const raw = document.getElementById('checkInput').value.trim().replace(/^@/, '');
+    const box = document.getElementById('resultBox');
+    if (!raw) {
+      box.classList.add('dm-hidden');
+      return;
+    }
+    const lower = raw.toLowerCase();
+    const found = (db.cases || []).find(
+      (c) => String(c.telegramId) === raw || (c.usernames || []).some((u) => u.toLowerCase() === lower)
+    );
+    const inBedolaga = (db.bedolagaIds || []).includes(raw);
+
+    box.classList.remove('dm-hidden');
+    while (box.firstChild) box.removeChild(box.firstChild);
+
+    const title = document.createElement('div');
+    title.style.fontWeight = '800';
+    const desc = document.createElement('div');
+    desc.style.color = '#c7bfe3';
+    desc.style.marginTop = '3px';
+    const link = document.createElement('a');
+    link.href = '#';
+
+    if (found) {
+      title.textContent = `Статус: ${found.status} (ID ${found.telegramId})`;
+      desc.textContent = found.summary || 'Найдена карточка в реестре DonMatteo.';
+      link.textContent = 'Открыть доказательства и историю ↗';
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        openTab(`${PORTAL_URL}/#case/${found.telegramId}`);
+      });
+    } else if (inBedolaga) {
+      title.textContent = `📦 Бан из BEDOLAGA-DEV/VPN-BLACKLIST (ID ${raw})`;
+      desc.textContent = 'Присутствует в синхронизированной базе BEDOLAGA-DEV/VPN-BLACKLIST.';
+      link.textContent = 'Открыть на портале / добавить пруфы ↗';
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        openTab(`${PORTAL_URL}/#bedolaga/${encodeURIComponent(raw)}`);
+      });
+    } else {
+      title.textContent = `✅ Не найден в ЧС (${raw})`;
+      desc.textContent = 'В DonMatteo и BEDOLAGA-DEV/VPN-BLACKLIST совпадений нет.';
+      link.textContent = 'Подать жалобу на этот аккаунт ↗';
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        const isId = /^\d{5,15}$/.test(raw);
+        const param = isId ? `id=${raw}` : `user=${encodeURIComponent(raw)}`;
+        openTab(`${PORTAL_URL}/#report?${param}`);
+      });
+    }
+
+    box.appendChild(title);
+    box.appendChild(desc);
+    box.appendChild(link);
+  }
+
+  document.querySelectorAll('[data-url]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      openTab(el.getAttribute('data-url'));
+    });
+  });
+
+  document.getElementById('checkBtn').addEventListener('click', checkQuery);
+  document.getElementById('checkInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') checkQuery();
+  });
+
+  document.getElementById('syncBtn').addEventListener('click', () => {
+    document.getElementById('syncLine').textContent = 'Обновление базы...';
+    chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (res) => {
+      if (!chrome.runtime.lastError && res?.db) renderDb(res.db);
+    });
+  });
+
+  chrome.runtime.sendMessage({ type: 'BL_GET_DB' }, (res) => {
+    if (!chrome.runtime.lastError && res?.db) renderDb(res.db);
+    else {
+      chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (r2) => {
+        if (!chrome.runtime.lastError && r2?.db) renderDb(r2.db);
+      });
+    }
+  });
+})();
