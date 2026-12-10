@@ -21,9 +21,9 @@
       "color": "#f97316",
       "voteWeight": 2,
       "canDecideBans": true,
-      "canManageRoles": false,
-      "canManageCategories": false,
-      "canManageSettings": false,
+      "canManageRoles": true,
+      "canManageCategories": true,
+      "canManageSettings": true,
       "assignableRoles": [
         "trusted"
       ],
