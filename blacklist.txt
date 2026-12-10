@@ -1,3 +1,4 @@
 # DonMatteo Eco System — VPN Blacklist — Проверенный чёрный список (с доказательствами)
-# Портал: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
+# Портал и доказательства: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
+# Активных банов: 0 | Обновлено (UTC): 2026-12-10T17:31:19.166Z
 # Формат: <telegram_id> # <причина бана>
