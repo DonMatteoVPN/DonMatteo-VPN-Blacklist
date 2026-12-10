@@ -51,18 +51,18 @@
     if (found) {
       title.textContent = `Статус: ${found.status} (ID ${found.telegramId})`;
       desc.textContent = found.summary || 'Найдена карточка в реестре DonMatteo.';
-      link.textContent = 'Открыть доказательства и историю ↗';
+      link.textContent = 'Открыть страницу досье ↗';
       link.addEventListener('click', (e) => {
         e.preventDefault();
-        openTab(`${PORTAL_URL}/#case/${found.telegramId}`);
+        openTab(`${PORTAL_URL}/#/case/${found.telegramId}`);
       });
     } else if (inBedolaga) {
       title.textContent = `📦 Бан из BEDOLAGA-DEV/VPN-BLACKLIST (ID ${raw})`;
       desc.textContent = 'Присутствует в синхронизированной базе BEDOLAGA-DEV/VPN-BLACKLIST.';
-      link.textContent = 'Открыть на портале / добавить пруфы ↗';
+      link.textContent = 'Открыть карточку ↗';
       link.addEventListener('click', (e) => {
         e.preventDefault();
-        openTab(`${PORTAL_URL}/#bedolaga/${encodeURIComponent(raw)}`);
+        openTab(`${PORTAL_URL}/#/bedolaga/${encodeURIComponent(raw)}`);
       });
     } else {
       title.textContent = `✅ Не найден в ЧС (${raw})`;
@@ -72,7 +72,7 @@
         e.preventDefault();
         const isId = /^\d{5,15}$/.test(raw);
         const param = isId ? `id=${raw}` : `user=${encodeURIComponent(raw)}`;
-        openTab(`${PORTAL_URL}/#report?${param}`);
+        openTab(`${PORTAL_URL}/#/report?${param}`);
       });
     }
 

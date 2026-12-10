@@ -1,13 +1,14 @@
 {
   "serviceName": "DonMatteo Eco System — VPN Blacklist",
   "shortName": "VPN Blacklist",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "repoOwner": "DonMatteoVPN",
   "repoName": "DonMatteo-VPN-Blacklist",
   "pagesUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
   "oauthWorkerUrl": "https://donmatteo-blacklist-oauth.donmatteogame.workers.dev",
   "upstreamRepo": "BEDOLAGA-DEV/VPN-BLACKLIST",
   "upstreamBlacklistUrl": "https://raw.githubusercontent.com/BEDOLAGA-DEV/VPN-BLACKLIST/main/blacklist.txt",
+  "evidenceRoot": "evidence",
   "governance": {
     "minAccountAgeDays": 30,
     "memberVoteWeight": 1,

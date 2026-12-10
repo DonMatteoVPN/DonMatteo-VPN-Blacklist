@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Automated Democratic Judge & Immutable Ledger Builder
+ *  DonMatteo Eco System — VPN Blacklist — Automated Judge, Evidence Organizer & Ledger Builder
+ *  Organizes uploaded proofs into evidence/<category>/<tgId>_<username>/
  *  Zero external dependencies (Node.js 20+)
  * ============================================================================
  */
@@ -12,6 +13,7 @@ const ROOT = process.cwd();
 const CONFIG_PATH = path.join(ROOT, 'data', 'config.json');
 const ROLES_PATH = path.join(ROOT, 'data', 'roles.json');
 const CASES_DIR = path.join(ROOT, 'data', 'cases');
+const EVIDENCE_ROOT = path.join(ROOT, 'evidence');
 const INDEX_PATH = path.join(ROOT, 'data', 'index.json');
 const BLACKLIST_TXT_PATH = path.join(ROOT, 'blacklist.txt');
 const FEEDS_DIR = path.join(ROOT, 'feeds');
@@ -25,6 +27,7 @@ const [REPO_OWNER, REPO_NAME] = REPOSITORY.split('/');
 
 fs.mkdirSync(CASES_DIR, { recursive: true });
 fs.mkdirSync(FEEDS_DIR, { recursive: true });
+fs.mkdirSync(EVIDENCE_ROOT, { recursive: true });
 
 function readJson(filePath, fallback) {
   try {
@@ -35,15 +38,19 @@ function readJson(filePath, fallback) {
 }
 
 function writeJson(filePath, data) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2) + '\n', 'utf8');
 }
 
 const config = readJson(CONFIG_PATH, {});
-const roles = readJson(ROLES_PATH, { admins: [REPO_OWNER], trusted: [REPO_OWNER] });
+const roles = readJson(ROLES_PATH, { owner: REPO_OWNER, admins: [REPO_OWNER], trusted: [REPO_OWNER] });
 const gov = config.governance || {};
 
 const ADMINS = new Set((roles.admins || []).map((u) => String(u).toLowerCase()));
 const TRUSTED = new Set((roles.trusted || []).map((u) => String(u).toLowerCase()));
+if (roles.owner) {
+  ADMINS.add(String(roles.owner).toLowerCase());
+}
 
 const MIN_AGE_DAYS = Number(gov.minAccountAgeDays ?? 30);
 const MEMBER_WEIGHT = Number(gov.memberVoteWeight ?? 1);
@@ -55,6 +62,41 @@ const APPEAL_QUORUM = Number(gov.appealQuorumScore ?? 8);
 const APPEAL_RATIO = Number(gov.appealMinApprovalRatio ?? 0.75);
 const APPEAL_WINDOW_MS = Number(gov.appealVotingWindowHours ?? 48) * 3600 * 1000;
 
+const ALLOWED_CATEGORIES = new Set([
+  'sharing',
+  'reselling',
+  'fraud',
+  'scanning',
+  'spam',
+  'other',
+  'appeals',
+]);
+
+function sanitizeCategory(rawCat) {
+  const clean = String(rawCat || 'other').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  return ALLOWED_CATEGORIES.has(clean) ? clean : 'other';
+}
+
+function sanitizeUsername(rawUser) {
+  return String(rawUser || '')
+    .replace(/^@+/, '')
+    .replace(/[^A-Za-z0-9_]/g, '')
+    .slice(0, 64);
+}
+
+function getUserFolderRel(category, tgId, username) {
+  const cat = sanitizeCategory(category);
+  const cleanUser = sanitizeUsername(username);
+  const folderName = cleanUser ? `${tgId}_${cleanUser}` : `${tgId}`;
+  return `evidence/${cat}/${folderName}`;
+}
+
+function getCategoryLabel(catId) {
+  const cats = config.categories || [];
+  const found = cats.find((c) => c.id === catId);
+  return found ? found.label : catId || 'Другое';
+}
+
 async function ghApi(endpoint, options = {}) {
   const url = endpoint.startsWith('https://')
     ? endpoint
@@ -62,7 +104,7 @@ async function ghApi(endpoint, options = {}) {
 
   const headers = {
     Accept: 'application/vnd.github+json',
-    'User-Agent': 'DonMatteo-VPN-Blacklist-Judge/1.0',
+    'User-Agent': 'DonMatteo-VPN-Blacklist-Judge/2.0',
     ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
     ...(options.headers || {}),
   };
@@ -121,11 +163,14 @@ function parseIssuePayload(issue) {
         return {
           type: parsed.type === 'appeal' ? 'appeal' : 'report',
           telegramId: String(parsed.telegramId).replace(/\D/g, ''),
-          username: String(parsed.username || '').replace(/^@+/, '').trim(),
-          category: String(parsed.category || 'other'),
+          username: sanitizeUsername(parsed.username || ''),
+          category: sanitizeCategory(parsed.category || 'other'),
           reason: String(parsed.reason || '').trim(),
           evidence: Array.isArray(parsed.evidence)
             ? parsed.evidence.map((e) => String(e).trim()).filter(Boolean)
+            : [],
+          repoFiles: Array.isArray(parsed.repoFiles)
+            ? parsed.repoFiles.map((f) => String(f).trim()).filter(Boolean)
             : [],
         };
       }
@@ -144,11 +189,128 @@ function parseIssuePayload(issue) {
   return {
     type: isAppeal ? 'appeal' : 'report',
     telegramId: idMatch ? idMatch[1] : '',
-    username: userMatch ? userMatch[1] : '',
-    category: catMatch ? catMatch[1].trim() : 'other',
+    username: sanitizeUsername(userMatch ? userMatch[1] : ''),
+    category: sanitizeCategory(catMatch ? catMatch[1].trim() : 'other'),
     reason: reasonMatch ? reasonMatch[1].trim() : body.slice(0, 600).trim(),
     evidence: urls,
+    repoFiles: [],
   };
+}
+
+/**
+ * Mirrors any GitHub-hosted or fork-staged proof files directly into
+ * evidence/<category>/<tgId>_<username>/ inside the main repository.
+ */
+async function mirrorProofsIntoRepoFolder(caseObj, urls) {
+  const primaryUser = (caseObj.usernames || [])[0] || '';
+  const folderRel = caseObj.evidenceFolder || getUserFolderRel(caseObj.category, caseObj.telegramId, primaryUser);
+  caseObj.evidenceFolder = folderRel;
+
+  const folderAbs = path.join(ROOT, folderRel);
+  fs.mkdirSync(folderAbs, { recursive: true });
+
+  const normalizedUrls = [];
+  let idx = fs.readdirSync(folderAbs).filter((f) => f !== 'README.md' && f !== 'case.json').length + 1;
+
+  for (const rawUrl of urls) {
+    // Already inside main repository evidence folder
+    const mainRawPrefix = `https://raw.githubusercontent.com/${REPOSITORY}/main/`;
+    if (rawUrl.startsWith(mainRawPrefix)) {
+      const relPath = rawUrl.slice(mainRawPrefix.length);
+      if (fs.existsSync(path.join(ROOT, relPath))) {
+        normalizedUrls.push(relPath);
+        continue;
+      }
+    }
+    if (rawUrl.startsWith('evidence/')) {
+      normalizedUrls.push(rawUrl);
+      continue;
+    }
+
+    // Download attachments from GitHub user-attachments / forks and store locally in repo!
+    const isGitHubHosted =
+      /^https:\/\/(raw\.githubusercontent\.com|github\.com\/user-attachments\/assets|user-images\.githubusercontent\.com)\//i.test(rawUrl);
+
+    if (isGitHubHosted) {
+      try {
+        const res = await fetch(rawUrl, {
+          headers: {
+            'User-Agent': 'DonMatteo-VPN-Blacklist-Judge/2.0',
+            ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
+          },
+        });
+        if (res.ok) {
+          const buf = Buffer.from(await res.arrayBuffer());
+          if (buf.length > 0 && buf.length <= 15 * 1024 * 1024) {
+            const ct = (res.headers.get('content-type') || '').toLowerCase();
+            let ext = '.png';
+            if (ct.includes('jpeg') || ct.includes('jpg') || /\.jpe?g(\?|$)/i.test(rawUrl)) ext = '.jpg';
+            else if (ct.includes('webp') || /\.webp(\?|$)/i.test(rawUrl)) ext = '.webp';
+            else if (ct.includes('gif') || /\.gif(\?|$)/i.test(rawUrl)) ext = '.gif';
+            else if (ct.includes('pdf') || /\.pdf(\?|$)/i.test(rawUrl)) ext = '.pdf';
+            else if (ct.includes('text') || /\.(txt|log|json)(\?|$)/i.test(rawUrl)) ext = '.txt';
+
+            const fileName = `proof-${String(idx).padStart(2, '0')}${ext}`;
+            idx += 1;
+            const destAbs = path.join(folderAbs, fileName);
+            fs.writeFileSync(destAbs, buf);
+            normalizedUrls.push(`${folderRel}/${fileName}`);
+            continue;
+          }
+        }
+      } catch (err) {
+        console.warn(`Could not mirror proof ${rawUrl}:`, err.message);
+      }
+    }
+
+    normalizedUrls.push(rawUrl);
+  }
+
+  return normalizedUrls;
+}
+
+function writeFolderDossier(caseObj) {
+  const primaryUser = (caseObj.usernames || [])[0] || '';
+  const folderRel = caseObj.evidenceFolder || getUserFolderRel(caseObj.category, caseObj.telegramId, primaryUser);
+  caseObj.evidenceFolder = folderRel;
+
+  const folderAbs = path.join(ROOT, folderRel);
+  fs.mkdirSync(folderAbs, { recursive: true });
+
+  const localFiles = fs.readdirSync(folderAbs)
+    .filter((f) => f !== 'README.md' && f !== 'case.json')
+    .sort();
+
+  const mdLines = [
+    `# Досье нарушителя — Telegram ID \`${caseObj.telegramId}\``,
+    '',
+    `- **Статус:** \`${caseObj.status}\``,
+    `- **Категория:** ${getCategoryLabel(caseObj.category)} (\`${caseObj.category}\`)`,
+    `- **Username:** ${(caseObj.usernames || []).length ? caseObj.usernames.map((u) => `@${u}`).join(', ') : 'не указан'}`,
+    `- **Карточка на портале:** https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/${caseObj.telegramId}`,
+    `- **Обновлено:** ${caseObj.updatedAt}`,
+    '',
+    '## Описание',
+    caseObj.summary || '—',
+    '',
+    '## Файлы доказательств в этой папке',
+    ...(localFiles.length
+      ? localFiles.map((f) =>
+          /\.(png|jpe?g|webp|gif)$/i.test(f)
+            ? `### ${f}\n![${f}](./${f})`
+            : `- [${f}](./${f})`
+        )
+      : ['_Локальные файлы ещё не загружены._']),
+    '',
+    '## Хронология',
+    ...(caseObj.timeline || []).map(
+      (ev) => `- **${ev.at}** — \`${ev.type}\` (@${ev.actor || 'system'})${ev.note ? `: ${ev.note}` : ''}`
+    ),
+    '',
+  ];
+
+  fs.writeFileSync(path.join(folderAbs, 'README.md'), mdLines.join('\n'), 'utf8');
+  writeJson(path.join(folderAbs, 'case.json'), caseObj);
 }
 
 function loadCase(tgId) {
@@ -157,6 +319,7 @@ function loadCase(tgId) {
 
 function saveCase(caseObj) {
   writeJson(path.join(CASES_DIR, `${caseObj.telegramId}.json`), caseObj);
+  writeFolderDossier(caseObj);
 }
 
 function appendTimeline(caseObj, event) {
@@ -298,11 +461,13 @@ async function processOpenIssues() {
 
     let caseObj = loadCase(tgId);
     if (!caseObj) {
+      const initCat = parsed.type === 'appeal' ? 'appeals' : parsed.category;
       caseObj = {
         telegramId: tgId,
-        usernames: [],
+        usernames: parsed.username ? [parsed.username] : [],
         status: parsed.type === 'appeal' && inBedolaga ? 'APPEALED' : 'PENDING',
-        category: parsed.category,
+        category: initCat,
+        evidenceFolder: getUserFolderRel(initCat, tgId, parsed.username),
         summary: parsed.reason,
         evidence: [],
         inBedolagaUpstream: inBedolaga,
@@ -320,7 +485,18 @@ async function processOpenIssues() {
       caseObj.usernames.push(parsed.username);
     }
 
-    for (const ev of parsed.evidence) {
+    if (!caseObj.evidenceFolder) {
+      caseObj.evidenceFolder = getUserFolderRel(
+        caseObj.category,
+        tgId,
+        (caseObj.usernames || [])[0] || parsed.username
+      );
+    }
+
+    const incomingProofs = [...parsed.repoFiles, ...parsed.evidence];
+    const mirroredProofs = await mirrorProofsIntoRepoFolder(caseObj, incomingProofs);
+
+    for (const ev of mirroredProofs) {
       if (!caseObj.evidence.includes(ev)) {
         caseObj.evidence.push(ev);
       }
@@ -342,7 +518,7 @@ async function processOpenIssues() {
         issueUrl: issue.html_url,
         category: parsed.category,
         note: parsed.reason,
-        evidence: parsed.evidence,
+        evidence: mirroredProofs,
       });
 
       if (caseObj.status !== 'BANNED' && caseObj.status !== 'APPEALED') {
@@ -357,7 +533,7 @@ async function processOpenIssues() {
         issueNumber: issue.number,
         issueUrl: issue.html_url,
         note: parsed.reason,
-        evidence: parsed.evidence,
+        evidence: mirroredProofs,
       });
       if (caseObj.status === 'BANNED' || inBedolaga) {
         caseObj.status = 'APPEALED';
@@ -507,6 +683,23 @@ function rebuildFeedsAndIndex() {
     const c = readJson(path.join(CASES_DIR, file), null);
     if (c && c.telegramId) {
       c.inBedolagaUpstream = bedolagaSet.has(String(c.telegramId));
+      if (!c.evidenceFolder) {
+        c.evidenceFolder = getUserFolderRel(c.category, c.telegramId, (c.usernames || [])[0] || '');
+      }
+      // Also scan local evidence folder for any manually uploaded files
+      const folderAbs = path.join(ROOT, c.evidenceFolder);
+      if (fs.existsSync(folderAbs)) {
+        const localFiles = fs.readdirSync(folderAbs)
+          .filter((f) => f !== 'README.md' && f !== 'case.json')
+          .sort();
+        for (const lf of localFiles) {
+          const rel = `${c.evidenceFolder}/${lf}`;
+          if (!c.evidence.includes(rel)) {
+            c.evidence.push(rel);
+          }
+        }
+      }
+      writeFolderDossier(c);
       allCases.push(c);
     }
   }
@@ -523,7 +716,6 @@ function rebuildFeedsAndIndex() {
   const nowIso = new Date().toISOString();
   const pagesUrl = config.pagesUrl || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
 
-  // 1. Primary verified blacklist.txt (DonMatteo Eco System verified with proofs)
   const verifiedIds = activeBanned
     .map((c) => String(c.telegramId))
     .sort((a, b) => Number(a) - Number(b));
@@ -541,7 +733,6 @@ function rebuildFeedsAndIndex() {
   ].join('\n');
   fs.writeFileSync(BLACKLIST_TXT_PATH, blacklistTxt, 'utf8');
 
-  // 2. Merged feed (DonMatteo Verified + BEDOLAGA-DEV/VPN-BLACKLIST minus UNBANNED appeals)
   const mergedSet = new Set(verifiedIds);
   const bedolagaActiveIds = [];
   for (const id of bedolagaIds) {
@@ -566,7 +757,6 @@ function rebuildFeedsAndIndex() {
   ].join('\n');
   fs.writeFileSync(FEEDS_MERGED_PATH, mergedTxt, 'utf8');
 
-  // 3. Structured JSON feed explicitly tagging each entry's source!
   const jsonEntries = [
     ...activeBanned.map((c) => ({
       telegramId: c.telegramId,
@@ -577,9 +767,10 @@ function rebuildFeedsAndIndex() {
         : 'DonMatteo Eco System (с доказательствами)',
       status: c.status,
       category: c.category || 'other',
+      evidenceFolder: c.evidenceFolder,
       summary: c.summary || '',
       evidenceCount: (c.evidence || []).length,
-      caseUrl: `${pagesUrl}/#case/${c.telegramId}`,
+      caseUrl: `${pagesUrl}/#/case/${c.telegramId}`,
       updatedAt: c.updatedAt,
     })),
     ...bedolagaActiveIds.map((id) => ({
@@ -591,7 +782,7 @@ function rebuildFeedsAndIndex() {
       category: 'upstream',
       summary: 'Импортировано из внешнего репозитория BEDOLAGA-DEV/VPN-BLACKLIST',
       evidenceCount: 0,
-      caseUrl: `${pagesUrl}/#bedolaga/${id}`,
+      caseUrl: `${pagesUrl}/#/bedolaga/${id}`,
       updatedAt: bedolaga.syncedAt || nowIso,
     })),
   ];
@@ -605,7 +796,6 @@ function rebuildFeedsAndIndex() {
     entries: jsonEntries,
   });
 
-  // 4. Searchable Index for Web Portal & Chrome Extension
   const stats = {
     totalCases: allCases.length,
     banned: allCases.filter((c) => c.status === 'BANNED').length,
@@ -626,6 +816,7 @@ function rebuildFeedsAndIndex() {
       status: c.status,
       inBedolagaUpstream: Boolean(c.inBedolagaUpstream),
       category: c.category || 'other',
+      evidenceFolder: c.evidenceFolder,
       summary: (c.summary || '').slice(0, 240),
       evidenceCount: (c.evidence || []).length,
       timelineCount: (c.timeline || []).length,

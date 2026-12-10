@@ -1,15 +1,43 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — GitHub OAuth & Evidence Upload Worker (Cloudflare)
- *  Free Tier: 100,000 requests/day
+ *  DonMatteo Eco System — VPN Blacklist — GitHub OAuth & Direct Repository Evidence Upload Worker
+ *  Zero third-party image hosting: commits proof files directly into
+ *  evidence/<category>/<telegramId>_<username>/ inside the GitHub repository!
  *
  *  Environment Variables / Secrets in Cloudflare Dashboard:
  *    GITHUB_CLIENT_ID      — Client ID из GitHub OAuth App
  *    GITHUB_CLIENT_SECRET  — Client Secret из GitHub OAuth App (Secret)
  *    ALLOWED_ORIGIN        — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
- *    IMGBB_API_KEY         — (опционально) бесплатный ключ с api.imgbb.com
+ *    GITHUB_REPO_TOKEN     — (опционально) PAT с правом Contents: Read & Write
+ *                            на DonMatteoVPN/DonMatteo-VPN-Blacklist, чтобы любой
+ *                            авторизованный пользователь мог загружать файлы
+ *                            напрямую в папку evidence/ основного репозитория
  * ============================================================================
  */
+const ALLOWED_CATEGORIES = new Set([
+  'sharing',
+  'reselling',
+  'fraud',
+  'scanning',
+  'spam',
+  'other',
+  'appeals',
+]);
+
+function sanitizeSegment(raw, fallback) {
+  const clean = String(raw || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+  return clean || fallback;
+}
+
+function sanitizeFileName(rawName, fallbackExt = '.png') {
+  const base = String(rawName || 'proof')
+    .replace(/^.*[\\/]/, '')
+    .replace(/[^A-Za-z0-9._-]/g, '_')
+    .slice(0, 80);
+  if (!base) return `proof${fallbackExt}`;
+  return base;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -25,6 +53,7 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders });
     }
 
+    // 1. GitHub OAuth Login
     if (url.pathname === '/login') {
       const state = crypto.randomUUID();
       const authUrl = new URL('https://github.com/login/oauth/authorize');
@@ -35,6 +64,7 @@ export default {
       return Response.redirect(authUrl.toString(), 302);
     }
 
+    // 2. GitHub OAuth Callback
     if (url.pathname === '/callback') {
       const code = url.searchParams.get('code');
       if (!code) {
@@ -65,14 +95,8 @@ export default {
       );
     }
 
-    if (url.pathname === '/upload' && request.method === 'POST') {
-      if (!env.IMGBB_API_KEY) {
-        return new Response(JSON.stringify({ error: 'Image upload not configured' }), {
-          status: 501,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
-
+    // 3. Direct Upload into GitHub Repository: evidence/<category>/<tgId>_<username>/<file>
+    if (url.pathname === '/upload-evidence' && request.method === 'POST') {
       const authHeader = request.headers.get('Authorization') || '';
       if (!authHeader.startsWith('Bearer ')) {
         return new Response(JSON.stringify({ error: 'Unauthorized' }), {
@@ -90,39 +114,82 @@ export default {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
+      const ghUser = await userCheck.json();
+
+      const repoToken = env.GITHUB_REPO_TOKEN || '';
+      if (!repoToken) {
+        return new Response(JSON.stringify({ error: 'Repo upload token not configured' }), {
+          status: 501,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
 
       const body = await request.json();
-      if (!body || typeof body.imageBase64 !== 'string') {
-        return new Response(JSON.stringify({ error: 'Missing imageBase64' }), {
+      const tgId = String(body?.telegramId || '').replace(/\D/g, '');
+      if (!/^\d{5,15}$/.test(tgId)) {
+        return new Response(JSON.stringify({ error: 'Invalid telegramId' }), {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
 
-      const form = new FormData();
-      form.append('image', body.imageBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, ''));
+      const rawCat = String(body?.category || 'other').toLowerCase();
+      const category = ALLOWED_CATEGORIES.has(rawCat) ? rawCat : 'other';
+      const cleanUser = sanitizeSegment(String(body?.username || '').replace(/^@+/, ''), '');
+      const userFolder = cleanUser ? `${tgId}_${cleanUser}` : tgId;
 
-      const uploadRes = await fetch(`https://api.imgbb.com/1/upload?key=${env.IMGBB_API_KEY}`, {
-        method: 'POST',
-        body: form,
-      });
-      const uploadData = await uploadRes.json();
-
-      if (!uploadData.success || !uploadData.data?.url) {
-        return new Response(JSON.stringify({ error: 'Upload failed' }), {
-          status: 502,
+      const rawB64 = String(body?.contentBase64 || '').replace(/^data:[^;]+;base64,/, '');
+      if (!rawB64 || rawB64.length > 14 * 1024 * 1024) {
+        return new Response(JSON.stringify({ error: 'File is empty or exceeds 10 MB limit' }), {
+          status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
 
-      return new Response(JSON.stringify({ url: uploadData.data.url }), {
-        status: 200,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      const stamp = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14);
+      const safeName = sanitizeFileName(body?.fileName || 'proof.png');
+      const repoPath = `evidence/${category}/${userFolder}/${stamp}_${safeName}`;
+      const repoFull = 'DonMatteoVPN/DonMatteo-VPN-Blacklist';
+
+      const putRes = await fetch(`https://api.github.com/repos/${repoFull}/contents/${repoPath}`, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${repoToken}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          'User-Agent': 'DonMatteo-VPN-Blacklist-Worker',
+        },
+        body: JSON.stringify({
+          message: `evidence(${category}): add ${safeName} for ${userFolder} by @${ghUser.login}`,
+          content: rawB64,
+          branch: 'main',
+        }),
       });
+
+      const putData = await putRes.json();
+      if (!putRes.ok) {
+        return new Response(
+          JSON.stringify({ error: putData?.message || `GitHub HTTP ${putRes.status}` }),
+          { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      const rawUrl = `https://raw.githubusercontent.com/${repoFull}/main/${repoPath}`;
+      const githubFolderUrl = `https://github.com/${repoFull}/tree/main/evidence/${category}/${userFolder}`;
+
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          path: repoPath,
+          rawUrl,
+          folderUrl: githubFolderUrl,
+        }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
 
     return new Response(
-      JSON.stringify({ service: 'DonMatteo Eco System — VPN Blacklist OAuth Worker', status: 'ok' }),
+      JSON.stringify({ service: 'DonMatteo Eco System — VPN Blacklist OAuth & Repo Evidence Worker', status: 'ok' }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   },

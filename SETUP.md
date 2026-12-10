@@ -1,38 +1,22 @@
-# Пошаговый запуск «DonMatteo Eco System — VPN Blacklist» (5 минут)
+# Пошаговый запуск «DonMatteo Eco System — VPN Blacklist» v2.0.0
 
-## Шаг 1. Создание репозитория и загрузка файлов
-1. Откройте `https://github.com/DonMatteoVPN` и создайте **публичный** репозиторий с именем **`DonMatteo-VPN-Blacklist`**.
-2. Распакуйте архив `DonMatteo-VPN-Blacklist-v1.0.0.zip`.
-3. Загрузите **всё содержимое** папки `DonMatteo-VPN-Blacklist` (включая скрытую папку `.github`) в ветку `main`.
+## Шаг 1. Загрузка файлов в репозиторий `DonMatteoVPN/DonMatteo-VPN-Blacklist`
+1. Распакуйте архив `DonMatteo-VPN-Blacklist-v2.0.0.zip`.
+2. Загрузите **всё содержимое** папки `DonMatteo-VPN-Blacklist` (включая скрытую папку `.github`) в ветку `main`.
+3. В репозитории откройте **Settings → Actions → General → Workflow permissions**, выберите **Read and write permissions** и нажмите **Save**.
+4. В **Settings → Pages → Source** выберите **GitHub Actions**.
 
-## Шаг 2. Включение прав GitHub Actions и GitHub Pages
-1. Перейдите в **Settings → Actions → General → Workflow permissions**:
-   - Включите **Read and write permissions** → нажмите **Save**.
-2. Перейдите в **Settings → Pages**:
-   - В разделе **Build and deployment → Source** выберите **GitHub Actions**.
-3. Перейдите во вкладку **Actions** и при желании сразу нажмите **Run workflow** для:
-   - `Sync BEDOLAGA-DEV/VPN-BLACKLIST` — сразу подтянет и проверит все ID из `BEDOLAGA-DEV/VPN-BLACKLIST`;
-   - `Deploy VPN Blacklist Portal to GitHub Pages` — опубликует ваш сайт по адресу `https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist`;
-   - `Auto-Release Chrome Extension` — соберёт и опубликует готовый архив расширения в Releases.
+## Шаг 2. Настройка Cloudflare Worker (OAuth + загрузка файлов в репозиторий без сторонних сервисов)
+1. В вашем Worker `donmatteo-blacklist-oauth` откройте **Edit code**, вставьте код из `cloudflare-worker/worker.js` и нажмите **Deploy**.
+2. В **Settings → Variables and Secrets** проверьте/добавьте переменные:
+   - `GITHUB_CLIENT_ID` *(Text)* — Client ID из GitHub OAuth App
+   - `GITHUB_CLIENT_SECRET` *(Secret)* — Client Secret из GitHub OAuth App
+   - `ALLOWED_ORIGIN` *(Text)* — `https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist`
+   - `GITHUB_REPO_TOKEN` *(Secret, рекомендуется)* — Fine-grained токен для репозитория `DonMatteo-VPN-Blacklist` с правом `Contents: Read and write`, чтобы любой авторизованный пользователь мог загружать файлы доказательств сразу в папку `evidence/<категория>/<TelegramID>_<@username>/` основного репозитория.
+3. В файле `data/config.json` убедитесь, что прописан адрес Worker:
+   `"oauthWorkerUrl": "https://donmatteo-blacklist-oauth.donmatteogame.workers.dev"`
 
-## Шаг 3. Бесшовный вход в 1 клик через GitHub (бесплатный Cloudflare Worker)
-1. В GitHub откройте **Settings → Developer settings → OAuth Apps → New OAuth App**:
-   - **Application name:** `DonMatteo Eco System — VPN Blacklist`
-   - **Homepage URL:** `https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist`
-   - **Authorization callback URL:** `https://donmatteo-blacklist-oauth.<ВАШ-СУБДОМЕН>.workers.dev/callback`
-   - Скопируйте **Client ID** и сгенерируйте **Client Secret**.
-2. Зайдите на `https://dash.cloudflare.com/` → **Workers & Pages → Create Worker** (например, `donmatteo-blacklist-oauth`).
-3. Вставьте код из файла `cloudflare-worker/worker.js` и нажмите **Deploy**.
-4. В настройках Worker (**Settings → Variables and Secrets**) добавьте:
-   - `GITHUB_CLIENT_ID` — ваш Client ID
-   - `GITHUB_CLIENT_SECRET` — ваш Client Secret *(Secret)*
-   - `ALLOWED_ORIGIN` — `https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist`
-   - `IMGBB_API_KEY` *(опционально)* — бесплатный ключ с `https://api.imgbb.com/`, чтобы пользователи могли загружать скриншоты прямо с компьютера.
-5. Убедитесь, что в GitHub OAuth App поле **Authorization callback URL** точно совпадает с `https://<ваш-worker>.workers.dev/callback`.
-6. Откройте в репозитории `data/config.json` и укажите ваш адрес в поле:
-   `"oauthWorkerUrl": "https://<ваш-worker>.workers.dev"`
-
-## Шаг 4. Настройка главных управляющих и верифицированных админов
-* В файле `data/roles.json`:
-  - `admins` — GitHub-логины главных управляющих (получают панель мгновенного бана/разбана на сайте и команды `/ban`, `/reject`, `/unban`, `/deny` в комментариях Issue).
-  - `trusted` — GitHub-логины верифицированных владельцев VPN-сервисов с весом голоса `×3`.
+## Шаг 3. Управление правами и ролями на сайте
+1. Авторизуйтесь на портале `https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist` под аккаунтом `DonMatteoVPN`.
+2. Откройте вкладку **«Правила и Роли»** (`#/governance`) в верхнем меню.
+3. В блоке **«Панель главного управляющего»** введите GitHub-логин пользователя, выберите роль (**Верифицированный админ VPN ×3** или **Главный управляющий**) и нажмите **«Выдать права»** — изменения сразу запишутся в `data/roles.json`.

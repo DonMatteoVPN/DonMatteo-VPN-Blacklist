@@ -4,7 +4,7 @@
 (function initTelegramWebGuard() {
   'use strict';
 
-  const STORAGE_KEY = 'dm_vpn_blacklist_db_v1';
+  const STORAGE_KEY = 'dm_vpn_blacklist_db_v2';
   const PORTAL_URL = 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
 
   let cachedDb = { cases: [], bedolagaIds: [] };
@@ -157,14 +157,14 @@
     );
 
     if (matched) {
-      const url = `${PORTAL_URL}/#case/${matched.telegramId}`;
+      const url = `${PORTAL_URL}/#/case/${matched.telegramId}`;
       if (matched.status === 'BANNED' || matched.status === 'APPEALED') {
         renderAlert(
           '',
           `🔴 DonMatteo Blacklist: пользователь в ЧС!`,
           `ID ${matched.telegramId} — ${matched.summary || 'Подтверждённое нарушение'}`,
           url,
-          'Открыть доказательства ↗'
+          'Открыть досье и пруфы ↗'
         );
         return;
       }
@@ -174,7 +174,7 @@
           `🟡 Идёт голосование за бан`,
           `По ID ${matched.telegramId} открыта заявка (ЗА: ${matched.votes?.scoreFor || 0})`,
           url,
-          'Посмотреть и проголосовать ↗'
+          'Открыть карточку ↗'
         );
         return;
       }
@@ -185,8 +185,8 @@
         'info',
         `📦 Бан из BEDOLAGA-DEV/VPN-BLACKLIST`,
         `Telegram ID ${tgId} числится в синхронизированной базе BEDOLAGA-DEV/VPN-BLACKLIST.`,
-        `${PORTAL_URL}/#bedolaga/${tgId}`,
-        'Открыть в DonMatteo Blacklist ↗'
+        `${PORTAL_URL}/#/bedolaga/${tgId}`,
+        'Открыть карточку ↗'
       );
       return;
     }

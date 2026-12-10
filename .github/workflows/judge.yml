@@ -29,19 +29,19 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Run Automated Judge & Rebuild Feeds
+      - name: Run Automated Judge & Organize Evidence
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: node scripts/judge.mjs
 
-      - name: Commit updated ledger & blacklist files
+      - name: Commit updated ledger, evidence & blacklist files
         run: |
           git config user.name "DonMatteo VPN Blacklist Bot"
           git config user.email "bot@donmatteo.ecosystem"
-          git add blacklist.txt data/ feeds/
+          git add blacklist.txt data/ feeds/ evidence/
           if ! git diff --cached --quiet; then
-            git commit -m "chore(judge): update cases, votes and blacklist feeds"
+            git commit -m "chore(judge): update cases, evidence folders and blacklist feeds"
             git push
           else
             echo "No ledger changes to commit."

@@ -3,7 +3,7 @@
 const BL_SYNC = Object.freeze({
   indexUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/index.json',
   bedolagaUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/bedolaga-upstream.json',
-  storageKey: 'dm_vpn_blacklist_db_v1',
+  storageKey: 'dm_vpn_blacklist_db_v2',
   alarmName: 'dm_vpn_blacklist_sync_alarm',
   intervalMinutes: 30,
 });

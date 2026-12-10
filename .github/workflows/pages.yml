@@ -7,6 +7,7 @@ on:
       - 'site/**'
       - 'data/**'
       - 'feeds/**'
+      - 'evidence/**'
       - 'blacklist.txt'
       - 'assets/**'
   workflow_dispatch:
@@ -32,11 +33,12 @@ jobs:
 
       - name: Assemble static portal bundle
         run: |
-          mkdir -p _site/data _site/feeds _site/assets
+          mkdir -p _site/data _site/feeds _site/assets _site/evidence
           cp -R site/. _site/
           cp -R data/. _site/data/
           cp -R feeds/. _site/feeds/
           cp -R assets/. _site/assets/
+          cp -R evidence/. _site/evidence/
           cp blacklist.txt _site/blacklist.txt
           touch _site/.nojekyll
 

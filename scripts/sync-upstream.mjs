@@ -2,7 +2,6 @@
 /**
  * ============================================================================
  *  DonMatteo Eco System — VPN Blacklist — Upstream BEDOLAGA-DEV/VPN-BLACKLIST Sync & Diff Checker
- *  Pulls latest blacklist.txt, validates Telegram IDs, tracks added/removed IDs
  * ============================================================================
  */
 import fs from 'node:fs';
@@ -31,7 +30,7 @@ const prevSet = new Set((prevSnapshot.ids || []).map(String));
 async function run() {
   console.log(`Checking updates from BEDOLAGA-DEV/VPN-BLACKLIST: ${upstreamUrl}`);
   const res = await fetch(upstreamUrl, {
-    headers: { 'User-Agent': 'DonMatteo-VPN-Blacklist-Sync/1.0' },
+    headers: { 'User-Agent': 'DonMatteo-VPN-Blacklist-Sync/2.0' },
   });
 
   if (!res.ok) {
