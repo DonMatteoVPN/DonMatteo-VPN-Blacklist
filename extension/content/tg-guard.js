@@ -1,10 +1,10 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Telegram Web Live Radar (Shadow DOM, Trusted-Types Safe)
+ * DonMatteo Eco System — VPN Blacklist — Telegram Web Live Radar v3.0.0 (Shadow DOM, Trusted-Types Safe)
  */
 (function initTelegramWebGuard() {
   'use strict';
 
-  const STORAGE_KEY = 'dm_vpn_blacklist_db_v2';
+  const STORAGE_KEY = 'dm_vpn_blacklist_db_v3';
   const PORTAL_URL = 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
 
   let cachedDb = { cases: [], bedolagaIds: [] };
@@ -24,14 +24,10 @@
   function loadInitialDb() {
     try {
       chrome.storage.local.get(STORAGE_KEY, (r) => {
-        if (!chrome.runtime.lastError && r && r[STORAGE_KEY]) {
-          hydrate(r[STORAGE_KEY]);
-        }
+        if (!chrome.runtime.lastError && r && r[STORAGE_KEY]) hydrate(r[STORAGE_KEY]);
       });
       chrome.storage.onChanged.addListener((changes, area) => {
-        if (area === 'local' && changes[STORAGE_KEY]?.newValue) {
-          hydrate(changes[STORAGE_KEY].newValue);
-        }
+        if (area === 'local' && changes[STORAGE_KEY]?.newValue) hydrate(changes[STORAGE_KEY].newValue);
       });
     } catch (_) {}
   }
@@ -44,27 +40,26 @@
 
     const style = document.createElement('style');
     style.textContent = `
-      :host { all: initial; position: fixed; right: 18px; bottom: 18px; z-index: 2147483647; font-family: 'Segoe UI', system-ui, sans-serif; }
+      :host { all: initial; position: fixed; right: 18px; bottom: 18px; z-index: 2147483647; font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; }
       .card {
-        display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px;
-        background: rgba(11, 9, 26, 0.94); color: #f5f2ff;
-        border: 1.5px solid rgba(255, 77, 109, 0.72);
-        box-shadow: 0 12px 32px rgba(0,0,0,0.6), 0 0 20px rgba(255, 77, 109, 0.25);
-        max-width: 350px;
+        display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px;
+        background: #11131b; color: #f3f4f8;
+        border: 1.5px solid rgba(239, 68, 68, 0.72);
+        box-shadow: 0 14px 36px rgba(0,0,0,0.62);
+        max-width: 360px;
       }
-      .card.warn { border-color: rgba(255, 184, 77, 0.72); }
-      .card.info { border-color: rgba(56, 189, 248, 0.72); }
+      .card.warn { border-color: rgba(245, 158, 11, 0.75); }
+      .card.info { border-color: rgba(56, 189, 248, 0.75); }
       .card.hidden { display: none; }
-      .title { font-size: 12.5px; font-weight: 800; margin-bottom: 2px; }
-      .desc { font-size: 11px; color: #c7bfe3; line-height: 1.35; }
-      .actions { display: flex; gap: 6px; margin-top: 7px; }
+      .title { font-size: 13px; font-weight: 800; margin-bottom: 3px; }
+      .desc { font-size: 11.5px; color: #aeb4c6; line-height: 1.38; }
+      .actions { display: flex; gap: 6px; margin-top: 8px; }
       .btn {
-        font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 8px;
-        text-decoration: none; color: #0a0816; background: linear-gradient(90deg, #ff8a2b, #2ee59d);
-        border: none; cursor: pointer;
+        font-size: 11.5px; font-weight: 700; padding: 5px 10px; border-radius: 8px;
+        text-decoration: none; color: #ffffff; background: #ff7a18; border: none; cursor: pointer;
       }
       .btn-close {
-        background: rgba(255,255,255,0.08); color: #ccc; border: 1px solid rgba(255,255,255,0.16);
+        background: rgba(255,255,255,0.08); color: #ccc; border: 1px solid rgba(255,255,255,0.14);
         width: 24px; height: 24px; border-radius: 7px; cursor: pointer; flex-shrink: 0;
       }
     `;
@@ -128,13 +123,9 @@
       const profileLinks = document.querySelectorAll('.chat-info .subtitle, .profile-info a, [class*="Username"]');
       for (const node of profileLinks) {
         const m = (node.textContent || '').match(/@([A-Za-z0-9_]{4,64})/);
-        if (m) {
-          username = m[1];
-          break;
-        }
+        if (m) { username = m[1]; break; }
       }
     }
-
     return { tgId, username };
   }
 
@@ -144,50 +135,34 @@
     if (key === lastCheckedKey) return;
     lastCheckedKey = key;
 
-    if (!tgId && !username) {
-      hideAlert();
-      return;
-    }
+    if (!tgId && !username) { hideAlert(); return; }
 
     const lowerUser = username.toLowerCase();
     const matched = (cachedDb.cases || []).find(
-      (c) =>
-        (tgId && String(c.telegramId) === tgId) ||
-        (lowerUser && (c.usernames || []).some((u) => u.toLowerCase() === lowerUser))
+      (c) => (tgId && String(c.telegramId) === tgId) ||
+             (lowerUser && (c.usernames || []).some((u) => u.toLowerCase() === lowerUser))
     );
 
     if (matched) {
       const url = `${PORTAL_URL}/#/case/${matched.telegramId}`;
       if (matched.status === 'BANNED' || matched.status === 'APPEALED') {
-        renderAlert(
-          '',
-          `🔴 DonMatteo Blacklist: пользователь в ЧС!`,
+        renderAlert('', `🔴 DonMatteo Blacklist: пользователь в ЧС!`,
           `ID ${matched.telegramId} — ${matched.summary || 'Подтверждённое нарушение'}`,
-          url,
-          'Открыть досье и пруфы ↗'
-        );
+          url, 'Открыть тему и пруфы ↗');
         return;
       }
       if (matched.status === 'PENDING') {
-        renderAlert(
-          'warn',
-          `🟡 Идёт голосование за бан`,
-          `По ID ${matched.telegramId} открыта заявка (ЗА: ${matched.votes?.scoreFor || 0})`,
-          url,
-          'Открыть карточку ↗'
-        );
+        renderAlert('warn', `🟡 Идёт голосование за бан`,
+          `По ID ${matched.telegramId} открыта тема (ЗА: ${matched.votes?.scoreFor || 0})`,
+          url, 'Открыть тему ↗');
         return;
       }
     }
 
     if (tgId && bedolagaSet.has(tgId)) {
-      renderAlert(
-        'info',
-        `📦 Бан из BEDOLAGA-DEV/VPN-BLACKLIST`,
+      renderAlert('info', `📦 Бан из BEDOLAGA-DEV/VPN-BLACKLIST`,
         `Telegram ID ${tgId} числится в синхронизированной базе BEDOLAGA-DEV/VPN-BLACKLIST.`,
-        `${PORTAL_URL}/#/bedolaga/${tgId}`,
-        'Открыть карточку ↗'
-      );
+        `${PORTAL_URL}/#/bedolaga/${tgId}`, 'Открыть карточку ↗');
       return;
     }
 

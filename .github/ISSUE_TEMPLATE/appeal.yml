@@ -6,7 +6,6 @@ body:
     id: telegram_id
     attributes:
       label: Telegram ID
-      description: Числовой Telegram ID, по которому подаётся апелляция
       placeholder: "123456789"
     validations:
       required: true
@@ -14,6 +13,6 @@ body:
     id: reason
     attributes:
       label: Контрдоказательства
-      description: Объясните ситуацию и приложите ссылки/скриншоты, подтверждающие ошибочность блокировки
+      description: Объясните ситуацию и приложите доказательства
     validations:
       required: true

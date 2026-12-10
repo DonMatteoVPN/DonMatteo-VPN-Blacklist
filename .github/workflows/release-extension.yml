@@ -1,10 +1,11 @@
-name: Auto-Release Chrome Extension
+name: Auto-Release Chrome Extension & OTA Manifest
 
 on:
   push:
     branches: [main]
     paths:
       - 'extension/**'
+      - '!extension/version.json'
   workflow_dispatch:
 
 permissions:
@@ -17,18 +18,37 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Read extension version
+      - name: Read version & refresh extension/version.json
         id: meta
         run: |
           VERSION=$(node -p "require('./extension/manifest.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=ext-v$VERSION" >> "$GITHUB_OUTPUT"
+          node -e "
+            const fs = require('fs');
+            const v = '$VERSION';
+            const prev = JSON.parse(fs.readFileSync('./extension/version.json', 'utf8'));
+            prev.version = v;
+            prev.releasedAt = new Date().toISOString();
+            prev.downloadUrl = 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip';
+            fs.writeFileSync('./extension/version.json', JSON.stringify(prev, null, 2) + '\n');
+          "
 
       - name: Package Chrome extension archive
         run: |
           mkdir -p dist
           cd extension
           zip -r "../dist/DonMatteo-VPN-Blacklist-Chrome.zip" .
+
+      - name: Commit updated version.json
+        run: |
+          git config user.name "DonMatteo VPN Blacklist Bot"
+          git config user.email "bot@donmatteo.ecosystem"
+          git add extension/version.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(extension): bump OTA version.json to v${{ steps.meta.outputs.version }}"
+            git push
+          fi
 
       - name: Publish GitHub Release
         env:
@@ -41,5 +61,5 @@ jobs:
           else
             gh release create "$TAG" "dist/DonMatteo-VPN-Blacklist-Chrome.zip" \
               --title "DonMatteo Eco System — VPN Blacklist — Chrome Extension v$VERSION" \
-              --notes "Расширение **DonMatteo Eco System — VPN Blacklist v$VERSION** для мгновенной проверки Telegram ID и автоматической подсветки нарушителей (включая базу BEDOLAGA-DEV/VPN-BLACKLIST) прямо в Telegram Web."
+              --notes "Расширение **DonMatteo Eco System — VPN Blacklist v$VERSION** с автоматической проверкой обновлений, OTA-синхронизацией базы и защитой Telegram Web."
           fi

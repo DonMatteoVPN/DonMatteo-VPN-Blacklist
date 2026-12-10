@@ -1,28 +1,9 @@
 /**
  * ============================================================================
  *  DonMatteo Eco System — VPN Blacklist — GitHub OAuth & Direct Repository Evidence Upload Worker
- *  Zero third-party image hosting: commits proof files directly into
- *  evidence/<category>/<telegramId>_<username>/ inside the GitHub repository!
- *
- *  Environment Variables / Secrets in Cloudflare Dashboard:
- *    GITHUB_CLIENT_ID      — Client ID из GitHub OAuth App
- *    GITHUB_CLIENT_SECRET  — Client Secret из GitHub OAuth App (Secret)
- *    ALLOWED_ORIGIN        — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
- *    GITHUB_REPO_TOKEN     — (опционально) PAT с правом Contents: Read & Write
- *                            на DonMatteoVPN/DonMatteo-VPN-Blacklist, чтобы любой
- *                            авторизованный пользователь мог загружать файлы
- *                            напрямую в папку evidence/ основного репозитория
  * ============================================================================
  */
-const ALLOWED_CATEGORIES = new Set([
-  'sharing',
-  'reselling',
-  'fraud',
-  'scanning',
-  'spam',
-  'other',
-  'appeals',
-]);
+const ALLOWED_CATEGORIES = new Set(['sharing', 'reselling', 'fraud', 'scanning', 'spam', 'other', 'appeals']);
 
 function sanitizeSegment(raw, fallback) {
   const clean = String(raw || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
@@ -30,12 +11,8 @@ function sanitizeSegment(raw, fallback) {
 }
 
 function sanitizeFileName(rawName, fallbackExt = '.png') {
-  const base = String(rawName || 'proof')
-    .replace(/^.*[\\/]/, '')
-    .replace(/[^A-Za-z0-9._-]/g, '_')
-    .slice(0, 80);
-  if (!base) return `proof${fallbackExt}`;
-  return base;
+  const base = String(rawName || 'proof').replace(/^.*[\\/]/, '').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 80);
+  return base || `proof${fallbackExt}`;
 }
 
 export default {
@@ -49,53 +26,37 @@ export default {
       'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     };
 
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: corsHeaders });
-    }
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders });
 
-    // 1. GitHub OAuth Login
     if (url.pathname === '/login') {
-      const state = crypto.randomUUID();
       const authUrl = new URL('https://github.com/login/oauth/authorize');
       authUrl.searchParams.set('client_id', env.GITHUB_CLIENT_ID);
       authUrl.searchParams.set('redirect_uri', `${url.origin}/callback`);
       authUrl.searchParams.set('scope', 'public_repo read:user');
-      authUrl.searchParams.set('state', state);
+      authUrl.searchParams.set('state', crypto.randomUUID());
       return Response.redirect(authUrl.toString(), 302);
     }
 
-    // 2. GitHub OAuth Callback
     if (url.pathname === '/callback') {
       const code = url.searchParams.get('code');
-      if (!code) {
-        return new Response('Missing OAuth code', { status: 400 });
-      }
+      if (!code) return new Response('Missing OAuth code', { status: 400 });
 
       const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
         method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-        },
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({
           client_id: env.GITHUB_CLIENT_ID,
           client_secret: env.GITHUB_CLIENT_SECRET,
           code,
         }),
       });
-
       const tokenData = await tokenRes.json();
       if (!tokenData.access_token) {
         return new Response('OAuth error: ' + (tokenData.error_description || 'unknown'), { status: 400 });
       }
-
-      return Response.redirect(
-        `${allowedOrigin}/#oauth_token=${encodeURIComponent(tokenData.access_token)}`,
-        302
-      );
+      return Response.redirect(`${allowedOrigin}/#oauth_token=${encodeURIComponent(tokenData.access_token)}`, 302);
     }
 
-    // 3. Direct Upload into GitHub Repository: evidence/<category>/<tgId>_<username>/<file>
     if (url.pathname === '/upload-evidence' && request.method === 'POST') {
       const authHeader = request.headers.get('Authorization') || '';
       if (!authHeader.startsWith('Bearer ')) {
@@ -137,10 +98,10 @@ export default {
       const category = ALLOWED_CATEGORIES.has(rawCat) ? rawCat : 'other';
       const cleanUser = sanitizeSegment(String(body?.username || '').replace(/^@+/, ''), '');
       const userFolder = cleanUser ? `${tgId}_${cleanUser}` : tgId;
-
       const rawB64 = String(body?.contentBase64 || '').replace(/^data:[^;]+;base64,/, '');
+
       if (!rawB64 || rawB64.length > 14 * 1024 * 1024) {
-        return new Response(JSON.stringify({ error: 'File is empty or exceeds 10 MB limit' }), {
+        return new Response(JSON.stringify({ error: 'File empty or exceeds 10 MB' }), {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
@@ -168,29 +129,24 @@ export default {
 
       const putData = await putRes.json();
       if (!putRes.ok) {
-        return new Response(
-          JSON.stringify({ error: putData?.message || `GitHub HTTP ${putRes.status}` }),
-          { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
+        return new Response(JSON.stringify({ error: putData?.message || `GitHub HTTP ${putRes.status}` }), {
+          status: 502,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
       }
 
-      const rawUrl = `https://raw.githubusercontent.com/${repoFull}/main/${repoPath}`;
-      const githubFolderUrl = `https://github.com/${repoFull}/tree/main/evidence/${category}/${userFolder}`;
-
-      return new Response(
-        JSON.stringify({
-          ok: true,
-          path: repoPath,
-          rawUrl,
-          folderUrl: githubFolderUrl,
-        }),
-        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      return new Response(JSON.stringify({
+        ok: true,
+        path: repoPath,
+        rawUrl: `https://raw.githubusercontent.com/${repoFull}/main/${repoPath}`,
+        folderUrl: `https://github.com/${repoFull}/tree/main/evidence/${category}/${userFolder}`,
+      }), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
-    return new Response(
-      JSON.stringify({ service: 'DonMatteo Eco System — VPN Blacklist OAuth & Repo Evidence Worker', status: 'ok' }),
-      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    return new Response(JSON.stringify({
+      service: 'DonMatteo Eco System — VPN Blacklist OAuth & Repo Evidence Worker',
+      version: '3.0.0',
+      status: 'ok',
+    }), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   },
 };

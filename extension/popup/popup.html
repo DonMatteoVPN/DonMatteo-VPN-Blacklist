@@ -7,15 +7,26 @@
 </head>
 <body>
   <div class="dm-shell">
-    <div class="dm-prism"></div>
     <header class="dm-head">
       <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="dm-logo" />
       <div class="dm-brand">
         <span class="dm-tag">DONMATTEO ECO SYSTEM</span>
-        <h1>VPN Blacklist</h1>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v3.0.0</span></h1>
       </div>
-      <button id="syncBtn" class="dm-sync-btn" type="button" title="Обновить базу">↻</button>
+      <button id="syncBtn" class="dm-sync-btn" type="button" title="Проверить базу и обновления">↻</button>
     </header>
+
+    <!-- OTA Update Banner (shown automatically when newer version is released on GitHub) -->
+    <div id="updateBanner" class="dm-update-banner dm-hidden">
+      <div class="dm-upd-top">
+        <strong>🚀 Доступно обновление <span id="newVerText"></span></strong>
+      </div>
+      <div id="updChangelog" class="dm-upd-desc"></div>
+      <div class="dm-upd-actions">
+        <button id="downloadUpdBtn" class="dm-upd-btn" type="button">Скачать обновление ↗</button>
+        <span class="dm-upd-tip">или запустите <code>update-extension.bat</code></span>
+      </div>
+    </div>
 
     <section class="dm-search-box">
       <input id="checkInput" type="text" placeholder="Telegram ID или @username..." autocomplete="off" />
@@ -26,16 +37,16 @@
 
     <section class="dm-stats">
       <div class="dm-chip"><span class="k">В ЧС</span><strong id="stBanned">0</strong></div>
-      <div class="dm-chip"><span class="k">Голосование</span><strong id="stPending">0</strong></div>
+      <div class="dm-chip"><span class="k">Голосования</span><strong id="stPending">0</strong></div>
       <div class="dm-chip"><span class="k">BEDOLAGA</span><strong id="stBedolaga">0</strong></div>
     </section>
 
     <div class="dm-btn-row">
-      <button class="dm-cta" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/registry" type="button">Открыть портал ↗</button>
-      <button class="dm-cta-sec" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/report" type="button">+ Жалоба</button>
+      <button class="dm-cta" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/feed" type="button">Открыть форум ↗</button>
+      <button class="dm-cta-sec" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/create" type="button">+ Жалоба</button>
     </div>
 
-    <div id="syncLine" class="dm-sync-line">Синхронизация базы...</div>
+    <div id="syncLine" class="dm-sync-line">Проверка базы и обновлений...</div>
 
     <section class="dm-promo">
       <a class="dm-card dm-shop" href="https://reshala-app-portal.ru/" data-url="https://reshala-app-portal.ru/" target="_blank" rel="noopener noreferrer">

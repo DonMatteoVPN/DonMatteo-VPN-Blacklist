@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Automated Judge, Evidence Organizer & Ledger Builder
- *  Organizes uploaded proofs into evidence/<category>/<tgId>_<username>/
- *  Zero external dependencies (Node.js 20+)
+ *  DonMatteo Eco System — VPN Blacklist — Automated Judge, Evidence Organizer & Forum Index Builder
+ *  Zero external dependencies (Node.js 20+), BOM-safe
  * ============================================================================
  */
 import fs from 'node:fs';
@@ -31,7 +30,8 @@ fs.mkdirSync(EVIDENCE_ROOT, { recursive: true });
 
 function readJson(filePath, fallback) {
   try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    const raw = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
+    return JSON.parse(raw);
   } catch {
     return fallback;
   }
@@ -48,9 +48,7 @@ const gov = config.governance || {};
 
 const ADMINS = new Set((roles.admins || []).map((u) => String(u).toLowerCase()));
 const TRUSTED = new Set((roles.trusted || []).map((u) => String(u).toLowerCase()));
-if (roles.owner) {
-  ADMINS.add(String(roles.owner).toLowerCase());
-}
+if (roles.owner) ADMINS.add(String(roles.owner).toLowerCase());
 
 const MIN_AGE_DAYS = Number(gov.minAccountAgeDays ?? 30);
 const MEMBER_WEIGHT = Number(gov.memberVoteWeight ?? 1);
@@ -62,15 +60,7 @@ const APPEAL_QUORUM = Number(gov.appealQuorumScore ?? 8);
 const APPEAL_RATIO = Number(gov.appealMinApprovalRatio ?? 0.75);
 const APPEAL_WINDOW_MS = Number(gov.appealVotingWindowHours ?? 48) * 3600 * 1000;
 
-const ALLOWED_CATEGORIES = new Set([
-  'sharing',
-  'reselling',
-  'fraud',
-  'scanning',
-  'spam',
-  'other',
-  'appeals',
-]);
+const ALLOWED_CATEGORIES = new Set(['sharing', 'reselling', 'fraud', 'scanning', 'spam', 'other', 'appeals']);
 
 function sanitizeCategory(rawCat) {
   const clean = String(rawCat || 'other').toLowerCase().replace(/[^a-z0-9_-]/g, '');
@@ -78,17 +68,13 @@ function sanitizeCategory(rawCat) {
 }
 
 function sanitizeUsername(rawUser) {
-  return String(rawUser || '')
-    .replace(/^@+/, '')
-    .replace(/[^A-Za-z0-9_]/g, '')
-    .slice(0, 64);
+  return String(rawUser || '').replace(/^@+/, '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 64);
 }
 
 function getUserFolderRel(category, tgId, username) {
   const cat = sanitizeCategory(category);
   const cleanUser = sanitizeUsername(username);
-  const folderName = cleanUser ? `${tgId}_${cleanUser}` : `${tgId}`;
-  return `evidence/${cat}/${folderName}`;
+  return `evidence/${cat}/${cleanUser ? `${tgId}_${cleanUser}` : tgId}`;
 }
 
 function getCategoryLabel(catId) {
@@ -97,18 +83,18 @@ function getCategoryLabel(catId) {
   return found ? found.label : catId || 'Другое';
 }
 
-async function ghApi(endpoint, options = {}) {
-  const url = endpoint.startsWith('https://')
-    ? endpoint
-    : `https://api.github.com${endpoint}`;
+function isImagePath(p) {
+  return /\.(png|jpe?g|webp|gif|bmp)(\?.*)?$/i.test(String(p || ''));
+}
 
+async function ghApi(endpoint, options = {}) {
+  const url = endpoint.startsWith('https://') ? endpoint : `https://api.github.com${endpoint}`;
   const headers = {
     Accept: 'application/vnd.github+json',
-    'User-Agent': 'DonMatteo-VPN-Blacklist-Judge/2.0',
+    'User-Agent': 'DonMatteo-VPN-Blacklist-Judge/3.0',
     ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
     ...(options.headers || {}),
   };
-
   const res = await fetch(url, { ...options, headers });
   if (!res.ok) {
     const body = await res.text().catch(() => '');
@@ -141,9 +127,7 @@ async function getUserAccountAgeDays(login) {
   try {
     const user = await ghApi(`/users/${encodeURIComponent(login)}`);
     const createdAt = Date.parse(user.created_at || '');
-    const days = Number.isFinite(createdAt)
-      ? Math.floor((Date.now() - createdAt) / (86400 * 1000))
-      : 0;
+    const days = Number.isFinite(createdAt) ? Math.floor((Date.now() - createdAt) / 86400000) : 0;
     userCache.set(key, days);
     return days;
   } catch {
@@ -154,7 +138,6 @@ async function getUserAccountAgeDays(login) {
 
 function parseIssuePayload(issue) {
   const body = String(issue.body || '');
-
   const markerMatch = body.match(/<!--\s*DM_BLACKLIST_DATA\s*([\s\S]*?)\s*-->/);
   if (markerMatch) {
     try {
@@ -197,10 +180,6 @@ function parseIssuePayload(issue) {
   };
 }
 
-/**
- * Mirrors any GitHub-hosted or fork-staged proof files directly into
- * evidence/<category>/<tgId>_<username>/ inside the main repository.
- */
 async function mirrorProofsIntoRepoFolder(caseObj, urls) {
   const primaryUser = (caseObj.usernames || [])[0] || '';
   const folderRel = caseObj.evidenceFolder || getUserFolderRel(caseObj.category, caseObj.telegramId, primaryUser);
@@ -213,7 +192,6 @@ async function mirrorProofsIntoRepoFolder(caseObj, urls) {
   let idx = fs.readdirSync(folderAbs).filter((f) => f !== 'README.md' && f !== 'case.json').length + 1;
 
   for (const rawUrl of urls) {
-    // Already inside main repository evidence folder
     const mainRawPrefix = `https://raw.githubusercontent.com/${REPOSITORY}/main/`;
     if (rawUrl.startsWith(mainRawPrefix)) {
       const relPath = rawUrl.slice(mainRawPrefix.length);
@@ -227,7 +205,6 @@ async function mirrorProofsIntoRepoFolder(caseObj, urls) {
       continue;
     }
 
-    // Download attachments from GitHub user-attachments / forks and store locally in repo!
     const isGitHubHosted =
       /^https:\/\/(raw\.githubusercontent\.com|github\.com\/user-attachments\/assets|user-images\.githubusercontent\.com)\//i.test(rawUrl);
 
@@ -235,7 +212,7 @@ async function mirrorProofsIntoRepoFolder(caseObj, urls) {
       try {
         const res = await fetch(rawUrl, {
           headers: {
-            'User-Agent': 'DonMatteo-VPN-Blacklist-Judge/2.0',
+            'User-Agent': 'DonMatteo-VPN-Blacklist-Judge/3.0',
             ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
           },
         });
@@ -252,8 +229,7 @@ async function mirrorProofsIntoRepoFolder(caseObj, urls) {
 
             const fileName = `proof-${String(idx).padStart(2, '0')}${ext}`;
             idx += 1;
-            const destAbs = path.join(folderAbs, fileName);
-            fs.writeFileSync(destAbs, buf);
+            fs.writeFileSync(path.join(folderAbs, fileName), buf);
             normalizedUrls.push(`${folderRel}/${fileName}`);
             continue;
           }
@@ -265,7 +241,6 @@ async function mirrorProofsIntoRepoFolder(caseObj, urls) {
 
     normalizedUrls.push(rawUrl);
   }
-
   return normalizedUrls;
 }
 
@@ -287,7 +262,7 @@ function writeFolderDossier(caseObj) {
     `- **Статус:** \`${caseObj.status}\``,
     `- **Категория:** ${getCategoryLabel(caseObj.category)} (\`${caseObj.category}\`)`,
     `- **Username:** ${(caseObj.usernames || []).length ? caseObj.usernames.map((u) => `@${u}`).join(', ') : 'не указан'}`,
-    `- **Карточка на портале:** https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/${caseObj.telegramId}`,
+    `- **Тема на форуме:** https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/${caseObj.telegramId}`,
     `- **Обновлено:** ${caseObj.updatedAt}`,
     '',
     '## Описание',
@@ -295,11 +270,7 @@ function writeFolderDossier(caseObj) {
     '',
     '## Файлы доказательств в этой папке',
     ...(localFiles.length
-      ? localFiles.map((f) =>
-          /\.(png|jpe?g|webp|gif)$/i.test(f)
-            ? `### ${f}\n![${f}](./${f})`
-            : `- [${f}](./${f})`
-        )
+      ? localFiles.map((f) => (isImagePath(f) ? `### ${f}\n![${f}](./${f})` : `- [${f}](./${f})`))
       : ['_Локальные файлы ещё не загружены._']),
     '',
     '## Хронология',
@@ -324,10 +295,7 @@ function saveCase(caseObj) {
 
 function appendTimeline(caseObj, event) {
   caseObj.timeline = Array.isArray(caseObj.timeline) ? caseObj.timeline : [];
-  const exists = caseObj.timeline.some(
-    (item) => item.eventKey && event.eventKey && item.eventKey === event.eventKey
-  );
-  if (!exists) {
+  if (!caseObj.timeline.some((i) => i.eventKey && event.eventKey && i.eventKey === event.eventKey)) {
     caseObj.timeline.push(event);
   }
 }
@@ -335,7 +303,6 @@ function appendTimeline(caseObj, event) {
 async function tallyReactions(issueNumber) {
   const reactions = await ghPaginate(`/repos/${REPOSITORY}/issues/${issueNumber}/reactions`);
   const byUser = new Map();
-
   for (const r of reactions) {
     if (r.content !== '+1' && r.content !== '-1') continue;
     const login = r.user?.login;
@@ -358,16 +325,9 @@ async function tallyReactions(issueNumber) {
     let weight = 0;
     let role = 'newbie';
 
-    if (ADMINS.has(lower)) {
-      weight = TRUSTED_WEIGHT;
-      role = 'admin';
-    } else if (TRUSTED.has(lower)) {
-      weight = TRUSTED_WEIGHT;
-      role = 'trusted';
-    } else if (ageDays >= MIN_AGE_DAYS) {
-      weight = MEMBER_WEIGHT;
-      role = 'member';
-    }
+    if (ADMINS.has(lower)) { weight = TRUSTED_WEIGHT; role = 'admin'; }
+    else if (TRUSTED.has(lower)) { weight = TRUSTED_WEIGHT; role = 'trusted'; }
+    else if (ageDays >= MIN_AGE_DAYS) { weight = MEMBER_WEIGHT; role = 'member'; }
 
     if (vote.content === '+1') scoreFor += weight;
     if (vote.content === '-1') scoreAgainst += weight;
@@ -381,14 +341,12 @@ async function tallyReactions(issueNumber) {
       eligible: weight > 0,
     });
   }
-
   return { scoreFor, scoreAgainst, voters };
 }
 
 async function detectAdminOverride(issueNumber) {
   const comments = await ghPaginate(`/repos/${REPOSITORY}/issues/${issueNumber}/comments`);
   let override = null;
-
   for (const c of comments) {
     const login = String(c.user?.login || '');
     if (!ADMINS.has(login.toLowerCase())) continue;
@@ -404,7 +362,7 @@ async function detectAdminOverride(issueNumber) {
       };
     }
   }
-  return override;
+  return { override, commentCount: comments.length };
 }
 
 async function finalizeIssue(issueNumber, verdictLabel, commentText) {
@@ -467,11 +425,15 @@ async function processOpenIssues() {
         usernames: parsed.username ? [parsed.username] : [],
         status: parsed.type === 'appeal' && inBedolaga ? 'APPEALED' : 'PENDING',
         category: initCat,
+        author: reporter,
+        authorAvatar: issue.user?.avatar_url || `https://github.com/${reporter}.png?size=64`,
         evidenceFolder: getUserFolderRel(initCat, tgId, parsed.username),
         summary: parsed.reason,
         evidence: [],
         inBedolagaUpstream: inBedolaga,
+        latestIssueNumber: issue.number,
         activeIssue: null,
+        commentCount: issue.comments || 0,
         votes: { scoreFor: 0, scoreAgainst: 0, voters: [] },
         createdAt: issue.created_at,
         updatedAt: new Date().toISOString(),
@@ -480,6 +442,11 @@ async function processOpenIssues() {
     }
 
     caseObj.inBedolagaUpstream = inBedolaga;
+    caseObj.latestIssueNumber = issue.number;
+    if (!caseObj.author) {
+      caseObj.author = reporter;
+      caseObj.authorAvatar = issue.user?.avatar_url || `https://github.com/${reporter}.png?size=64`;
+    }
 
     if (parsed.username && !caseObj.usernames.includes(parsed.username)) {
       caseObj.usernames.push(parsed.username);
@@ -493,22 +460,14 @@ async function processOpenIssues() {
       );
     }
 
-    const incomingProofs = [...parsed.repoFiles, ...parsed.evidence];
-    const mirroredProofs = await mirrorProofsIntoRepoFolder(caseObj, incomingProofs);
-
+    const mirroredProofs = await mirrorProofsIntoRepoFolder(caseObj, [...parsed.repoFiles, ...parsed.evidence]);
     for (const ev of mirroredProofs) {
-      if (!caseObj.evidence.includes(ev)) {
-        caseObj.evidence.push(ev);
-      }
+      if (!caseObj.evidence.includes(ev)) caseObj.evidence.push(ev);
     }
 
     if (parsed.type === 'report') {
-      if (!caseObj.category || caseObj.category === 'other') {
-        caseObj.category = parsed.category;
-      }
-      if (!caseObj.summary) {
-        caseObj.summary = parsed.reason;
-      }
+      if (!caseObj.category || caseObj.category === 'other') caseObj.category = parsed.category;
+      if (!caseObj.summary) caseObj.summary = parsed.reason;
       appendTimeline(caseObj, {
         eventKey: `report-open-${issue.number}`,
         type: 'REPORT_OPENED',
@@ -520,10 +479,7 @@ async function processOpenIssues() {
         note: parsed.reason,
         evidence: mirroredProofs,
       });
-
-      if (caseObj.status !== 'BANNED' && caseObj.status !== 'APPEALED') {
-        caseObj.status = 'PENDING';
-      }
+      if (caseObj.status !== 'BANNED' && caseObj.status !== 'APPEALED') caseObj.status = 'PENDING';
     } else {
       appendTimeline(caseObj, {
         eventKey: `appeal-open-${issue.number}`,
@@ -535,13 +491,12 @@ async function processOpenIssues() {
         note: parsed.reason,
         evidence: mirroredProofs,
       });
-      if (caseObj.status === 'BANNED' || inBedolaga) {
-        caseObj.status = 'APPEALED';
-      }
+      if (caseObj.status === 'BANNED' || inBedolaga) caseObj.status = 'APPEALED';
     }
 
     const tally = await tallyReactions(issue.number);
-    const override = await detectAdminOverride(issue.number);
+    const { override, commentCount } = await detectAdminOverride(issue.number);
+    caseObj.commentCount = commentCount;
 
     const windowMs = parsed.type === 'appeal' ? APPEAL_WINDOW_MS : BAN_WINDOW_MS;
     const expiresAt = new Date(createdMs + windowMs).toISOString();
@@ -566,7 +521,6 @@ async function processOpenIssues() {
     const expired = now >= createdMs + windowMs;
 
     let decision = null;
-
     if (override) {
       if (parsed.type === 'report') {
         if (override.command === 'ban' || override.command === 'approve') {
@@ -614,10 +568,7 @@ async function processOpenIssues() {
           actor: 'DonMatteo Blacklist Judge',
           message: `🔨 **Автоматическое решение сообщества:** кворум достигнут (**ЗА: ${tally.scoreFor}**, ПРОТИВ: ${tally.scoreAgainst}, одобрение ${Math.round(ratioFor * 100)}%). Пользователь \`${tgId}\` добавлен в \`blacklist.txt\`.`,
         };
-      } else if (
-        (tally.scoreAgainst >= BAN_QUORUM && ratioAgainst >= BAN_RATIO) ||
-        expired
-      ) {
+      } else if ((tally.scoreAgainst >= BAN_QUORUM && ratioAgainst >= BAN_RATIO) || expired) {
         decision = {
           nextStatus: 'REJECTED',
           label: 'status:rejected',
@@ -633,18 +584,15 @@ async function processOpenIssues() {
           label: 'status:unbanned',
           eventType: 'AUTO_UNBANNED',
           actor: 'DonMatteo Blacklist Judge',
-          message: `✅ **Автоматическое решение по апелляции:** кворум достигнут (**ЗА разбан: ${tally.scoreFor}**, ПРОТИВ: ${tally.scoreAgainst}). Пользователь \`${tgId}\` исключён из активных списков, вся история сохранена.`,
+          message: `✅ **Автоматическое решение по апелляции:** кворум достигнут (**ЗА разбан: ${tally.scoreFor}**, ПРОТИВ: ${tally.scoreAgainst}). Пользователь \`${tgId}\` исключён из активных списков.`,
         };
-      } else if (
-        (tally.scoreAgainst >= APPEAL_QUORUM && ratioAgainst >= APPEAL_RATIO) ||
-        expired
-      ) {
+      } else if ((tally.scoreAgainst >= APPEAL_QUORUM && ratioAgainst >= APPEAL_RATIO) || expired) {
         decision = {
           nextStatus: 'BANNED',
           label: 'status:appeal-denied',
           eventType: 'AUTO_APPEAL_DENIED',
           actor: 'DonMatteo Blacklist Judge',
-          message: `🔴 **Автоматическое решение по апелляции:** апелляция по \`${tgId}\` **отклонена** (ЗА: ${tally.scoreFor}, ПРОТИВ: ${tally.scoreAgainst}). Блокировка сохраняется.`,
+          message: `🔴 **Автоматическое решение по апелляции:** апелляция по \`${tgId}\` **отклонена** (ЗА: ${tally.scoreFor}, ПРОТИВ: ${tally.scoreAgainst}).`,
         };
       }
     }
@@ -686,7 +634,6 @@ function rebuildFeedsAndIndex() {
       if (!c.evidenceFolder) {
         c.evidenceFolder = getUserFolderRel(c.category, c.telegramId, (c.usernames || [])[0] || '');
       }
-      // Also scan local evidence folder for any manually uploaded files
       const folderAbs = path.join(ROOT, c.evidenceFolder);
       if (fs.existsSync(folderAbs)) {
         const localFiles = fs.readdirSync(folderAbs)
@@ -694,9 +641,7 @@ function rebuildFeedsAndIndex() {
           .sort();
         for (const lf of localFiles) {
           const rel = `${c.evidenceFolder}/${lf}`;
-          if (!c.evidence.includes(rel)) {
-            c.evidence.push(rel);
-          }
+          if (!c.evidence.includes(rel)) c.evidence.push(rel);
         }
       }
       writeFolderDossier(c);
@@ -706,21 +651,14 @@ function rebuildFeedsAndIndex() {
 
   allCases.sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
 
-  const activeBanned = allCases.filter(
-    (c) => c.status === 'BANNED' || c.status === 'APPEALED'
-  );
-  const unbannedIds = new Set(
-    allCases.filter((c) => c.status === 'UNBANNED').map((c) => String(c.telegramId))
-  );
-
+  const activeBanned = allCases.filter((c) => c.status === 'BANNED' || c.status === 'APPEALED');
+  const unbannedIds = new Set(allCases.filter((c) => c.status === 'UNBANNED').map((c) => String(c.telegramId)));
   const nowIso = new Date().toISOString();
   const pagesUrl = config.pagesUrl || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
 
-  const verifiedIds = activeBanned
-    .map((c) => String(c.telegramId))
-    .sort((a, b) => Number(a) - Number(b));
+  const verifiedIds = activeBanned.map((c) => String(c.telegramId)).sort((a, b) => Number(a) - Number(b));
 
-  const blacklistTxt = [
+  fs.writeFileSync(BLACKLIST_TXT_PATH, [
     '# ============================================================================',
     '# DonMatteo Eco System — VPN Blacklist — Verified VPN Blacklist (with proofs)',
     `# Portal & Evidence: ${pagesUrl}`,
@@ -730,21 +668,18 @@ function rebuildFeedsAndIndex() {
     '# ============================================================================',
     ...verifiedIds,
     '',
-  ].join('\n');
-  fs.writeFileSync(BLACKLIST_TXT_PATH, blacklistTxt, 'utf8');
+  ].join('\n'), 'utf8');
 
   const mergedSet = new Set(verifiedIds);
   const bedolagaActiveIds = [];
   for (const id of bedolagaIds) {
     if (!unbannedIds.has(id)) {
       mergedSet.add(id);
-      if (!verifiedIds.includes(id)) {
-        bedolagaActiveIds.push(id);
-      }
+      if (!verifiedIds.includes(id)) bedolagaActiveIds.push(id);
     }
   }
   const mergedIds = Array.from(mergedSet).sort((a, b) => Number(a) - Number(b));
-  const mergedTxt = [
+  fs.writeFileSync(FEEDS_MERGED_PATH, [
     '# ============================================================================',
     '# DonMatteo Eco System — VPN Blacklist — Merged Blacklist (DonMatteo + BEDOLAGA-DEV/VPN-BLACKLIST)',
     `# Portal & Evidence: ${pagesUrl}`,
@@ -754,8 +689,7 @@ function rebuildFeedsAndIndex() {
     '# ============================================================================',
     ...mergedIds,
     '',
-  ].join('\n');
-  fs.writeFileSync(FEEDS_MERGED_PATH, mergedTxt, 'utf8');
+  ].join('\n'), 'utf8');
 
   const jsonEntries = [
     ...activeBanned.map((c) => ({
@@ -816,9 +750,13 @@ function rebuildFeedsAndIndex() {
       status: c.status,
       inBedolagaUpstream: Boolean(c.inBedolagaUpstream),
       category: c.category || 'other',
+      author: c.author || (c.timeline && c.timeline[0]?.actor) || 'DonMatteoVPN',
       evidenceFolder: c.evidenceFolder,
-      summary: (c.summary || '').slice(0, 240),
+      summary: (c.summary || '').slice(0, 280),
       evidenceCount: (c.evidence || []).length,
+      previewImages: (c.evidence || []).filter(isImagePath).slice(0, 3),
+      commentCount: c.commentCount || 0,
+      latestIssueNumber: c.latestIssueNumber || c.activeIssue?.number || null,
       timelineCount: (c.timeline || []).length,
       activeIssue: c.activeIssue || null,
       votes: {
@@ -831,7 +769,7 @@ function rebuildFeedsAndIndex() {
     })),
   });
 
-  console.log(`Rebuilt feeds: ${verifiedIds.length} DonMatteo verified, ${bedolagaIds.length} BEDOLAGA-DEV, ${mergedIds.length} merged total.`);
+  console.log(`Rebuilt forum index: ${verifiedIds.length} DonMatteo verified, ${bedolagaIds.length} BEDOLAGA-DEV, ${mergedIds.length} merged.`);
 }
 
 (async () => {

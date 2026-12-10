@@ -1,0 +1,12 @@
+{
+  "version": "3.0.0",
+  "releasedAt": "2026-12-10T16:30:00.000Z",
+  "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
+  "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
+  "changelog": [
+    "Автоматическая проверка новых версий расширения (OTA) с бейджем UPD",
+    "Встроенный скрипт 1-клик обновления update-extension.bat прямо внутри папки",
+    "Синхронизация с новым форумом DonMatteo Eco System — VPN Blacklist v3.0.0",
+    "Мгновенный радар в Telegram Web с раздельными метками DonMatteo и BEDOLAGA-DEV"
+  ]
+}

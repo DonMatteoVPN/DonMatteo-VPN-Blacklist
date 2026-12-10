@@ -1,7 +1,7 @@
 {
   "serviceName": "DonMatteo Eco System — VPN Blacklist",
   "shortName": "VPN Blacklist",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "repoOwner": "DonMatteoVPN",
   "repoName": "DonMatteo-VPN-Blacklist",
   "pagesUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
@@ -24,26 +24,32 @@
   "categories": [
     {
       "id": "sharing",
+      "icon": "🔑",
       "label": "Шаринг подписок / слив ключей"
     },
     {
       "id": "reselling",
+      "icon": "💸",
       "label": "Незаконная перепродажа"
     },
     {
       "id": "fraud",
+      "icon": "🚨",
       "label": "Фрод / Чарджбэк / Мошенничество"
     },
     {
       "id": "scanning",
+      "icon": "🛡",
       "label": "Сканирование нод / Абуз / DDoS"
     },
     {
       "id": "spam",
+      "icon": "📢",
       "label": "Спам / Вредительство в боте"
     },
     {
       "id": "other",
+      "icon": "📎",
       "label": "Другое нарушение"
     }
   ]

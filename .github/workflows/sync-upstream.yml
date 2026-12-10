@@ -32,7 +32,7 @@ jobs:
       - name: Fetch & validate BEDOLAGA-DEV/VPN-BLACKLIST
         run: node scripts/sync-upstream.mjs
 
-      - name: Rebuild merged feed & searchable index
+      - name: Rebuild merged feed & searchable forum index
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: node scripts/judge.mjs

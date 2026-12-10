@@ -20,13 +20,7 @@ body:
     id: category
     attributes:
       label: Категория
-      options:
-        - sharing
-        - reselling
-        - fraud
-        - scanning
-        - spam
-        - other
+      options: [sharing, reselling, fraud, scanning, spam, other]
     validations:
       required: true
   - type: textarea
@@ -40,6 +34,6 @@ body:
     id: evidence
     attributes:
       label: Доказательства
-      description: Перетащите сюда скриншоты или вставьте ссылки на доказательства и логи
+      description: Перетащите сюда скриншоты или вставьте ссылки на доказательства
     validations:
       required: true

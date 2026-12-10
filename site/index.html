@@ -3,553 +3,556 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DonMatteo Eco System — VPN Blacklist — Централизованный реестр с доказательствами</title>
-  <meta name="description" content="Многостраничный портал DonMatteo Eco System — VPN Blacklist: досье нарушителей, загрузка доказательств в репозиторий, голосование, апелляции и управление ролями." />
+  <title>DonMatteo Eco System — VPN Blacklist — Публичный форум и реестр нарушителей</title>
+  <meta name="description" content="Публичный форум-реестр DonMatteo Eco System — VPN Blacklist: темы с доказательствами в репозитории, голосование, комментарии, апелляции и синхронизация с BEDOLAGA-DEV/VPN-BLACKLIST." />
   <link rel="icon" type="image/png" href="assets/dm-blacklist-128.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="dm-bg-glow"></div>
+  <!-- Sticky Forum Topbar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <button id="mobileMenuBtn" class="icon-btn mobile-only" type="button" aria-label="Меню">☰</button>
+        <a class="brand" href="#/feed">
+          <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
+          <div class="brand-meta">
+            <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">FORUM</span></span>
+          </div>
+        </a>
+      </div>
 
-  <!-- Top Multi-Page Navigation -->
-  <header class="dm-topbar">
-    <div class="dm-container dm-topbar-inner">
-      <a class="dm-brand" href="#/registry">
-        <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="dm-brand-logo" />
-        <div class="dm-brand-text">
-          <span class="dm-eco-label">DONMATTEO ECO SYSTEM</span>
-          <span class="dm-brand-title">VPN Blacklist</span>
-        </div>
-      </a>
+      <!-- Global Live Forum Search -->
+      <div class="topbar-search">
+        <span class="search-icon">🔍</span>
+        <input
+          id="globalSearchInput"
+          type="search"
+          placeholder="Поиск по Telegram ID, @username, темам или базе BEDOLAGA-DEV..."
+          autocomplete="off"
+        />
+        <div id="globalSearchDropdown" class="search-dropdown hidden"></div>
+      </div>
 
-      <nav class="dm-nav" aria-label="Разделы портала">
-        <a href="#/registry" data-route="registry" class="dm-nav-link dm-nav-active">Реестр</a>
-        <a href="#/bedolaga" data-route="bedolaga" class="dm-nav-link">База BEDOLAGA-DEV</a>
-        <a href="#/report" data-route="report" class="dm-nav-link">+ Жалоба / Апелляция</a>
-        <a href="#/integrate" data-route="integrate" class="dm-nav-link">Подключение</a>
-        <a href="#/governance" data-route="governance" class="dm-nav-link">Правила и Роли</a>
-      </nav>
-
-      <div class="dm-auth-area">
-        <button id="authLoginBtn" class="dm-btn dm-btn-ghost" type="button">
-          <svg class="dm-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <div class="topbar-right">
+        <a href="#/create" class="btn btn-primary btn-sm">+ Создать тему</a>
+        <button id="authLoginBtn" class="btn btn-secondary btn-sm" type="button">
+          <svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.475 2 2 6.588 2 12.253c0 4.53 2.863 8.374 6.838 9.73.5.095.687-.222.687-.494 0-.244-.012-1.053-.012-1.91-2.513.475-3.163-.628-3.363-1.203-.112-.294-.6-1.203-1.025-1.445-.35-.193-.85-.669-.012-.681.787-.013 1.35.744 1.537 1.052.9 1.55 2.338 1.115 2.913.846.087-.668.35-1.115.637-1.371-2.225-.257-4.55-1.142-4.55-5.067 0-1.115.388-2.037 1.025-2.755-.1-.256-.45-1.307.1-2.716 0 0 .837-.27 2.75 1.051A9.38 9.38 0 0 1 12 6.844c.85.004 1.705.118 2.504.346 1.909-1.334 2.746-1.051 2.746-1.051.55 1.409.2 2.46.1 2.716.637.718 1.025 1.627 1.025 2.755 0 3.938-2.337 4.81-4.562 5.067.362.32.675.936.675 1.896 0 1.372-.013 2.474-.013 2.82 0 .272.188.59.688.494C19.138 20.627 22 16.77 22 12.253 22 6.588 17.525 2 12 2Z"/>
           </svg>
-          <span>Войти через GitHub</span>
+          <span>Войти</span>
         </button>
-        <div id="userChip" class="dm-user-chip dm-hidden">
-          <img id="userAvatar" class="dm-user-avatar" alt="Avatar" />
-          <div class="dm-user-meta">
-            <span id="userLogin" class="dm-user-login"></span>
-            <span id="userRoleBadge" class="dm-user-role"></span>
+        <div id="userChip" class="user-chip hidden">
+          <img id="userAvatar" class="user-avatar" alt="Avatar" />
+          <div class="user-info">
+            <span id="userLogin" class="user-login"></span>
+            <span id="userRoleBadge" class="user-role"></span>
           </div>
-          <button id="authLogoutBtn" class="dm-icon-btn" type="button" title="Выйти">✕</button>
+          <button id="authLogoutBtn" class="icon-btn" type="button" title="Выйти">✕</button>
         </div>
-      </div>
-    </div>
-
-    <!-- Mobile Sub-Nav -->
-    <div class="dm-mobile-nav">
-      <div class="dm-container dm-mobile-nav-inner">
-        <a href="#/registry" data-route="registry" class="dm-nav-link dm-nav-active">Реестр</a>
-        <a href="#/bedolaga" data-route="bedolaga" class="dm-nav-link">BEDOLAGA-DEV</a>
-        <a href="#/report" data-route="report" class="dm-nav-link">+ Жалоба</a>
-        <a href="#/integrate" data-route="integrate" class="dm-nav-link">Подключение</a>
-        <a href="#/governance" data-route="governance" class="dm-nav-link">Роли</a>
       </div>
     </div>
   </header>
 
-  <main class="dm-container dm-main">
-    <!-- ===================================================================== -->
-    <!-- PAGE 1: REGISTRY & MAIN DASHBOARD (#/registry)                        -->
-    <!-- ===================================================================== -->
-    <section id="page-registry" class="dm-page">
-      <div class="dm-hero">
-        <div class="dm-hero-badge">Неизменяемая история в Git · Хранение пруфов в репозитории · Синхронизация с BEDOLAGA-DEV/VPN-BLACKLIST</div>
-        <h1 class="dm-hero-title">
-          DonMatteo Eco System — VPN Blacklist<br />
-          <span>с доказательствами и голосованием</span>
-        </h1>
-        <p class="dm-hero-sub">
-          Полноценный централизованный реестр: открывайте карточку каждого пользователя, изучайте
-          скриншоты и логи из его персональной папки в репозитории, голосуйте за бан или апелляцию и управляйте ролями прямо на сайте.
-        </p>
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
 
-        <div class="dm-lookup-box">
-          <input
-            id="quickCheckInput"
-            class="dm-lookup-input"
-            type="text"
-            placeholder="Быстрая проверка: введите Telegram ID (например, 123456789) или @username..."
-            autocomplete="off"
-          />
-          <button id="quickCheckBtn" class="dm-btn dm-btn-primary" type="button">Проверить ID</button>
-        </div>
-        <div id="quickCheckResult" class="dm-lookup-result dm-hidden"></div>
-      </div>
-
-      <div class="dm-stats-grid" aria-label="Статистика реестра">
-        <div class="dm-stat-card dm-stat-red">
-          <span class="dm-stat-label">В чёрном списке</span>
-          <strong id="statBanned" class="dm-stat-value">0</strong>
-          <span class="dm-stat-hint">Подтверждены пруфами</span>
-        </div>
-        <div class="dm-stat-card dm-stat-amber">
-          <span class="dm-stat-label">На голосовании</span>
-          <strong id="statPending" class="dm-stat-value">0</strong>
-          <span class="dm-stat-hint">Идёт сбор голосов</span>
-        </div>
-        <div class="dm-stat-card dm-stat-purple">
-          <span class="dm-stat-label">На апелляции</span>
-          <strong id="statAppealed" class="dm-stat-value">0</strong>
-          <span class="dm-stat-hint">Пересмотр решений</span>
-        </div>
-        <div class="dm-stat-card dm-stat-green">
-          <span class="dm-stat-label">Архив истории</span>
-          <strong id="statArchive" class="dm-stat-value">0</strong>
-          <span class="dm-stat-hint">Разбанены / Отклонены</span>
-        </div>
-        <a href="#/bedolaga" class="dm-stat-card dm-stat-blue dm-stat-link">
-          <span class="dm-stat-label">BEDOLAGA-DEV ↗</span>
-          <strong id="statBedolaga" class="dm-stat-value">0</strong>
-          <span id="statBedolagaSync" class="dm-stat-hint">Открыть раздел →</span>
+  <!-- 3-Column Public Forum Shell -->
+  <div class="forum-shell">
+    <!-- LEFT SIDEBAR: Forum Sections & Categories -->
+    <aside id="leftSidebar" class="sidebar-left">
+      <div class="nav-group">
+        <div class="nav-group-title">Разделы форума</div>
+        <a href="#/feed" data-nav="feed-ALL" class="nav-item active">
+          <span>🔥 Лента форума</span>
+          <span id="cntAll" class="nav-count">0</span>
+        </a>
+        <a href="#/feed?status=PENDING" data-nav="feed-PENDING" class="nav-item">
+          <span>🟡 На голосовании</span>
+          <span id="cntPending" class="nav-count">0</span>
+        </a>
+        <a href="#/feed?status=BANNED" data-nav="feed-BANNED" class="nav-item">
+          <span>🔴 Чёрный список</span>
+          <span id="cntBanned" class="nav-count">0</span>
+        </a>
+        <a href="#/feed?status=APPEALED" data-nav="feed-APPEALED" class="nav-item">
+          <span>🟣 Апелляции</span>
+          <span id="cntAppealed" class="nav-count">0</span>
+        </a>
+        <a href="#/feed?status=ARCHIVE" data-nav="feed-ARCHIVE" class="nav-item">
+          <span>🗂 Архив решений</span>
+          <span id="cntArchive" class="nav-count">0</span>
+        </a>
+        <a href="#/bedolaga" data-nav="bedolaga" class="nav-item">
+          <span>📦 База BEDOLAGA-DEV</span>
+          <span id="cntBedolaga" class="nav-count nav-count-blue">0</span>
         </a>
       </div>
 
-      <div class="dm-section-header">
-        <div>
-          <h2 class="dm-section-title">Реестр нарушителей DonMatteo Eco System</h2>
-          <p class="dm-section-sub">Кликните по любой карточке, чтобы открыть полноценную страницу досье с доказательствами и голосованием.</p>
+      <div class="nav-group">
+        <div class="nav-group-title">Категории нарушений</div>
+        <div id="categoryNavList" class="cat-nav-list"></div>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-group-title">Инструменты</div>
+        <a href="#/integrate" data-nav="integrate" class="nav-item"><span>🔌 Подключение к боту</span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item">
+          <span>🧩 Расширение Chrome</span>
+          <span id="extVerSidebar" class="nav-count nav-count-green">v3.0.0</span>
+        </a>
+        <a href="#/governance" data-nav="governance" class="nav-item"><span>⚖️ Правила и Роли</span></a>
+      </div>
+    </aside>
+
+    <!-- CENTER WORKSPACE: Active Forum View -->
+    <main class="forum-main">
+      <!-- VIEW 1: FORUM FEED (#/feed) -->
+      <section id="view-feed" class="view">
+        <div class="feed-header">
+          <div>
+            <h1 id="feedHeading" class="view-title">Лента форума</h1>
+            <p id="feedSubheading" class="view-sub">Публичные темы с доказательствами, открытым голосованием и обсуждением сообщества.</p>
+          </div>
+          <div class="feed-actions">
+            <button id="refreshFeedBtn" class="btn btn-secondary btn-sm" type="button">↻ Обновить</button>
+            <a href="#/create?mode=appeal" class="btn btn-purple btn-sm">Подать апелляцию</a>
+            <a href="#/create" class="btn btn-primary btn-sm">+ Новая тема</a>
+          </div>
         </div>
-        <div class="dm-section-actions">
-          <button id="refreshDataBtn" class="dm-btn dm-btn-ghost" type="button">↻ Обновить</button>
-          <a href="#/appeal" class="dm-btn dm-btn-purple">Подать апелляцию</a>
-          <a href="#/report" class="dm-btn dm-btn-primary">+ Подать жалобу</a>
+
+        <div class="feed-controls">
+          <div class="sort-tabs" role="tablist">
+            <button class="sort-tab active" data-sort="newest" type="button">Новые</button>
+            <button class="sort-tab" data-sort="voting" type="button">Активные голосования</button>
+            <button class="sort-tab" data-sort="top" type="button">Больше голосов</button>
+            <button class="sort-tab" data-sort="proofs" type="button">С фото-пруфами</button>
+          </div>
+          <div id="activeFilterBar" class="active-filter-bar hidden">
+            <span id="activeFilterLabel"></span>
+            <button id="clearFilterBtn" class="chip-clear" type="button">Сбросить ✕</button>
+          </div>
         </div>
-      </div>
 
-      <div class="dm-toolbar">
-        <div class="dm-tabs" role="tablist">
-          <button class="dm-tab dm-tab-active" data-filter="ALL" type="button">Все кейсы</button>
-          <button class="dm-tab" data-filter="BANNED" type="button">🔴 В бане</button>
-          <button class="dm-tab" data-filter="PENDING" type="button">🟡 Голосование</button>
-          <button class="dm-tab" data-filter="APPEALED" type="button">🟣 Апелляции</button>
-          <button class="dm-tab" data-filter="UNBANNED" type="button">🟢 Разбанены</button>
-          <button class="dm-tab" data-filter="REJECTED" type="button">⚪ Отклонены</button>
+        <div id="threadsList" class="threads-list">
+          <div class="empty-card">Загрузка тем форума...</div>
         </div>
-        <input
-          id="registrySearch"
-          class="dm-search-input"
-          type="search"
-          placeholder="Фильтр по ID, @username, категории..."
-        />
-      </div>
+      </section>
 
-      <div id="casesGrid" class="dm-cases-grid">
-        <div class="dm-empty">Загрузка реестра...</div>
-      </div>
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- PAGE 2: FULL USER CASE DOSSIER PAGE (#/case/<id> & #/bedolaga/<id>)   -->
-    <!-- ===================================================================== -->
-    <section id="page-case" class="dm-page dm-hidden">
-      <div class="dm-breadcrumbs">
-        <a href="#/registry" class="dm-btn dm-btn-ghost dm-btn-sm">← Назад в реестр</a>
-        <span id="caseBreadcrumbTrail" class="dm-muted">Реестр / Досье пользователя</span>
-      </div>
-      <div id="casePageContainer" class="dm-case-page-wrap"></div>
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- PAGE 3: DEDICATED BEDOLAGA-DEV/VPN-BLACKLIST PAGE (#/bedolaga)        -->
-    <!-- ===================================================================== -->
-    <section id="page-bedolaga" class="dm-page dm-hidden">
-      <div class="dm-page-head">
-        <div>
-          <span class="dm-badge dm-badge-blue" style="margin-bottom:8px;">📦 Внешний источник · Автосинхронизация каждые 6 часов</span>
-          <h1 class="dm-page-title">Баны из BEDOLAGA-DEV/VPN-BLACKLIST</h1>
-          <p class="dm-section-sub">
-            Отдельный раздел записей из <a href="https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;">BEDOLAGA-DEV/VPN-BLACKLIST</a>.
-            Все карточки здесь явно помечены как <strong>«Бан из BEDOLAGA-DEV/VPN-BLACKLIST»</strong> — откройте любую карточку, чтобы добавить доказательства в наш репозиторий или подать апелляцию.
-          </p>
+      <!-- VIEW 2: FULL FORUM THREAD / DOSSIER (#/case/<id> & #/bedolaga/<id>) -->
+      <section id="view-thread" class="view hidden">
+        <div class="thread-topbar">
+          <button id="threadBackBtn" class="btn btn-secondary btn-sm" type="button">← Назад к ленте</button>
+          <span id="threadBreadcrumb" class="muted">Форум / Тема</span>
         </div>
-        <div class="dm-bedolaga-meta">
-          <span id="bedolagaUpdatedLabel" class="dm-muted">Синхронизация: ожидание...</span>
-          <input
-            id="bedolagaSearch"
-            class="dm-search-input"
-            type="search"
-            placeholder="Поиск Telegram ID в базе BEDOLAGA-DEV..."
-          />
+        <div id="threadContainer"></div>
+      </section>
+
+      <!-- VIEW 3: DEDICATED BEDOLAGA-DEV SECTION (#/bedolaga) -->
+      <section id="view-bedolaga" class="view hidden">
+        <div class="panel-card bedolaga-hero">
+          <div class="bedolaga-hero-top">
+            <div>
+              <span class="badge badge-blue">📦 Внешний реестр · Автообновление каждые 6 часов</span>
+              <h1 class="view-title" style="margin-top:8px;">База банов BEDOLAGA-DEV/VPN-BLACKLIST</h1>
+              <p class="view-sub">
+                Все записи автоматически подтягиваются и проверяются из
+                <a href="https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST" target="_blank" rel="noopener noreferrer" class="link">BEDOLAGA-DEV/VPN-BLACKLIST</a>.
+                Нажмите на любую карточку, чтобы открыть страницу ID, приложить доказательства в наш репозиторий или подать апелляцию.
+              </p>
+            </div>
+            <div class="bedolaga-sync-meta">
+              <div id="bedolagaSyncInfo" class="muted">Загрузка...</div>
+              <input id="bedolagaSearchInput" class="input" type="search" placeholder="Найти Telegram ID в BEDOLAGA-DEV..." />
+            </div>
+          </div>
         </div>
-      </div>
 
-      <div id="bedolagaGrid" class="dm-bedolaga-grid">
-        <div class="dm-empty">Загрузка снимка BEDOLAGA-DEV/VPN-BLACKLIST...</div>
-      </div>
-      <div id="bedolagaPager" class="dm-pager dm-hidden"></div>
-    </section>
+        <div id="bedolagaCardsGrid" class="bedolaga-grid"></div>
+        <div id="bedolagaPagination" class="pagination hidden"></div>
+      </section>
 
-    <!-- ===================================================================== -->
-    <!-- PAGE 4: SUBMIT REPORT / APPEAL WITH DIRECT REPO UPLOAD (#/report)     -->
-    <!-- ===================================================================== -->
-    <section id="page-report" class="dm-page dm-hidden">
-      <div class="dm-breadcrumbs">
-        <a href="#/registry" class="dm-btn dm-btn-ghost dm-btn-sm">← Назад в реестр</a>
-        <span class="dm-muted">Подача обращения с сохранением файлов в репозиторий</span>
-      </div>
+      <!-- VIEW 4: CREATE TOPIC / REPORT / APPEAL (#/create) -->
+      <section id="view-create" class="view hidden">
+        <div class="thread-topbar">
+          <a href="#/feed" class="btn btn-secondary btn-sm">← Назад к ленте</a>
+          <span class="muted">Создание новой темы с сохранением доказательств в репозиторий</span>
+        </div>
 
-      <div class="dm-report-layout">
-        <div class="dm-form-card">
-          <div class="dm-mode-switch">
-            <button id="modeReportBtn" class="dm-mode-btn dm-mode-active" type="button">🔴 Заявка на блокировку</button>
-            <button id="modeAppealBtn" class="dm-mode-btn" type="button">🟣 Апелляция на разбан</button>
+        <div class="panel-card">
+          <div class="mode-pills">
+            <button id="modeReportBtn" class="mode-pill active" type="button">🔴 Новая жалоба на блокировку</button>
+            <button id="modeAppealBtn" class="mode-pill" type="button">🟣 Апелляция на разбан</button>
           </div>
 
-          <h1 id="submitPageTitle" class="dm-page-title" style="margin-bottom:6px;">Подать заявку на блокировку</h1>
-          <p id="submitPageSub" class="dm-section-sub" style="margin-bottom:18px;">
-            Прикреплённые скриншоты и логи автоматически сохраняются в репозиторий в папку
-            <code>evidence/&lt;категория&gt;/&lt;TelegramID&gt;_&lt;@username&gt;/</code> без сторонних сервисов.
+          <h1 id="createTitle" class="view-title" style="margin-bottom:4px;">Создать тему: жалоба на нарушителя</h1>
+          <p id="createSubtitle" class="view-sub" style="margin-bottom:18px;">
+            Прикреплённые скриншоты и логи сохраняются напрямую в папку пользователя внутри GitHub-репозитория без сторонних сервисов.
           </p>
 
-          <form id="submitForm" class="dm-form">
+          <form id="createTopicForm" class="form-stack">
             <input type="hidden" id="formType" value="report" />
 
-            <div class="dm-form-row">
-              <label class="dm-field">
+            <div class="form-grid-2">
+              <label class="field">
                 <span>Telegram ID нарушителя *</span>
-                <input id="formTgId" type="text" inputmode="numeric" pattern="[0-9]{5,15}" placeholder="Например: 123456789" required />
+                <input id="formTgId" class="input" type="text" inputmode="numeric" pattern="[0-9]{5,15}" placeholder="Например: 123456789" required />
               </label>
-              <label class="dm-field">
+              <label class="field">
                 <span>@username (если известен)</span>
-                <input id="formUsername" type="text" placeholder="@baduser" />
+                <input id="formUsername" class="input" type="text" placeholder="@baduser" />
               </label>
             </div>
 
-            <label class="dm-field" id="categoryFieldWrap">
+            <label class="field" id="categoryFieldWrap">
               <span>Категория нарушения (папка в репозитории) *</span>
-              <select id="formCategory">
-                <option value="sharing">sharing — Шаринг подписок / слив ключей</option>
-                <option value="reselling">reselling — Незаконная перепродажа</option>
-                <option value="fraud">fraud — Фрод / Чарджбэк / Мошенничество</option>
-                <option value="scanning">scanning — Сканирование нод / Абуз / DDoS</option>
-                <option value="spam">spam — Спам / Вредительство в боте</option>
-                <option value="other">other — Другое нарушение</option>
+              <select id="formCategory" class="input">
+                <option value="sharing">🔑 sharing — Шаринг подписок / слив ключей</option>
+                <option value="reselling">💸 reselling — Незаконная перепродажа</option>
+                <option value="fraud">🚨 fraud — Фрод / Чарджбэк / Мошенничество</option>
+                <option value="scanning">🛡 scanning — Сканирование нод / Абуз / DDoS</option>
+                <option value="spam">📢 spam — Спам / Вредительство в боте</option>
+                <option value="other">📎 other — Другое нарушение</option>
               </select>
             </label>
 
-            <div class="dm-folder-preview">
-              <span>📁 Папка в репозитории:</span>
+            <div class="folder-bar">
+              <span>📁 Каталог доказательств в репозитории:</span>
               <code id="targetFolderPreview">evidence/sharing/123456789/</code>
             </div>
 
-            <label class="dm-field">
+            <label class="field">
               <span id="reasonLabel">Подробное описание нарушения *</span>
-              <textarea id="formReason" rows="4" placeholder="Опишите суть нарушения, даты, обстоятельства..." required></textarea>
+              <textarea id="formReason" class="input textarea" rows="5" placeholder="Опишите ситуацию, даты, обстоятельства, приложите доказательства ниже..." required></textarea>
             </label>
 
-            <!-- Direct File Upload Zone (Saves straight into GitHub Repo!) -->
-            <div class="dm-field">
-              <span>Файлы доказательств (скриншоты PNG/JPG/WEBP, логи TXT/LOG/PDF — загрузка прямо в репозиторий)</span>
-              <div id="dropZone" class="dm-dropzone" tabindex="0">
+            <div class="field">
+              <span>Загрузка доказательств в репозиторий (скриншоты PNG/JPG/WEBP, логи TXT/LOG/PDF)</span>
+              <div id="dropZone" class="dropzone" tabindex="0">
                 <input id="evidenceFileInput" type="file" accept="image/*,.txt,.log,.pdf,.json" multiple hidden />
-                <div class="dm-dropzone-icon">📎</div>
-                <div class="dm-dropzone-title">Перетащите файлы сюда, нажмите для выбора или вставьте скриншот (Ctrl+V)</div>
-                <div class="dm-dropzone-hint">До 10 МБ на файл · Сохраняются напрямую в папку пользователя в GitHub</div>
-                <button id="selectFilesBtn" class="dm-btn dm-btn-ghost dm-btn-sm" type="button" style="margin-top:8px;">Выбрать файлы на устройстве</button>
+                <div class="dropzone-ico">📎</div>
+                <div class="dropzone-title">Перетащите файлы сюда, выберите с ПК или вставьте скриншот (Ctrl+V)</div>
+                <div class="dropzone-sub">До 10 МБ на файл · Загружаются прямо в папку пользователя в GitHub</div>
+                <button id="selectFilesBtn" class="btn btn-secondary btn-sm" type="button" style="margin-top:10px;">Выбрать файлы</button>
               </div>
-              <div id="attachedFilesList" class="dm-attached-list"></div>
+              <div id="attachedFilesList" class="attached-list"></div>
             </div>
 
-            <label class="dm-field">
-              <span>Дополнительные ссылки на доказательства (необязательно, если прикрепили файлы выше)</span>
-              <textarea id="formEvidence" rows="2" placeholder="https://... (по одной ссылке на строку)"></textarea>
+            <label class="field">
+              <span>Дополнительные ссылки (необязательно, если прикрепили файлы)</span>
+              <textarea id="formEvidenceLinks" class="input textarea" rows="2" placeholder="https://... (по одной на строку)"></textarea>
             </label>
 
-            <div id="submitNotice" class="dm-notice dm-hidden"></div>
+            <div id="createFormNotice" class="alert hidden"></div>
 
-            <div class="dm-form-actions">
-              <a href="#/registry" class="dm-btn dm-btn-ghost">Отмена</a>
-              <button id="submitFormBtn" class="dm-btn dm-btn-primary" type="submit">Загрузить доказательства и отправить заявку</button>
+            <div class="form-footer">
+              <a href="#/feed" class="btn btn-secondary">Отмена</a>
+              <button id="submitTopicBtn" class="btn btn-primary" type="submit">Опубликовать тему на форуме</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- VIEW 5: BOT INTEGRATION (#/integrate) -->
+      <section id="view-integrate" class="view hidden">
+        <div class="feed-header">
+          <div>
+            <h1 class="view-title">Подключение к VPN-боту за 30 секунд</h1>
+            <p class="view-sub">Полная совместимость с <code>BEDOLAGA-DEV/VPN-BLACKLIST</code>, Remnawave Bedolaga Bot, Bedolaga Cabinet и RosPanel.</p>
+          </div>
+        </div>
+
+        <div class="stack-cards">
+          <div class="panel-card">
+            <div class="code-card-top">
+              <div>
+                <span class="badge badge-green">Только проверенные с доказательствами</span>
+                <h3 class="card-h3">Основной список blacklist.txt</h3>
+              </div>
+              <button class="btn btn-secondary btn-sm copy-btn" data-copy="envVerifiedCode" type="button">Копировать</button>
+            </div>
+            <p class="card-desc">Содержит только пользователей, по которым открыта тема с доказательствами и вынесен вердикт голосования или управляющего.</p>
+            <pre id="envVerifiedCode" class="code-block">BLACKLIST_CHECK_ENABLED=true
+BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/blacklist.txt</pre>
+          </div>
+
+          <div class="panel-card">
+            <div class="code-card-top">
+              <div>
+                <span class="badge badge-blue">Максимальный охват</span>
+                <h3 class="card-h3">Объединённый список (DonMatteo + BEDOLAGA-DEV)</h3>
+              </div>
+              <button class="btn btn-secondary btn-sm copy-btn" data-copy="envMergedCode" type="button">Копировать</button>
+            </div>
+            <p class="card-desc">Автоматически объединяет проверенные баны DonMatteo и актуальную базу <code>BEDOLAGA-DEV/VPN-BLACKLIST</code> (исключая разбаненных по апелляции).</p>
+            <pre id="envMergedCode" class="code-block">BLACKLIST_CHECK_ENABLED=true
+BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/feeds/blacklist-merged.txt</pre>
+          </div>
+
+          <div class="panel-card">
+            <div class="code-card-top">
+              <div>
+                <span class="badge badge-purple">JSON API с источниками</span>
+                <h3 class="card-h3">Структурированный фид feeds/blacklist.json</h3>
+              </div>
+              <button class="btn btn-secondary btn-sm copy-btn" data-copy="jsonFeedCode" type="button">Копировать URL</button>
+            </div>
+            <p class="card-desc">Подходит для веб-кабинетов, CRM и собственных ботов: отдаёт ID, категорию, ссылку на тему и источник бана.</p>
+            <pre id="jsonFeedCode" class="code-block">https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/blacklist.json</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 6: CHROME EXTENSION & AUTO-UPDATE (#/extension) -->
+      <section id="view-extension" class="view hidden">
+        <div class="panel-card ext-hero-card">
+          <div class="ext-hero-info">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+              <span class="badge badge-orange">Chrome · Edge · Brave · Opera</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v3.0.0</span>
+            </div>
+            <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
+            <p class="view-sub" style="margin-bottom:16px;">
+              Проверяет Telegram ID за долю секунды, автоматически подсвечивает нарушителей в <strong>Telegram Web</strong> с указанием источника (DonMatteo или <code>BEDOLAGA-DEV</code>) и само проверяет выход новых версий через OTA.
+            </p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <a id="extDownloadLink" href="https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+                Скачать расширение (ZIP) ↗
+              </a>
+              <a href="https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
+                Все релизы на GitHub
+              </a>
+            </div>
+          </div>
+          <img src="assets/dm-blacklist-128.png" alt="Extension Icon" class="ext-big-icon" />
+        </div>
+
+        <div class="two-col-cards" style="margin-top:16px;">
+          <div class="panel-card">
+            <h3 class="card-h3">Как работает автообновление</h3>
+            <ul class="bullet-list">
+              <li><strong>База ЧС обновляется автоматически (OTA):</strong> каждые 15 минут расширение само подтягивает свежие баны, голосования и записи <code>BEDOLAGA-DEV</code> — переустанавливать ничего не нужно.</li>
+              <li><strong>Автопроверка версии кода:</strong> как только на GitHub выходит новая версия, на иконке расширения появляется оранжевый бейдж <strong>UPD</strong> и баннер со списком изменений.</li>
+              <li><strong>Обновление в 1 клик (Windows):</strong> внутри папки расширения лежит скрипт <code>update-extension.bat</code> — двойной клик сам скачивает и распаковывает новую версию поверх старой.</li>
+            </ul>
+          </div>
+
+          <div class="panel-card">
+            <h3 class="card-h3">Что нового в релизе</h3>
+            <ul id="extChangelogList" class="bullet-list">
+              <li>Загрузка списка изменений...</li>
+            </ul>
+            <h3 class="card-h3" style="margin-top:14px;">Установка за 30 секунд</h3>
+            <ol class="bullet-list">
+              <li>Скачайте и распакуйте ZIP в постоянную папку (например, <code>C:\DonMatteo-Extension</code>).</li>
+              <li>Откройте <code>chrome://extensions/</code> и включите <strong>Режим разработчика</strong>.</li>
+              <li>Нажмите <strong>Загрузить распакованное расширение</strong> и выберите эту папку.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 7: GOVERNANCE & ON-SITE ROLE MANAGER (#/governance) -->
+      <section id="view-governance" class="view hidden">
+        <div class="feed-header">
+          <div>
+            <h1 class="view-title">Правила форума и Управление ролями</h1>
+            <p class="view-sub">Прозрачный подсчёт голосов, анти-фрод защита и назначение прав прямо с сайта.</p>
+          </div>
+        </div>
+
+        <div class="rules-grid">
+          <div class="panel-card">
+            <span class="rule-idx">01</span>
+            <h3 class="card-h3">Защита от накрутки</h3>
+            <p class="card-desc">Аккаунты GitHub младше <strong>30 дней</strong> не влияют на исход (вес 0). Участник сообщества даёт <strong>+1 балл</strong>, верифицированный админ VPN — <strong>+3 балла</strong>.</p>
+          </div>
+          <div class="panel-card">
+            <span class="rule-idx">02</span>
+            <h3 class="card-h3">Автоматический бан</h3>
+            <p class="card-desc">Тема с доказательствами утверждается автоматически при <strong>≥ 6 баллах «ЗА»</strong> и перевесе <strong>≥ 75%</strong> (окно 24 часа) либо мгновенно главным управляющим.</p>
+          </div>
+          <div class="panel-card">
+            <span class="rule-idx">03</span>
+            <h3 class="card-h3">Честные апелляции</h3>
+            <p class="card-desc">Оспорить можно любой бан — наш или из <code>BEDOLAGA-DEV</code>. При <strong>≥ 8 баллах (≥ 75%)</strong> или решении управляющего ID убирается из активных списков.</p>
+          </div>
+          <div class="panel-card">
+            <span class="rule-idx">04</span>
+            <h3 class="card-h3">Вечная история в Git</h3>
+            <p class="card-desc">Все файлы доказательств в <code>evidence/</code>, комментарии, отклонённые заявки и прошлые баны после разбана сохраняются навсегда.</p>
+          </div>
+        </div>
+
+        <!-- Chief Admin Role Manager -->
+        <div id="adminRoleManager" class="panel-card admin-role-card hidden">
+          <span class="badge badge-red" style="margin-bottom:8px;">⚡ Панель главного управляющего</span>
+          <h2 class="card-h2">Выдача и управление правами доступа</h2>
+          <p class="card-desc" style="margin-bottom:14px;">
+            Назначайте верифицированных админов VPN (голос ×3) или главных управляющих с правом вето. Все изменения сразу коммитятся в <code>data/roles.json</code>.
+          </p>
+
+          <form id="grantRoleForm" class="form-stack">
+            <div class="form-grid-2">
+              <label class="field">
+                <span>GitHub логин пользователя *</span>
+                <input id="roleUsernameInput" class="input" type="text" placeholder="Например: username" autocomplete="off" required />
+              </label>
+              <label class="field">
+                <span>Назначаемая роль *</span>
+                <select id="roleLevelSelect" class="input">
+                  <option value="trusted">Верифицированный админ VPN (голос ×3)</option>
+                  <option value="admin">Главный управляющий (Вето + выдача прав)</option>
+                </select>
+              </label>
+            </div>
+            <div id="roleUserPreview" class="role-preview hidden"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="checkGhUserBtn" class="btn btn-secondary btn-sm" type="button">Проверить аккаунт GitHub</button>
+              <button id="grantRoleBtn" class="btn btn-primary btn-sm" type="submit">Выдать права</button>
             </div>
           </form>
         </div>
 
-        <aside class="dm-side-info">
-          <div class="dm-info-box">
-            <h3>Как работает загрузка в репозиторий</h3>
-            <p>Файлы не отправляются на сторонние фотохостинги — они коммитятся напрямую в ваш репозиторий <strong>DonMatteoVPN/DonMatteo-VPN-Blacklist</strong> в структурированный каталог:</p>
-            <pre class="dm-pre" style="margin-top:10px;">evidence/
- ├── sharing/
- │    └── 123456789_baduser/
- │         ├── README.md
- │         └── proof-01.png
- ├── fraud/
- └── appeals/</pre>
-          </div>
-          <div class="dm-info-box">
-            <h3>Советы для быстрого одобрения</h3>
-            <ul class="dm-checklist">
-              <li>Приложите скриншот переписки или логов панели с видимым Telegram ID.</li>
-              <li>Укажите актуальный <code>@username</code>, чтобы папка и поиск находили пользователя по обоим параметрам.</li>
-              <li>После отправки голоса сообщества (≥ 6 баллов) или решение управляющего автоматически добавят ID в <code>blacklist.txt</code>.</li>
-            </ul>
-          </div>
-        </aside>
-      </div>
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- PAGE 5: BOT INTEGRATION & CHROME EXTENSION (#/integrate)              -->
-    <!-- ===================================================================== -->
-    <section id="page-integrate" class="dm-page dm-hidden">
-      <div class="dm-page-head">
-        <div>
-          <h1 class="dm-page-title">Подключение к вашему VPN-боту за 30 секунд</h1>
-          <p class="dm-section-sub">Полная совместимость с <code>BEDOLAGA-DEV/VPN-BLACKLIST</code>, Remnawave Bedolaga Bot, Bedolaga Cabinet и RosPanel.</p>
-        </div>
-      </div>
-
-      <div class="dm-integrate-grid">
-        <div class="dm-code-card">
-          <div class="dm-code-head">
-            <div class="dm-code-head-text">
-              <span class="dm-badge dm-badge-green">Только с доказательствами</span>
-              <h3>Проверенный файл blacklist.txt</h3>
+        <div class="two-col-cards" style="margin-top:16px;">
+          <div class="panel-card">
+            <div style="margin-bottom:12px;">
+              <span class="badge badge-red">Вето и выдача ролей</span>
+              <h3 class="card-h3" style="margin-top:6px;">Главные управляющие</h3>
             </div>
-            <button class="dm-btn dm-btn-sm dm-copy-btn" data-copy-target="envVerified" type="button">Копировать</button>
+            <div id="adminsListContainer" class="members-list">Загрузка...</div>
           </div>
-          <p class="dm-code-desc">Содержит только пользователей с доказательствами, утверждённых голосованием сообщества или главным управляющим DonMatteo.</p>
-          <pre id="envVerified" class="dm-pre">BLACKLIST_CHECK_ENABLED=true
-BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/blacklist.txt</pre>
-        </div>
 
-        <div class="dm-code-card">
-          <div class="dm-code-head">
-            <div class="dm-code-head-text">
-              <span class="dm-badge dm-badge-blue">Максимальный охват</span>
-              <h3>Объединённый фид (DonMatteo + BEDOLAGA-DEV)</h3>
+          <div class="panel-card">
+            <div style="margin-bottom:12px;">
+              <span class="badge badge-purple">Вес голоса ×3</span>
+              <h3 class="card-h3" style="margin-top:6px;">Верифицированные админы VPN</h3>
             </div>
-            <button class="dm-btn dm-btn-sm dm-copy-btn" data-copy-target="envMerged" type="button">Копировать</button>
+            <div id="trustedListContainer" class="members-list">Загрузка...</div>
           </div>
-          <p class="dm-code-desc">Автоматически объединяет нашу проверенную базу и актуальные записи <code>BEDOLAGA-DEV/VPN-BLACKLIST</code> (минус пользователи, разбаненные по апелляции).</p>
-          <pre id="envMerged" class="dm-pre">BLACKLIST_CHECK_ENABLED=true
-BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/feeds/blacklist-merged.txt</pre>
         </div>
+      </section>
+    </main>
+
+    <!-- RIGHT UTILITY SIDEBAR: Quick ID Checker, Live Stats, Ecosystem -->
+    <aside class="sidebar-right">
+      <div class="widget-card">
+        <div class="widget-title">⚡ Быстрая проверка ID</div>
+        <div class="quick-form">
+          <input id="quickCheckInput" class="input input-sm" type="text" placeholder="Telegram ID или @username..." autocomplete="off" />
+          <button id="quickCheckBtn" class="btn btn-primary btn-sm" type="button">Пробить</button>
+        </div>
+        <div id="quickCheckResult" class="quick-result hidden"></div>
       </div>
 
-      <div class="dm-code-card" style="margin-top:16px;">
-        <div class="dm-code-head">
-          <div class="dm-code-head-text">
-            <span class="dm-badge dm-badge-purple">JSON API для веб-кабинетов и панелей</span>
-            <h3>Структурированный фид feeds/blacklist.json</h3>
-          </div>
-          <button class="dm-btn dm-btn-sm dm-copy-btn" data-copy-target="jsonFeedUrl" type="button">Копировать URL</button>
+      <div class="widget-card">
+        <div class="widget-title">📊 Статистика реестра</div>
+        <div class="kpi-mini-grid">
+          <a href="#/feed?status=BANNED" class="kpi-mini kpi-red">
+            <strong id="statBanned">0</strong>
+            <span>В ЧС</span>
+          </a>
+          <a href="#/feed?status=PENDING" class="kpi-mini kpi-amber">
+            <strong id="statPending">0</strong>
+            <span>Голосования</span>
+          </a>
+          <a href="#/feed?status=APPEALED" class="kpi-mini kpi-purple">
+            <strong id="statAppealed">0</strong>
+            <span>Апелляции</span>
+          </a>
+          <a href="#/bedolaga" class="kpi-mini kpi-blue">
+            <strong id="statBedolaga">0</strong>
+            <span>BEDOLAGA</span>
+          </a>
         </div>
-        <p class="dm-code-desc">Возвращает JSON со списком всех заблокированных ID, категорией нарушения, папкой доказательств и пометкой источника (<code>donmatteo</code> или <code>bedolaga-dev/vpn-blacklist</code>).</p>
-        <pre id="jsonFeedUrl" class="dm-pre">https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/blacklist.json</pre>
+        <div id="statSyncFooter" class="widget-foot">Синхронизация активна</div>
       </div>
 
-      <div class="dm-ext-banner" style="margin-top:24px;">
-        <div class="dm-ext-left">
-          <span class="dm-badge dm-badge-orange">Chrome · Edge · Brave · Opera</span>
-          <h2>Расширение DonMatteo Eco System — VPN Blacklist для браузера</h2>
-          <p>Автоматически подсвечивает нарушителей прямо в <strong>Telegram Web</strong> с пометкой источника (DonMatteo с пруфами или <code>BEDOLAGA-DEV</code>), пробивает ID из панели браузера и открывает карточку досье в 1 клик.</p>
-          <div class="dm-ext-actions">
-            <a href="https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip" target="_blank" rel="noopener noreferrer" class="dm-btn dm-btn-primary">
-              Скачать расширение (ZIP) ↗
-            </a>
-            <a href="https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist" target="_blank" rel="noopener noreferrer" class="dm-btn dm-btn-ghost">
-              Репозиторий на GitHub
-            </a>
-          </div>
-        </div>
-        <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist Extension" class="dm-ext-logo" />
-      </div>
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- PAGE 6: GOVERNANCE RULES & ON-SITE ROLE MANAGEMENT (#/governance)     -->
-    <!-- ===================================================================== -->
-    <section id="page-governance" class="dm-page dm-hidden">
-      <div class="dm-page-head">
-        <div>
-          <h1 class="dm-page-title">Правила системы и Управление ролями</h1>
-          <p class="dm-section-sub">Прозрачная система весов голосов, анти-фрод защита и управление правами доступа прямо из интерфейса.</p>
-        </div>
-      </div>
-
-      <div class="dm-rules-grid" style="margin-bottom:28px;">
-        <div class="dm-rule-card">
-          <span class="dm-rule-num">01</span>
-          <h3>Защита от ферм аккаунтов</h3>
-          <p>GitHub-аккаунты младше <strong>30 дней</strong> не влияют на подсчёт (вес 0). Участник сообщества даёт <strong>+1 балл</strong>, верифицированный админ VPN — <strong>+3 балла</strong>.</p>
-        </div>
-        <div class="dm-rule-card">
-          <span class="dm-rule-num">02</span>
-          <h3>Автобан без ожидания</h3>
-          <p>Заявка с доказательствами утверждается автоматически при наборе <strong>≥ 6 баллов «ЗА»</strong> и перевесе <strong>≥ 75%</strong> (окно 24 часа), либо мгновенно главным управляющим.</p>
-        </div>
-        <div class="dm-rule-card">
-          <span class="dm-rule-num">03</span>
-          <h3>Честные апелляции</h3>
-          <p>Можно оспорить бан из нашей базы или из <code>BEDOLAGA-DEV</code>. При <strong>≥ 8 баллах «РАЗБАНИТЬ» (≥ 75%)</strong> или решении управляющего ID убирается из активных списков.</p>
-        </div>
-        <div class="dm-rule-card">
-          <span class="dm-rule-num">04</span>
-          <h3>Вечная история в Git</h3>
-          <p>Ничего не удаляется: все отклонённые жалобы, доказательства в папках <code>evidence/</code> и прошлые баны навсегда доступны в истории.</p>
-        </div>
-      </div>
-
-      <!-- Chief Admin Role Management Panel (visible & interactive for admins) -->
-      <div id="adminRoleManager" class="dm-role-manager dm-hidden">
-        <div class="dm-role-manager-head">
-          <div>
-            <span class="dm-badge dm-badge-red" style="margin-bottom:6px;">⚡ Панель главного управляющего</span>
-            <h2>Выдача и управление правами доступа</h2>
-            <p class="dm-section-sub">Назначайте верифицированных админов VPN (вес голоса ×3) и главных управляющих с правом вето. Изменения сразу сохраняются в <code>data/roles.json</code>.</p>
-          </div>
-        </div>
-
-        <form id="grantRoleForm" class="dm-role-form">
-          <div class="dm-form-row">
-            <label class="dm-field">
-              <span>GitHub логин пользователя *</span>
-              <input id="roleUsernameInput" type="text" placeholder="Например: username" autocomplete="off" required />
-            </label>
-            <label class="dm-field">
-              <span>Назначаемая роль *</span>
-              <select id="roleLevelSelect">
-                <option value="trusted">Верифицированный админ VPN (голос ×3)</option>
-                <option value="admin">Главный управляющий (Вето + выдача прав)</option>
-              </select>
-            </label>
-          </div>
-          <div id="roleUserPreview" class="dm-role-preview dm-hidden"></div>
-          <div class="dm-form-actions" style="justify-content:flex-start;">
-            <button id="checkGhUserBtn" class="dm-btn dm-btn-ghost" type="button">Проверить аккаунт GitHub</button>
-            <button id="grantRoleBtn" class="dm-btn dm-btn-primary" type="submit">Выдать права</button>
-          </div>
-        </form>
-      </div>
-
-      <!-- Public Roster of Admins & Trusted Reviewers -->
-      <div class="dm-integrate-grid">
-        <div class="dm-code-card">
-          <div class="dm-code-head">
-            <div class="dm-code-head-text">
-              <span class="dm-badge dm-badge-red">Вето и управление ролями</span>
-              <h3>Главные управляющие (admins)</h3>
-            </div>
-          </div>
-          <div id="adminsListContainer" class="dm-members-list">Загрузка списка...</div>
-        </div>
-
-        <div class="dm-code-card">
-          <div class="dm-code-head">
-            <div class="dm-code-head-text">
-              <span class="dm-badge dm-badge-purple">Вес голоса ×3</span>
-              <h3>Верифицированные админы VPN (trusted)</h3>
-            </div>
-          </div>
-          <div id="trustedListContainer" class="dm-members-list">Загрузка списка...</div>
-        </div>
-      </div>
-
-      <!-- Ecosystem Showcase -->
-      <div class="dm-eco-grid" style="margin-top:28px;">
-        <a class="dm-eco-card dm-eco-shop" href="https://reshala-app-portal.ru/" target="_blank" rel="noopener noreferrer">
-          <div class="dm-eco-top">
-            <span class="dm-eco-name">DonMatteo Shop</span>
-            <span class="dm-badge dm-badge-orange">Магазин</span>
+      <div class="widget-card">
+        <div class="widget-title">🌐 Экосистема DonMatteo</div>
+        <a class="eco-mini eco-shop" href="https://reshala-app-portal.ru/" target="_blank" rel="noopener noreferrer">
+          <div class="eco-mini-head">
+            <strong>DonMatteo Shop</strong>
+            <span class="badge badge-orange">Магазин</span>
           </div>
           <p>Лицензии на автоустановщики под оригинальные сборки Remnawave, VPN-ноды, Telegram-бота, веб-кабинет и форки: наши разработки для полной автоматической установки и настройки серверов под продакшен.</p>
-          <span class="dm-eco-link">reshala-app-portal.ru ↗</span>
+          <span class="eco-mini-url">reshala-app-portal.ru ↗</span>
         </a>
-        <a class="dm-eco-card dm-eco-gh" href="https://github.com/DonMatteoVPN" target="_blank" rel="noopener noreferrer">
-          <div class="dm-eco-top">
-            <span class="dm-eco-name">GitHub Профиль Экосистемы</span>
-            <span class="dm-badge dm-badge-purple">GitHub</span>
+        <a class="eco-mini eco-gh" href="https://github.com/DonMatteoVPN" target="_blank" rel="noopener noreferrer">
+          <div class="eco-mini-head">
+            <strong>GitHub Экосистемы</strong>
+            <span class="badge badge-blue">GitHub</span>
           </div>
-          <p>Автоустановщики под оригинальные сборки и форки, независимые Go-агенты (Panel · Node · Bot), мониторинг аптайма и открытые релизы.</p>
-          <span class="dm-eco-link">github.com/DonMatteoVPN ↗</span>
+          <p>Автоустановщики, Go-агенты (Panel · Node · Bot), мониторинг и релизы.</p>
+          <span class="eco-mini-url">github.com/DonMatteoVPN ↗</span>
         </a>
       </div>
-    </section>
-  </main>
 
-  <footer class="dm-footer">
-    <div class="dm-container dm-footer-inner">
-      <span>DonMatteo Eco System — VPN Blacklist v2.0.0</span>
-      <div class="dm-footer-links">
-        <a href="blacklist.txt" target="_blank">blacklist.txt</a>
-        <a href="feeds/blacklist-merged.txt" target="_blank">blacklist-merged.txt</a>
-        <a href="feeds/blacklist.json" target="_blank">blacklist.json</a>
-        <a href="https://reshala-app-portal.ru/" target="_blank" rel="noopener noreferrer">DonMatteo Shop</a>
-        <a href="https://github.com/DonMatteoVPN" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <div class="sidebar-footer-links">
+        <a href="blacklist.txt" target="_blank">blacklist.txt</a> ·
+        <a href="feeds/blacklist-merged.txt" target="_blank">merged.txt</a> ·
+        <a href="feeds/blacklist.json" target="_blank">json</a>
       </div>
-    </div>
-  </footer>
+    </aside>
+  </div>
 
-  <!-- Full-Screen Image Lightbox -->
-  <div id="lightboxModal" class="dm-modal dm-hidden" role="dialog" aria-modal="true">
-    <div class="dm-modal-backdrop" data-close-modal="lightboxModal"></div>
-    <div class="dm-lightbox-wrap">
-      <button class="dm-icon-btn dm-lightbox-close" data-close-modal="lightboxModal" type="button">✕</button>
-      <img id="lightboxImg" class="dm-lightbox-img" alt="Доказательство в полном размере" />
-      <div class="dm-lightbox-bar">
-        <span id="lightboxCaption" class="dm-muted"></span>
-        <a id="lightboxOrigLink" href="#" target="_blank" rel="noopener noreferrer" class="dm-btn dm-btn-ghost dm-btn-sm">Открыть оригинал ↗</a>
+  <!-- Lightbox Modal for Fullscreen Proof Viewing -->
+  <div id="lightboxModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="lightboxModal"></div>
+    <div class="lightbox-inner">
+      <button class="icon-btn lightbox-close" data-close-modal="lightboxModal" type="button">✕</button>
+      <img id="lightboxImg" class="lightbox-img" alt="Доказательство" />
+      <div class="lightbox-bar">
+        <span id="lightboxCaption" class="muted"></span>
+        <a id="lightboxOrigLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Открыть оригинал ↗</a>
       </div>
     </div>
   </div>
 
-  <!-- Modal: GitHub Login -->
-  <div id="authModal" class="dm-modal dm-hidden" role="dialog" aria-modal="true">
-    <div class="dm-modal-backdrop" data-close-modal="authModal"></div>
-    <div class="dm-modal-card">
-      <div class="dm-modal-head">
+  <!-- GitHub Login Modal -->
+  <div id="authModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="authModal"></div>
+    <div class="modal-card">
+      <div class="modal-head">
         <div>
-          <div class="dm-modal-kicker">АВТОРИЗАЦИЯ</div>
-          <h3 class="dm-modal-title">Вход через GitHub</h3>
+          <div class="modal-kicker">АВТОРИЗАЦИЯ ФОРУМА</div>
+          <h3 class="modal-title">Вход через GitHub</h3>
         </div>
-        <button class="dm-icon-btn" data-close-modal="authModal" type="button">✕</button>
+        <button class="icon-btn" data-close-modal="authModal" type="button">✕</button>
       </div>
-      <div class="dm-modal-body dm-auth-modal">
-        <p class="dm-muted">
-          Войдите через GitHub, чтобы загружать доказательства в репозиторий, подавать заявки, голосовать и управлять ролями.
+      <div class="modal-body">
+        <p class="muted" style="margin-bottom:14px;">
+          Авторизуйтесь через GitHub, чтобы создавать темы, загружать скриншоты в репозиторий, голосовать, оставлять комментарии и управлять ролями.
         </p>
 
-        <button id="oauthStartBtn" class="dm-btn dm-btn-primary dm-btn-full" type="button">
+        <button id="oauthStartBtn" class="btn btn-primary btn-full" type="button">
           Войти в 1 клик через GitHub OAuth
         </button>
 
-        <div id="oauthMissingHint" class="dm-notice dm-notice-warn dm-hidden">
-          OAuth Worker ещё не подключён в <code>data/config.json</code>. Пока можно войти по GitHub Personal Access Token ниже.
+        <div id="oauthMissingHint" class="alert alert-warn hidden" style="margin-top:12px;">
+          OAuth Worker не указан в <code>data/config.json</code>. Можно войти через Personal Access Token ниже.
         </div>
 
-        <div class="dm-divider"><span>или вход по токену GitHub (PAT)</span></div>
+        <div class="divider"><span>или вход по токену GitHub (PAT)</span></div>
 
-        <label class="dm-field">
+        <label class="field">
           <span>GitHub Personal Access Token (права: <code>public_repo</code>)</span>
-          <input id="patInput" type="password" placeholder="ghp_... или github_pat_..." />
+          <input id="patInput" class="input" type="password" placeholder="ghp_... или github_pat_..." />
         </label>
-        <div id="authError" class="dm-notice dm-notice-err dm-hidden"></div>
-        <div class="dm-form-actions">
-          <a href="https://github.com/settings/tokens/new?scopes=public_repo&description=DonMatteo%20VPN%20Blacklist" target="_blank" rel="noopener noreferrer" class="dm-btn dm-btn-ghost dm-btn-sm">
-            Создать токен на GitHub ↗
+        <div id="authError" class="alert alert-err hidden" style="margin-top:10px;"></div>
+        <div class="form-footer" style="margin-top:14px;">
+          <a href="https://github.com/settings/tokens/new?scopes=public_repo&description=DonMatteo%20VPN%20Blacklist%20Forum" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
+            Создать токен ↗
           </a>
-          <button id="patLoginBtn" class="dm-btn dm-btn-primary" type="button">Войти</button>
+          <button id="patLoginBtn" class="btn btn-primary btn-sm" type="button">Войти</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Toast Notification -->
-  <div id="toast" class="dm-toast dm-hidden"></div>
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
 
   <script src="app.js"></script>
 </body>
