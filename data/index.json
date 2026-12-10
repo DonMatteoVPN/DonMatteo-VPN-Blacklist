@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-10T18:11:12.974Z",
+  "generatedAt": "2026-12-10T18:40:40.034Z",
   "stats": {
     "totalCases": 1,
     "banned": 0,
@@ -8,7 +8,7 @@
     "unbanned": 0,
     "rejected": 0,
     "bedolagaCount": 1215,
-    "bedolagaSyncedAt": "2026-12-10T18:11:07.786Z"
+    "bedolagaSyncedAt": "2026-12-10T18:40:34.981Z"
   },
   "cases": [
     {
@@ -23,13 +23,15 @@
       "author": "DonMatteoVPN",
       "evidenceFolder": "evidence/sharing/12345_test",
       "summary": "Тестовый \nааа",
-      "evidenceCount": 1,
+      "lastVerdict": null,
+      "evidenceCount": 2,
       "previewImages": [
-        "evidence/sharing/12345_test/20261210181041_1_dm-blacklist-512.png"
+        "evidence/sharing/12345_test/20261210181041_1_dm-blacklist-512.png",
+        "evidence/sharing/12345_test/20261210184022_1_3.jpg"
       ],
       "commentCount": 0,
       "latestIssueNumber": 1,
-      "timelineCount": 1,
+      "timelineCount": 2,
       "activeIssue": {
         "number": 1,
         "type": "report",
@@ -45,7 +47,7 @@
         "voterCount": 0
       },
       "createdAt": "2026-12-10T18:10:43Z",
-      "updatedAt": "2026-12-10T18:11:12.967Z"
+      "updatedAt": "2026-12-10T18:40:40.027Z"
     }
   ]
 }

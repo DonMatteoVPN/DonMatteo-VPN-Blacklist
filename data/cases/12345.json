@@ -10,7 +10,8 @@
   "evidenceFolder": "evidence/sharing/12345_test",
   "summary": "Тестовый \nааа",
   "evidence": [
-    "evidence/sharing/12345_test/20261210181041_1_dm-blacklist-512.png"
+    "evidence/sharing/12345_test/20261210181041_1_dm-blacklist-512.png",
+    "evidence/sharing/12345_test/20261210184022_1_3.jpg"
   ],
   "inBedolagaUpstream": false,
   "bedolagaReason": "",
@@ -31,7 +32,7 @@
     "voters": []
   },
   "createdAt": "2026-12-10T18:10:43Z",
-  "updatedAt": "2026-12-10T18:11:12.967Z",
+  "updatedAt": "2026-12-10T18:40:40.027Z",
   "timeline": [
     {
       "eventKey": "report-open-1",
@@ -45,6 +46,20 @@
       "evidence": [
         "evidence/sharing/12345_test/20261210181041_1_dm-blacklist-512.png",
         "evidence/sharing/12345_test/20261210181041_1_dm-blacklist-512.png"
+      ]
+    },
+    {
+      "eventKey": "report-open-2",
+      "type": "REPORT_OPENED",
+      "at": "2026-12-10T18:40:25Z",
+      "actor": "DonMatteoVPN",
+      "issueNumber": 2,
+      "issueUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/2",
+      "category": "sharing",
+      "note": "Плюс Пруфы",
+      "evidence": [
+        "evidence/sharing/12345_test/20261210184022_1_3.jpg",
+        "evidence/sharing/12345_test/20261210184022_1_3.jpg"
       ]
     }
   ]
