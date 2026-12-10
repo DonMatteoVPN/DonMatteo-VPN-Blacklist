@@ -14,7 +14,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: dm-blacklist-sync
+  group: dm-repo-write
   cancel-in-progress: false
 
 jobs:
@@ -37,14 +37,17 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: node scripts/judge.mjs
 
-      - name: Commit upstream sync
+      - name: Commit upstream sync safely
         run: |
           git config user.name "DonMatteo VPN Blacklist Bot"
           git config user.email "bot@donmatteo.ecosystem"
           git add blacklist.txt data/index.json feeds/
           if ! git diff --cached --quiet; then
             git commit -m "chore(sync): refresh BEDOLAGA-DEV/VPN-BLACKLIST snapshot and merged feed"
-            git push
+            for i in 1 2 3; do
+              git pull --rebase -X theirs origin main && git push origin main && break
+              sleep 5
+            done
           else
             echo "BEDOLAGA-DEV snapshot unchanged."
           fi
