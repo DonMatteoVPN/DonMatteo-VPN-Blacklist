@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "DonMatteo Eco System — VPN Blacklist",
   "short_name": "DM VPN Blacklist",
-  "version": "4.3.0",
+  "version": "4.3.1",
   "description": "Проверка Telegram ID по форуму DonMatteo Eco System — VPN Blacklist и базе BEDOLAGA-DEV/VPN-BLACKLIST, автообновление базы и радар в Telegram Web.",
   "homepage_url": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
   "permissions": [
