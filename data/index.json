@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T12:53:35.396Z",
+  "generatedAt": "2026-12-11T12:53:46.186Z",
   "stats": {
     "totalCases": 2,
     "banned": 0,
@@ -46,8 +46,8 @@
       "lastVerdict": {
         "type": "ADMIN_REJECTED",
         "actor": "DonMatteoVPN",
-        "at": "2026-12-11T12:53:32.490Z",
-        "note": ""
+        "at": "2026-12-11T12:53:24.590Z",
+        "note": "Решение вынесено через панель форума"
       },
       "evidenceCount": 2,
       "lastProofAt": null,
@@ -55,9 +55,9 @@
         "evidence/sharing/12345_test/20261210181041_1_dm-blacklist-512.png",
         "evidence/sharing/12345_test/20261210184022_1_3.jpg"
       ],
-      "commentCount": 3,
+      "commentCount": 2,
       "latestIssueNumber": 1,
-      "timelineCount": 4,
+      "timelineCount": 3,
       "activeIssue": null,
       "votes": {
         "scoreFor": 0,
@@ -65,7 +65,7 @@
         "voterCount": 0
       },
       "createdAt": "2026-12-10T18:10:43Z",
-      "updatedAt": "2026-12-11T12:53:34.961Z"
+      "updatedAt": "2026-12-11T12:53:24.590Z"
     },
     {
       "telegramId": "5367956099",
