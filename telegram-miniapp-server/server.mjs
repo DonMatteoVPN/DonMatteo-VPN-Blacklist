@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.1.0
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.3.0
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
  *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
@@ -33,10 +33,15 @@ if (fs.existsSync(envPath)) {
 }
 
 const PORT = Number(process.env.PORT || 3080);
-const PUBLIC_BASE_URL = String(process.env.PUBLIC_BASE_URL || `http://127.0.0.1:${PORT}`).replace(/\/+$/, '');
+const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+const STATIC_PUBLIC_BASE = String(
+  process.env.PUBLIC_BASE_URL ||
+  process.env.RENDER_EXTERNAL_URL ||
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '')
+).trim().replace(/\/+$/, '');
 const OIDC_CLIENT_ID = String(process.env.TELEGRAM_OIDC_CLIENT_ID || '').trim();
 const OIDC_CLIENT_SECRET = String(process.env.TELEGRAM_OIDC_CLIENT_SECRET || '').trim();
-const OIDC_REDIRECT_URI = String(process.env.TELEGRAM_OIDC_REDIRECT_URI || `${PUBLIC_BASE_URL}/auth/telegram/callback`).trim();
+const EXPLICIT_REDIRECT_URI = String(process.env.TELEGRAM_OIDC_REDIRECT_URI || '').trim();
 const OIDC_ISSUER = 'https://oauth.telegram.org';
 const OIDC_AUTH_URL = 'https://oauth.telegram.org/auth';
 const OIDC_TOKEN_URL = 'https://oauth.telegram.org/token';
@@ -47,21 +52,50 @@ const GITHUB_REPO_TOKEN = String(process.env.GITHUB_REPO_TOKEN || '').trim();
 const GITHUB_REPO = String(process.env.GITHUB_REPO || 'DonMatteoVPN/DonMatteo-VPN-Blacklist').trim();
 const PORTAL_URL = String(process.env.PORTAL_URL || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist').replace(/\/+$/, '');
 const JWT_SECRET = String(process.env.JWT_SECRET || '').trim() || crypto.createHash('sha256').update(OIDC_CLIENT_SECRET || BOT_TOKEN || 'dev-secret').digest('hex');
+const STATE_AES_KEY = crypto.createHash('sha256').update(`dm-oidc-state:${JWT_SECRET}`).digest();
 const SESSION_TTL_SEC = Math.max(3600, Number(process.env.SESSION_TTL_HOURS || 168) * 3600);
-const ENABLE_BOT_POLLING = String(process.env.ENABLE_BOT_POLLING || 'true').toLowerCase() === 'true';
-const AUTO_SET_MENU_BUTTON = String(process.env.AUTO_SET_MENU_BUTTON || 'true').toLowerCase() === 'true';
+const ENABLE_BOT_POLLING = !IS_SERVERLESS && String(process.env.ENABLE_BOT_POLLING || 'true').toLowerCase() === 'true';
+const AUTO_SET_MENU_BUTTON = !IS_SERVERLESS && String(process.env.AUTO_SET_MENU_BUTTON || 'true').toLowerCase() === 'true';
 
 let ALLOWED_CORS_ORIGIN = 'https://donmatteovpn.github.io';
 try { ALLOWED_CORS_ORIGIN = new URL(PORTAL_URL).origin; } catch {}
 
-// In-memory short-lived PKCE/state store (10 min TTL)
-const pendingOidcStates = new Map();
-setInterval(() => {
-  const now = Date.now();
-  for (const [k, v] of pendingOidcStates.entries()) {
-    if (now > v.expiresAt) pendingOidcStates.delete(k);
+function resolvePublicBaseUrl(req) {
+  if (STATIC_PUBLIC_BASE) return STATIC_PUBLIC_BASE;
+  const host = String(req?.headers?.['x-forwarded-host'] || req?.headers?.host || `127.0.0.1:${PORT}`).split(',')[0].trim();
+  const proto = String(req?.headers?.['x-forwarded-proto'] || (host.startsWith('127.0.0.1') || host.startsWith('localhost') ? 'http' : 'https')).split(',')[0].trim();
+  return `${proto}://${host}`.replace(/\/+$/, '');
+}
+
+function resolveRedirectUri(req) {
+  return EXPLICIT_REDIRECT_URI || `${resolvePublicBaseUrl(req)}/auth/telegram/callback`;
+}
+
+// Stateless AES-256-GCM sealed OIDC state (100% compatible with Vercel Serverless & multi-instance hosting!)
+function sealOidcState(payloadObj) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', STATE_AES_KEY, iv);
+  const plain = Buffer.from(JSON.stringify(payloadObj), 'utf8');
+  const enc = Buffer.concat([cipher.update(plain), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return b64urlEncode(Buffer.concat([iv, tag, enc]));
+}
+
+function unsealOidcState(tokenStr) {
+  try {
+    const raw = b64urlDecodeBuf(tokenStr);
+    if (raw.length < 29) return null;
+    const iv = raw.subarray(0, 12);
+    const tag = raw.subarray(12, 28);
+    const enc = raw.subarray(28);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', STATE_AES_KEY, iv);
+    decipher.setAuthTag(tag);
+    const plain = Buffer.concat([decipher.update(enc), decipher.final()]).toString('utf8');
+    return JSON.parse(plain);
+  } catch {
+    return null;
   }
-}, 60_000).unref();
+}
 
 // JWKS cache with forced refresh on unknown `kid`
 let jwksCache = { keys: [], fetchedAt: 0 };
@@ -228,7 +262,7 @@ async function ghApiWithToken(endpoint, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.1.0',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.3.0',
       ...(options.headers || {}),
     },
   });
@@ -344,7 +378,7 @@ async function resolveLinkedGithubForTelegram(tgId) {
 }
 
 async function resolveGithubPermissions(githubLogin) {
-  const empty = { roleId: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: [] };
+  const empty = { roleId: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, assignableRoles: [] };
   if (!githubLogin) return empty;
   const { data: rolesJson } = await readRepoJsonFile('data/roles.json', {});
   const lower = String(githubLogin).toLowerCase();
@@ -353,7 +387,7 @@ async function resolveGithubPermissions(githubLogin) {
   const defMap = new Map(defs.map((d) => [String(d.id).toLowerCase(), d]));
 
   if (lower === owner) {
-    return { roleId: 'admin', canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, assignableRoles: defs.map((d) => d.id) };
+    return { roleId: 'admin', canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, assignableRoles: defs.map((d) => d.id) };
   }
   let assignedId = null;
   for (const [u, rId] of Object.entries(rolesJson?.assignments || {})) {
@@ -368,6 +402,8 @@ async function resolveGithubPermissions(githubLogin) {
     canManageCategories: Boolean(def.canManageCategories || def.canManageRoles),
     canManageSources: Boolean(def.canManageSources || def.canManageRoles),
     canManageSettings: Boolean(def.canManageSettings || def.canManageRoles),
+    canApproveRoleRequests: Boolean(def.canApproveRoleRequests || def.canManageRoles),
+    canApproveSourceRequests: Boolean(def.canApproveSourceRequests || def.canManageRoles),
     assignableRoles: Array.isArray(def.assignableRoles) ? def.assignableRoles.map((x) => String(x).toLowerCase()) : [],
   };
 }
@@ -410,29 +446,30 @@ function readJsonBody(req, maxBytes = 15 * 1024 * 1024) {
   });
 }
 
-function buildOidcAuthorizeUrl({ mode = 'login', linkGithubLogin = '' } = {}) {
+function buildOidcAuthorizeUrl(req, { mode = 'login', linkGithubLogin = '' } = {}) {
   if (!OIDC_CLIENT_ID || !OIDC_CLIENT_SECRET) {
     throw new Error('TELEGRAM_OIDC_CLIENT_ID и TELEGRAM_OIDC_CLIENT_SECRET не настроены на сервере');
   }
-  const state = b64urlEncode(crypto.randomBytes(24));
-  const nonce = b64urlEncode(crypto.randomBytes(24));
+  const nonce = b64urlEncode(crypto.randomBytes(16));
   const codeVerifier = b64urlEncode(crypto.randomBytes(32));
   const codeChallenge = b64urlEncode(crypto.createHash('sha256').update(codeVerifier).digest());
+  const redirectUri = resolveRedirectUri(req);
 
-  pendingOidcStates.set(state, {
-    mode,
-    linkGithubLogin,
-    nonce,
-    codeVerifier,
-    expiresAt: Date.now() + 10 * 60_000,
+  const sealedState = sealOidcState({
+    m: mode,
+    g: linkGithubLogin || '',
+    n: nonce,
+    v: codeVerifier,
+    r: redirectUri,
+    e: Date.now() + 10 * 60_000,
   });
 
   const authUrl = new URL(OIDC_AUTH_URL);
   authUrl.searchParams.set('client_id', OIDC_CLIENT_ID);
-  authUrl.searchParams.set('redirect_uri', OIDC_REDIRECT_URI);
+  authUrl.searchParams.set('redirect_uri', redirectUri);
   authUrl.searchParams.set('response_type', 'code');
   authUrl.searchParams.set('scope', 'openid profile telegram:bot_access');
-  authUrl.searchParams.set('state', state);
+  authUrl.searchParams.set('state', sealedState);
   authUrl.searchParams.set('nonce', nonce);
   authUrl.searchParams.set('code_challenge', codeChallenge);
   authUrl.searchParams.set('code_challenge_method', 'S256');
@@ -443,9 +480,9 @@ async function configureBotMenuButton() {
   if (!BOT_TOKEN || !AUTO_SET_MENU_BUTTON) return;
   try {
     await tgBotApi('setChatMenuButton', {
-      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.1.0` } },
+      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.3.0` } },
     });
-    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.1.0`);
+    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.3.0`);
   } catch (err) { console.warn('[BOT] setChatMenuButton warning:', err.message); }
 }
 
@@ -474,7 +511,7 @@ async function startBotPollingLoop() {
               `Откройте портал прямо внутри Telegram:`,
             ].join('\n'),
             reply_markup: {
-              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.1.0` } }]],
+              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.3.0` } }]],
             },
           });
         }
@@ -488,7 +525,7 @@ async function startBotPollingLoop() {
 // ----------------------------------------------------------------------------
 // HTTP API Server
 // ----------------------------------------------------------------------------
-const server = http.createServer(async (req, res) => {
+export async function handleRequest(req, res) {
   const reqOrigin = req.headers.origin || '';
   const corsOrigin = (reqOrigin && reqOrigin === ALLOWED_CORS_ORIGIN) ? reqOrigin : ALLOWED_CORS_ORIGIN;
   const headers = {
@@ -511,17 +548,37 @@ const server = http.createServer(async (req, res) => {
       return send(200, {
         ok: true,
         service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
-        version: '6.1.0',
+        version: '6.3.0',
+        runtime: IS_SERVERLESS ? 'serverless' : 'server',
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
+        githubConfigured: Boolean(GITHUB_REPO_TOKEN),
+        redirectUri: resolveRedirectUri(req),
+        allowedOrigin: ALLOWED_CORS_ORIGIN,
       });
     }
 
     // ------------------------------------------------------------------------
+    // Optional Serverless Telegram Webhook (/start -> Chat ID + Mini App launcher)
+    if (url.pathname === '/bot/webhook' && req.method === 'POST') {
+      const upd = await readJsonBody(req, 128 * 1024);
+      const msg = upd?.message;
+      if (msg && msg.chat && msg.text && /^\/(start|id|app)\b/i.test(String(msg.text).trim()) && BOT_TOKEN) {
+        const cid = String(msg.chat.id);
+        await tgBotApi('sendMessage', {
+          chat_id: cid,
+          parse_mode: 'HTML',
+          text: `<b>DonMatteo Eco System — VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Ваш Telegram Chat ID:</b> <code>${cid}</code>\nОткройте портал прямо внутри Telegram:`,
+          reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.3.0` } }]] },
+        }).catch(() => {});
+      }
+      return send(200, { ok: true });
+    }
+
     // 1. NEW Official Telegram OIDC Login Start (Browser Redirect + PKCE S256)
     // ------------------------------------------------------------------------
     if (url.pathname === '/auth/telegram/start' && req.method === 'GET') {
-      const authUrl = buildOidcAuthorizeUrl({ mode: 'login' });
+      const authUrl = buildOidcAuthorizeUrl(req, { mode: 'login' });
       return redirect(authUrl);
     }
 
@@ -529,7 +586,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/auth/link/start-from-github' && req.method === 'POST') {
       const body = await readJsonBody(req, 32 * 1024);
       const ghUser = await verifyCallerGithubToken(body?.githubToken);
-      const authorizeUrl = buildOidcAuthorizeUrl({ mode: 'link', linkGithubLogin: ghUser.login });
+      const authorizeUrl = buildOidcAuthorizeUrl(req, { mode: 'link', linkGithubLogin: ghUser.login });
       return send(200, { ok: true, authorizeUrl });
     }
 
@@ -540,10 +597,9 @@ const server = http.createServer(async (req, res) => {
         return redirect(`${PORTAL_URL}/#tg_error=${encodeURIComponent(url.searchParams.get('error_description') || errParam)}`);
       }
       const code = url.searchParams.get('code') || '';
-      const state = url.searchParams.get('state') || '';
-      const saved = pendingOidcStates.get(state);
-      pendingOidcStates.delete(state);
-      if (!code || !saved || Date.now() > saved.expiresAt) {
+      const stateParam = url.searchParams.get('state') || '';
+      const saved = unsealOidcState(stateParam);
+      if (!code || !saved || Date.now() > Number(saved.e || 0)) {
         return redirect(`${PORTAL_URL}/#tg_error=${encodeURIComponent('Сессия входа истекла, попробуйте снова')}`);
       }
 
@@ -558,9 +614,9 @@ const server = http.createServer(async (req, res) => {
         body: new URLSearchParams({
           grant_type: 'authorization_code',
           code,
-          redirect_uri: OIDC_REDIRECT_URI,
+          redirect_uri: saved.r || resolveRedirectUri(req),
           client_id: OIDC_CLIENT_ID,
-          code_verifier: saved.codeVerifier,
+          code_verifier: saved.v,
         }),
       });
       const tokenData = await tokenRes.json().catch(() => ({}));
@@ -568,10 +624,10 @@ const server = http.createServer(async (req, res) => {
         return redirect(`${PORTAL_URL}/#tg_error=${encodeURIComponent(tokenData.error_description || tokenData.error || 'Не удалось обменять код Telegram OIDC')}`);
       }
 
-      const tgUser = await verifyTelegramOidcIdToken(tokenData.id_token, saved.nonce);
+      const tgUser = await verifyTelegramOidcIdToken(tokenData.id_token, saved.n);
 
-      if (saved.mode === 'link' && saved.linkGithubLogin) {
-        await saveAccountLink(saved.linkGithubLogin, tgUser);
+      if (saved.m === 'link' && saved.g) {
+        await saveAccountLink(saved.g, tgUser);
         return redirect(`${PORTAL_URL}/#tg_linked=${encodeURIComponent(tgUser.id)}`);
       }
 
@@ -777,7 +833,8 @@ const server = http.createServer(async (req, res) => {
         if (!target || target.toLowerCase() === String(currentRoles.owner || 'DonMatteoVPN').toLowerCase()) {
           return send(400, { ok: false, error: 'Недопустимый логин' });
         }
-        if (op === 'assign' && !perms.canManageRoles && !perms.assignableRoles.includes(roleId)) {
+        const allowedByReq = Boolean(body?.fromRoleRequest && perms.canApproveRoleRequests && roleId !== 'admin');
+        if (op === 'assign' && !perms.canManageRoles && !perms.assignableRoles.includes(roleId) && !allowedByReq) {
           return send(403, { ok: false, error: 'Нет прав выдавать эту роль' });
         }
         nextRoles.assignments = { ...(currentRoles.assignments || {}) };
@@ -803,7 +860,7 @@ const server = http.createServer(async (req, res) => {
         nextCfg.categories = body.categories;
       }
       if (body.externalSources !== undefined) {
-        if (!perms.canManageSources) return send(403, { ok: false, error: 'Нет прав на внешние списки' });
+        if (!perms.canManageSources && !(body?.fromSourceRequest && perms.canApproveSourceRequests)) return send(403, { ok: false, error: 'Нет прав на внешние списки' });
         nextCfg.externalSources = body.externalSources;
       }
       if (body.governance !== undefined || body.notificationBotUrl !== undefined || body.mandatoryNotifications !== undefined || body.telegramAuthUrl !== undefined || body.githubClientId !== undefined) {
@@ -837,6 +894,7 @@ const server = http.createServer(async (req, res) => {
           newAppeal: body?.events?.newAppeal !== false,
           unbanDecided: body?.events?.unbanDecided !== false,
           externalSync: Boolean(body?.events?.externalSync),
+          incomingRequest: body?.events?.incomingRequest !== false,
         },
         categories: Array.isArray(body?.categories) ? body.categories.map((c) => sanitizeSlug(c)) : [],
         watchedIds: Array.isArray(body?.watchedIds) ? body.watchedIds.map((x) => String(x).replace(/\D/g, '')).filter((x) => /^\d{5,15}$/.test(x)) : [],
@@ -859,7 +917,7 @@ const server = http.createServer(async (req, res) => {
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.1.0#/feed` } }]
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.3.0#/feed` } }]
               : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
@@ -872,10 +930,15 @@ const server = http.createServer(async (req, res) => {
     console.error('[ERR]', req.method, url.pathname, err.message);
     return send(500, { ok: false, error: err.message || 'Server error' });
   }
-});
+}
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[DonMatteo TG OIDC + Mini App v6.1.0] Listening on :${PORT} | Redirect: ${OIDC_REDIRECT_URI} | CORS: ${ALLOWED_CORS_ORIGIN}`);
-  configureBotMenuButton();
-  startBotPollingLoop();
-});
+export default handleRequest;
+
+if (!IS_SERVERLESS) {
+  const server = http.createServer(handleRequest);
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`[DonMatteo TG OIDC + Mini App v6.3.0] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+    configureBotMenuButton();
+    startBotPollingLoop();
+  });
+}

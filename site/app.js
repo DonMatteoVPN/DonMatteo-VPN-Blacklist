@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.1.0
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.3.0
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -20,9 +20,9 @@
   const BEDOLAGA_PAGE_SIZE = 24;
 
   const DEFAULT_ROLE_DEFS = [
-    { id: 'admin', name: 'Главный управляющий', icon: '👑', color: '#ef4444', voteWeight: 3, canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, assignableRoles: [], system: true },
-    { id: 'moderator', name: 'Модератор / Судья', icon: '🛡', color: '#f97316', voteWeight: 2, canDecideBans: true, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: ['trusted'], system: true },
-    { id: 'trusted', name: 'Верифицированный админ VPN', icon: '⭐', color: '#a855f7', voteWeight: 3, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: [], system: true },
+    { id: 'admin', name: 'Главный управляющий', icon: '👑', color: '#ef4444', voteWeight: 3, canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, assignableRoles: [], system: true },
+    { id: 'moderator', name: 'Модератор / Судья', icon: '🛡', color: '#f97316', voteWeight: 2, canDecideBans: true, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, assignableRoles: ['trusted'], system: true },
+    { id: 'trusted', name: 'Верифицированный админ VPN', icon: '⭐', color: '#a855f7', voteWeight: 3, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, assignableRoles: [], system: true },
   ];
 
   const MANDATORY_EVENT_OPTIONS = [
@@ -32,7 +32,29 @@
     { key: 'banDecided', label: 'Вынесение бана' },
     { key: 'unbanDecided', label: 'Снятие бана' },
     { key: 'externalSync', label: 'Обновление внешних баз' },
+    { key: 'incomingRequest', label: 'Входящие заявки (роли / списки)' },
   ];
+
+
+  const UI_ICONS = {
+    copy: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    folder: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+    scale: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M3 14l2-7 2 7a2 2 0 0 1-4 0z"/><path d="M17 14l2-7 2 7a2 2 0 0 1-4 0z"/></svg>',
+    clip: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',
+    upload: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+    send: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>',
+    thumbUp: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>',
+    thumbDown: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/></svg>',
+    ext: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+    ban: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>',
+    unlock: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>',
+    xCircle: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
+    check: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+    edit: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
+    trash: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+    shieldAlert: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+    login: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>',
+  };
 
   const STATUS_META = {
     BANNED: { label: 'В чёрном списке', badge: 'badge-red', icon: '<span class="sdot sdot-red"></span>' },
@@ -109,6 +131,8 @@
     canManageCategories: false,
     canManageSources: false,
     canManageSettings: false,
+    canApproveRoleRequests: false,
+    canApproveSourceRequests: false,
     assignableRoles: [],
     activeManageTab: '',
     userRoleLabel: '',
@@ -122,6 +146,10 @@
     attachedFiles: [],
     inlineProofFiles: [],
     lastFeedRoute: '#/feed',
+    activeThreadContext: null,
+    livePollTimer: null,
+    etagCache: new Map(),
+    liveOverlays: new Map(), // tgId -> { evidence: [], reporters: [], emails: [], comments: [] }
   };
 
   const $ = (id) => document.getElementById(id);
@@ -279,17 +307,128 @@
 
   async function ghApi(endpoint, options = {}) {
     const url = endpoint.startsWith('https://') ? endpoint : `https://api.github.com${endpoint}`;
+    const method = String(options.method || 'GET').toUpperCase();
     const headers = {
       Accept: 'application/vnd.github+json',
-      ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}),
+      ...(state.token && state.authMode !== 'telegram' ? { Authorization: `Bearer ${state.token}` } : {}),
       ...(options.headers || {}),
     };
-    const res = await fetch(url, { ...options, headers });
+    const res = await fetch(url, { cache: method === 'GET' ? 'no-store' : 'default', ...options, headers });
     const text = await res.text();
     let json = null;
     try { json = text ? JSON.parse(text) : null; } catch {}
     if (!res.ok) throw new Error(json?.message || `GitHub API HTTP ${res.status}`);
     return json;
+  }
+
+  // ETag-aware GET for background live polling: 304 Not Modified costs ZERO GitHub API rate limit!
+  async function ghApiConditional(endpoint) {
+    const url = endpoint.startsWith('https://') ? endpoint : `https://api.github.com${endpoint}`;
+    const cached = state.etagCache.get(url);
+    const headers = {
+      Accept: 'application/vnd.github+json',
+      ...(state.token && state.authMode !== 'telegram' ? { Authorization: `Bearer ${state.token}` } : {}),
+      ...(cached?.etag ? { 'If-None-Match': cached.etag } : {}),
+    };
+    const res = await fetch(url, { cache: 'no-store', headers });
+    if (res.status === 304 && cached) {
+      return { modified: false, data: cached.data };
+    }
+    if (!res.ok) throw new Error(`GitHub API HTTP ${res.status}`);
+    const data = await res.json();
+    const etag = res.headers.get('etag');
+    if (etag) state.etagCache.set(url, { etag, data });
+    return { modified: true, data };
+  }
+
+  function invalidateEtagFor(substr) {
+    for (const k of Array.from(state.etagCache.keys())) {
+      if (k.includes(substr)) state.etagCache.delete(k);
+    }
+  }
+
+  function recordLiveOverlay(tgId, patch) {
+    const id = String(tgId || '').replace(/\D/g, '');
+    if (!id) return;
+    const prev = state.liveOverlays.get(id) || { evidence: [], reporters: [], emails: [], comments: [] };
+    const next = {
+      evidence: Array.from(new Set([...prev.evidence, ...(patch.evidence || [])])),
+      reporters: Array.from(new Set([...prev.reporters, ...(patch.reporters || [])])),
+      emails: Array.from(new Set([...prev.emails, ...(patch.emails || [])])),
+      comments: [...prev.comments, ...(patch.comments || [])],
+    };
+    state.liveOverlays.set(id, next);
+  }
+
+  function extractProofsAndMetaFromComments(comments) {
+    const extraProofs = [];
+    const extraReporters = [];
+    const extraEmails = [];
+    for (const c of (Array.isArray(comments) ? comments : [])) {
+      const login = String(c?.user?.login || '').trim();
+      const body = String(c?.body || '');
+      const pm = body.match(/<!--\s*DM_PROOF_ADDITION\s*([\s\S]*?)\s*-->/);
+      if (pm) {
+        try {
+          const parsed = JSON.parse(pm[1]);
+          const actor = String(parsed.actor || login || '').trim();
+          if (parsed.isComplaint !== false && actor) extraReporters.push(actor);
+          for (const u of [...(parsed.repoFiles || []), ...(parsed.evidence || [])]) {
+            if (u) extraProofs.push(String(u).trim());
+          }
+          for (const em of (parsed.emails || [])) {
+            if (em) extraEmails.push(String(em).trim().toLowerCase());
+          }
+        } catch {}
+      } else if (/(github\.com\/user-attachments\/assets|user-images\.githubusercontent\.com)/i.test(body)) {
+        if (login) extraReporters.push(login);
+        for (const u of (body.match(/https?:\/\/[^\s)>"']+/g) || [])) extraProofs.push(u);
+      }
+    }
+    return {
+      extraProofs: Array.from(new Set(extraProofs)),
+      extraReporters: Array.from(new Set(extraReporters)),
+      extraEmails: Array.from(new Set(extraEmails)),
+    };
+  }
+
+  function stopLivePolling() {
+    if (state.livePollTimer) {
+      clearInterval(state.livePollTimer);
+      state.livePollTimer = null;
+    }
+  }
+
+  function startThreadLivePolling(tgId, issueNum, quorum, isAppeal) {
+    stopLivePolling();
+    state.activeThreadContext = { tgId, issueNum, quorum, isAppeal };
+    if (!issueNum) return;
+
+    const intervalMs = state.token ? 12000 : 35000;
+    state.livePollTimer = setInterval(async () => {
+      if (document.visibilityState !== 'visible') return;
+      if ($('view-thread')?.classList.contains('hidden')) { stopLivePolling(); return; }
+      if (!state.activeThreadContext || state.activeThreadContext.issueNum !== issueNum) return;
+      await syncLiveThreadData(tgId, issueNum, quorum, isAppeal, true);
+    }, intervalMs);
+  }
+
+  function startFeedLivePolling() {
+    stopLivePolling();
+    state.activeThreadContext = null;
+    const intervalMs = state.token ? 25000 : 60000;
+    state.livePollTimer = setInterval(async () => {
+      if (document.visibilityState !== 'visible') return;
+      if ($('view-feed')?.classList.contains('hidden')) { stopLivePolling(); return; }
+      try {
+        const res = await ghApiConditional(`/repos/${state.repoFull}/issues?state=open&per_page=100`);
+        if (res.modified && Array.isArray(res.data)) {
+          mergeLiveIssuesIntoIndex(res.data);
+          renderSidebarAndStats();
+          renderFeed();
+        }
+      } catch {}
+    }, intervalMs);
   }
 
   function encodeUtf8Base64(str) {
@@ -355,6 +494,8 @@
           canManageCategories: Boolean(d.canManageCategories ?? prev.canManageCategories ?? d.canManageRoles),
           canManageSources: Boolean(d.canManageSources ?? prev.canManageSources ?? d.canManageRoles),
           canManageSettings: Boolean(d.canManageSettings ?? prev.canManageSettings ?? d.canManageRoles),
+          canApproveRoleRequests: Boolean(d.canApproveRoleRequests ?? prev.canApproveRoleRequests ?? d.canManageRoles),
+          canApproveSourceRequests: Boolean(d.canApproveSourceRequests ?? prev.canApproveSourceRequests ?? d.canManageRoles),
           assignableRoles: Array.isArray(d.assignableRoles)
             ? Array.from(new Set(d.assignableRoles.map((x) => String(x).toLowerCase()).filter(Boolean)))
             : (Array.isArray(prev.assignableRoles) ? prev.assignableRoles.slice() : []),
@@ -474,6 +615,7 @@
   }
 
   function activateView(viewId, navKey, mobileKey = '') {
+    stopLivePolling();
     document.querySelectorAll('.view').forEach((el) => el.classList.add('hidden'));
     $(viewId)?.classList.remove('hidden');
     document.querySelectorAll('[data-nav]').forEach((el) => el.classList.toggle('active', el.getAttribute('data-nav') === navKey));
@@ -516,6 +658,7 @@
 
     activateView('view-feed', catParam ? `cat-${catParam}` : `feed-${statusParam}`, 'feed');
     renderFeed();
+    startFeedLivePolling();
   }
 
   // ---------------------------------------------------------------------------
@@ -523,7 +666,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.1.0)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.3.0)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -674,21 +817,24 @@
       $('accLinkGithubFormWrap')?.classList.toggle('hidden', !hasBackend);
     }
 
-    // Telegram Card
+    // Telegram Card (no technical details when disabled — simply show inactive status!)
     if (tgRec && tgRec.telegramId) {
       $('accTelegramState').textContent = `ID ${tgRec.telegramId}${tgRec.username ? ` (@${tgRec.username})` : ''}${!isTgMode ? ' (привязан)' : ' (текущая сессия)'}`;
       $('accTelegramBadge').textContent = 'Подключён';
       $('accTelegramBadge').className = 'badge badge-blue';
       $('accLinkTelegramActions')?.classList.add('hidden');
-      $('accLinkTgNoServerHint')?.classList.add('hidden');
+    } else if (!hasBackend) {
+      $('accTelegramState').textContent = 'Этот способ входа и привязки пока неактивен';
+      $('accTelegramBadge').textContent = 'Неактивен';
+      $('accTelegramBadge').className = 'badge badge-gray';
+      $('accLinkTelegramActions')?.classList.add('hidden');
     } else {
-      $('accTelegramState').textContent = 'Не привязан — привяжите, чтобы входить через Telegram и сохранять свою роль GitHub';
+      $('accTelegramState').textContent = 'Не привязан — можно привязать для входа через Telegram с сохранением роли GitHub';
       $('accTelegramBadge').textContent = 'Не привязан';
       $('accTelegramBadge').className = 'badge badge-gray';
-      $('accLinkTelegramActions')?.classList.toggle('hidden', !hasBackend);
-      $('accLinkTgNoServerHint')?.classList.toggle('hidden', hasBackend);
-      $('accLinkTgMiniAppBtn')?.classList.toggle('hidden', !(hasBackend && state.tgInitData));
-      $('accLinkTgOidcBtn')?.classList.toggle('hidden', !(hasBackend && !state.tgInitData));
+      $('accLinkTelegramActions')?.classList.remove('hidden');
+      $('accLinkTgMiniAppBtn')?.classList.toggle('hidden', !state.tgInitData);
+      $('accLinkTgOidcBtn')?.classList.toggle('hidden', Boolean(state.tgInitData));
     }
 
     const isLinked = Boolean(ghLogin && tgRec && tgRec.telegramId);
@@ -783,6 +929,8 @@
         canManageCategories: Boolean(fullRoles || assigned.canManageCategories),
         canManageSources: Boolean(fullRoles || assigned.canManageSources),
         canManageSettings: Boolean(fullRoles || assigned.canManageSettings),
+        canApproveRoleRequests: Boolean(fullRoles || assigned.canApproveRoleRequests),
+        canApproveSourceRequests: Boolean(fullRoles || assigned.canApproveSourceRequests),
         assignableRoles: fullRoles
           ? (state.roles.roleDefinitions || []).map((d) => d.id)
           : (Array.isArray(assigned.assignableRoles) ? assigned.assignableRoles.slice() : []),
@@ -802,6 +950,8 @@
     state.canManageCategories = Boolean(perm.canManageCategories);
     state.canManageSources = Boolean(perm.canManageSources);
     state.canManageSettings = Boolean(perm.canManageSettings);
+    state.canApproveRoleRequests = Boolean(perm.canApproveRoleRequests);
+    state.canApproveSourceRequests = Boolean(perm.canApproveSourceRequests);
     state.assignableRoles = Array.isArray(perm.assignableRoles) ? perm.assignableRoles : [];
     state.userRoleLabel = perm.label || '';
   }
@@ -812,6 +962,8 @@
       state.canManageCategories ||
       state.canManageSources ||
       state.canManageSettings ||
+      state.canApproveRoleRequests ||
+      state.canApproveSourceRequests ||
       (state.assignableRoles && state.assignableRoles.length > 0)
     );
   }
@@ -918,6 +1070,123 @@
   // ---------------------------------------------------------------------------
   // Load All Portal Data (with Live Open GitHub Issues Merge)
   // ---------------------------------------------------------------------------
+  function mergeLiveIssuesIntoIndex(liveIssues) {
+    if (!Array.isArray(liveIssues) || !liveIssues.length) return false;
+    const existingCases = Array.isArray(state.index.cases) ? state.index.cases.slice() : [];
+    const byTgId = new Map(existingCases.map((c) => [String(c.telegramId), { ...c }]));
+    let changedLive = false;
+
+    for (const iss of liveIssues) {
+      if (!iss || iss.pull_request) continue;
+      const labels = (iss.labels || []).map((l) => String(l.name || '').toLowerCase());
+      if (!labels.includes('report') && !labels.includes('appeal')) continue;
+
+      const body = String(iss.body || '');
+      let tgId = ''; let username = ''; let emails = []; let category = labels.includes('appeal') ? 'appeals' : 'other'; let reason = ''; let evidence = [];
+      const mData = body.match(/<!--\s*DM_BLACKLIST_DATA\s*([\s\S]*?)\s*-->/);
+      if (mData) {
+        try {
+          const p = JSON.parse(mData[1]);
+          tgId = String(p.telegramId || '').replace(/\D/g, '');
+          username = sanitizeUsername(p.username || '');
+          emails = parseEmailsInput((p.emails || []).join(','));
+          if (p.category) category = String(p.category);
+          reason = String(p.reason || '').trim();
+          evidence = Array.from(new Set([...(p.repoFiles || []), ...(p.evidence || [])].filter(Boolean)));
+        } catch {}
+      }
+      if (!tgId) {
+        const mId = (iss.title || '').match(/\b([0-9]{5,15})\b/) || body.match(/\b([0-9]{5,15})\b/);
+        tgId = mId ? mId[1] : '';
+      }
+      if (!tgId) continue;
+
+      const isAppeal = labels.includes('appeal') || /^\[APPEAL\]/i.test(iss.title || '');
+      const reporter = iss.user?.login || 'DonMatteoVPN';
+      const cur = byTgId.get(tgId);
+      if (!cur) {
+        byTgId.set(tgId, {
+          telegramId: tgId,
+          usernames: username ? [username] : [],
+          emails,
+          status: isAppeal ? 'APPEALED' : 'PENDING',
+          inBedolagaUpstream: false,
+          bedolagaReason: '',
+          category,
+          author: reporter,
+          reporters: [reporter],
+          reporterCount: 1,
+          evidenceFolder: buildFolderPath(category, tgId, username),
+          summary: reason || (iss.title || '').replace(/^\[(REPORT|APPEAL)\]\s*/i, '').slice(0, 280),
+          evidence,
+          evidenceCount: evidence.length || (body.match(/https?:\/\/[^\s)>\"']+/g) || []).length,
+          previewImages: evidence.filter((u) => isImageProof(resolveProofUrl(u))).slice(0, 3),
+          commentCount: iss.comments || 0,
+          latestIssueNumber: iss.number,
+          timelineCount: 1,
+          activeIssue: { number: iss.number, type: isAppeal ? 'appeal' : 'report', url: iss.html_url, author: reporter, createdAt: iss.created_at, expiresAt: '' },
+          votes: { scoreFor: 0, scoreAgainst: 0, voterCount: 0 },
+          createdAt: iss.created_at,
+          updatedAt: iss.updated_at || iss.created_at,
+        });
+        changedLive = true;
+      } else {
+        const reps = getCaseReporters(cur);
+        if (!isAppeal && !reps.some((u) => u.toLowerCase() === reporter.toLowerCase())) {
+          reps.push(reporter);
+          cur.reporters = reps;
+          cur.reporterCount = reps.length;
+          changedLive = true;
+        }
+        if ((iss.comments || 0) > (cur.commentCount || 0)) {
+          cur.commentCount = iss.comments;
+          changedLive = true;
+        }
+        if (!cur.activeIssue) {
+          cur.activeIssue = { number: iss.number, type: isAppeal ? 'appeal' : 'report', url: iss.html_url, author: reporter, createdAt: iss.created_at, expiresAt: '' };
+          cur.latestIssueNumber = iss.number;
+          changedLive = true;
+        }
+      }
+    }
+
+    // Apply local optimistic overlays (instant visibility before GitHub API/CDN settles)
+    for (const [ovId, ov] of state.liveOverlays.entries()) {
+      const c = byTgId.get(ovId);
+      if (!c) continue;
+      if (ov.reporters.length) {
+        c.reporters = Array.from(new Set([...getCaseReporters(c), ...ov.reporters]));
+        c.reporterCount = c.reporters.length;
+      }
+      if (ov.emails.length) c.emails = Array.from(new Set([...(c.emails || []), ...ov.emails]));
+      if (ov.evidence.length) {
+        const mergedEv = Array.from(new Set([...(c.evidence || []), ...ov.evidence]));
+        c.evidence = mergedEv;
+        c.evidenceCount = Math.max(c.evidenceCount || 0, mergedEv.length);
+        c.previewImages = mergedEv.filter((u) => isImageProof(resolveProofUrl(u))).slice(0, 3);
+      }
+      changedLive = true;
+    }
+
+    if (changedLive) {
+      const mergedArr = Array.from(byTgId.values()).sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
+      state.index = {
+        ...state.index,
+        cases: mergedArr,
+        stats: {
+          ...(state.index.stats || {}),
+          totalCases: mergedArr.length,
+          pending: mergedArr.filter((x) => x.status === 'PENDING').length,
+          appealed: mergedArr.filter((x) => x.status === 'APPEALED').length,
+          banned: mergedArr.filter((x) => x.status === 'BANNED').length,
+          unbanned: mergedArr.filter((x) => x.status === 'UNBANNED').length,
+          rejected: mergedArr.filter((x) => x.status === 'REJECTED').length,
+        },
+      };
+    }
+    return changedLive;
+  }
+
   async function loadAllData() {
     const [cfg, rawRoles, rawLinks, idx, extVer] = await Promise.all([
       fetchJsonSafe('data/config.json', 'data/config.json'),
@@ -942,99 +1211,9 @@
     if (idx) state.index = idx;
     if (extVer) state.extVersion = extVer;
 
-    // Live merge of open GitHub Issues so brand-new complaints appear immediately without waiting for Pages rebuild!
     try {
       const liveIssues = await ghApi(`/repos/${state.repoFull}/issues?state=open&per_page=100`);
-      if (Array.isArray(liveIssues) && liveIssues.length) {
-        const existingCases = Array.isArray(state.index.cases) ? state.index.cases.slice() : [];
-        const byTgId = new Map(existingCases.map((c) => [String(c.telegramId), { ...c }]));
-        let changedLive = false;
-
-        for (const iss of liveIssues) {
-          if (!iss || iss.pull_request) continue;
-          const labels = (iss.labels || []).map((l) => String(l.name || '').toLowerCase());
-          if (!labels.includes('report') && !labels.includes('appeal')) continue;
-
-          const body = String(iss.body || '');
-          let tgId = ''; let username = ''; let emails = []; let category = labels.includes('appeal') ? 'appeals' : 'other'; let reason = '';
-          const mData = body.match(/<!--\s*DM_BLACKLIST_DATA\s*([\s\S]*?)\s*-->/);
-          if (mData) {
-            try {
-              const p = JSON.parse(mData[1]);
-              tgId = String(p.telegramId || '').replace(/\D/g, '');
-              username = sanitizeUsername(p.username || '');
-              emails = parseEmailsInput((p.emails || []).join(','));
-              if (p.category) category = String(p.category);
-              reason = String(p.reason || '').trim();
-            } catch {}
-          }
-          if (!tgId) {
-            const mId = (iss.title || '').match(/\b([0-9]{5,15})\b/) || body.match(/\b([0-9]{5,15})\b/);
-            tgId = mId ? mId[1] : '';
-          }
-          if (!tgId) continue;
-
-          const isAppeal = labels.includes('appeal') || /^\[APPEAL\]/i.test(iss.title || '');
-          const reporter = iss.user?.login || 'DonMatteoVPN';
-          const cur = byTgId.get(tgId);
-          if (!cur) {
-            byTgId.set(tgId, {
-              telegramId: tgId,
-              usernames: username ? [username] : [],
-              emails,
-              status: isAppeal ? 'APPEALED' : 'PENDING',
-              inBedolagaUpstream: false,
-              bedolagaReason: '',
-              category,
-              author: reporter,
-              reporters: [reporter],
-              reporterCount: 1,
-              evidenceFolder: buildFolderPath(category, tgId, username),
-              summary: reason || (iss.title || '').replace(/^\[(REPORT|APPEAL)\]\s*/i, '').slice(0, 280),
-              evidenceCount: (body.match(/https?:\/\/[^\s)>\"']+/g) || []).length,
-              previewImages: [],
-              commentCount: iss.comments || 0,
-              latestIssueNumber: iss.number,
-              timelineCount: 1,
-              activeIssue: { number: iss.number, type: isAppeal ? 'appeal' : 'report', url: iss.html_url, author: reporter, createdAt: iss.created_at, expiresAt: '' },
-              votes: { scoreFor: 0, scoreAgainst: 0, voterCount: 0 },
-              createdAt: iss.created_at,
-              updatedAt: iss.updated_at || iss.created_at,
-            });
-            changedLive = true;
-          } else {
-            const reps = getCaseReporters(cur);
-            if (!isAppeal && !reps.some((u) => u.toLowerCase() === reporter.toLowerCase())) {
-              reps.push(reporter);
-              cur.reporters = reps;
-              cur.reporterCount = reps.length;
-              changedLive = true;
-            }
-            if (!cur.activeIssue) {
-              cur.activeIssue = { number: iss.number, type: isAppeal ? 'appeal' : 'report', url: iss.html_url, author: reporter, createdAt: iss.created_at, expiresAt: '' };
-              cur.latestIssueNumber = iss.number;
-              changedLive = true;
-            }
-          }
-        }
-
-        if (changedLive) {
-          const mergedArr = Array.from(byTgId.values()).sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
-          state.index = {
-            ...state.index,
-            cases: mergedArr,
-            stats: {
-              ...(state.index.stats || {}),
-              totalCases: mergedArr.length,
-              pending: mergedArr.filter((x) => x.status === 'PENDING').length,
-              appealed: mergedArr.filter((x) => x.status === 'APPEALED').length,
-              banned: mergedArr.filter((x) => x.status === 'BANNED').length,
-              unbanned: mergedArr.filter((x) => x.status === 'UNBANNED').length,
-              rejected: mergedArr.filter((x) => x.status === 'REJECTED').length,
-            },
-          };
-        }
-      }
+      mergeLiveIssuesIntoIndex(liveIssues);
     } catch {}
 
     state.externalMap = await loadExternalResilient();
@@ -1258,6 +1437,181 @@
   // ---------------------------------------------------------------------------
   // VIEW 2: Full Dossier + All Reporters Box + Inline Proof Adder + Staff Ban/Unban
   // ---------------------------------------------------------------------------
+
+  function renderProofCardsHtml(proofs) {
+    return Array.from(new Set(proofs || [])).map((rawItem, idx) => {
+      const url = resolveProofUrl(rawItem);
+      const name = String(rawItem).split('/').pop() || `proof-${idx + 1}`;
+      if (isImageProof(url)) {
+        return `
+          <div class="ev-card">
+            <img class="ev-img" src="${escapeHtml(url)}" alt="${escapeHtml(name)}" data-lb-url="${escapeHtml(url)}" data-lb-name="${escapeHtml(name)}" loading="lazy" />
+            <div class="ev-cap">
+              <span title="${escapeHtml(name)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(name)}</span>
+              <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">↗</a>
+            </div>
+          </div>
+        `;
+      }
+      return `<a class="ev-file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${UI_ICONS.clip}<span>${escapeHtml(name)}</span></a>`;
+    }).join('');
+  }
+
+  function bindLightboxOn(container) {
+    if (!container) return;
+    container.querySelectorAll('[data-lb-url]').forEach((img) => {
+      if (img.dataset.lbBound) return;
+      img.dataset.lbBound = '1';
+      img.addEventListener('click', () => {
+        $('lightboxImg').src = img.getAttribute('data-lb-url');
+        $('lightboxCaption').textContent = img.getAttribute('data-lb-name');
+        $('lightboxOrigLink').href = img.getAttribute('data-lb-url');
+        openModal('lightboxModal');
+      });
+    });
+  }
+
+  function renderSingleCommentHtml(c) {
+    const login = c.user?.login || 'user';
+    const roleDef = getAssignedRoleForLogin(login);
+    const roleTag = roleDef ? renderRoleBadgeHtml(roleDef, true) : '<span class="badge badge-gray">Участник</span>';
+    const rawBody = String(c.body || '').replace(/<!--\s*DM_PROOF_ADDITION[\s\S]*?-->/g, '').trim();
+    // Convert markdown image tags ![...](url) inside comments into clean inline thumbnails!
+    const imgUrls = [];
+    const textOnly = rawBody.replace(/!\[[^\]]*\]\((https?:\/\/[^)]+)\)/g, (_m, u) => { imgUrls.push(u); return ''; }).trim();
+    const thumbsHtml = imgUrls.length
+      ? `<div class="thread-thumbs" style="margin-top:8px;">${imgUrls.map((u) => `<img class="thread-thumb" src="${escapeHtml(u)}" alt="Пруф" data-lb-url="${escapeHtml(u)}" data-lb-name="proof" loading="lazy" style="cursor:zoom-in;" />`).join('')}</div>`
+      : '';
+    return `
+      <div class="comment-item" data-comment-id="${escapeHtml(c.id || '')}">
+        <div class="comment-head">
+          <div class="comment-user">
+            <img class="mini-avatar" src="${escapeHtml(c.user?.avatar_url || `https://github.com/${encodeURIComponent(login)}.png?size=48`)}" alt="" />
+            <span>@${escapeHtml(login)}</span>
+            ${roleTag}
+          </div>
+          <span class="muted" style="font-size:11.5px;">${formatDate(c.created_at)}</span>
+        </div>
+        ${textOnly ? `<div class="comment-text">${escapeHtml(textOnly)}</div>` : ''}
+        ${thumbsHtml}
+      </div>
+    `;
+  }
+
+  function renderCommentsIntoDom(comments) {
+    const listEl = $('threadCommentsList');
+    if (!listEl) return;
+    if (!Array.isArray(comments) || !comments.length) {
+      listEl.innerHTML = '<div class="muted">Комментариев пока нет — начните обсуждение первым.</div>';
+      return;
+    }
+    listEl.innerHTML = comments.map(renderSingleCommentHtml).join('');
+    bindLightboxOn(listEl);
+  }
+
+  function applyLiveCommentsAndProofsToThreadDom(tgId, comments) {
+    renderCommentsIntoDom(comments);
+    const { extraProofs, extraReporters, extraEmails } = extractProofsAndMetaFromComments(comments);
+    const overlay = state.liveOverlays.get(String(tgId)) || { evidence: [], reporters: [], emails: [] };
+    const allNewProofs = Array.from(new Set([...extraProofs, ...overlay.evidence]));
+    const allNewReporters = Array.from(new Set([...extraReporters, ...overlay.reporters]));
+    const allNewEmails = Array.from(new Set([...extraEmails, ...overlay.emails]));
+
+    // Update Evidence Gallery DOM live if new proofs arrived!
+    const evWrap = $('threadEvidenceContainer');
+    if (evWrap && allNewProofs.length) {
+      const baseProofs = JSON.parse(evWrap.getAttribute('data-base-proofs') || '[]');
+      const combined = Array.from(new Set([...baseProofs, ...allNewProofs]));
+      const curCount = Number(evWrap.getAttribute('data-rendered-count') || 0);
+      if (combined.length > curCount) {
+        evWrap.setAttribute('data-rendered-count', String(combined.length));
+        evWrap.innerHTML = `<div class="evidence-grid" style="margin-top:10px;">${renderProofCardsHtml(combined)}</div>`;
+        bindLightboxOn(evWrap);
+        if ($('threadEvidenceCountTitle')) $('threadEvidenceCountTitle').textContent = `Доказательства (${combined.length})`;
+      }
+    }
+
+    // Update Reporters Strip live if new complainants joined!
+    const repBox = $('threadReportersBox');
+    if (repBox && allNewReporters.length) {
+      const baseReps = JSON.parse(repBox.getAttribute('data-base-reporters') || '[]');
+      const combinedReps = Array.from(new Set([...baseReps, ...allNewReporters]));
+      const curReps = Number(repBox.getAttribute('data-rendered-reps') || 0);
+      if (combinedReps.length > curReps) {
+        repBox.setAttribute('data-rendered-reps', String(combinedReps.length));
+        repBox.innerHTML = `<span style="font-size:12px;font-weight:700;color:var(--text-2);">Заявители (${combinedReps.length}):</span>` +
+          combinedReps.map((u) => `
+            <a class="reporter-chip" href="https://github.com/${encodeURIComponent(u)}" target="_blank" rel="noopener noreferrer">
+              <img src="https://github.com/${encodeURIComponent(u)}.png?size=48" alt="" />
+              <span>@${escapeHtml(u)}</span>
+            </a>
+          `).join('');
+      }
+    }
+
+    if (allNewEmails.length && $('threadEmailsInline')) {
+      const baseEmails = JSON.parse($('threadEmailsInline').getAttribute('data-base-emails') || '[]');
+      const combinedEm = Array.from(new Set([...baseEmails, ...allNewEmails]));
+      $('threadEmailsInline').innerHTML = ` · Email: <strong style="color:#d8b4fe;">${combinedEm.map((e) => escapeHtml(e)).join(', ')}</strong>`;
+    }
+  }
+
+  function computeLiveTallyFromReactions(reactions) {
+    const byUser = new Map();
+    const memberW = Number(state.config?.governance?.memberVoteWeight ?? 1);
+    for (const r of (Array.isArray(reactions) ? reactions : [])) {
+      if (r.content !== '+1' && r.content !== '-1') continue;
+      const login = r.user?.login;
+      if (!login) continue;
+      const lower = login.toLowerCase();
+      if (byUser.has(lower) && byUser.get(lower).content !== r.content) {
+        byUser.set(lower, { conflict: true, login });
+        continue;
+      }
+      byUser.set(lower, { content: r.content, login });
+    }
+    let scoreFor = 0; let scoreAgainst = 0; const voters = [];
+    for (const [, v] of byUser.entries()) {
+      if (v.conflict) continue;
+      const roleDef = getAssignedRoleForLogin(v.login);
+      const weight = roleDef ? Number(roleDef.voteWeight ?? 1) : memberW;
+      if (v.content === '+1') scoreFor += weight;
+      if (v.content === '-1') scoreAgainst += weight;
+      voters.push({ login: v.login, vote: v.content === '+1' ? 'for' : 'against', weight });
+    }
+    return { scoreFor, scoreAgainst, voters };
+  }
+
+  async function syncLiveThreadData(tgId, issueNum, quorum, isAppeal, conditional = true) {
+    if (!issueNum) return;
+    try {
+      const cEndpoint = `/repos/${state.repoFull}/issues/${issueNum}/comments?per_page=100`;
+      const cRes = conditional ? await ghApiConditional(cEndpoint) : { modified: true, data: await ghApi(cEndpoint) };
+      if (cRes.modified || !conditional) {
+        applyLiveCommentsAndProofsToThreadDom(tgId, cRes.data);
+      }
+
+      if ($('threadVotersBox')) {
+        const rEndpoint = `/repos/${state.repoFull}/issues/${issueNum}/reactions?per_page=100`;
+        const rRes = conditional ? await ghApiConditional(rEndpoint) : { modified: true, data: await ghApi(rEndpoint) };
+        if (rRes.modified || !conditional) {
+          const tally = computeLiveTallyFromReactions(rRes.data);
+          const pct = Math.min(100, Math.round((tally.scoreFor / Math.max(1, quorum)) * 100));
+          if ($('threadScoreForVal')) $('threadScoreForVal').textContent = String(tally.scoreFor);
+          if ($('threadScoreAgainstVal')) $('threadScoreAgainstVal').textContent = String(tally.scoreAgainst);
+          if ($('threadVoteBarFill')) $('threadVoteBarFill').style.width = `${pct}%`;
+          $('threadVotersBox').innerHTML = tally.voters.length
+            ? tally.voters.map((v) => `
+                <span class="badge ${v.vote === 'for' ? 'badge-green' : 'badge-red'}" style="margin:2px;">
+                  ${v.vote === 'for' ? 'ЗА' : 'ПРОТИВ'} · @${escapeHtml(v.login)} (${v.weight > 0 ? `+${v.weight}` : '0'})
+                </span>
+              `).join('')
+            : '<span class="muted">Голосов пока нет — вы можете проголосовать первым.</span>';
+        }
+      }
+    } catch {}
+  }
+
   async function renderThreadPage(tgId, isExternalRoute) {
     const wrap = $('threadContainer');
     state.inlineProofFiles = [];
@@ -1311,9 +1665,9 @@
               </div>
             </div>
             <div class="op-actions">
-              <button class="btn btn-secondary btn-sm" id="copyIdBtn" type="button">Копировать ID</button>
+              <button class="btn btn-secondary btn-sm" id="copyIdBtn" type="button">${UI_ICONS.copy}<span>Копировать ID</span></button>
               <a href="#/create?id=${escapeHtml(tgId)}" class="btn btn-primary btn-sm">+ Подать жалобу / Пруфы</a>
-              <a href="#/create?mode=appeal&id=${escapeHtml(tgId)}" class="btn btn-purple btn-sm">Подать апелляцию</a>
+              <a href="#/create?mode=appeal&id=${escapeHtml(tgId)}" class="btn btn-purple btn-sm">${UI_ICONS.scale}<span>Подать апелляцию</span></a>
             </div>
           </div>
           <div class="alert">
@@ -1338,7 +1692,11 @@
     const githubFolderUrl = `https://github.com/${state.repoFull}/tree/main/${folderRel}`;
     const discussionIssueNum = fullCase.activeIssue?.number || fullCase.latestIssueNumber || (fullCase.timeline || []).slice().reverse().find((e) => e.issueNumber)?.issueNumber || null;
 
-    const proofs = Array.from(new Set(fullCase.evidence || []));
+    const overlay = state.liveOverlays.get(String(fullCase.telegramId)) || { evidence: [], reporters: [], emails: [] };
+    if (overlay.reporters.length) fullCase.reporters = Array.from(new Set([...reporters, ...overlay.reporters]));
+    if (overlay.emails.length) fullCase.emails = Array.from(new Set([...(fullCase.emails || []), ...overlay.emails]));
+    const mergedReporters = getCaseReporters(fullCase);
+    const proofs = Array.from(new Set([...(fullCase.evidence || []), ...overlay.evidence]));
     const proofsHtml = proofs.map((rawItem, idx) => {
       const url = resolveProofUrl(rawItem);
       const name = rawItem.split('/').pop() || `proof-${idx + 1}`;
@@ -1375,7 +1733,7 @@
       </div>
     `).join('');
 
-    const reportersChipsHtml = reporters.map((u) => `
+    const reportersChipsHtml = mergedReporters.map((u) => `
       <a class="reporter-chip" href="https://github.com/${encodeURIComponent(u)}" target="_blank" rel="noopener noreferrer">
         <img src="https://github.com/${encodeURIComponent(u)}.png?size=48" alt="" />
         <span>@${escapeHtml(u)}</span>
@@ -1398,14 +1756,14 @@
               <h1 class="op-title">Telegram ID: <code>${escapeHtml(fullCase.telegramId)}</code></h1>
               <div class="muted" style="margin-top:4px;">
                 Username: <strong style="color:#7dd3fc;">${(fullCase.usernames || []).length ? fullCase.usernames.map((u) => `@${escapeHtml(u)}`).join(', ') : 'не указан'}</strong>
-                ${(fullCase.emails || []).length ? ` · Email: <strong style="color:#d8b4fe;">${fullCase.emails.map((e) => escapeHtml(e)).join(', ')}</strong>` : ''}
+                <span id="threadEmailsInline" data-base-emails="${escapeHtml(JSON.stringify(fullCase.emails || []))}">${(fullCase.emails || []).length ? ` · Email: <strong style="color:#d8b4fe;">${fullCase.emails.map((e) => escapeHtml(e)).join(', ')}</strong>` : ''}</span>
                 · Создано: ${formatDate(fullCase.createdAt)}
               </div>
             </div>
 
             <div class="op-actions">
               <button class="btn btn-secondary btn-sm" id="copyIdBtn" type="button">Копировать ID</button>
-              <a href="${escapeHtml(githubFolderUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Папка в GitHub ↗</a>
+              <a href="${escapeHtml(githubFolderUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">${UI_ICONS.folder}<span>Папка в GitHub</span></a>
               ${fullCase.status === 'BANNED'
                 ? `<a href="#/create?mode=appeal&id=${escapeHtml(fullCase.telegramId)}&user=${escapeHtml((fullCase.usernames || [])[0] || '')}" class="btn btn-purple btn-sm">Подать апелляцию</a>`
                 : ''}
@@ -1413,8 +1771,8 @@
           </div>
 
           <!-- All Complainants / Reporters Strip -->
-          <div class="reporters-detail-box">
-            <span style="font-size:12px;font-weight:800;color:#ffd2a6;">Заявители (${reporters.length}):</span>
+          <div id="threadReportersBox" class="reporters-detail-box" data-base-reporters="${escapeHtml(JSON.stringify(mergedReporters))}" data-rendered-reps="${mergedReporters.length}">
+            <span style="font-size:12px;font-weight:700;color:var(--text-2);">Заявители (${mergedReporters.length}):</span>
             ${reportersChipsHtml}
           </div>
 
@@ -1430,10 +1788,10 @@
         <!-- Proofs Gallery + Same-Folder / Same-Branch Proof Addition Panel -->
         <div class="panel-card">
           <div class="code-card-top">
-            <h3 class="card-h3">Доказательства (${proofs.length})</h3>
+            <h3 id="threadEvidenceCountTitle" class="card-h3">Доказательства (${proofs.length})</h3>
             <span class="muted" style="font-size:12px;">Все файлы хранятся в <code>${escapeHtml(folderRel)}/</code></span>
           </div>
-          ${proofsHtml ? `<div class="evidence-grid" style="margin-top:10px;">${proofsHtml}</div>` : '<span class="muted">Файлы доказательств ещё не приложены.</span>'}
+          <div id="threadEvidenceContainer" data-base-proofs="${escapeHtml(JSON.stringify(proofs))}" data-rendered-count="${proofs.length}">${proofsHtml ? `<div class="evidence-grid" style="margin-top:10px;">${proofsHtml}</div>` : '<span class="muted">Файлы доказательств ещё не приложены.</span>'}</div>
 
           ${state.token ? `
           <div class="inline-proof-box">
@@ -1446,8 +1804,8 @@
               <textarea id="inlineProofNote" class="input input-sm textarea" rows="2" placeholder="Опишите ваш эпизод нарушения или комментарий к новым пруфам..."></textarea>
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                 <input id="inlineProofInput" type="file" accept="image/*,.txt,.log,.pdf,.json" multiple hidden />
-                <button id="inlinePickFilesBtn" class="btn btn-secondary btn-sm" type="button">Выбрать файлы</button>
-                <button id="inlineUploadProofBtn" class="btn btn-primary btn-sm" type="button">Загрузить в эту ветку</button>
+                <button id="inlinePickFilesBtn" class="btn btn-secondary btn-sm" type="button">${UI_ICONS.clip}<span>Выбрать файлы</span></button>
+                <button id="inlineUploadProofBtn" class="btn btn-primary btn-sm" type="button">${UI_ICONS.upload}<span>Загрузить в эту ветку</span></button>
               </div>
               <div id="inlineProofFilesList" class="attached-list"></div>
             </div>
@@ -1455,7 +1813,7 @@
           ` : `
           <div class="alert" style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <span>Войдите через GitHub, чтобы догрузить доказательства или присоединиться к жалобе.</span>
-            <button class="btn btn-primary btn-xs" id="proofLoginBtn" type="button">Войти через GitHub</button>
+            <button class="btn btn-primary btn-xs" id="proofLoginBtn" type="button">${UI_ICONS.login}<span>Войти через GitHub</span></button>
           </div>
           `}
         </div>
@@ -1464,17 +1822,17 @@
         <div class="panel-card">
           <h3 class="card-h3" style="margin-bottom:10px;">${isAppeal ? 'Голосование по апелляции' : 'Голосование сообщества'}</h3>
           <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
-            <span>ЗА: <strong>${scoreFor}</strong> / ${quorum} баллов</span>
-            <span>ПРОТИВ: <strong>${scoreAgainst}</strong></span>
+            <span>ЗА: <strong id="threadScoreForVal">${scoreFor}</strong> / ${quorum} баллов</span>
+            <span>ПРОТИВ: <strong id="threadScoreAgainstVal">${scoreAgainst}</strong></span>
             ${fullCase.activeIssue.expiresAt ? `<span class="muted">До: ${formatDate(fullCase.activeIssue.expiresAt)}</span>` : ''}
           </div>
-          <div class="progress-track" style="height:8px;margin-bottom:12px;"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <div class="progress-track" style="height:8px;margin-bottom:12px;"><div id="threadVoteBarFill" class="progress-fill" style="width:${pct}%"></div></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-            <button class="btn btn-success btn-sm" id="voteForBtn" type="button">За: ${isAppeal ? 'Разбанить' : 'Поддержать бан'}</button>
-            <button class="btn btn-danger btn-sm" id="voteAgainstBtn" type="button">Против: ${isAppeal ? 'Оставить бан' : 'Отклонить жалобу'}</button>
-            <a class="btn btn-secondary btn-sm" href="${escapeHtml(fullCase.activeIssue.url)}" target="_blank" rel="noopener noreferrer">Открыть на GitHub ↗</a>
+            <button class="btn btn-success btn-sm" id="voteForBtn" type="button">${UI_ICONS.thumbUp}<span>За: ${isAppeal ? 'Разбанить' : 'Поддержать бан'}</span></button>
+            <button class="btn btn-danger btn-sm" id="voteAgainstBtn" type="button">${UI_ICONS.thumbDown}<span>Против: ${isAppeal ? 'Оставить бан' : 'Отклонить жалобу'}</span></button>
+            <a class="btn btn-secondary btn-sm" href="${escapeHtml(fullCase.activeIssue.url)}" target="_blank" rel="noopener noreferrer">${UI_ICONS.ext}<span>Открыть на GitHub</span></a>
           </div>
-          <div>${votersHtml}</div>
+          <div id="threadVotersBox">${votersHtml}</div>
         </div>
         ` : ''}
 
@@ -1486,10 +1844,10 @@
             <input id="adminReasonInput" class="input input-sm" type="text" placeholder="Причина решения (сохранится в истории кейса и поиске)..." />
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               ${fullCase.status === 'BANNED' || fullCase.status === 'APPEALED'
-                ? `<button class="btn btn-success btn-sm" data-admin-cmd="/unban" type="button">Снять бан</button>
-                   <button class="btn btn-danger btn-sm" data-admin-cmd="/deny" type="button">Оставить в бане</button>`
-                : `<button class="btn btn-danger btn-sm" data-admin-cmd="/ban" type="button">Выдать бан</button>
-                   <button class="btn btn-secondary btn-sm" data-admin-cmd="/reject" type="button">Отклонить жалобу</button>`
+                ? `<button class="btn btn-success btn-sm" data-admin-cmd="/unban" type="button">${UI_ICONS.unlock}<span>Снять бан</span></button>
+                   <button class="btn btn-danger btn-sm" data-admin-cmd="/deny" type="button">${UI_ICONS.ban}<span>Оставить в бане</span></button>`
+                : `<button class="btn btn-danger btn-sm" data-admin-cmd="/ban" type="button">${UI_ICONS.ban}<span>Выдать бан</span></button>
+                   <button class="btn btn-secondary btn-sm" data-admin-cmd="/reject" type="button">${UI_ICONS.xCircle}<span>Отклонить жалобу</span></button>`
               }
             </div>
           </div>
@@ -1498,7 +1856,7 @@
 
         <div class="panel-card">
           <div class="code-card-top">
-            <h3 class="card-h3">Обсуждение</h3>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><h3 class="card-h3">Обсуждение</h3>${discussionIssueNum ? '<span class="badge badge-green"><span class="live-dot"></span>Live · автообновление</span>' : ''}</div>
             ${discussionIssueNum ? `<a class="link" style="font-size:12px;" href="https://github.com/${state.repoFull}/issues/${discussionIssueNum}" target="_blank" rel="noopener noreferrer">Issue #${discussionIssueNum} ↗</a>` : ''}
           </div>
           <div id="threadCommentsList" class="comments-list">
@@ -1508,11 +1866,11 @@
             ? (state.token
                 ? `<form id="commentForm" class="form-stack">
                     <textarea id="commentTextarea" class="input textarea" rows="3" placeholder="Напишите комментарий..." required></textarea>
-                    <div class="form-footer"><button id="postCommentBtn" class="btn btn-primary btn-sm" type="submit">Отправить комментарий</button></div>
+                    <div class="form-footer"><button id="postCommentBtn" class="btn btn-primary btn-sm" type="submit">${UI_ICONS.send}<span>Отправить комментарий</span></button></div>
                   </form>`
                 : `<div class="alert" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
                     <span>Гостевой режим (только чтение). Войдите через GitHub, чтобы комментировать и голосовать.</span>
-                    <button class="btn btn-primary btn-xs" id="threadLoginBtn" type="button">Войти через GitHub</button>
+                    <button class="btn btn-primary btn-xs" id="threadLoginBtn" type="button">${UI_ICONS.login}<span>Войти через GitHub</span></button>
                   </div>`)
             : ''}
         </div>
@@ -1609,12 +1967,22 @@
             fullCase.latestIssueNumber = created.number;
           }
 
+          const newProofRefs = uploaded.repoPaths.length ? uploaded.repoPaths : uploaded.urls;
+          recordLiveOverlay(fullCase.telegramId, {
+            evidence: newProofRefs,
+            reporters: [state.user.login],
+            emails: addedEmails,
+          });
+          invalidateEtagFor(`/issues/${discussionIssueNum}`);
+
           state.inlineProofFiles = [];
           renderInlineQueue();
           if ($('inlineProofNote')) $('inlineProofNote').value = '';
           if ($('inlineProofEmail')) $('inlineProofEmail').value = '';
-          showToast(`Пруфы добавлены в ${folderRel}/, вы добавлены в список пожаловавшихся!`);
-          if (discussionIssueNum) await loadIssueComments(discussionIssueNum);
+          showToast(`Пруфы добавлены в ${folderRel}/ — уже отображаются в карточке!`);
+          if (discussionIssueNum) {
+            await syncLiveThreadData(fullCase.telegramId, discussionIssueNum, quorum, isAppeal, false);
+          }
         } catch (err) {
           showToast(`Ошибка: ${err.message}`);
         } finally {
@@ -1709,7 +2077,8 @@
     });
 
     if (discussionIssueNum) {
-      loadIssueComments(discussionIssueNum);
+      syncLiveThreadData(fullCase.telegramId, discussionIssueNum, quorum, isAppeal, false);
+      startThreadLivePolling(fullCase.telegramId, discussionIssueNum, quorum, isAppeal);
       $('commentForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!state.token) { openModal('authModal'); return; }
@@ -1718,10 +2087,29 @@
         const btn = $('postCommentBtn');
         btn.disabled = true; btn.textContent = 'Отправка...';
         try {
-          await submitCommunityComment(discussionIssueNum, text);
+          const createdComment = await submitCommunityComment(discussionIssueNum, text);
           $('commentTextarea').value = '';
+          invalidateEtagFor(`/issues/${discussionIssueNum}/comments`);
+
+          // Instant Optimistic Append (visible in 0ms without page reload!)
+          const listEl = $('threadCommentsList');
+          if (listEl) {
+            const optimisticObj = (createdComment && createdComment.body) ? createdComment : {
+              id: createdComment?.id || `local_${Date.now()}`,
+              body: text,
+              created_at: new Date().toISOString(),
+              user: { login: state.user.login, avatar_url: state.user.avatar_url },
+            };
+            if (listEl.querySelector('.muted') && !listEl.querySelector('.comment-item')) {
+              listEl.innerHTML = renderSingleCommentHtml(optimisticObj);
+            } else {
+              listEl.insertAdjacentHTML('beforeend', renderSingleCommentHtml(optimisticObj));
+            }
+            bindLightboxOn(listEl);
+          }
           showToast('Комментарий опубликован!');
-          await loadIssueComments(discussionIssueNum);
+          // Silent server sync after 1.5s to ensure canonical list & any parallel comments
+          setTimeout(() => syncLiveThreadData(fullCase.telegramId, discussionIssueNum, quorum, isAppeal, false), 1500);
         } catch (err) { showToast(`Ошибка: ${err.message}`); }
         finally { btn.disabled = false; btn.textContent = 'Отправить комментарий'; }
       });
@@ -1767,7 +2155,17 @@
       await ghApi(`/repos/${state.repoFull}/issues/${issueNumber}/reactions`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: reactionContent }),
       });
-      showToast('Ваш голос учтён! Судья обновит счётчик через ~20 секунд.');
+      invalidateEtagFor(`/issues/${issueNumber}/reactions`);
+      showToast('Ваш голос учтён!');
+      if (state.activeThreadContext && state.activeThreadContext.issueNum === issueNumber) {
+        await syncLiveThreadData(
+          state.activeThreadContext.tgId,
+          issueNumber,
+          state.activeThreadContext.quorum,
+          state.activeThreadContext.isAppeal,
+          false
+        );
+      }
     } catch (err) { showToast(`Ошибка голосования: ${err.message}`); }
   }
 
@@ -2157,6 +2555,12 @@
         existingCase.reporters = reps;
         existingCase.reporterCount = reps.length;
         existingCase.evidenceCount = (existingCase.evidenceCount || 0) + allEvidence.length;
+        recordLiveOverlay(tgId, {
+          evidence: uploaded.repoPaths.length ? uploaded.repoPaths : allEvidence,
+          reporters: [state.user.login],
+          emails,
+        });
+        invalidateEtagFor(`/issues/${mergeIntoIssueNum}`);
 
         state.attachedFiles = []; renderAttachedFiles();
         $('formReason').value = ''; $('formEvidenceLinks').value = ''; if ($('formEmail')) $('formEmail').value = '';
@@ -2193,10 +2597,42 @@
 
       const created = await submitCommunityIssue({ title, body: issueBody, labels: [type] });
 
+      // Instant optimistic case registration so it appears in 0ms without waiting for judge.yml!
+      const nowIso = new Date().toISOString();
+      const proofRefs = uploaded.repoPaths.length ? uploaded.repoPaths : allEvidence;
+      recordLiveOverlay(tgId, { evidence: proofRefs, reporters: [state.user.login], emails });
+      const optCase = {
+        telegramId: tgId,
+        usernames: username ? [username] : [],
+        emails,
+        status: type === 'appeal' ? 'APPEALED' : 'PENDING',
+        inBedolagaUpstream: false,
+        category,
+        author: state.user.login,
+        reporters: [state.user.login],
+        reporterCount: 1,
+        evidenceFolder: folderRel,
+        summary: reason.slice(0, 280),
+        evidence: proofRefs,
+        evidenceCount: proofRefs.length,
+        previewImages: proofRefs.filter((u) => isImageProof(resolveProofUrl(u))).slice(0, 3),
+        commentCount: 0,
+        latestIssueNumber: created.number,
+        timelineCount: 1,
+        activeIssue: { number: created.number, type, url: created.html_url, author: state.user.login, createdAt: nowIso, expiresAt: '' },
+        votes: { scoreFor: 0, scoreAgainst: 0, voterCount: 0 },
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      const curList = (state.index.cases || []).filter((c) => String(c.telegramId) !== String(tgId));
+      curList.unshift(optCase);
+      state.index.cases = curList;
+      renderSidebarAndStats();
+      invalidateEtagFor('/issues?state=open');
+
       state.attachedFiles = []; renderAttachedFiles();
       $('formReason').value = ''; $('formEvidenceLinks').value = ''; if ($('formEmail')) $('formEmail').value = '';
-      showToast(`Жалоба #${created.number} опубликована!`);
-      await loadAllData();
+      showToast(`Жалоба #${created.number} опубликована и сразу доступна на портале!`);
       navigateTo(`/case/${tgId}`);
     } catch (err) {
       notice.textContent = `Ошибка: ${err.message}`;
@@ -2252,6 +2688,8 @@
         def.canDecideBans ? 'баны/разбаны' : null,
         def.canManageRoles ? 'все роли и конструктор' : (assignableNames.length ? `выдаёт: ${assignableNames.join(', ')}` : null),
         def.canManageCategories ? 'категории' : null,
+        def.canApproveRoleRequests ? 'заявки на роли' : null,
+        def.canApproveSourceRequests ? 'заявки на списки' : null,
         def.canManageSources ? 'внешние списки' : null,
         def.canManageSettings ? 'настройки' : null,
       ].filter(Boolean).join(' · ');
@@ -2405,8 +2843,15 @@
   }
 
   async function loadPendingRoleRequests() {
+    const cardEl = $('pendingRoleRequestsCard');
     const listEl = $('pendingRoleRequestsList');
     if (!listEl) return;
+    if (!state.canApproveRoleRequests) {
+      cardEl?.classList.add('hidden');
+      listEl.innerHTML = '';
+      return;
+    }
+    cardEl?.classList.remove('hidden');
     listEl.innerHTML = '<div class="muted">Загрузка заявок...</div>';
     try {
       const issues = await ghApi(`/repos/${state.repoFull}/issues?state=open&labels=role-request&per_page=50`);
@@ -2416,14 +2861,13 @@
         return;
       }
 
-      const allowedSet = new Set(state.canManageRoles ? (state.roles.roleDefinitions || []).map((d) => d.id) : state.assignableRoles);
-
       listEl.innerHTML = items.map((iss) => {
         const m = String(iss.body || '').match(/<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/);
         let p = { applicant: iss.user?.login || 'user', roleId: 'trusted', telegram: '', reason: iss.body || '' };
         if (m) { try { p = { ...p, ...JSON.parse(m[1]) }; } catch {} }
         const def = getRoleDefById(p.roleId);
-        const canApprove = allowedSet.has(String(p.roleId).toLowerCase());
+        const targetIsAdmin = String(p.roleId || '').toLowerCase() === 'admin';
+        const canApprove = state.canManageRoles || (state.canApproveRoleRequests && !targetIsAdmin);
         return `
           <div class="req-item-card">
             <div class="req-item-top">
@@ -2439,8 +2883,8 @@
             <div class="req-item-body">${escapeHtml(p.reason || '')}</div>
             <div class="req-item-actions">
               ${canApprove
-                ? `<button class="btn btn-success btn-xs" data-approve-role-iss="${iss.number}" data-req-user="${escapeHtml(p.applicant)}" data-req-role="${escapeHtml(p.roleId)}" type="button">Одобрить и выдать</button>
-                   <button class="btn btn-danger btn-xs" data-reject-role-iss="${iss.number}" type="button">Отклонить</button>`
+                ? `<button class="btn btn-success btn-xs" data-approve-role-iss="${iss.number}" data-req-user="${escapeHtml(p.applicant)}" data-req-role="${escapeHtml(p.roleId)}" type="button">${UI_ICONS.check}<span>Одобрить и выдать</span></button>
+                   <button class="btn btn-danger btn-xs" data-reject-role-iss="${iss.number}" type="button">${UI_ICONS.xCircle}<span>Отклонить</span></button>`
                 : '<span class="badge badge-gray">Нет прав выдавать эту роль</span>'}
             </div>
           </div>
@@ -2458,7 +2902,7 @@
             for (const k of Object.keys(nextAssignments)) { if (k.toLowerCase() === user.toLowerCase()) delete nextAssignments[k]; }
             nextAssignments[user] = rId;
             await saveRolesChange({
-              op: 'assign', targetLogin: user, roleId: rId,
+              op: 'assign', targetLogin: user, roleId: rId, fromRoleRequest: true,
               nextRolesObj: { ...state.roles, assignments: nextAssignments },
               commitMsg: `chore(roles): approve role ${rId} for @${user} (issue #${issNum}) by @${state.user.login}`,
             });
@@ -2501,8 +2945,15 @@
   }
 
   async function loadPendingSourceRequests() {
+    const cardEl = $('pendingSourceRequestsCard');
     const listEl = $('pendingSourceRequestsList');
     if (!listEl) return;
+    if (!state.canApproveSourceRequests) {
+      cardEl?.classList.add('hidden');
+      listEl.innerHTML = '';
+      return;
+    }
+    cardEl?.classList.remove('hidden');
     listEl.innerHTML = '<div class="muted">Загрузка заявок...</div>';
     try {
       const issues = await ghApi(`/repos/${state.repoFull}/issues?state=open&labels=source-request&per_page=50`);
@@ -2530,8 +2981,8 @@
             <div class="muted" style="font-size:11.5px;word-break:break-all;">URL: <a class="link" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.url)}</a></div>
             <div class="req-item-body">${escapeHtml(p.desc || '')}</div>
             <div class="req-item-actions">
-              <button class="btn btn-success btn-xs" data-approve-src-iss="${iss.number}" data-src-payload="${escapeHtml(JSON.stringify(p))}" type="button">Подключить</button>
-              <button class="btn btn-danger btn-xs" data-reject-src-iss="${iss.number}" type="button">Отклонить</button>
+              <button class="btn btn-success btn-xs" data-approve-src-iss="${iss.number}" data-src-payload="${escapeHtml(JSON.stringify(p))}" type="button">${UI_ICONS.check}<span>Подключить</span></button>
+              <button class="btn btn-danger btn-xs" data-reject-src-iss="${iss.number}" type="button">${UI_ICONS.xCircle}<span>Отклонить</span></button>
             </div>
           </div>
         `;
@@ -2550,6 +3001,7 @@
 
             await saveConfigChange({
               externalSources: cur,
+              fromSourceRequest: true,
               commitMsg: `chore(sources): approve external list "${p.name}" (issue #${issNum}) by @${state.user.login}`,
             });
             await ghApi(`/repos/${state.repoFull}/issues/${issNum}/comments`, {
@@ -2613,11 +3065,11 @@
     };
   }
 
-  async function saveRolesChange({ op, targetLogin, roleId, nextRolesObj, commitMsg }) {
+  async function saveRolesChange({ op, targetLogin, roleId, fromRoleRequest = false, nextRolesObj, commitMsg }) {
     if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
       const data = await tgBackendApi('/api/admin/update-roles', {
         method: 'POST',
-        body: JSON.stringify({ op, targetLogin, roleId, rolesPayload: op === 'replace_full' ? buildSyncedRolesPayload(nextRolesObj) : undefined, commitMessage: commitMsg }),
+        body: JSON.stringify({ op, targetLogin, roleId, fromRoleRequest: Boolean(fromRoleRequest), rolesPayload: op === 'replace_full' ? buildSyncedRolesPayload(nextRolesObj) : undefined, commitMessage: commitMsg }),
       });
       state.roles = normalizeRolesData(data.roles);
     } else if (state.canPushDirectly) {
@@ -2633,7 +3085,7 @@
       if (!worker) throw new Error('Для делегированных ролей нужен подключённый Cloudflare Worker.');
       const res = await fetch(`${worker}/admin/update-roles`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
-        body: JSON.stringify({ op, targetLogin, roleId, rolesPayload: op === 'replace_full' ? buildSyncedRolesPayload(nextRolesObj) : undefined, commitMessage: commitMsg }),
+        body: JSON.stringify({ op, targetLogin, roleId, fromRoleRequest: Boolean(fromRoleRequest), rolesPayload: op === 'replace_full' ? buildSyncedRolesPayload(nextRolesObj) : undefined, commitMessage: commitMsg }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
@@ -2644,7 +3096,7 @@
     renderAdminRolesPage();
   }
 
-  async function saveConfigChange({ categories, externalSources, governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, ensureFolderSlug, commitMsg }) {
+  async function saveConfigChange({ categories, externalSources, fromSourceRequest = false, governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, ensureFolderSlug, commitMsg }) {
     const nextCfg = {
       ...state.config,
       ...(categories !== undefined ? { categories } : {}),
@@ -2662,7 +3114,7 @@
     if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
       const data = await tgBackendApi('/api/admin/update-config', {
         method: 'POST',
-        body: JSON.stringify({ categories, externalSources, governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, ensureFolderSlug, commitMessage: commitMsg }),
+        body: JSON.stringify({ categories, externalSources, fromSourceRequest: Boolean(fromSourceRequest), governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, ensureFolderSlug, commitMessage: commitMsg }),
       });
       state.config = data.config || nextCfg;
     } else if (state.canPushDirectly) {
@@ -2686,7 +3138,7 @@
       if (!worker) throw new Error('Для сохранения без push-прав нужен подключённый Cloudflare Worker.');
       const res = await fetch(`${worker}/admin/update-config`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
-        body: JSON.stringify({ categories, externalSources, governance, notificationBotUrl, mandatoryNotifications, ensureFolderSlug, commitMessage: commitMsg }),
+        body: JSON.stringify({ categories, externalSources, fromSourceRequest: Boolean(fromSourceRequest), governance, notificationBotUrl, mandatoryNotifications, ensureFolderSlug, commitMessage: commitMsg }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
@@ -2743,8 +3195,8 @@
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="btn btn-secondary btn-xs" data-edit-cat="${escapeHtml(cat.id)}" type="button">Изменить</button>
-          ${cats.length > 1 && cat.id !== 'other' ? `<button class="btn btn-danger btn-xs" data-delete-cat="${escapeHtml(cat.id)}" type="button">Удалить</button>` : ''}
+          <button class="btn btn-secondary btn-xs" data-edit-cat="${escapeHtml(cat.id)}" type="button">${UI_ICONS.edit}<span>Изменить</span></button>
+          ${cats.length > 1 && cat.id !== 'other' ? `<button class="btn btn-danger btn-xs" data-delete-cat="${escapeHtml(cat.id)}" type="button">${UI_ICONS.trash}<span>Удалить</span></button>` : ''}
         </div>
       </div>
     `).join('');
@@ -2813,8 +3265,8 @@
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-secondary btn-xs" data-toggle-src="${escapeHtml(src.id)}" type="button">${src.enabled === false ? 'Включить' : 'Пауза'}</button>
-            <button class="btn btn-secondary btn-xs" data-edit-src="${escapeHtml(src.id)}" type="button">Изменить</button>
-            ${!src.system ? `<button class="btn btn-danger btn-xs" data-delete-src="${escapeHtml(src.id)}" type="button">Удалить</button>` : ''}
+            <button class="btn btn-secondary btn-xs" data-edit-src="${escapeHtml(src.id)}" type="button">${UI_ICONS.edit}<span>Изменить</span></button>
+            ${!src.system ? `<button class="btn btn-danger btn-xs" data-delete-src="${escapeHtml(src.id)}" type="button">${UI_ICONS.trash}<span>Удалить</span></button>` : ''}
           </div>
         </div>
       `;
@@ -2895,6 +3347,62 @@
     }).join('');
   }
 
+
+  function refreshTelegramAuthSettingsPreview() {
+    const rawUrl = ($('setTelegramAuthUrl')?.value || '').trim().replace(/\/+$/, '');
+    const badge = $('tgAuthStatusBadge');
+    const originEl = $('bfOriginPreview');
+    const cbEl = $('bfCallbackPreview');
+
+    if (originEl) originEl.textContent = window.location.origin;
+    if (badge) {
+      const valid = /^https?:\/\//i.test(rawUrl);
+      badge.textContent = valid ? 'Активна' : 'Отключена';
+      badge.className = `badge ${valid ? 'badge-green' : 'badge-gray'}`;
+    }
+    if (cbEl) {
+      cbEl.textContent = /^https?:\/\//i.test(rawUrl)
+        ? `${rawUrl}/auth/telegram/callback`
+        : 'Укажите URL сервера выше (например: https://your-app.vercel.app)';
+    }
+  }
+
+  async function checkTelegramAuthBackendHealth() {
+    const rawUrl = ($('setTelegramAuthUrl')?.value || '').trim().replace(/\/+$/, '');
+    const box = $('tgAuthHealthBox');
+    const btn = $('checkTgAuthBtn');
+    if (!box) return;
+    if (!/^https?:\/\//i.test(rawUrl)) {
+      box.textContent = 'Введите корректный HTTPS URL вашего сервера (например: https://your-app.vercel.app).';
+      box.className = 'alert alert-err';
+      return;
+    }
+
+    if (btn) { btn.disabled = true; btn.textContent = 'Проверка...'; }
+    box.textContent = `Подключение к ${rawUrl}/health...`;
+    box.className = 'alert';
+
+    try {
+      const res = await fetch(`${rawUrl}/health`, { cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+      const oidcOk = data.oidcConfigured ? 'OIDC: готов' : 'OIDC: не заданы Client ID/Secret';
+      const miniOk = data.miniAppConfigured ? 'Mini App: готов' : 'Mini App: не задан BOT_TOKEN';
+      const ghOk = data.githubConfigured ? 'GitHub Token: готов' : 'GitHub Token: не задан';
+      const allReady = Boolean(data.oidcConfigured && data.miniAppConfigured && data.githubConfigured);
+
+      box.textContent = `${allReady ? 'Сервер готов к работе' : 'Сервер доступен, но не все переменные заполнены'} (v${data.version || '?'}, ${data.runtime || 'server'}) · ${oidcOk} · ${miniOk} · ${ghOk}`;
+      box.className = allReady ? 'alert' : 'alert alert-warn';
+      if (data.redirectUri && $('bfCallbackPreview')) $('bfCallbackPreview').textContent = data.redirectUri;
+    } catch (err) {
+      box.textContent = `Не удалось подключиться к серверу: ${err.message}. Проверьте URL и настройки HTTPS/CORS.`;
+      box.className = 'alert alert-err';
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Проверить сервер'; }
+    }
+  }
+
   function renderSettingsForm() {
     const g = state.config?.governance || {};
     if ($('setNotifBotUrl')) $('setNotifBotUrl').value = state.config?.notificationBotUrl || '';
@@ -2914,6 +3422,8 @@
       $('setAppealHours').value = g.appealVotingWindowHours ?? 48;
     }
     renderMandatoryNotifMatrix();
+    refreshTelegramAuthSettingsPreview();
+    $('tgAuthHealthBox')?.classList.add('hidden');
   }
 
   function renderAdminRolesPage() {
@@ -2921,7 +3431,9 @@
     const content = $('rolesAdminContent');
     if (!denied || !content) return;
 
-    const canAssignSome = state.canManageRoles || (state.assignableRoles && state.assignableRoles.length > 0);
+    const canAssignDirect = state.canManageRoles || (state.assignableRoles && state.assignableRoles.length > 0);
+    const canSeeAssignTab = canAssignDirect || state.canApproveRoleRequests;
+    const canSeeSourcesTab = state.canManageSources || state.canApproveSourceRequests;
     if (!hasAnyManagementAccess()) {
       denied.classList.remove('hidden');
       content.classList.add('hidden');
@@ -2934,17 +3446,23 @@
       ? 'Главный управляющий · Полный доступ'
       : `${state.userRoleObj?.name || 'Модерация'} · Делегированные права`;
 
-    $('rolesTabAssign').classList.toggle('hidden', !canAssignSome);
+    $('rolesTabAssign').classList.toggle('hidden', !canSeeAssignTab);
     $('rolesTabBuilder').classList.toggle('hidden', !state.canManageRoles);
     $('rolesTabCategories').classList.toggle('hidden', !state.canManageCategories);
-    $('rolesTabSources').classList.toggle('hidden', !state.canManageSources);
+    $('rolesTabSources').classList.toggle('hidden', !canSeeSourcesTab);
     $('rolesTabSettings').classList.toggle('hidden', !state.canManageSettings);
 
+    // Strictly scope sub-cards inside Assign & Sources tabs!
+    $('grantRoleCard')?.classList.toggle('hidden', !canAssignDirect);
+    $('pendingRoleRequestsCard')?.classList.toggle('hidden', !state.canApproveRoleRequests);
+    $('addSourceCard')?.classList.toggle('hidden', !state.canManageSources);
+    $('pendingSourceRequestsCard')?.classList.toggle('hidden', !state.canApproveSourceRequests);
+
     const allowedTabs = [
-      canAssignSome ? 'assign' : null,
+      canSeeAssignTab ? 'assign' : null,
       state.canManageRoles ? 'builder' : null,
       state.canManageCategories ? 'categories' : null,
-      state.canManageSources ? 'sources' : null,
+      canSeeSourcesTab ? 'sources' : null,
       state.canManageSettings ? 'settings' : null,
     ].filter(Boolean);
 
@@ -3019,7 +3537,9 @@
           def.canDecideBans ? '🔨 Баны/разбаны' : null,
           def.canManageRoles ? '👑 Все роли' : (delegatedNames.length ? `🎯 Выдаёт: ${delegatedNames.join(', ')}` : null),
           def.canManageCategories ? '📁 Категории' : null,
-          def.canManageSources ? '🌐 Внешние списки' : null,
+          def.canApproveRoleRequests ? 'Заявки на роли' : null,
+          def.canApproveSourceRequests ? 'Заявки на списки' : null,
+          def.canManageSources ? 'Внешние списки' : null,
           def.canManageSettings ? '⚙️ Настройки' : null,
         ].filter(Boolean);
         return `
@@ -3029,8 +3549,8 @@
               <span class="muted" style="font-size:12px;">${escapeHtml(bits.join(' · ') || 'Только вес голоса')}</span>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button class="btn btn-secondary btn-xs" data-edit-role="${escapeHtml(def.id)}" type="button">Настроить</button>
-              ${!def.system ? `<button class="btn btn-danger btn-xs" data-delete-role="${escapeHtml(def.id)}" type="button">Удалить</button>` : ''}
+              <button class="btn btn-secondary btn-xs" data-edit-role="${escapeHtml(def.id)}" type="button">${UI_ICONS.edit}<span>Настроить</span></button>
+              ${!def.system ? `<button class="btn btn-danger btn-xs" data-delete-role="${escapeHtml(def.id)}" type="button">${UI_ICONS.trash}<span>Удалить</span></button>` : ''}
             </div>
           </div>
         `;
@@ -3048,6 +3568,8 @@
           $('newRoleColor').value = def.color || '#38bdf8';
           $('newRoleCanDecide').checked = Boolean(def.canDecideBans);
           $('newRoleCanManageCategories').checked = Boolean(def.canManageCategories);
+          $('newRoleCanApproveRoleReqs').checked = Boolean(def.canApproveRoleRequests);
+          $('newRoleCanApproveSourceReqs').checked = Boolean(def.canApproveSourceRequests);
           $('newRoleCanManageSources').checked = Boolean(def.canManageSources);
           $('newRoleCanManageSettings').checked = Boolean(def.canManageSettings);
           $('newRoleCanManage').checked = Boolean(def.canManageRoles);
@@ -3074,8 +3596,11 @@
     }
 
     if (state.canManageCategories) renderCategoriesManager();
-    if (canAssignSome) loadPendingRoleRequests();
-    if (state.canManageSources) { renderExternalSourcesManager(); loadPendingSourceRequests(); }
+    if (state.canApproveRoleRequests) loadPendingRoleRequests();
+    else if ($('pendingRoleRequestsList')) $('pendingRoleRequestsList').innerHTML = '';
+    if (canSeeSourcesTab) renderExternalSourcesManager();
+    if (state.canApproveSourceRequests) loadPendingSourceRequests();
+    else if ($('pendingSourceRequestsList')) $('pendingSourceRequestsList').innerHTML = '';
     if (state.canManageSettings) renderSettingsForm();
   }
 
@@ -3084,6 +3609,7 @@
     $('builderFormTitle').textContent = 'Создать новую роль';
     $('newRoleName').value = ''; $('newRoleIcon').value = '⚡'; $('newRoleWeight').value = '2'; $('newRoleColor').value = '#38bdf8';
     $('newRoleCanDecide').checked = false; $('newRoleCanManageCategories').checked = false;
+    $('newRoleCanApproveRoleReqs').checked = false; $('newRoleCanApproveSourceReqs').checked = false;
     $('newRoleCanManageSources').checked = false; $('newRoleCanManageSettings').checked = false;
     $('newRoleCanManage').checked = false; $('newRoleCanManage').disabled = false;
     renderAssignableRolesCheckboxes([], '');
@@ -3184,7 +3710,7 @@
     return {
       enabled: true,
       chatId: '',
-      events: { newReport: true, newProof: true, banDecided: true, newAppeal: true, unbanDecided: true, externalSync: false },
+      events: { newReport: true, newProof: true, banDecided: true, newAppeal: true, unbanDecided: true, externalSync: false, incomingRequest: true },
       categories: [],
       watchedIds: [],
     };
@@ -3269,7 +3795,10 @@
       ['newAppeal', 'evNewAppeal', true],
       ['unbanDecided', 'evUnbanDecided', true],
       ['externalSync', 'evExternalSync', false],
+      ['incomingRequest', 'evIncomingRequest', true],
     ];
+    const canSeeIncomingAlerts = Boolean(state.canApproveRoleRequests || state.canApproveSourceRequests);
+    $('evIncomingRequestWrap')?.classList.toggle('hidden', !canSeeIncomingAlerts);
     for (const [k, cbId, defVal] of evMap) {
       const isMand = mandatory.includes(k);
       const cb = $(cbId);
@@ -3314,6 +3843,7 @@
       newAppeal: mandatory.includes('newAppeal') || $('evNewAppeal').checked,
       unbanDecided: mandatory.includes('unbanDecided') || $('evUnbanDecided').checked,
       externalSync: mandatory.includes('externalSync') || $('evExternalSync').checked,
+      incomingRequest: (state.canApproveRoleRequests || state.canApproveSourceRequests) ? (mandatory.includes('incomingRequest') || $('evIncomingRequest').checked) : false,
     };
 
     const prefs = {
@@ -3504,6 +4034,26 @@
   // ---------------------------------------------------------------------------
   function bindEvents() {
     window.addEventListener('hashchange', handleRoute);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (state.activeThreadContext && !$('view-thread')?.classList.contains('hidden')) {
+        syncLiveThreadData(
+          state.activeThreadContext.tgId,
+          state.activeThreadContext.issueNum,
+          state.activeThreadContext.quorum,
+          state.activeThreadContext.isAppeal,
+          true
+        );
+      } else if (!$('view-feed')?.classList.contains('hidden')) {
+        ghApiConditional(`/repos/${state.repoFull}/issues?state=open&per_page=100`).then((r) => {
+          if (r.modified && Array.isArray(r.data)) {
+            mergeLiveIssuesIntoIndex(r.data);
+            renderSidebarAndStats();
+            renderFeed();
+          }
+        }).catch(() => {});
+      }
+    });
 
     $('menuToggleBtn').addEventListener('click', toggleMenu);
     $('bottomMenuBtn').addEventListener('click', toggleMenu);
@@ -3909,6 +4459,8 @@
       const canDecideBans = $('newRoleCanDecide').checked;
       const canManageRoles = editId === 'admin' ? true : $('newRoleCanManage').checked;
       const canManageCategories = canManageRoles || $('newRoleCanManageCategories').checked;
+      const canApproveRoleRequests = canManageRoles || $('newRoleCanApproveRoleReqs').checked;
+      const canApproveSourceRequests = canManageRoles || $('newRoleCanApproveSourceReqs').checked;
       const canManageSources = canManageRoles || $('newRoleCanManageSources').checked;
       const canManageSettings = canManageRoles || $('newRoleCanManageSettings').checked;
       const assignableRoles = Array.from(document.querySelectorAll('.assignable-role-cb:checked')).map((el) => el.value);
@@ -3919,11 +4471,11 @@
         const nextDefs = state.roles.roleDefinitions.map((d) => ({ ...d }));
         if (editId) {
           const idx = nextDefs.findIndex((d) => d.id === editId);
-          if (idx >= 0) nextDefs[idx] = { ...nextDefs[idx], name, icon, voteWeight, color, canDecideBans, canManageRoles, canManageCategories, canManageSources, canManageSettings, assignableRoles };
+          if (idx >= 0) nextDefs[idx] = { ...nextDefs[idx], name, icon, voteWeight, color, canDecideBans, canManageRoles, canManageCategories, canManageSources, canManageSettings, canApproveRoleRequests, canApproveSourceRequests, assignableRoles };
         } else {
           const slugBase = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `role-${Date.now().toString(36)}`;
           const newId = nextDefs.some((d) => d.id === slugBase) ? `${slugBase}-${Date.now().toString(36).slice(-3)}` : slugBase;
-          nextDefs.push({ id: newId, name, icon, color, voteWeight, canDecideBans, canManageRoles, canManageCategories, canManageSources, canManageSettings, assignableRoles, system: false });
+          nextDefs.push({ id: newId, name, icon, color, voteWeight, canDecideBans, canManageRoles, canManageCategories, canManageSources, canManageSettings, canApproveRoleRequests, canApproveSourceRequests, assignableRoles, system: false });
         }
         await saveRolesChange({ op: 'replace_full', nextRolesObj: { ...state.roles, roleDefinitions: nextDefs }, commitMsg: `chore(roles): ${editId ? 'update' : 'create'} role "${name}" by @${state.user.login}` });
         resetRoleBuilderForm();
@@ -3992,6 +4544,19 @@
         });
         showToast('Синхронизация всех внешних списков запущена!');
       } catch (err) { showToast(`Ошибка запуска: ${err.message}`); }
+    });
+
+    // Admin Telegram OIDC Live Preview, Health Check & Copy Buttons
+    $('setTelegramAuthUrl')?.addEventListener('input', refreshTelegramAuthSettingsPreview);
+    $('checkTgAuthBtn')?.addEventListener('click', checkTelegramAuthBackendHealth);
+    $('copyBfOriginBtn')?.addEventListener('click', async () => {
+      const val = $('bfOriginPreview')?.textContent?.trim();
+      if (val && await copyTextReliable(val)) showToast('Allowed Origin скопирован');
+    });
+    $('copyBfCallbackBtn')?.addEventListener('click', async () => {
+      const val = $('bfCallbackPreview')?.textContent?.trim();
+      if (!val || !/^https?:\/\//i.test(val)) { showToast('Сначала укажите URL сервера авторизации'); return; }
+      if (await copyTextReliable(val)) showToast('Redirect URI (Callback) скопирован');
     });
 
     // Forum Governance Settings + Telegram Bot URL + Mandatory Role Notifications Matrix

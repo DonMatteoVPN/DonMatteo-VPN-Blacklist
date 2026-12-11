@@ -6,7 +6,7 @@ on:
   issue_comment:
     types: [created, edited]
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -20,6 +20,22 @@ concurrency:
 jobs:
   evaluate-cases:
     runs-on: ubuntu-latest
+    # High-scale filter: skip plain discussion comments (shown live via GitHub API!)
+    # and skip non-case issues (notify-prefs, role-request, source-request).
+    if: >-
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'issues' && (contains(github.event.issue.labels.*.name, 'report') || contains(github.event.issue.labels.*.name, 'appeal'))) ||
+      (github.event_name == 'issue_comment' && (
+        contains(github.event.comment.body, 'DM_PROOF_ADDITION') ||
+        contains(github.event.comment.body, 'user-attachments') ||
+        contains(github.event.comment.body, 'user-images.githubusercontent.com') ||
+        startsWith(github.event.comment.body, '/ban') ||
+        startsWith(github.event.comment.body, '/unban') ||
+        startsWith(github.event.comment.body, '/reject') ||
+        startsWith(github.event.comment.body, '/approve') ||
+        startsWith(github.event.comment.body, '/deny')
+      ))
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6

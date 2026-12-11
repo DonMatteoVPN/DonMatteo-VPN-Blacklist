@@ -90,3 +90,5 @@ body { width: 372px; font-family: 'Inter', -apple-system, 'Segoe UI', system-ui,
   stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
 }
 .dm-sync-btn { display: inline-flex; align-items: center; justify-content: center; }
+
+.dm-flex-btn, .dm-upd-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }

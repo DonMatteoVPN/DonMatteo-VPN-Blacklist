@@ -11,7 +11,7 @@
       <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="dm-logo" />
       <div class="dm-brand">
         <span class="dm-tag">DONMATTEO ECO SYSTEM</span>
-        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.1.0</span></h1>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.3.0</span></h1>
       </div>
       <button id="syncBtn" class="dm-sync-btn" type="button" title="Обновить базу и проверить обновления"><svg class="dm-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
     </header>
@@ -20,7 +20,7 @@
       <div class="dm-upd-top"><strong>Доступно обновление <span id="newVerText"></span></strong></div>
       <div id="updChangelog" class="dm-upd-desc"></div>
       <div class="dm-upd-actions">
-        <button id="installUpdBtn" class="dm-upd-btn" type="button">Обновить сейчас</button>
+        <button id="installUpdBtn" class="dm-upd-btn" type="button"><svg class="dm-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Обновить сейчас</span></button>
         <button id="manualDownloadBtn" class="dm-upd-sec" type="button">ZIP ↗</button>
       </div>
       <div id="updStatusMsg" class="dm-upd-status dm-hidden"></div>
@@ -36,7 +36,7 @@
     <div id="panelSearch">
       <section class="dm-search-box">
         <input id="checkInput" type="text" placeholder="Telegram ID, @username или email..." autocomplete="off" />
-        <button id="checkBtn" type="button">Пробить</button>
+        <button id="checkBtn" type="button" class="dm-flex-btn"><svg class="dm-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>Пробить</span></button>
       </section>
       <div id="resultBox" class="dm-result dm-hidden"></div>
       <section class="dm-stats">
@@ -45,8 +45,8 @@
         <div class="dm-chip"><span class="k">Внешние</span><strong id="stBedolaga">0</strong></div>
       </section>
       <div class="dm-btn-row">
-        <button class="dm-cta" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/feed" type="button">Открыть форум ↗</button>
-        <button class="dm-cta-sec" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/create" type="button">+ Жалоба</button>
+        <button class="dm-cta dm-flex-btn" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/feed" type="button"><svg class="dm-ico" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span>Открыть форум</span></button>
+        <button class="dm-cta-sec dm-flex-btn" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/create" type="button"><svg class="dm-ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><span>Жалоба</span></button>
       </div>
     </div>
 
@@ -98,10 +98,11 @@
           <label class="dm-toggle-row"><input id="extEvAppeal" type="checkbox" checked /><span>Новые апелляции</span><span class="dm-lock-tag dm-hidden" data-lock="newAppeal">Обязат.</span></label>
           <label class="dm-toggle-row"><input id="extEvBan" type="checkbox" checked /><span>Вынесенные баны</span><span class="dm-lock-tag dm-hidden" data-lock="banDecided">Обязат.</span></label>
           <label class="dm-toggle-row"><input id="extEvUnban" type="checkbox" /><span>Снятие бана</span><span class="dm-lock-tag dm-hidden" data-lock="unbanDecided">Обязат.</span></label>
+          <label id="extEvIncomingWrap" class="dm-toggle-row dm-hidden"><input id="extEvIncoming" type="checkbox" checked /><span>Входящие заявки (роли / списки)</span><span class="dm-lock-tag dm-hidden" data-lock="incomingRequest">Обязат.</span></label>
         </div>
         <div style="display:flex;gap:6px;margin-top:8px;">
-          <button id="testDesktopBtn" class="dm-mini-btn" type="button">Тест</button>
-          <button id="markReadBtn" class="dm-mini-btn" type="button">✓ Прочитано</button>
+          <button id="testDesktopBtn" class="dm-mini-btn dm-flex-btn" type="button"><svg class="dm-ico" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Тест</span></button>
+          <button id="markReadBtn" class="dm-mini-btn dm-flex-btn" type="button"><svg class="dm-ico" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg><span>Прочитано</span></button>
         </div>
       </div>
       <div id="alertsFeedList" class="dm-alerts-list"><div class="dm-alerts-empty">Новых уведомлений пока нет.</div></div>

@@ -1,5 +1,5 @@
 /* ============================================================================
-   DonMatteo Eco System — VPN Blacklist — Enterprise Security Console CSS v6.1.0
+   DonMatteo Eco System — VPN Blacklist — Enterprise Security Console CSS v6.3.0
    Clean Zinc/Obsidian Design System · Zero Legacy Conflicts · Full Responsive
    ============================================================================ */
 *, *::before, *::after {
@@ -2413,7 +2413,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.1.0 ENTERPRISE FEEDS EXPORT WIDGET & IN-PORTAL FEED VIEWER MODAL
+   v6.3.0 ENTERPRISE FEEDS EXPORT WIDGET & IN-PORTAL FEED VIEWER MODAL
    ============================================================================ */
 .feeds-export-head {
   display: flex;
@@ -2544,7 +2544,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.1.0 ACCOUNT PROFILE & GITHUB <-> TELEGRAM LINKING MODAL
+   v6.3.0 ACCOUNT PROFILE & GITHUB <-> TELEGRAM LINKING MODAL
    ============================================================================ */
 .user-chip-main {
   display: flex;
@@ -2597,3 +2597,110 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
   flex-wrap: wrap;
 }
 .acc-provider-title { font-size: 13.5px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
+
+/* ============================================================================
+   v6.3.0 ADMIN TELEGRAM OIDC SETUP & FREE HOSTING GUIDE BLOCK
+   ============================================================================ */
+.botfather-copy-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.bf-copy-box {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.bf-copy-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bf-copy-lbl {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.bf-copy-val {
+  display: block;
+  width: 100%;
+  font-size: 11.5px;
+  padding: 6px 8px;
+  background: var(--input-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  color: #cbd5e1;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.tg-deploy-guide {
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.tg-deploy-guide summary {
+  padding: 11px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tg-deploy-guide summary::after {
+  content: '▾';
+  color: var(--muted);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.tg-deploy-guide[open] summary {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.tg-deploy-guide[open] summary::after { transform: rotate(180deg); }
+.tg-deploy-body {
+  padding: 14px;
+}
+.tg-host-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.tg-host-card {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.tg-host-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.tg-env-box {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+@media (max-width: 720px) {
+  .botfather-copy-grid,
+  .tg-host-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

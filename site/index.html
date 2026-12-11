@@ -12,7 +12,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=6.1.0" />
+  <link rel="stylesheet" href="styles.css?v=6.3.0" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -61,17 +61,17 @@
 
           <div id="gateTelegramAuthBox" class="tg-auth-box hidden">
             <button id="gateTelegramMiniAppBtn" class="btn btn-tg btn-full hidden" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Войти через Telegram (Mini App)</span></button>
-            <button id="gateTelegramOidcBtn" class="btn btn-tg btn-full hidden" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Войти через Telegram (OIDC)</span></button>
+            <button id="gateTelegramOidcBtn" class="btn btn-tg btn-full hidden" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Войти через Telegram</span></button>
           </div>
 
-          <button id="gateOauthBtn" class="btn btn-primary btn-full" type="button" style="margin-top:8px;">Войти в 1 клик через GitHub</button>
+          <button id="gateOauthBtn" class="btn btn-primary btn-full" type="button" style="margin-top:8px;"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.475 2 2 6.588 2 12.253c0 4.53 2.863 8.374 6.838 9.73.5.095.687-.222.687-.494 0-.244-.012-1.053-.012-1.91-2.513.475-3.163-.628-3.363-1.203-.112-.294-.6-1.203-1.025-1.445-.35-.193-.85-.669-.012-.681.787-.013 1.35.744 1.537 1.052.9 1.55 2.338 1.115 2.913.846.087-.668.35-1.115.637-1.371-2.225-.257-4.55-1.142-4.55-5.067 0-1.115.388-2.037 1.025-2.755-.1-.256-.45-1.307.1-2.716 0 0 .837-.27 2.75 1.051A9.38 9.38 0 0 1 12 6.844c.85.004 1.705.118 2.504.346 1.909-1.334 2.746-1.051 2.746-1.051.55 1.409.2 2.46.1 2.716.637.718 1.025 1.627 1.025 2.755 0 3.938-2.337 4.81-4.562 5.067.362.32.675.936.675 1.896 0 1.372-.013 2.474-.013 2.82 0 .272.188.59.688.494C19.138 20.627 22 16.77 22 12.253 22 6.588 17.525 2 12 2Z"/></svg><span>Войти в 1 клик через GitHub</span></button>
           <button id="gatePatToggleBtn" class="gate-text-link" type="button">или войти по GitHub Token (PAT)</button>
           <div id="gatePatBox" class="gate-pat-box hidden">
             <input id="gatePatInput" class="input input-sm" type="password" placeholder="Вставьте GitHub токен: ghp_... или github_pat_..." />
             <div id="gatePatError" class="alert alert-err hidden" style="margin-top:6px;"></div>
             <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:8px;">
               <a href="https://github.com/settings/tokens/new?scopes=public_repo&description=DonMatteo%20VPN%20Blacklist" target="_blank" rel="noopener noreferrer" class="link" style="font-size:12px;">Создать токен ↗</a>
-              <button id="gatePatLoginBtn" class="btn btn-primary btn-xs" type="button">Войти по токену</button>
+              <button id="gatePatLoginBtn" class="btn btn-primary btn-xs" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg><span>Войти по токену</span></button>
             </div>
           </div>
         </div>
@@ -84,7 +84,7 @@
           <p class="muted" style="font-size:12.5px;margin-bottom:12px;">
             Поиск и пробивка Telegram ID, просмотр истории банов, доказательств, внешних баз и ссылок для ботов. Без подачи жалоб и голосования.
           </p>
-          <button id="gateGuestBtn" class="btn btn-secondary btn-full" type="button">Продолжить как гость →</button>
+          <button id="gateGuestBtn" class="btn btn-secondary btn-full" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><span>Продолжить как гость</span></button>
         </div>
       </div>
     </div>
@@ -105,7 +105,7 @@
           <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
           <div class="brand-meta">
             <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
-            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.1.0</span></span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.3.0</span></span>
           </div>
         </a>
       </div>
@@ -130,7 +130,7 @@
           <span id="notifActiveDot" class="bell-dot hidden"></span>
         </button>
 
-        <a href="#/create" class="btn btn-primary btn-sm desktop-create-btn">+ Подать жалобу</a>
+        <a href="#/create" class="btn btn-primary btn-sm desktop-create-btn"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><span>Подать жалобу</span></a>
 
         <span id="guestPill" class="guest-pill hidden" title="Гостевой режим: только просмотр и чтение">Гость</span>
         <button id="authLoginBtn" class="btn btn-secondary btn-sm" type="button">
@@ -148,7 +148,7 @@
               <span id="userRoleBadge" class="user-role"></span>
             </div>
           </button>
-          <button id="authLogoutBtn" class="icon-btn icon-btn-sm" type="button" title="Выйти">✕</button>
+          <button id="authLogoutBtn" class="icon-btn icon-btn-sm" type="button" title="Выйти"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
         </div>
       </div>
     </div>
@@ -182,7 +182,7 @@
       <div class="nav-group">
         <div class="nav-group-title">Инструменты</div>
         <a href="#/integrate" data-nav="integrate" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg></span><span class="nav-txt">Подключение к боту</span></span></a>
-        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.1.0</span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.3.0</span></a>
         <a href="#/rules" data-nav="rules" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="nav-txt">Правила и роли</span></span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
           <span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span><span id="navRolesLabel" class="nav-txt">Управление</span></span>
@@ -213,8 +213,8 @@
           </div>
           <div class="hero-actions">
             <button id="refreshFeedBtn" class="btn btn-secondary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>Обновить</span></button>
-            <a href="#/create?mode=appeal" class="btn btn-purple btn-sm">Апелляция</a>
-            <a href="#/create" class="btn btn-primary btn-sm">+ Подать жалобу</a>
+            <a href="#/create?mode=appeal" class="btn btn-purple btn-sm"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M3 14l2-7 2 7a2 2 0 0 1-4 0z"/><path d="M17 14l2-7 2 7a2 2 0 0 1-4 0z"/></svg><span>Апелляция</span></a>
+            <a href="#/create" class="btn btn-primary btn-sm"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><span>Подать жалобу</span></a>
           </div>
         </div>
 
@@ -240,7 +240,7 @@
       <!-- VIEW 2: FULL DOSSIER -->
       <section id="view-thread" class="view hidden">
         <div class="thread-topbar">
-          <button id="threadBackBtn" class="btn btn-secondary btn-sm" type="button">← Назад</button>
+          <button id="threadBackBtn" class="btn btn-secondary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg><span>Назад</span></button>
           <span id="threadBreadcrumb" class="muted">Реестр / Карточка</span>
         </div>
         <div id="threadContainer"></div>
@@ -264,9 +264,9 @@
               <div id="bedolagaSyncInfo" class="muted">Загрузка...</div>
               <input id="bedolagaSearchInput" class="input" type="search" placeholder="Поиск по Telegram ID, источнику или причине..." />
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button id="expandAllSourcesBtn" class="btn btn-secondary btn-xs" type="button">Развернуть все ▾</button>
-                <button id="collapseAllSourcesBtn" class="btn btn-secondary btn-xs" type="button">Свернуть все ▴</button>
-                <button id="openSourceRequestBtn" class="btn btn-primary btn-xs" type="button">+ Предложить список банов</button>
+                <button id="expandAllSourcesBtn" class="btn btn-secondary btn-xs" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="7 13 12 18 17 13"/><polyline points="7 6 12 11 17 6"/></svg><span>Развернуть все</span></button>
+                <button id="collapseAllSourcesBtn" class="btn btn-secondary btn-xs" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg><span>Свернуть все</span></button>
+                <button id="openSourceRequestBtn" class="btn btn-primary btn-xs" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Предложить список</span></button>
               </div>
             </div>
           </div>
@@ -311,7 +311,7 @@
             <div id="sourceReqMsg" class="alert hidden"></div>
             <div class="form-footer">
               <button id="cancelSourceReqBtn" class="btn btn-secondary btn-sm" type="button">Отмена</button>
-              <button id="submitSourceReqBtn" class="btn btn-primary btn-sm" type="submit">Отправить заявку на добавление</button>
+              <button id="submitSourceReqBtn" class="btn btn-primary btn-sm" type="submit"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Отправить заявку</span></button>
             </div>
           </form>
         </div>
@@ -322,7 +322,7 @@
       <!-- VIEW 4: SUBMIT COMPLAINT / APPEAL (MODERN SYMMETRICAL FORM) -->
       <section id="view-create" class="view hidden">
         <div class="thread-topbar">
-          <a href="#/feed" class="btn btn-secondary btn-sm">← Назад к ленте</a>
+          <a href="#/feed" class="btn btn-secondary btn-sm"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg><span>Назад к ленте</span></a>
           <span class="muted">Подача жалобы или апелляции с сохранением доказательств в Git</span>
         </div>
 
@@ -333,8 +333,8 @@
             В гостевом режиме доступен только просмотр и чтение. Чтобы подать жалобу на блокировку или открыть апелляцию с доказательствами, войдите через GitHub.
           </p>
           <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-            <button id="createGuardLoginBtn" class="btn btn-primary" type="button">Войти через GitHub</button>
-            <a href="#/feed" class="btn btn-secondary">Вернуться в ленту</a>
+            <button id="createGuardLoginBtn" class="btn btn-primary" type="button"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.475 2 2 6.588 2 12.253c0 4.53 2.863 8.374 6.838 9.73.5.095.687-.222.687-.494 0-.244-.012-1.053-.012-1.91-2.513.475-3.163-.628-3.363-1.203-.112-.294-.6-1.203-1.025-1.445-.35-.193-.85-.669-.012-.681.787-.013 1.35.744 1.537 1.052.9 1.55 2.338 1.115 2.913.846.087-.668.35-1.115.637-1.371-2.225-.257-4.55-1.142-4.55-5.067 0-1.115.388-2.037 1.025-2.755-.1-.256-.45-1.307.1-2.716 0 0 .837-.27 2.75 1.051A9.38 9.38 0 0 1 12 6.844c.85.004 1.705.118 2.504.346 1.909-1.334 2.746-1.051 2.746-1.051.55 1.409.2 2.46.1 2.716.637.718 1.025 1.627 1.025 2.755 0 3.938-2.337 4.81-4.562 5.067.362.32.675.936.675 1.896 0 1.372-.013 2.474-.013 2.82 0 .272.188.59.688.494C19.138 20.627 22 16.77 22 12.253 22 6.588 17.525 2 12 2Z"/></svg><span>Войти через GitHub</span></button>
+            <a href="#/feed" class="btn btn-secondary"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg><span>Вернуться в ленту</span></a>
           </div>
         </div>
 
@@ -426,7 +426,7 @@
                 <div class="dropzone-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
                 <div class="dropzone-title">Перетащите файлы сюда, выберите с устройства или нажмите Ctrl + V</div>
                 <div class="dropzone-sub">Поддерживаются изображения, логи и PDF · До 10 МБ на файл</div>
-                <button id="selectFilesBtn" class="btn btn-secondary btn-sm" type="button" style="margin-top:10px;">Выбрать файлы с устройства</button>
+                <button id="selectFilesBtn" class="btn btn-secondary btn-sm" type="button" style="margin-top:10px;"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span>Выбрать файлы с устройства</span></button>
               </div>
               <div id="attachedFilesList" class="attached-list"></div>
 
@@ -440,7 +440,7 @@
 
             <div class="create-form-actions">
               <a href="#/feed" class="btn btn-secondary">Отмена</a>
-              <button id="submitTopicBtn" class="btn btn-primary btn-lg" type="submit">Отправить жалобу</button>
+              <button id="submitTopicBtn" class="btn btn-primary btn-lg" type="submit"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Отправить жалобу</span></button>
             </div>
           </form>
         </div>
@@ -467,7 +467,7 @@
                 </div>
                 <h3 class="card-h3">Основной список <code>blacklist.txt</code></h3>
               </div>
-              <button class="btn btn-primary btn-sm copy-btn" data-copy="urlVerifiedOnly" type="button">Копировать ссылку</button>
+              <button class="btn btn-primary btn-sm copy-btn" data-copy="urlVerifiedOnly" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать ссылку</span></button>
             </div>
             <p class="card-desc">Только подтверждённые нарушения DonMatteo с доказательствами. Разбаненные пользователи автоматически удаляются.</p>
             <pre id="urlVerifiedOnly" class="code-block">https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/blacklist.txt</pre>
@@ -476,7 +476,7 @@
               <div class="env-details-body">
                 <pre id="envVerifiedCode" class="code-block">BLACKLIST_CHECK_ENABLED=true
 BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/blacklist.txt</pre>
-                <button class="btn btn-secondary btn-xs copy-btn" data-copy="envVerifiedCode" type="button" style="margin-top:8px;">Копировать .env</button>
+                <button class="btn btn-secondary btn-xs copy-btn" data-copy="envVerifiedCode" type="button" style="margin-top:8px;"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать .env</span></button>
               </div>
             </details>
           </div>
@@ -490,7 +490,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
                 </div>
                 <h3 class="card-h3">Объединённый список (DonMatteo + все внешние базы)</h3>
               </div>
-              <button class="btn btn-primary btn-sm copy-btn" data-copy="urlMergedOnly" type="button">Копировать ссылку</button>
+              <button class="btn btn-primary btn-sm copy-btn" data-copy="urlMergedOnly" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать ссылку</span></button>
             </div>
             <p id="mergedFeedDynamicDesc" class="card-desc">Объединяет проверенную базу DonMatteo и все активные сторонние списки, подключённые в админ-панели (разбаненные автоматически исключаются).</p>
             <pre id="urlMergedOnly" class="code-block">https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/feeds/blacklist-merged.txt</pre>
@@ -499,7 +499,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
               <div class="env-details-body">
                 <pre id="envMergedCode" class="code-block">BLACKLIST_CHECK_ENABLED=true
 BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/feeds/blacklist-merged.txt</pre>
-                <button class="btn btn-secondary btn-xs copy-btn" data-copy="envMergedCode" type="button" style="margin-top:8px;">Копировать .env</button>
+                <button class="btn btn-secondary btn-xs copy-btn" data-copy="envMergedCode" type="button" style="margin-top:8px;"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать .env</span></button>
               </div>
             </details>
           </div>
@@ -513,7 +513,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
                 </div>
                 <h3 class="card-h3">Структурированный фид <code>feeds/blacklist.json</code></h3>
               </div>
-              <button class="btn btn-secondary btn-sm copy-btn" data-copy="jsonFeedCode" type="button">Копировать URL</button>
+              <button class="btn btn-secondary btn-sm copy-btn" data-copy="jsonFeedCode" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать URL</span></button>
             </div>
             <p class="card-desc">Полноценный API-фид для веб-панелей, CRM и аналитики: статистика, перечень всех источников, количество заявителей, причины и ссылки на досье.</p>
             <pre id="jsonFeedCode" class="code-block">https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/blacklist.json</pre>
@@ -527,15 +527,15 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Vivaldi · Яндекс</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.1.0</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.3.0</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">
               Живой радар нарушителей в <strong>Telegram Web</strong> по всем подключённым базам, push-уведомления в браузере (включая обязательные алерты для модераторов) и самообновление в 1 клик.
             </p>
             <div style="display:flex;gap:10px;flex-wrap:wrap;">
-              <a id="extDownloadLink" href="https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Скачать расширение (ZIP) ↗</a>
-              <a href="https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Все релизы на GitHub</a>
+              <a id="extDownloadLink" href="https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip" target="_blank" rel="noopener noreferrer" class="btn btn-primary"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Скачать расширение (ZIP)</span></a>
+              <a href="https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases" target="_blank" rel="noopener noreferrer" class="btn btn-secondary"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span>Все релизы на GitHub</span></a>
             </div>
           </div>
           <img src="assets/dm-blacklist-128.png" alt="Extension Icon" class="ext-big-icon" />
@@ -624,7 +624,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <p class="muted" style="max-width:480px;margin:0 auto 14px;font-size:13px;">
             В целях безопасности список ролей команды скрыт от гостей. Войдите через GitHub, чтобы увидеть состав участников с ролями или подать заявку на получение роли.
           </p>
-          <button id="rulesGuestLoginBtn" class="btn btn-primary btn-sm" type="button">Войти через GitHub</button>
+          <button id="rulesGuestLoginBtn" class="btn btn-primary btn-sm" type="button"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.475 2 2 6.588 2 12.253c0 4.53 2.863 8.374 6.838 9.73.5.095.687-.222.687-.494 0-.244-.012-1.053-.012-1.91-2.513.475-3.163-.628-3.363-1.203-.112-.294-.6-1.203-1.025-1.445-.35-.193-.85-.669-.012-.681.787-.013 1.35.744 1.537 1.052.9 1.55 2.338 1.115 2.913.846.087-.668.35-1.115.637-1.371-2.225-.257-4.55-1.142-4.55-5.067 0-1.115.388-2.037 1.025-2.755-.1-.256-.45-1.307.1-2.716 0 0 .837-.27 2.75 1.051A9.38 9.38 0 0 1 12 6.844c.85.004 1.705.118 2.504.346 1.909-1.334 2.746-1.051 2.746-1.051.55 1.409.2 2.46.1 2.716.637.718 1.025 1.627 1.025 2.755 0 3.938-2.337 4.81-4.562 5.067.362.32.675.936.675 1.896 0 1.372-.013 2.474-.013 2.82 0 .272.188.59.688.494C19.138 20.627 22 16.77 22 12.253 22 6.588 17.525 2 12 2Z"/></svg><span>Войти через GitHub</span></button>
         </div>
 
         <!-- Authenticated Only: Apply for a Role + Team Roster -->
@@ -638,7 +638,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
                   Управляете VPN-сервисом или хотите помогать с модерацией? Выберите желаемую роль и расскажите о себе — администратор рассмотрит заявку прямо в панели управления.
                 </p>
               </div>
-              <button id="toggleRoleReqFormBtn" class="btn btn-primary btn-sm" type="button">+ Подать заявку на роль</button>
+              <button id="toggleRoleReqFormBtn" class="btn btn-primary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg><span>Подать заявку на роль</span></button>
             </div>
 
             <form id="roleRequestForm" class="form-stack hidden" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
@@ -659,7 +659,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
               <div id="roleReqMsg" class="alert hidden"></div>
               <div class="form-footer">
                 <button id="cancelRoleReqBtn" class="btn btn-secondary btn-sm" type="button">Скрыть</button>
-                <button id="submitRoleReqBtn" class="btn btn-primary btn-sm" type="submit">Отправить заявку на роль</button>
+                <button id="submitRoleReqBtn" class="btn btn-primary btn-sm" type="submit"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Отправить заявку на роль</span></button>
               </div>
             </form>
           </div>
@@ -695,7 +695,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
 
           <!-- TAB 1: Assign Roles -->
           <div id="rolesAssignPanel" class="hidden stack-cards">
-            <div class="panel-card admin-role-card">
+            <div id="grantRoleCard" class="panel-card admin-role-card">
               <h2 class="card-h2">Назначить роль пользователю GitHub</h2>
               <p id="assignScopeHint" class="card-desc" style="margin-bottom:14px;">Выберите роль из доступного списка.</p>
               <form id="grantRoleForm" class="form-stack">
@@ -705,13 +705,13 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
                 </div>
                 <div id="roleUserPreview" class="role-preview hidden"></div>
                 <div class="form-actions-left">
-                  <button id="checkGhUserBtn" class="btn btn-secondary btn-sm" type="button">Проверить аккаунт GitHub</button>
-                  <button id="grantRoleBtn" class="btn btn-primary btn-sm" type="submit">Выдать роль</button>
+                  <button id="checkGhUserBtn" class="btn btn-secondary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>Проверить аккаунт</span></button>
+                  <button id="grantRoleBtn" class="btn btn-primary btn-sm" type="submit"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg><span>Выдать роль</span></button>
                 </div>
               </form>
             </div>
 
-            <div id="pendingRoleRequestsCard" class="panel-card">
+            <div id="pendingRoleRequestsCard" class="panel-card hidden">
               <div class="code-card-top">
                 <h3 class="card-h3">Входящие заявки на роли</h3>
                 <button id="refreshRoleReqsBtn" class="btn btn-secondary btn-xs" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>Обновить</span></button>
@@ -757,6 +757,8 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
                     <div class="check-stack">
                       <label class="check-item"><input id="newRoleCanDecide" type="checkbox" /><span>Выдача и снятие банов / разбанов</span></label>
                       <label class="check-item"><input id="newRoleCanManageCategories" type="checkbox" /><span>Управление категориями (<code>evidence/</code>)</span></label>
+                      <label class="check-item"><input id="newRoleCanApproveRoleReqs" type="checkbox" /><span>Просмотр и одобрение входящих заявок на роли</span></label>
+                      <label class="check-item"><input id="newRoleCanApproveSourceReqs" type="checkbox" /><span>Просмотр и одобрение заявок на внешние списки</span></label>
                       <label class="check-item"><input id="newRoleCanManageSources" type="checkbox" /><span>Подключение и управление внешними списками</span></label>
                       <label class="check-item"><input id="newRoleCanManageSettings" type="checkbox" /><span>Настройки форума и обязательных уведомлений</span></label>
                       <label class="check-item"><input id="newRoleCanManage" type="checkbox" /><span>Полное управление ролями и конструктором (Admin)</span></label>
@@ -768,7 +770,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
                   <div id="assignableRolesCheckboxes" class="delegation-grid" style="margin-top:8px;"></div>
                 </div>
                 <div class="form-actions-left">
-                  <button id="saveRoleDefBtn" class="btn btn-primary btn-sm" type="submit">Сохранить роль</button>
+                  <button id="saveRoleDefBtn" class="btn btn-primary btn-sm" type="submit"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><span>Сохранить роль</span></button>
                   <button id="cancelEditRoleBtn" class="btn btn-secondary btn-sm hidden" type="button">Отмена редактирования</button>
                 </div>
               </form>
@@ -794,7 +796,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
                 </div>
                 <div class="folder-bar"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Каталог хранения:</span><code id="catFolderPreview">evidence/ddos_abuse/</code></div>
                 <div class="form-actions-left">
-                  <button id="saveCatBtn" class="btn btn-primary btn-sm" type="submit">Добавить категорию</button>
+                  <button id="saveCatBtn" class="btn btn-primary btn-sm" type="submit"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Добавить категорию</span></button>
                   <button id="cancelEditCatBtn" class="btn btn-secondary btn-sm hidden" type="button">Отмена</button>
                 </div>
               </form>
@@ -807,7 +809,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
 
           <!-- TAB 4: External Sources -->
           <div id="rolesSourcesPanel" class="hidden stack-cards">
-            <div class="panel-card admin-role-card">
+            <div id="addSourceCard" class="panel-card admin-role-card">
               <div class="code-card-top">
                 <div>
                   <h2 id="sourceFormTitle" class="card-h2">Подключить сторонний чёрный список</h2>
@@ -828,13 +830,13 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
                   <label class="field"><span>Ссылка на сайт / репозиторий (необязательно)</span><input id="srcRepoUrlInput" class="input" type="url" placeholder="https://github.com/org/repo" /></label>
                 </div>
                 <div class="form-actions-left">
-                  <button id="saveSourceBtn" class="btn btn-primary btn-sm" type="submit">Добавить источник</button>
+                  <button id="saveSourceBtn" class="btn btn-primary btn-sm" type="submit"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Добавить источник</span></button>
                   <button id="cancelEditSourceBtn" class="btn btn-secondary btn-sm hidden" type="button">Отмена</button>
                 </div>
               </form>
             </div>
 
-            <div id="pendingSourceRequestsCard" class="panel-card">
+            <div id="pendingSourceRequestsCard" class="panel-card hidden">
               <div class="code-card-top">
                 <h3 class="card-h3">Входящие заявки на подключение списков</h3>
                 <button id="refreshSourceReqsBtn" class="btn btn-secondary btn-xs" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>Обновить</span></button>
@@ -850,15 +852,16 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
             </div>
           </div>
 
-          <!-- TAB 5: Enterprise Structured Settings -->
+          <!-- TAB 5: Enterprise Structured Settings (v6.3.0) -->
           <div id="rolesSettingsPanel" class="hidden">
             <form id="forumSettingsForm" class="stack-cards">
+              <!-- 01: Core GitHub & Notification Bot -->
               <div class="panel-card">
                 <div class="form-section-head">
                   <span class="form-step-badge">01</span>
                   <div>
-                    <div class="form-section-title">Интеграции, Telegram-бот и авторизация</div>
-                    <div class="form-section-sub">Сохраняются в <code>data/config.json</code> и сразу применяются на портале, в рассылке и расширении Chrome</div>
+                    <div class="form-section-title">GitHub и Telegram-бот уведомлений</div>
+                    <div class="form-section-sub">Сохраняются в <code>data/config.json</code> и сразу применяются на портале, в рассылке GitHub Actions и в расширении Chrome</div>
                   </div>
                 </div>
 
@@ -869,26 +872,15 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
                       <input id="setNotifBotUrl" class="input" type="url" placeholder="https://t.me/YourBlacklistBot" />
                     </label>
                     <label class="field">
-                      <span>GitHub OAuth Client ID (Device Flow без сервера)</span>
-                      <input id="setGithubClientId" class="input" type="text" placeholder="Ov23li..." />
-                    </label>
-                  </div>
-
-                  <div class="form-grid-2">
-                    <label class="field">
-                      <span>Telegram Auth / Mini App Backend URL</span>
-                      <input id="setTelegramAuthUrl" class="input" type="url" placeholder="https://bl-auth.yourdomain.ru (пусто = без сервера)" />
-                    </label>
-                    <label class="field">
-                      <span>Username Telegram-бота (без @, для ссылок на бота)</span>
+                      <span>Username Telegram-бота (без @)</span>
                       <input id="setTelegramBotUsername" class="input" type="text" placeholder="DonMatteoBlacklistBot" />
                     </label>
                   </div>
 
                   <div class="form-grid-2">
                     <label class="field">
-                      <span>Cloudflare Worker URL (опционально)</span>
-                      <input id="setOauthWorkerUrl" class="input" type="url" placeholder="Пусто = режим 100% GitHub Serverless" />
+                      <span>GitHub OAuth Client ID (Device Flow в расширении)</span>
+                      <input id="setGithubClientId" class="input" type="text" placeholder="Ov23li..." />
                     </label>
                     <div class="field">
                       <span>Кнопки уведомлений в боте</span>
@@ -901,9 +893,106 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
                 </div>
               </div>
 
+              <!-- 02: Telegram OIDC Auth, Live Health Check & Free Hosting Setup -->
+              <div class="panel-card">
+                <div class="code-card-top" style="margin-bottom:14px;">
+                  <div class="form-section-head" style="margin-bottom:0;">
+                    <span class="form-step-badge">02</span>
+                    <div>
+                      <div class="form-section-title">Авторизация через Telegram (OIDC + Mini App) и объединение аккаунтов</div>
+                      <div class="form-section-sub">Опциональный бесплатный бэкенд (Vercel / Render / Docker). Пока поле URL пустое — на сайте работает режим 100% на GitHub</div>
+                    </div>
+                  </div>
+                  <span id="tgAuthStatusBadge" class="badge badge-gray">Отключена</span>
+                </div>
+
+                <div class="form-stack">
+                  <div class="field">
+                    <span>URL сервера Telegram Auth (Vercel / Render / VPS)</span>
+                    <div class="quick-form">
+                      <input id="setTelegramAuthUrl" class="input" type="url" placeholder="https://your-app.vercel.app (пусто = без сервера)" />
+                      <button id="checkTgAuthBtn" class="btn btn-secondary" type="button" style="height:40px;"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Проверить сервер</span></button>
+                    </div>
+                  </div>
+
+                  <div id="tgAuthHealthBox" class="alert hidden"></div>
+
+                  <div class="botfather-copy-grid">
+                    <div class="bf-copy-box">
+                      <div class="bf-copy-top">
+                        <span class="bf-copy-lbl">Allowed Origin для @BotFather → Web Login</span>
+                        <button id="copyBfOriginBtn" class="btn btn-secondary btn-xs" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать</span></button>
+                      </div>
+                      <code id="bfOriginPreview" class="bf-copy-val">https://donmatteovpn.github.io</code>
+                    </div>
+                    <div class="bf-copy-box">
+                      <div class="bf-copy-top">
+                        <span class="bf-copy-lbl">Redirect URI (Callback) для @BotFather → Web Login</span>
+                        <button id="copyBfCallbackBtn" class="btn btn-secondary btn-xs" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать</span></button>
+                      </div>
+                      <code id="bfCallbackPreview" class="bf-copy-val">Укажите URL сервера выше</code>
+                    </div>
+                  </div>
+
+                  <details class="tg-deploy-guide">
+                    <summary>Инструкция: почему Client Secret нельзя держать в GitHub Pages и как запустить сервер за 0 ₽ (Vercel / Render)</summary>
+                    <div class="tg-deploy-body">
+                      <p class="muted" style="margin-bottom:10px;">
+                        <strong>Почему не GitHub Secrets:</strong> секреты репозитория (как <code>TELEGRAM_BOT_TOKEN</code>) доступны только фоновым задачам <em>GitHub Actions</em>. Статический сайт <em>GitHub Pages</em> не имеет серверной среды и не может безопасно хранить <code>TELEGRAM_OIDC_CLIENT_SECRET</code> или принимать HTTP-редирект <code>/auth/telegram/callback</code> от Telegram.
+                      </p>
+                      <div class="tg-host-cards">
+                        <div class="tg-host-card">
+                          <div class="tg-host-head">
+                            <strong>Vercel Hobby (Рекомендуется)</strong>
+                            <span class="badge badge-green">0 ₽ · без карты · без засыпания</span>
+                          </div>
+                          <ol class="bullet-list" style="margin-top:6px;font-size:12px;">
+                            <li>Зайдите на <code>vercel.com</code> через GitHub → <strong>Add New Project</strong> → выберите <code>DonMatteo-VPN-Blacklist</code>.</li>
+                            <li>Укажите <strong>Root Directory:</strong> <code>telegram-miniapp-server</code> (файл <code>vercel.json</code> подхватится сам).</li>
+                            <li>Добавьте 5 переменных окружения ниже и нажмите <strong>Deploy</strong>.</li>
+                            <li>Скопируйте выданный <code>https://...vercel.app</code> в поле выше и в <code>@BotFather → Web Login</code>.</li>
+                          </ol>
+                        </div>
+                        <div class="tg-host-card">
+                          <div class="tg-host-head">
+                            <strong>Render.com Free Web Service</strong>
+                            <span class="badge badge-blue">0 ₽ · без карты · Docker</span>
+                          </div>
+                          <ol class="bullet-list" style="margin-top:6px;font-size:12px;">
+                            <li>Зайдите на <code>render.com</code> через GitHub → <strong>New Web Service</strong> → выберите репозиторий.</li>
+                            <li>Укажите <strong>Root Directory:</strong> <code>telegram-miniapp-server</code>, <strong>Runtime:</strong> Docker, <strong>Instance:</strong> Free.</li>
+                            <li>Добавьте те же 5 переменных (<code>ENABLE_BOT_POLLING=false</code>) и нажмите <strong>Deploy</strong>.</li>
+                            <li><em>Нюанс Free-тарифа:</em> контейнер засыпает через 15 мин простоя (пробуждение ~30 сек).</li>
+                          </ol>
+                        </div>
+                      </div>
+                      <div class="tg-env-box">
+                        <div style="font-size:11.5px;font-weight:700;color:var(--text);margin-bottom:6px;">5 переменных окружения (Environment Variables) для Vercel / Render:</div>
+                        <pre class="code-block" style="font-size:11.5px;">TELEGRAM_OIDC_CLIENT_ID=&lt;Client ID из @BotFather → Web Login&gt;
+TELEGRAM_OIDC_CLIENT_SECRET=&lt;Client Secret из @BotFather → Web Login&gt;
+TELEGRAM_BOT_TOKEN=&lt;Токен вашего бота уведомлений&gt;
+GITHUB_REPO_TOKEN=&lt;GitHub PAT с правами Contents + Issues: Read &amp; Write&gt;
+JWT_SECRET=&lt;Любая длинная случайная строка (32+ символа)&gt;</pre>
+                      </div>
+                    </div>
+                  </details>
+
+                  <details class="env-details" style="margin-top:2px;">
+                    <summary>Дополнительно: опциональный Cloudflare Worker URL</summary>
+                    <div class="env-details-body">
+                      <label class="field">
+                        <span>Cloudflare Worker URL (оставьте пустым для режима 100% без Cloudflare)</span>
+                        <input id="setOauthWorkerUrl" class="input" type="url" placeholder="Пусто = режим 100% GitHub Serverless" />
+                      </label>
+                    </div>
+                  </details>
+                </div>
+              </div>
+
+              <!-- 03: Mandatory Role Notifications Matrix -->
               <div class="panel-card">
                 <div class="form-section-head">
-                  <span class="form-step-badge">02</span>
+                  <span class="form-step-badge">03</span>
                   <div>
                     <div class="form-section-title">Обязательные уведомления по ролям</div>
                     <div class="form-section-sub">Отмеченные события доставляются выбранным ролям в Telegram и расширение Chrome без возможности отключения</div>
@@ -912,9 +1001,10 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
                 <div id="mandatoryNotifMatrix" class="mandatory-matrix"></div>
               </div>
 
+              <!-- 04: Voting Governance & Quorums -->
               <div class="panel-card">
                 <div class="form-section-head">
-                  <span class="form-step-badge">03</span>
+                  <span class="form-step-badge">04</span>
                   <div>
                     <div class="form-section-title">Регламент голосования и кворум</div>
                     <div class="form-section-sub">Параметры защиты от накрутки, порогов блокировки и сроков рассмотрения заявок</div>
@@ -940,7 +1030,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
               </div>
 
               <div class="form-footer">
-                <button id="saveSettingsBtn" class="btn btn-primary btn-lg" type="submit">Сохранить все настройки</button>
+                <button id="saveSettingsBtn" class="btn btn-primary btn-lg" type="submit"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><span>Сохранить все настройки</span></button>
               </div>
             </form>
           </div>
@@ -953,7 +1043,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
         <div class="widget-title"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>Быстрая проверка</span></div>
         <div class="quick-form">
           <input id="quickCheckInput" class="input input-sm" type="text" placeholder="ID, @username или Email..." autocomplete="off" />
-          <button id="quickCheckBtn" class="btn btn-primary btn-sm" type="button">Пробить</button>
+          <button id="quickCheckBtn" class="btn btn-primary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>Пробить</span></button>
         </div>
         <div id="quickCheckResult" class="quick-result hidden"></div>
       </div>
@@ -1036,7 +1126,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
       <img id="lightboxImg" class="lightbox-img" alt="Доказательство" />
       <div class="lightbox-bar">
         <span id="lightboxCaption" class="muted"></span>
-        <a id="lightboxOrigLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Открыть оригинал ↗</a>
+        <a id="lightboxOrigLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span>Открыть оригинал</span></a>
       </div>
     </div>
   </div>
@@ -1066,9 +1156,9 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
         </div>
         <div id="modalTelegramAuthBox" class="tg-auth-box hidden" style="margin-bottom:12px;">
           <button id="modalTelegramMiniAppBtn" class="btn btn-tg btn-full hidden" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Войти через Telegram (Mini App)</span></button>
-          <button id="modalTelegramOidcBtn" class="btn btn-tg btn-full hidden" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Войти через Telegram (OIDC)</span></button>
+          <button id="modalTelegramOidcBtn" class="btn btn-tg btn-full hidden" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Войти через Telegram</span></button>
         </div>
-        <button id="oauthStartBtn" class="btn btn-primary btn-full" type="button">Войти в 1 клик через GitHub OAuth</button>
+        <button id="oauthStartBtn" class="btn btn-primary btn-full" type="button"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.475 2 2 6.588 2 12.253c0 4.53 2.863 8.374 6.838 9.73.5.095.687-.222.687-.494 0-.244-.012-1.053-.012-1.91-2.513.475-3.163-.628-3.363-1.203-.112-.294-.6-1.203-1.025-1.445-.35-.193-.85-.669-.012-.681.787-.013 1.35.744 1.537 1.052.9 1.55 2.338 1.115 2.913.846.087-.668.35-1.115.637-1.371-2.225-.257-4.55-1.142-4.55-5.067 0-1.115.388-2.037 1.025-2.755-.1-.256-.45-1.307.1-2.716 0 0 .837-.27 2.75 1.051A9.38 9.38 0 0 1 12 6.844c.85.004 1.705.118 2.504.346 1.909-1.334 2.746-1.051 2.746-1.051.55 1.409.2 2.46.1 2.716.637.718 1.025 1.627 1.025 2.755 0 3.938-2.337 4.81-4.562 5.067.362.32.675.936.675 1.896 0 1.372-.013 2.474-.013 2.82 0 .272.188.59.688.494C19.138 20.627 22 16.77 22 12.253 22 6.588 17.525 2 12 2Z"/></svg><span>Войти в 1 клик через GitHub OAuth</span></button>
         <div id="oauthMissingHint" class="hidden"></div>
         <div id="oauthDivider" class="divider"><span>или вход по токену GitHub (PAT)</span></div>
         <label class="field">
@@ -1077,8 +1167,8 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
         </label>
         <div id="authError" class="alert alert-err hidden" style="margin-top:10px;"></div>
         <div class="form-footer" style="margin-top:14px;">
-          <a href="https://github.com/settings/tokens/new?scopes=public_repo&description=DonMatteo%20VPN%20Blacklist" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Создать токен ↗</a>
-          <button id="patLoginBtn" class="btn btn-primary btn-sm" type="button">Войти по токену</button>
+          <a href="https://github.com/settings/tokens/new?scopes=public_repo&description=DonMatteo%20VPN%20Blacklist" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg><span>Создать токен</span></a>
+          <button id="patLoginBtn" class="btn btn-primary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Войти по токену</span></button>
         </div>
       </div>
     </div>
@@ -1097,7 +1187,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <div class="bot-start-title">Шаг 1 — Запустите Telegram-бота (команда /start)</div>
           <p class="muted" style="font-size:12px;margin-bottom:8px;">Без запуска бота Telegram не позволит доставлять вам сообщения. Узнать свой числовой Chat ID можно через <code>@userinfobot</code>.</p>
           <div class="bot-start-row">
-            <a id="notifBotLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-xs">Запустить бота ↗</a>
+            <a id="notifBotLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-xs"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Запустить бота</span></a>
             <span id="notifSyncScopeHint" class="muted" style="font-size:11.5px;"></span>
           </div>
         </div>
@@ -1122,6 +1212,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
               <label class="check-item"><input id="evNewAppeal" type="checkbox" checked /><span>Новые апелляции</span><span class="mand-pill hidden" data-mand-pill="newAppeal">Обязательно</span></label>
               <label class="check-item"><input id="evUnbanDecided" type="checkbox" checked /><span>Снятие бана</span><span class="mand-pill hidden" data-mand-pill="unbanDecided">Обязательно</span></label>
               <label class="check-item"><input id="evExternalSync" type="checkbox" /><span>Обновления внешних баз</span><span class="mand-pill hidden" data-mand-pill="externalSync">Обязательно</span></label>
+              <label id="evIncomingRequestWrap" class="check-item hidden"><input id="evIncomingRequest" type="checkbox" checked /><span>Входящие заявки (роли / списки)</span><span class="mand-pill hidden" data-mand-pill="incomingRequest">Обязательно</span></label>
             </div>
           </div>
 
@@ -1144,10 +1235,10 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <div id="notifSaveMsg" class="alert hidden"></div>
 
           <div class="form-footer" style="justify-content:space-between;">
-            <button id="notifTestBtn" class="btn btn-secondary btn-sm" type="button">Отправить тест</button>
+            <button id="notifTestBtn" class="btn btn-secondary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Отправить тест</span></button>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button id="notifResetBtn" class="btn btn-secondary btn-sm" type="button">Сбросить</button>
-              <button id="notifSaveBtn" class="btn btn-primary btn-sm" type="submit">Сохранить настройки</button>
+              <button id="notifResetBtn" class="btn btn-secondary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg><span>Сбросить</span></button>
+              <button id="notifSaveBtn" class="btn btn-primary btn-sm" type="submit"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><span>Сохранить настройки</span></button>
             </div>
           </div>
         </form>
@@ -1177,7 +1268,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
         </div>
 
         <div class="alert" style="margin-bottom:14px;">
-          Роли и права модерации выдаются <strong>только на аккаунт GitHub</strong>. После объединения аккаунтов модератор или администратор может входить через Telegram (OIDC или Mini App) и автоматически сохранять все свои права.
+          Роли и права модерации выдаются <strong>только на аккаунт GitHub</strong>. После привязки Telegram модератор или администратор сможет входить через Telegram и автоматически сохранять все свои права.
         </div>
 
         <div class="stack-cards">
@@ -1197,7 +1288,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
               </p>
               <div class="quick-form">
                 <input id="accLinkGhTokenInput" class="input input-sm" type="password" placeholder="ghp_... или github_pat_..." autocomplete="off" />
-                <button id="accLinkGhSubmitBtn" class="btn btn-primary btn-sm" type="button">Привязать GitHub</button>
+                <button id="accLinkGhSubmitBtn" class="btn btn-primary btn-sm" type="button"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.475 2 2 6.588 2 12.253c0 4.53 2.863 8.374 6.838 9.73.5.095.687-.222.687-.494 0-.244-.012-1.053-.012-1.91-2.513.475-3.163-.628-3.363-1.203-.112-.294-.6-1.203-1.025-1.445-.35-.193-.85-.669-.012-.681.787-.013 1.35.744 1.537 1.052.9 1.55 2.338 1.115 2.913.846.087-.668.35-1.115.637-1.371-2.225-.257-4.55-1.142-4.55-5.067 0-1.115.388-2.037 1.025-2.755-.1-.256-.45-1.307.1-2.716 0 0 .837-.27 2.75 1.051A9.38 9.38 0 0 1 12 6.844c.85.004 1.705.118 2.504.346 1.909-1.334 2.746-1.051 2.746-1.051.55 1.409.2 2.46.1 2.716.637.718 1.025 1.627 1.025 2.755 0 3.938-2.337 4.81-4.562 5.067.362.32.675.936.675 1.896 0 1.372-.013 2.474-.013 2.82 0 .272.188.59.688.494C19.138 20.627 22 16.77 22 12.253 22 6.588 17.525 2 12 2Z"/></svg><span>Привязать GitHub</span></button>
               </div>
               <div style="margin-top:6px;">
                 <a href="https://github.com/settings/tokens/new?scopes=read:user&description=DonMatteo%20Account%20Link" target="_blank" rel="noopener noreferrer" class="link" style="font-size:11.5px;">Создать токен read:user ↗</a>
@@ -1209,18 +1300,15 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <div class="acc-provider-card">
             <div class="acc-provider-head">
               <div>
-                <div class="acc-provider-title">Telegram (OIDC вход и Mini App)</div>
-                <div id="accTelegramState" class="muted">Не привязан</div>
+                <div class="acc-provider-title">Telegram</div>
+                <div id="accTelegramState" class="muted">Способ пока неактивен</div>
               </div>
-              <span id="accTelegramBadge" class="badge badge-gray">Не привязан</span>
+              <span id="accTelegramBadge" class="badge badge-gray">Неактивен</span>
             </div>
 
             <div id="accLinkTelegramActions" class="form-actions-left hidden" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
-              <button id="accLinkTgOidcBtn" class="btn btn-tg btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Привязать Telegram (OIDC)</span></button>
-              <button id="accLinkTgMiniAppBtn" class="btn btn-tg btn-sm hidden" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Привязать текущий Telegram (Mini App)</span></button>
-            </div>
-            <div id="accLinkTgNoServerHint" class="muted hidden" style="margin-top:8px;font-size:12px;">
-              Для привязки через Telegram OIDC укажите URL сервера авторизации (<code>telegramAuthUrl</code>) в Настройках форума.
+              <button id="accLinkTgOidcBtn" class="btn btn-tg btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Привязать Telegram</span></button>
+              <button id="accLinkTgMiniAppBtn" class="btn btn-tg btn-sm hidden" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Привязать текущий Telegram</span></button>
             </div>
           </div>
         </div>
@@ -1228,7 +1316,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
         <div id="accLinkMsg" class="alert hidden" style="margin-top:12px;"></div>
 
         <div class="form-footer" style="margin-top:14px;justify-content:space-between;">
-          <button id="accUnlinkBtn" class="btn btn-danger btn-sm hidden" type="button">Отвязать аккаунты</button>
+          <button id="accUnlinkBtn" class="btn btn-danger btn-sm hidden" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.84 12.25l1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M5.16 11.75l-1.72 1.71a5 5 0 0 0 7.07 7.07l1.72-1.71"/><line x1="2" y1="2" x2="22" y2="22"/></svg><span>Отвязать аккаунты</span></button>
           <button class="btn btn-secondary btn-sm" data-close-modal="accountModal" type="button">Закрыть</button>
         </div>
       </div>
@@ -1250,9 +1338,9 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
         <div class="feed-preview-bar">
           <span id="feedPreviewMeta" class="muted">Загрузка...</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button id="feedPreviewCopyUrlBtn" class="btn btn-secondary btn-xs" type="button">Копировать URL</button>
-            <a id="feedPreviewDownloadLink" href="#" download class="btn btn-secondary btn-xs">Скачать</a>
-            <a id="feedPreviewRawLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-xs">RAW ↗</a>
+            <button id="feedPreviewCopyUrlBtn" class="btn btn-secondary btn-xs" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать URL</span></button>
+            <a id="feedPreviewDownloadLink" href="#" download class="btn btn-secondary btn-xs"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Скачать</span></a>
+            <a id="feedPreviewRawLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-xs"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span>RAW</span></a>
           </div>
         </div>
         <pre id="feedPreviewContent" class="code-block feed-preview-code">Загрузка содержимого...</pre>
@@ -1261,6 +1349,6 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="app.js?v=6.1.0"></script>
+  <script src="app.js?v=6.3.0"></script>
 </body>
 </html>

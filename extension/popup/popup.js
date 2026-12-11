@@ -60,7 +60,10 @@
     $('extDesktopEnabled').disabled = mandatory.length > 0;
     if ($('extPageRadar')) $('extPageRadar').checked = prefs.pageRadar !== false;
 
-    for (const [evKey, cbId] of [['newReport', 'extEvReport'], ['newProof', 'extEvProof'], ['newAppeal', 'extEvAppeal'], ['banDecided', 'extEvBan'], ['unbanDecided', 'extEvUnban']]) {
+    const canSeeExtIncoming = Boolean(db?.canApproveRoleRequests || db?.canApproveSourceRequests);
+    $('extEvIncomingWrap')?.classList.toggle('dm-hidden', !canSeeExtIncoming);
+
+    for (const [evKey, cbId] of [['newReport', 'extEvReport'], ['newProof', 'extEvProof'], ['newAppeal', 'extEvAppeal'], ['banDecided', 'extEvBan'], ['unbanDecided', 'extEvUnban'], ['incomingRequest', 'extEvIncoming']]) {
       const cb = $(cbId);
       const isMand = mandatory.includes(evKey);
       cb.checked = isMand ? true : (prefs.events?.[evKey] !== false && (evKey !== 'unbanDecided' || Boolean(prefs.events?.unbanDecided)));
@@ -129,7 +132,7 @@
       pageRadar: $('extPageRadar') ? $('extPageRadar').checked : true,
       events: {
         newReport: $('extEvReport').checked, newProof: $('extEvProof').checked,
-        newAppeal: $('extEvAppeal').checked, banDecided: $('extEvBan').checked, unbanDecided: $('extEvUnban').checked,
+        newAppeal: $('extEvAppeal').checked, banDecided: $('extEvBan').checked, unbanDecided: $('extEvUnban').checked, incomingRequest: $('extEvIncoming') ? $('extEvIncoming').checked : true,
       },
     };
     chrome.runtime.sendMessage({ type: 'BL_SET_PREFS', prefs: nextPrefs }, (res) => {
@@ -294,7 +297,7 @@
     });
   });
 
-  for (const id of ['extDesktopEnabled', 'extPageRadar', 'extEvReport', 'extEvProof', 'extEvAppeal', 'extEvBan', 'extEvUnban']) {
+  for (const id of ['extDesktopEnabled', 'extPageRadar', 'extEvReport', 'extEvProof', 'extEvAppeal', 'extEvBan', 'extEvUnban', 'extEvIncoming']) {
     $(id).addEventListener('change', saveNotifToggles);
   }
   $('testDesktopBtn').addEventListener('click', () => chrome.runtime.sendMessage({ type: 'BL_TEST_DESKTOP_NOTIF' }));

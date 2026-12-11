@@ -12,8 +12,8 @@
 ## 👉 [**donmatteovpn.github.io/DonMatteo-VPN-Blacklist ↗**](https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist)
 
 [![Открыть портал](https://img.shields.io/badge/ОТКРЫТЬ_ПОРТАЛ-DonMatteo_VPN_Blacklist-ff7a18?style=for-the-badge&logo=githubpages&logoColor=white)](https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist)
-[![Версия](https://img.shields.io/badge/Версия-v6.1.0_Zero--Server-a855f7?style=for-the-badge&logo=githubactions&logoColor=white)](SETUP.md)
-[![Расширение Chrome](https://img.shields.io/badge/Расширение_Chrome-v6.1.0-10b981?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip)
+[![Версия](https://img.shields.io/badge/Версия-v6.3.0_Zero--Server-a855f7?style=for-the-badge&logo=githubactions&logoColor=white)](SETUP.md)
+[![Расширение Chrome](https://img.shields.io/badge/Расширение_Chrome-v6.3.0-10b981?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip)
 [![Релизы](https://img.shields.io/badge/GitHub-Releases-38bdf8?style=for-the-badge&logo=github&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases)
 
 </div>
@@ -48,7 +48,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
 
 ---
 
-## Ключевые возможности v6.1.0
+## Ключевые возможности v6.3.0
 
 * **100% без сервера и без Cloudflare:** портал работает на GitHub Pages, логика вердиктов, синхронизации внешних баз и Telegram-уведомлений — на GitHub Actions (Node.js 24), а подтверждённая авторизация в расширении Chrome — через официальный **GitHub OAuth Device Flow**.
 * **Единая ветка, единая папка пруфов и учёт всех пожаловавшихся (`reporters[]`):** повторные жалобы и новые доказательства на одного и того же нарушителя не создают дубли — они объединяются в существующую папку `evidence/<категория>/<ID>_<user>/` и ветку, а на карточке виден стек аватаров и счётчик всех заявителей (`👥 Жалоб: N`).
@@ -59,12 +59,14 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
   * Админ задаёт ссылку на Telegram-бота и **матрицу обязательных уведомлений по ролям** (`mandatoryNotifications`) — модераторы гарантированно получают алерты и в Telegram, и в расширении Chrome.
   * 3-уровневая защита от дублей гарантирует, что старые уведомления никогда не придут повторно.
 * **Агрегатор любых сторонних чёрных списков:** в панели управления можно подключать любое количество внешних баз (`.txt`, `.csv`, `.json`, GitHub `blob/`). В разделе **🌐 Внешние базы** каждая база свёрнута по умолчанию и мгновенно раскрывается при клике или поиске.
-* **Приватность команды и система заявок:** состав ролей скрыт от гостей; авторизованные участники могут подавать заявки на получение роли и предлагать собственные внешние чёрные списки с одобрением в 1 клик в панели управления.
+* **Строгий дизайн Enterprise Security Console (Obsidian/Zinc):** единый тёмный стиль и SVG-иконки на веб-портале, в Telegram Mini App и в расширении Chrome, полная адаптивность под любые экраны (320px–2560px) и встроенный просмотр API-фидов.
+* **Telegram OIDC Login (Client ID/Secret + PKCE + JWKS) и объединение аккаунтов:** опциональный вход через Telegram и Mini App с бесплатным деплоем на Vercel / Render (0 ₽ без карты) и безопасной привязкой к GitHub (`data/links.json`) для наследования ролей.
+* **Приватность команды, гранулярные права и система заявок:** состав ролей скрыт от гостей; авторизованные участники могут подавать заявки на роли и сторонние списки; доступ к просмотру, одобрению и уведомлениям о входящих заявках выдаётся отдельными правами в конструкторе ролей.
 * **Гибкий конструктор ролей и делегирование прав:** неограниченное число ролей с настраиваемым весом голоса `+N`, правами на баны, категории, внешние списки, настройки и выдачу конкретных ролей.
 
 ---
 
-## Расширение Chrome v6.1.0
+## Расширение Chrome v6.3.0
 
 * **Hover-подсветка в реальном времени:** подсвечивает забаненные Email и `@username` на любых сайтах (почта, биллинги, админ-панели) и добавляет бейдж в шапке чата **Telegram Web**. Подробная карточка с описанием, ID, Email, голосами и кнопками появляется **только при наведении мыши** на подсвеченный элемент.
 * **Криптографически подтверждённый вход через GitHub Device Flow:** нельзя вручную вписать чужой логин — расширение подтверждает реальный аккаунт GitHub, определяет вашу роль, применяет обязательные push-уведомления и синхронизирует сессию с порталом.

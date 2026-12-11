@@ -13,7 +13,9 @@
       "canManageSettings": true,
       "assignableRoles": [],
       "system": true,
-      "canManageSources": true
+      "canManageSources": true,
+      "canApproveRoleRequests": true,
+      "canApproveSourceRequests": true
     },
     {
       "id": "moderator",
@@ -29,7 +31,9 @@
         "trusted"
       ],
       "system": true,
-      "canManageSources": false
+      "canManageSources": false,
+      "canApproveRoleRequests": false,
+      "canApproveSourceRequests": false
     },
     {
       "id": "trusted",
@@ -43,7 +47,9 @@
       "canManageSettings": false,
       "assignableRoles": [],
       "system": true,
-      "canManageSources": false
+      "canManageSources": false,
+      "canApproveRoleRequests": false,
+      "canApproveSourceRequests": false
     }
   ],
   "assignments": {

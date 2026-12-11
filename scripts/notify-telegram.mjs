@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.1.0
+ *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.3.0
  *  - 3-Layer Deduplication: NEVER re-sends old alerts after updates!
  *    1) State inside `data/cases/.tg-notified-state.json` (preserved across updates)
  *    2) Per-case `notifiedKeys[]` stored directly inside `data/cases/<id>.json`
@@ -49,7 +49,7 @@ async function ghApi(endpoint, options = {}) {
     ...options,
     headers: {
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.1.0',
+      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.3.0',
       ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
       ...(options.headers || {}),
     },
@@ -69,6 +69,28 @@ function resolveUserRoleId(rolesJson, login) {
   if ((rolesJson?.moderators || []).some((u) => u.toLowerCase() === lower)) return 'moderator';
   if ((rolesJson?.trusted || []).some((u) => u.toLowerCase() === lower)) return 'trusted';
   return null;
+}
+
+
+function resolveUserRoleDef(rolesJson, login) {
+  const rId = resolveUserRoleId(rolesJson, login);
+  if (!rId) return null;
+  const defs = Array.isArray(rolesJson?.roleDefinitions) ? rolesJson.roleDefinitions : [];
+  const found = defs.find((d) => String(d?.id || '').toLowerCase() === rId);
+  if (rId === 'admin') {
+    return {
+      id: 'admin',
+      canManageRoles: true,
+      canApproveRoleRequests: true,
+      canApproveSourceRequests: true,
+      ...(found || {}),
+    };
+  }
+  return found ? {
+    ...found,
+    canApproveRoleRequests: Boolean(found.canApproveRoleRequests || found.canManageRoles),
+    canApproveSourceRequests: Boolean(found.canApproveSourceRequests || found.canManageRoles),
+  } : { id: rId, canManageRoles: false, canApproveRoleRequests: false, canApproveSourceRequests: false };
 }
 
 function resolveCategoryLabel(config, catId) {
@@ -147,6 +169,7 @@ async function processServerlessSubscriptionIssues(notifStore, rolesJson, config
             newAppeal: parsed?.events?.newAppeal !== false,
             unbanDecided: parsed?.events?.unbanDecided !== false,
             externalSync: Boolean(parsed?.events?.externalSync || parsed?.events?.bedolagaSync),
+            incomingRequest: parsed?.events?.incomingRequest !== false,
           };
           for (const mk of mandatory) events[mk] = true;
 
@@ -272,34 +295,53 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
   const subs = Object.entries(notifStore.subscribers || {});
   if (!subs.length) return false;
 
-  const adminSubs = subs.filter(([login, sub]) => {
-    const rId = resolveUserRoleId(rolesJson, login);
-    return (rId === 'admin' || rId === 'moderator') && sub?.chatId && /^-?\d{5,20}$/.test(String(sub.chatId).trim());
-  });
-  if (!adminSubs.length) return false;
+  const mandatoryMap = config?.mandatoryNotifications || {};
+  const cacheVer = String(config?.version || '6.3.0');
+  const useMiniApp = Boolean(config?.telegramMiniAppEnabled);
 
   for (const label of ['role-request', 'source-request']) {
+    const isRoleReq = label === 'role-request';
+    // Strictly filter recipients: ONLY roles with the exact matching approval permission!
+    const recipients = subs.filter(([login, sub]) => {
+      if (!sub?.chatId || !/^-?\d{5,20}$/.test(String(sub.chatId).trim())) return false;
+      const roleDef = resolveUserRoleDef(rolesJson, login);
+      if (!roleDef) return false;
+      const hasPerm = isRoleReq
+        ? Boolean(roleDef.canManageRoles || roleDef.canApproveRoleRequests)
+        : Boolean(roleDef.canManageRoles || roleDef.canApproveSourceRequests);
+      if (!hasPerm) return false;
+
+      const roleMandatory = Array.isArray(mandatoryMap[roleDef.id]) ? mandatoryMap[roleDef.id] : [];
+      if (roleMandatory.includes('incomingRequest')) return true;
+      if (sub.enabled === false) return false;
+      return sub.events?.incomingRequest !== false;
+    });
+
+    if (!recipients.length) continue;
+
     try {
       const issues = await ghApi(`/repos/${REPOSITORY}/issues?state=open&labels=${label}&per_page=20`);
       for (const iss of (Array.isArray(issues) ? issues : [])) {
         if (!iss || iss.pull_request) continue;
         const key = `${label}:${iss.number}`;
         if (sentSet.has(key)) continue;
-        const isRole = label === 'role-request';
-        const title = isRole ? '🙋 Новая заявка на роль' : '🌐 Заявка на добавление стороннего списка';
-        const text = [
-          `<b>${title}</b>`,
-          `━━━━━━━━━━━━━━━━━━━━`,
-          `👤 <b>От:</b> @${escapeHtml(iss.user?.login || 'user')}`,
-          `📝 <b>Тема:</b> ${escapeHtml(iss.title || '')}`,
-          `🔒 <i>Рассмотрите заявку в панели управления</i>`,
-        ].join('\n');
-        for (const [, sub] of adminSubs) {
+
+        const title = isRoleReq ? 'Новая входящая заявка на роль' : 'Новая заявка на добавление внешнего списка';
+        for (const [login, sub] of recipients) {
+          const roleDef = resolveUserRoleDef(rolesJson, login);
+          const isMand = roleDef && Array.isArray(mandatoryMap[roleDef.id]) && mandatoryMap[roleDef.id].includes('incomingRequest');
+          const text = [
+            `<b>${title}</b>`,
+            `━━━━━━━━━━━━━━━━━━━━`,
+            `<b>От:</b> @${escapeHtml(iss.user?.login || 'user')}`,
+            `<b>Тема:</b> ${escapeHtml(iss.title || '')}`,
+            isMand ? `<i>Обязательное уведомление для вашей роли</i>` : `<i>Рассмотрите заявку в панели управления</i>`,
+          ].join('\n');
           await sendTelegramRich(sub.chatId, {
             text,
             eventUrl: `${pagesUrl}/#/roles`,
             buttonText: 'Открыть панель управления ↗',
-          }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.1.0'));
+          }, useMiniApp, cacheVer);
         }
         sentSet.add(key);
         dirty = true;
@@ -334,7 +376,7 @@ async function run() {
       text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n${TEST_LOGIN ? `👤 Аккаунт: <code>@${escapeHtml(TEST_LOGIN)}</code>\n` : ''}🔔 Telegram-бот работает корректно!`,
       eventUrl: `${pagesUrl}/#/feed`,
       buttonText: 'Открыть форум ↗',
-    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.1.0'));
+    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.3.0'));
     console.log(`Sent direct workflow_dispatch test alert to ${TEST_CHAT_ID}`);
   }
 
@@ -412,7 +454,7 @@ async function run() {
         const decision = checkDeliveryForSubscriber(login, sub, ev, rolesJson, config);
         if (decision.send) {
           const rich = formatRichMessage(ev, config, pagesUrl, decision.mandatory);
-          await sendTelegramRich(sub.chatId, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.1.0'));
+          await sendTelegramRich(sub.chatId, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.3.0'));
           sentCount += 1;
         }
       }

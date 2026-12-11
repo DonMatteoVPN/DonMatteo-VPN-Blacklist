@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — OAuth, Same-Folder Evidence, Notifications & Governance Worker v5.2.1
+ *  DonMatteo Eco System — VPN Blacklist — OAuth, Same-Folder Evidence, Notifications & Governance Worker v6.2.0
  *
  *  Environment Variables / Secrets:
  *    GITHUB_CLIENT_ID      — Client ID из GitHub OAuth App
@@ -12,7 +12,7 @@
  */
 const REPO_FULL = 'DonMatteoVPN/DonMatteo-VPN-Blacklist';
 const DEFAULT_ROLE_DEFS = [
-  { id: 'admin', name: 'Главный управляющий', icon: '👑', color: '#ef4444', voteWeight: 3, canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, assignableRoles: [], system: true },
+  { id: 'admin', name: 'Главный управляющий', icon: '👑', color: '#ef4444', voteWeight: 3, canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, assignableRoles: [], system: true },
   { id: 'moderator', name: 'Модератор / Судья', icon: '🛡', color: '#f97316', voteWeight: 2, canDecideBans: true, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: ['trusted'], system: true },
   { id: 'trusted', name: 'Верифицированный админ VPN', icon: '⭐', color: '#a855f7', voteWeight: 3, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: [], system: true },
 ];
@@ -52,7 +52,7 @@ async function ghRepoFetch(path, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-VPN-Blacklist-Worker/5.2.1',
+      'User-Agent': 'DonMatteo-VPN-Blacklist-Worker/6.2.0',
       ...(options.headers || {}),
     },
   });
@@ -73,7 +73,7 @@ function resolveCallerRole(rolesJson, login) {
   if (lower === owner.toLowerCase()) {
     return {
       isOwner: true, roleId: 'admin',
-      canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true,
+      canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true,
       assignableRoles: defs.map((d) => d.id),
     };
   }
@@ -100,6 +100,8 @@ function resolveCallerRole(rolesJson, login) {
     canManageCategories: Boolean(def.canManageCategories || def.canManageRoles),
     canManageSources: Boolean(def.canManageSources || def.canManageRoles),
     canManageSettings: Boolean(def.canManageSettings || def.canManageRoles),
+    canApproveRoleRequests: Boolean(def.canApproveRoleRequests || def.canManageRoles),
+    canApproveSourceRequests: Boolean(def.canApproveSourceRequests || def.canManageRoles),
     assignableRoles: Array.isArray(def.assignableRoles) ? def.assignableRoles.map((x) => String(x).toLowerCase()) : [],
   };
 }
@@ -176,7 +178,7 @@ export default {
       const authHeader = request.headers.get('Authorization') || '';
       if (!authHeader.startsWith('Bearer ')) return { error: 'Unauthorized', status: 401 };
       const uRes = await fetch('https://api.github.com/user', {
-        headers: { Authorization: authHeader, 'User-Agent': 'DonMatteo-VPN-Blacklist-Worker/5.2.1' },
+        headers: { Authorization: authHeader, 'User-Agent': 'DonMatteo-VPN-Blacklist-Worker/6.2.0' },
       });
       if (!uRes.ok) return { error: 'Invalid GitHub token', status: 401 };
       const user = await uRes.json();
@@ -268,6 +270,7 @@ export default {
         newAppeal: body?.events?.newAppeal !== false,
         unbanDecided: body?.events?.unbanDecided !== false,
         externalSync: Boolean(body?.events?.externalSync || body?.events?.bedolagaSync),
+        incomingRequest: body?.events?.incomingRequest !== false,
       };
       for (const mKey of mandatory) events[mKey] = true;
 
@@ -355,7 +358,7 @@ export default {
         }
 
         if (op === 'assign') {
-          if (!callerPerm.canManageRoles && !callerPerm.assignableRoles.includes(roleId)) return jsonResp({ error: 'У вашей роли нет права выдавать эту конкретную роль' }, 403);
+          if (!callerPerm.canManageRoles && !callerPerm.assignableRoles.includes(roleId) && !(body?.fromRoleRequest && callerPerm.canApproveRoleRequests && roleId !== 'admin')) return jsonResp({ error: 'У вашей роли нет права выдавать эту конкретную роль' }, 403);
           if (!callerPerm.canManageRoles && existingRoleId && !callerPerm.assignableRoles.includes(existingRoleId)) return jsonResp({ error: 'Нельзя изменять пользователя с ролью выше ваших полномочий' }, 403);
           if (existingKey) delete nextAssignments[existingKey];
           nextAssignments[targetLogin] = roleId;
@@ -426,7 +429,7 @@ export default {
       }
 
       if (body.externalSources !== undefined) {
-        if (!callerPerm.canManageSources) return jsonResp({ error: 'Нет прав на управление внешними списками' }, 403);
+        if (!callerPerm.canManageSources && !(body?.fromSourceRequest && callerPerm.canApproveSourceRequests)) return jsonResp({ error: 'Нет прав на управление внешними списками' }, 403);
         if (!Array.isArray(body.externalSources)) return jsonResp({ error: 'Некорректный список источников' }, 400);
         nextCfg.externalSources = body.externalSources.map((s) => ({
           id: sanitizeCategorySlug(s.id || 'source'),
@@ -476,6 +479,6 @@ export default {
       return jsonResp({ ok: true, config: nextCfg });
     }
 
-    return jsonResp({ service: 'DonMatteo Eco System — VPN Blacklist Worker', version: '5.2.1', status: 'ok' });
+    return jsonResp({ service: 'DonMatteo Eco System — VPN Blacklist Worker', version: '6.2.0', status: 'ok' });
   },
 };

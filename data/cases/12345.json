@@ -25,14 +25,14 @@
     "createdAt": "2026-12-10T18:10:43Z",
     "expiresAt": "2026-12-11T18:10:43.000Z"
   },
-  "commentCount": 1,
+  "commentCount": 0,
   "votes": {
     "scoreFor": 0,
     "scoreAgainst": 0,
     "voters": []
   },
   "createdAt": "2026-12-10T18:10:43Z",
-  "updatedAt": "2026-12-11T11:57:49.724Z",
+  "updatedAt": "2026-12-10T18:40:56.899Z",
   "timeline": [
     {
       "eventKey": "report-open-1",
@@ -63,7 +63,5 @@
   ],
   "reporters": [
     "DonMatteoVPN"
-  ],
-  "externalSources": [],
-  "emails": []
+  ]
 }

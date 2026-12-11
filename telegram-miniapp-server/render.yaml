@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: donmatteo-blacklist-tg-auth
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: TELEGRAM_OIDC_CLIENT_ID
+        sync: false
+      - key: TELEGRAM_OIDC_CLIENT_SECRET
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: GITHUB_REPO_TOKEN
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PORTAL_URL
+        value: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
+      - key: GITHUB_REPO
+        value: DonMatteoVPN/DonMatteo-VPN-Blacklist
+      - key: ENABLE_BOT_POLLING
+        value: "false"
+      - key: AUTO_SET_MENU_BUTTON
+        value: "true"

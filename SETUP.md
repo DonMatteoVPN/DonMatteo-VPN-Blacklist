@@ -1,4 +1,4 @@
-# Руководство по установке и настройке «DonMatteo Eco System — VPN Blacklist» v6.1.0 (100% без сервера и без Cloudflare)
+# Руководство по установке и настройке «DonMatteo Eco System — VPN Blacklist» v6.3.0 (100% без сервера и без Cloudflare)
 
 Платформа работает **полностью на инфраструктуре GitHub** (GitHub Pages + GitHub Actions + GitHub Issues + расширение Chrome). Ни VPS, ни Cloudflare Worker **не требуются**.
 
@@ -14,7 +14,7 @@
 | **`GITHUB_CLIENT_SECRET`** | **Удалить (больше не нужна)** | Device Flow и PAT не используют `client_secret` |
 | **`IMGBB_API_KEY`** | **Удалить (больше не нужна)** | Доказательства загружаются напрямую в папку `evidence/` репозитория GitHub |
 
-> В настройках форума поле **`Cloudflare Worker URL`** (`oauthWorkerUrl` в `data/config.json`) оставьте **пустым** — начиная с v6.1.0 оно пустое по умолчанию.
+> В настройках форума поле **`Cloudflare Worker URL`** (`oauthWorkerUrl` в `data/config.json`) оставьте **пустым** — начиная с v6.3.0 оно пустое по умолчанию.
 
 ---
 
@@ -107,15 +107,20 @@
 
 | Файл воркфлоу | Когда запускается | Что делает |
 | --- | --- | --- |
-| `judge.yml` | Новые/изменённые Issue, комментарии, каждые 10 мин | Подсчитывает голоса, объединяет дубли жалоб и `reporters[]`, применяет `/ban` и `/unban`, обновляет `blacklist.txt`, `feeds/emails-blacklist.txt`, `feeds/blacklist-merged.txt`, `data/index.json` и шлёт новые Telegram-алерты |
+| `judge.yml` | Новые жалобы/апелляции, команды `/ban`/`/unban`, загрузка пруфов и батч-сверка раз в 15 мин | Подсчитывает голоса, объединяет дубли жалоб и `reporters[]`, применяет `/ban` и `/unban`, обновляет `blacklist.txt`, `feeds/emails-blacklist.txt`, `feeds/blacklist-merged.txt`, `data/index.json` и шлёт новые Telegram-алерты |
 | `sync-upstream.yml` | Изменение `data/config.json`, каждые 4 ч | Скачивает и объединяет все включённые сторонние списки в `feeds/external-sources.json` и `feeds/blacklist-merged.txt` |
 | `notify-telegram.yml` | Issue с меткой `notify-prefs`, изменение `data/notifications.json`, ручной тест | Сохраняет подписки пользователей без сервера, отправляет тестовые сообщения и следит за 3-уровневой защитой от дублей |
 | `release-extension.yml` | Изменения в `extension/**` | Автоматически нормализует CRLF/LF, пакует `DonMatteo-VPN-Blacklist-Chrome.zip` и публикует GitHub Release |
-| `pages.yml` | Push в `main` или завершение `Judge` / `Sync` / `Release` | Деплоит обновлённый портал на GitHub Pages только при реальном изменении коммита |
+| `pages.yml` | Только при изменении `site/**` или `assets/**` | Деплоит статику портала — **не запускается** при комментариях, пруфах и обновлениях данных (экономит минуты Actions при 1000+ пользователях) |
 
 ---
 
-## 10. Telegram Mini App и вход через Telegram (опционально)
+## 10. Вход через Telegram (OIDC + Mini App) на бесплатном хостинге (0 ₽)
+
+* **Почему не только GitHub Secrets:** секреты GitHub (`TELEGRAM_BOT_TOKEN`) работают внутри GitHub Actions, но статический сайт GitHub Pages не может безопасно хранить `TELEGRAM_OIDC_CLIENT_SECRET` и принимать callback-редиректы от Telegram.
+* **Бесплатный запуск за 3 минуты без VPS и без карты:** папка `telegram-miniapp-server/` уже содержит готовые конфиги для **Vercel Hobby** (`vercel.json` + `api/index.mjs`, 0 ₽, без засыпания) и **Render.com Free** (`render.yaml` + `Dockerfile`).
+* **Настройка прямо в админ-панели:** в разделе **Управление → Настройки → блок 02** встроены проверка сервера `/health`, авто-копирование `Allowed Origin` / `Redirect URI` для `@BotFather → Web Login` и встроенная шпаргалка по переменным окружения.
+* Подробная пошаговая инструкция — в файле **[TELEGRAM-MINIAPP.md](TELEGRAM-MINIAPP.md)**.
 
 Портал уже содержит встроенный Telegram WebApp SDK и готовую Docker-заготовку сервера авторизации `telegram-miniapp-server/`.
 Подробная пошаговая инструкция по подключению портала как Mini App в вашего бота уведомлений и запуску авторизации через Telegram находится в файле **[TELEGRAM-MINIAPP.md](TELEGRAM-MINIAPP.md)**.

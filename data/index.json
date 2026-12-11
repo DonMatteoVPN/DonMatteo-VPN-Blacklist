@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T11:57:49.734Z",
+  "generatedAt": "2026-12-10T18:40:56.907Z",
   "stats": {
     "totalCases": 1,
     "banned": 0,
@@ -8,6 +8,7 @@
     "unbanned": 0,
     "rejected": 0,
     "bedolagaCount": 1215,
+    "bedolagaSyncedAt": "2026-12-10T18:40:49.832Z",
     "externalTotal": 1215,
     "externalSources": [
       {
@@ -20,8 +21,7 @@
         "count": 1215,
         "syncedAt": "2026-12-11T07:00:00.000Z"
       }
-    ],
-    "bedolagaSyncedAt": "2026-12-11T07:00:00.000Z"
+    ]
   },
   "cases": [
     {
@@ -29,28 +29,20 @@
       "usernames": [
         "test"
       ],
-      "emails": [],
       "status": "PENDING",
-      "hadPastBan": false,
       "inBedolagaUpstream": false,
-      "externalSources": [],
       "bedolagaReason": "",
       "category": "sharing",
       "author": "DonMatteoVPN",
-      "reporters": [
-        "DonMatteoVPN"
-      ],
-      "reporterCount": 1,
       "evidenceFolder": "evidence/sharing/12345_test",
       "summary": "Тестовый \nааа",
       "lastVerdict": null,
       "evidenceCount": 2,
-      "lastProofAt": null,
       "previewImages": [
         "evidence/sharing/12345_test/20261210181041_1_dm-blacklist-512.png",
         "evidence/sharing/12345_test/20261210184022_1_3.jpg"
       ],
-      "commentCount": 1,
+      "commentCount": 0,
       "latestIssueNumber": 1,
       "timelineCount": 2,
       "activeIssue": {
@@ -68,7 +60,11 @@
         "voterCount": 0
       },
       "createdAt": "2026-12-10T18:10:43Z",
-      "updatedAt": "2026-12-11T11:57:49.724Z"
+      "updatedAt": "2026-12-10T18:40:56.899Z",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1
     }
   ]
 }

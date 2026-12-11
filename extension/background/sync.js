@@ -64,7 +64,7 @@ function defaultPrefs() {
     autoInstall: true,
     desktopEnabled: true,
     pageRadar: true,
-    events: { newReport: true, newProof: true, newAppeal: true, banDecided: true, unbanDecided: false },
+    events: { newReport: true, newProof: true, newAppeal: true, banDecided: true, unbanDecided: false, incomingRequest: true },
   };
 }
 
@@ -364,6 +364,8 @@ function normalizeExternalData(extJson, bedRaw) {
 
 async function processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser) {
   const roleObj = verifiedUser ? resolveUserRole(rolesJson, verifiedUser.login) : null;
+  const canApproveRoleRequests = Boolean(roleObj && (roleObj.canManageRoles || roleObj.canApproveRoleRequests || roleObj.id === 'admin'));
+  const canApproveSourceRequests = Boolean(roleObj && (roleObj.canManageRoles || roleObj.canApproveSourceRequests || roleObj.id === 'admin'));
   const mandatoryEvents = getMandatoryEventsForRole(config, roleObj);
   const snapStore = await chrome.storage.local.get([BL_SYNC.snapshotKey, BL_SYNC.alertsKey]);
   const prevSnap = snapStore[BL_SYNC.snapshotKey] || null;
@@ -382,7 +384,7 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
 
   if (!prevSnap) {
     await chrome.storage.local.set({ [BL_SYNC.snapshotKey]: nextSnap });
-    return { alerts, unreadCount: alerts.filter((a) => !a.read).length, roleObj, mandatoryEvents };
+    return { alerts, unreadCount: alerts.filter((a) => !a.read).length, roleObj, mandatoryEvents, canApproveRoleRequests, canApproveSourceRequests };
   }
 
   const triggered = [];
@@ -413,6 +415,43 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
     }
   }
 
+
+  const prevSeenApps = Array.isArray(prevSnap?.__seenApps) ? prevSnap.__seenApps : [];
+  const nextSeenApps = new Set(prevSeenApps);
+  if (canApproveRoleRequests || canApproveSourceRequests) {
+    const authRec = await getStoredAuth();
+    const ghHeaders = { Accept: 'application/vnd.github+json', ...(authRec?.token ? { Authorization: `Bearer ${authRec.token}` } : {}) };
+    const allowedLabels = [];
+    if (canApproveRoleRequests) allowedLabels.push('role-request');
+    if (canApproveSourceRequests) allowedLabels.push('source-request');
+
+    for (const lbl of allowedLabels) {
+      try {
+        const res = await fetch(`https://api.github.com/repos/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues?state=open&labels=${lbl}&per_page=20`, { cache: 'no-store', headers: ghHeaders });
+        if (!res.ok) continue;
+        const issues = await res.json();
+        for (const iss of (Array.isArray(issues) ? issues : [])) {
+          if (!iss || iss.pull_request) continue;
+          const aKey = `${lbl}:${iss.number}`;
+          if (!nextSeenApps.has(aKey)) {
+            nextSeenApps.add(aKey);
+            if (prevSnap) {
+              const isRoleReq = lbl === 'role-request';
+              triggered.push({
+                kind: 'incomingRequest',
+                icon: '',
+                title: isRoleReq ? `Заявка на роль #${iss.number}` : `Заявка на внешний список #${iss.number}`,
+                body: `От @${iss.user?.login || 'user'}: ${iss.title || ''}`,
+                url: `${BL_SYNC.portalUrl}/#/roles`,
+              });
+            }
+          }
+        }
+      } catch (_) {}
+    }
+  }
+  nextSnap.__seenApps = Array.from(nextSeenApps).slice(-200);
+
   for (const ev of triggered) {
     const isMandatory = mandatoryEvents.includes(ev.kind);
     const wants = isMandatory || (prefs.desktopEnabled !== false && prefs.events?.[ev.kind] !== false);
@@ -438,7 +477,7 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
 
   alerts = alerts.slice(0, 25);
   await chrome.storage.local.set({ [BL_SYNC.snapshotKey]: nextSnap, [BL_SYNC.alertsKey]: alerts });
-  return { alerts, unreadCount: alerts.filter((a) => !a.read).length, roleObj, mandatoryEvents };
+  return { alerts, unreadCount: alerts.filter((a) => !a.read).length, roleObj, mandatoryEvents, canApproveRoleRequests, canApproveSourceRequests };
 }
 
 async function runSelfUpdate(explicitUrl) {
@@ -506,6 +545,8 @@ async function fetchDatabaseAndCheckUpdate() {
       verifiedUser,
       linkedTelegram: verifiedUser ? (Object.entries(linksJson?.byGithub || {}).find(([gh]) => gh.toLowerCase() === verifiedUser.login.toLowerCase())?.[1] || null) : null,
       roleObj: notifState.roleObj, mandatoryEvents: notifState.mandatoryEvents,
+      canApproveRoleRequests: Boolean(notifState.canApproveRoleRequests),
+      canApproveSourceRequests: Boolean(notifState.canApproveSourceRequests),
       unreadCount: notifState.unreadCount, notificationBotUrl: config?.notificationBotUrl || '',
     };
 
