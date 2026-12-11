@@ -1,12 +1,11 @@
 {
-  "version": "6.4.4",
-  "releasedAt": "2026-12-11T13:30:00.000Z",
+  "version": "6.4.5",
+  "releasedAt": "2026-12-11T14:20:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Процент голосов теперь считается строго между ЗА и ПРОТИВ (двухцветная шкала ЗА/ПРОТИВ), а кворум — это минимальная сумма баллов ЗА+ПРОТИВ для автоматического решения",
-    "В judge.mjs добавлена сверка закрытых Issue: застрявшие кейсы (например, 12345) автоматически получают свой реальный статус из закрытой ветки",
-    "Из архива обновлений удалены тестовые файлы 12345.json, чтобы будущие обновления никогда не затирали реальные кейсы и data/index.json"
+    "Исправлено пропадание, смещение и мигание пользователей в списках чатов и групп Telegram Web при прокрутке (удалён position: relative !important, конфликтовавший с виртуальным скроллером Telegram)",
+    "Изолирован текстовый сканер от виртуальных списков Telegram Web и добавлена защита MutationObserver от повторного срабатывания на собственные метки"
   ]
 }

@@ -1,10 +1,10 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.4.4
+ * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.4.5
  * - Exact Obsidian/Zinc Enterprise Security Console design matching the main portal
  * - Zero intrusive popups: structured dossier card appears ONLY on hover over highlighted hits
  * - Accurate GitHub Device Flow autofill (filters hidden/readonly/hyphen separator inputs + self-verifies)
  */
-(function initDonMatteoHoverRadarV642() {
+(function initDonMatteoHoverRadarV645() {
   'use strict';
 
   const STORAGE_KEY = 'dm_vpn_blacklist_db_v3';
@@ -464,7 +464,7 @@
         transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease !important;
       }
       span.dm-tg-badge:hover {
-        transform: translateY(-0.5px);
+        filter: brightness(1.12);
       }
       span.dm-tg-badge-compact {
         height: 18px !important;
@@ -511,9 +511,11 @@
       }
       span.dm-tg-badge.dm-t-green:hover { background: rgba(16, 185, 129, 0.28) !important; }
 
-      /* Subtle 3px Left Accent on Chat List & Group Member Rows (instant visual scan!) */
+      /* Subtle 3px Left Accent on Chat List & Group Member Rows
+         CRITICAL: NEVER set position/top/transform/height here — Telegram Web uses
+         position:absolute virtualized scrollers; overriding position breaks the list! */
       .dm-tg-row-hit {
-        position: relative !important;
+        box-sizing: border-box;
       }
       .dm-tg-row-red {
         box-shadow: inset 3px 0 0 #ef4444 !important;
@@ -937,11 +939,24 @@
     });
   }
 
+  const TG_PROTECTED_LIST_SELECTOR = [
+    '.chatlist', '.ChatList', '.chat-list', '.ListItem', '.chatlist-chat',
+    '.profile-members-list', '.search-super-content-members',
+    '.LeftColumn', '#column-left', '.MiddleHeader', '.chat-info', '.ChatInfo',
+    '.dialog-title', '.user-title', '.peer-title', '.row-title', '.fullName',
+    '[data-dm-tg-badge="1"]'
+  ].join(', ');
+
   function isEditableOrIgnored(el) {
     if (!el) return true;
     if (SKIP_TAGS.has(el.tagName)) return true;
     if (el.isContentEditable) return true;
-    if (el.closest && (el.closest('[contenteditable="true"]') || el.closest('[data-dm-vpn-blacklist]') || el.closest('.dm-bl-hit'))) {
+    if (el.closest && (
+      el.closest('[contenteditable="true"]') ||
+      el.closest('[data-dm-vpn-blacklist]') ||
+      el.closest('.dm-bl-hit') ||
+      (IS_TELEGRAM_WEB && el.closest(TG_PROTECTED_LIST_SELECTOR))
+    )) {
       return true;
     }
     return false;
@@ -1091,36 +1106,61 @@
     return m ? m[1].toLowerCase() : '';
   }
 
+  let isApplyingDecorations = false;
+  let tgScrollRaf = 0;
+  let lastTgScrollRun = 0;
+
+  function findRowVisualTarget(rowEl) {
+    if (!rowEl) return rowEl;
+    // On Telegram Web A, apply highlight tint/border to inner button/link so outer virtual wrapper stays untouched
+    const innerBtn = rowEl.querySelector(':scope > .ListItem-button, :scope > .chat-item-clickable, :scope > a.ListItem-button');
+    return innerBtn || rowEl;
+  }
+
+  function clearRowHighlightSafe(rowEl) {
+    if (!rowEl) return;
+    const visTarget = findRowVisualTarget(rowEl);
+    for (const el of [rowEl, visTarget]) {
+      el.classList.remove('dm-tg-row-hit', 'dm-tg-row-red', 'dm-tg-row-amber', 'dm-tg-row-purple', 'dm-tg-row-blue', 'dm-tg-row-green');
+    }
+    delete rowEl.dataset.dmTgRowPeer;
+    rowEl.querySelectorAll('[data-dm-tg-badge="1"]').forEach((b) => {
+      if (!b.closest('.ChatInfo, .chat-info, .MiddleHeader, .top')) b.remove();
+    });
+  }
+
   function decorateTelegramListRow(rowEl, tgId, username) {
     const payload = lookupTelegramPeerPayload(tgId, username);
     const key = payload ? `${payload.telegramId}|${payload.statusLabel}` : '';
 
     if (!payload) {
-      if (rowEl.dataset.dmTgRowPeer || rowEl.classList.contains('dm-tg-row-hit')) {
-        clearRowHighlight(rowEl);
+      if (rowEl.dataset.dmTgRowPeer || rowEl.classList.contains('dm-tg-row-hit') || findRowVisualTarget(rowEl).classList.contains('dm-tg-row-hit')) {
+        clearRowHighlightSafe(rowEl);
       }
       return;
     }
 
-    // Already decorated with exact same payload on this row? Skip DOM churn!
-    if (rowEl.dataset.dmTgRowPeer === key && rowEl.querySelector('[data-dm-tg-badge="1"]')) return;
+    // Already decorated with exact same payload on this row? Zero DOM writes!
+    const existingBadge = rowEl.querySelector('[data-dm-tg-badge="1"]');
+    if (rowEl.dataset.dmTgRowPeer === key && existingBadge && existingBadge.getAttribute('data-dm-tg-peer') === key) {
+      return;
+    }
 
-    // Clean any old badge if Telegram Web recycled this DOM row for another user
-    clearRowHighlight(rowEl);
+    // Clean any old badge if Telegram Web recycled this DOM row for another user during scroll
+    clearRowHighlightSafe(rowEl);
     injectInlineMarkStyles();
 
-    // Find the best title container inside Web K or Web A chat/member row
     const titleSlot = rowEl.querySelector(
-      '.user-title, .peer-title, .dialog-title, .row-title, .title .fullName, .info .title h3, .info .title, .fullName'
+      '.info .title .fullName, .title .fullName, .user-title .peer-title, .dialog-title .peer-title, .row-title .peer-title, .user-title, .dialog-title, .row-title, .info .title, .peer-title, .fullName'
     );
     if (!titleSlot) return;
 
-    rowEl.classList.add('dm-tg-row-hit', `dm-tg-row-${payload.theme || 'red'}`);
+    const visTarget = findRowVisualTarget(rowEl);
+    visTarget.classList.add('dm-tg-row-hit', `dm-tg-row-${payload.theme || 'red'}`);
     rowEl.dataset.dmTgRowPeer = key;
 
     const badge = createTelegramShieldBadge(payload, false);
-    // Place badge right after the name span so it stays cleanly aligned in flex rows without clipping
-    if (titleSlot.matches('.fullName') && titleSlot.parentElement) {
+    if ((titleSlot.matches('.fullName') || titleSlot.matches('.peer-title')) && titleSlot.parentElement) {
       titleSlot.insertAdjacentElement('afterend', badge);
     } else {
       titleSlot.appendChild(badge);
@@ -1131,32 +1171,30 @@
     if (!IS_TELEGRAM_WEB || !pageRadarEnabled) return;
     if (!idCaseMap.size && !userMap.size && !Object.keys(cachedDb.externalMap || {}).length) return;
 
-    // 1. Chat List & Group Members List rows (both Telegram Web K and Web A!)
     const rowCandidates = new Set();
     // Web K chatlist & group member rows
     document.querySelectorAll('.chatlist-chat[data-peer-id], .chatlist .row[data-peer-id], .profile-members-list [data-peer-id], .search-super-content-members [data-peer-id], .sidebar-right .row[data-peer-id]').forEach((el) => {
-      const row = el.closest('.row, .chatlist-chat, li') || el;
+      const row = el.closest('.chatlist-chat, .row, li') || el;
       rowCandidates.add(row);
     });
-    // Web A chat list & group member rows (ListItem / Chat / chat-item-clickable)
+    // Web A chat list & group member rows
     document.querySelectorAll('.ListItem.Chat, .ListItem.chat-item-clickable, .Profile .ListItem, .RightColumn .ListItem, .ChatList .ListItem, .chat-list .ListItem').forEach((row) => {
       rowCandidates.add(row);
     });
 
     for (const row of rowCandidates) {
       if (!row || !row.isConnected) continue;
-      // Do not treat the top open-chat header as a list row
       if (row.closest('.MiddleHeader, .sidebar-header, .chat-info-container .top')) continue;
       const tgId = extractPeerIdFromElement(row);
       const username = tgId ? '' : extractUsernameFromRow(row);
       if (tgId || username) {
         decorateTelegramListRow(row, tgId, username);
       } else if (row.dataset.dmTgRowPeer) {
-        clearRowHighlight(row);
+        clearRowHighlightSafe(row);
       }
     }
 
-    // 2. Group Chat Message Senders (shows compact badge next to sender name in group chats!)
+    // Group Chat Message Senders
     const msgEls = document.querySelectorAll('.Message[data-sender-id], .bubble[data-peer-id], .bubbles-group[data-peer-id]');
     for (const msg of msgEls) {
       if (!msg || !msg.isConnected) continue;
@@ -1226,19 +1264,43 @@
   }
 
   function runTelegramWebDecorators() {
-    if (!IS_TELEGRAM_WEB || !pageRadarEnabled) return;
-    decorateTelegramChatHeader();
-    decorateTelegramListsAndGroups();
+    if (!IS_TELEGRAM_WEB || !pageRadarEnabled || isApplyingDecorations) return;
+    isApplyingDecorations = true;
+    try {
+      decorateTelegramChatHeader();
+      decorateTelegramListsAndGroups();
+    } finally {
+      isApplyingDecorations = false;
+    }
   }
 
   function scheduleScan() {
+    if (isApplyingDecorations) return;
     clearTimeout(scanTimer);
     scanTimer = setTimeout(() => {
-      if (IS_TELEGRAM_WEB) {
-        runTelegramWebDecorators();
+      if (isApplyingDecorations) return;
+      isApplyingDecorations = true;
+      try {
+        if (IS_TELEGRAM_WEB) {
+          decorateTelegramChatHeader();
+          decorateTelegramListsAndGroups();
+        }
+        scanPageForBannedEntities();
+      } finally {
+        isApplyingDecorations = false;
       }
-      scanPageForBannedEntities();
-    }, 260);
+    }, 220);
+  }
+
+  function scheduleSmoothTelegramScrollUpdate() {
+    if (!IS_TELEGRAM_WEB || !pageRadarEnabled || tgScrollRaf) return;
+    const now = performance.now();
+    if (now - lastTgScrollRun < 80) return;
+    tgScrollRaf = requestAnimationFrame(() => {
+      tgScrollRaf = 0;
+      lastTgScrollRun = performance.now();
+      runTelegramWebDecorators();
+    });
   }
 
   function hydrate(db, prefs) {
@@ -1265,12 +1327,31 @@
   window.addEventListener('hashchange', scheduleScan);
   window.addEventListener('scroll', () => {
     if (activeAnchorEl && popoverEl?.classList.contains('visible')) positionPopoverNear(activeAnchorEl);
-    if (IS_TELEGRAM_WEB) scheduleScan();
-  }, true);
+    if (IS_TELEGRAM_WEB) scheduleSmoothTelegramScrollUpdate();
+  }, { capture: true, passive: true });
 
   if (document.body) {
-    const obs = new MutationObserver(() => scheduleScan());
+    const isOwnNode = (n) => n && n.nodeType === 1 && (
+      n.hasAttribute('data-dm-tg-badge') ||
+      n.hasAttribute('data-dm-vpn-blacklist') ||
+      n.hasAttribute('data-dm-bl-mark') ||
+      n.id === 'dm-bl-inline-style'
+    );
+    const obs = new MutationObserver((mutations) => {
+      if (isApplyingDecorations) return;
+      let hasExternalChange = false;
+      for (const m of mutations) {
+        if (isOwnNode(m.target)) continue;
+        const addedOwn = m.addedNodes.length > 0 && Array.from(m.addedNodes).every(isOwnNode);
+        const removedOwn = m.removedNodes.length > 0 && Array.from(m.removedNodes).every(isOwnNode);
+        if (addedOwn && m.removedNodes.length === 0) continue;
+        if (removedOwn && m.addedNodes.length === 0) continue;
+        hasExternalChange = true;
+        break;
+      }
+      if (hasExternalChange) scheduleScan();
+    });
     obs.observe(document.body, { childList: true, subtree: true });
   }
-  if (IS_TELEGRAM_WEB) setInterval(runTelegramWebDecorators, 1200);
+  if (IS_TELEGRAM_WEB) setInterval(runTelegramWebDecorators, 2500);
 })();

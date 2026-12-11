@@ -1,5 +1,5 @@
 /* ============================================================================
-   DonMatteo Eco System — VPN Blacklist — Enterprise Security Console CSS v6.4.4
+   DonMatteo Eco System — VPN Blacklist — Enterprise Security Console CSS v6.4.5
    Clean Zinc/Obsidian Design System · Zero Legacy Conflicts · Full Responsive
    ============================================================================ */
 *, *::before, *::after {
@@ -2413,7 +2413,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.4.4 ENTERPRISE FEEDS EXPORT WIDGET & IN-PORTAL FEED VIEWER MODAL
+   v6.4.5 ENTERPRISE FEEDS EXPORT WIDGET & IN-PORTAL FEED VIEWER MODAL
    ============================================================================ */
 .feeds-export-head {
   display: flex;
@@ -2544,7 +2544,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.4.4 ACCOUNT PROFILE & GITHUB <-> TELEGRAM LINKING MODAL
+   v6.4.5 ACCOUNT PROFILE & GITHUB <-> TELEGRAM LINKING MODAL
    ============================================================================ */
 .user-chip-main {
   display: flex;
@@ -2599,7 +2599,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 .acc-provider-title { font-size: 13.5px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
 
 /* ============================================================================
-   v6.4.4 ADMIN TELEGRAM OIDC SETUP & FREE HOSTING GUIDE BLOCK
+   v6.4.5 ADMIN TELEGRAM OIDC SETUP & FREE HOSTING GUIDE BLOCK
    ============================================================================ */
 .botfather-copy-grid {
   display: grid;
@@ -2705,7 +2705,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
   }
 }
 
-/* v6.4.4 Dual-segment FOR vs AGAINST Vote Percentage Bar */
+/* v6.4.5 Dual-segment FOR vs AGAINST Vote Percentage Bar */
 .progress-split {
   display: flex;
   gap: 2px;
