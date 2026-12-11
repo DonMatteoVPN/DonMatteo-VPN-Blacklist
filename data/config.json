@@ -1,15 +1,12 @@
 {
-  "serviceName": "DonMatteo Eco System — VPN Blacklist",
-  "shortName": "VPN Blacklist",
-  "version": "5.6.0",
   "repoOwner": "DonMatteoVPN",
   "repoName": "DonMatteo-VPN-Blacklist",
-  "pagesUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
   "oauthWorkerUrl": "",
-  "upstreamRepo": "BEDOLAGA-DEV/VPN-BLACKLIST",
   "upstreamBlacklistUrl": "https://raw.githubusercontent.com/BEDOLAGA-DEV/VPN-BLACKLIST/main/blacklist.txt",
-  "evidenceRoot": "evidence",
   "notificationBotUrl": "https://t.me/DonMatteoVPNBlacklist_bot",
+  "telegramAuthUrl": "",
+  "telegramBotUsername": "DonMatteoVPNBlacklist_bot",
+  "telegramMiniAppEnabled": true,
   "mandatoryNotifications": {
     "admin": [
       "newReport",
@@ -33,17 +30,6 @@
       "system": true
     }
   ],
-  "governance": {
-    "minAccountAgeDays": 30,
-    "memberVoteWeight": 1,
-    "banQuorumScore": 6,
-    "banMinApprovalRatio": 0.75,
-    "banVotingWindowHours": 24,
-    "appealQuorumScore": 8,
-    "appealMinApprovalRatio": 0.75,
-    "appealVotingWindowHours": 48,
-    "appealCooldownDays": 14
-  },
   "categories": [
     {
       "id": "sharing",
@@ -76,8 +62,22 @@
       "label": "Другое нарушение"
     }
   ],
-  "githubClientId": "Ov23lif06ltZDxe1pZPP",
-  "telegramAuthUrl": "",
-  "telegramBotUsername": "DonMatteoVPNBlacklist_bot",
-  "telegramMiniAppEnabled": true
+  "serviceName": "DonMatteo Eco System — VPN Blacklist",
+  "shortName": "VPN Blacklist",
+  "version": "5.6.0",
+  "pagesUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
+  "upstreamRepo": "BEDOLAGA-DEV/VPN-BLACKLIST",
+  "evidenceRoot": "evidence",
+  "governance": {
+    "minAccountAgeDays": 30,
+    "memberVoteWeight": 1,
+    "banQuorumScore": 8,
+    "banMinApprovalRatio": 0.8,
+    "banVotingWindowHours": 24,
+    "appealQuorumScore": 8,
+    "appealMinApprovalRatio": 0.75,
+    "appealVotingWindowHours": 48,
+    "appealCooldownDays": 14
+  },
+  "githubClientId": "Ov23lif06ltZDxe1pZPP"
 }
