@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T12:44:13.858Z",
+  "generatedAt": "2026-12-11T12:44:28.650Z",
   "stats": {
     "totalCases": 2,
     "banned": 0,
@@ -65,7 +65,7 @@
         "voterCount": 0
       },
       "createdAt": "2026-12-11T12:44:01Z",
-      "updatedAt": "2026-12-11T12:44:13.851Z"
+      "updatedAt": "2026-12-11T12:44:28.640Z"
     },
     {
       "telegramId": "12345",
@@ -111,7 +111,7 @@
         "voterCount": 0
       },
       "createdAt": "2026-12-10T18:10:43Z",
-      "updatedAt": "2026-12-11T12:44:13.296Z"
+      "updatedAt": "2026-12-11T12:44:28.178Z"
     }
   ]
 }
