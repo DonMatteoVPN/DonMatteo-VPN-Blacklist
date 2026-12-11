@@ -71,6 +71,7 @@ jobs:
         run: |
           node --check site/app.js
           node --check extension/background/sync.js
+          node --check extension/content/portal-auth.js
           node --check extension/content/tg-guard.js
           node --check extension/popup/popup.js
 

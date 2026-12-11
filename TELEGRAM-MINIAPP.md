@@ -1,4 +1,4 @@
-# Интеграция Telegram Mini App и авторизации через Telegram в вашего бота уведомлений (v5.5.3)
+# Интеграция Telegram Mini App и авторизации через Telegram в вашего бота уведомлений (v5.6.0)
 
 Вы можете открыть портал **DonMatteo Eco System — VPN Blacklist** прямо внутри вашего Telegram-бота уведомлений как нативный **Telegram Mini App** и включить **вход через Telegram** (как внутри Mini App без единого клика, так и в обычном браузере через Telegram Login Widget).
 

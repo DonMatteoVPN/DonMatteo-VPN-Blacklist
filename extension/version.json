@@ -1,11 +1,11 @@
 {
-  "version": "5.5.3",
-  "releasedAt": "2026-12-11T14:40:00.000Z",
+  "version": "5.6.0",
+  "releasedAt": "2026-12-11T15:10:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлен GitHub Device Flow в расширении: код теперь показывается в popup ДО открытия вкладки, сохраняется в storage и опрашивается в фоновом Service Worker",
-    "На странице github.com/login/device автоматически всплывает карточка с вашим 8-значным кодом и кнопкой «⚡ Вставить код» в 1 клик"
+    "Мгновенный бесшовный вход на портал из авторизованного расширения без всплытия и зависания окна авторизации (portal-auth.js на document_start + postMessage)",
+    "Полное визуальное обновление интерфейса по стандартам 2026 года: обновлённые меню, статусные pill-бейджи в шапке реестра, Bento KPI и единые тактильные кнопки"
   ]
 }

@@ -102,7 +102,7 @@
           <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
           <div class="brand-meta">
             <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
-            <span class="brand-name">VPN Blacklist <span class="forum-pill">v5.5.3</span></span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">v5.6.0</span></span>
           </div>
         </a>
       </div>
@@ -161,12 +161,12 @@
 
       <div class="nav-group">
         <div class="nav-group-title">Разделы реестра</div>
-        <a href="#/feed" data-nav="feed-ALL" class="nav-item active"><span>🔥 Лента жалоб</span><span id="cntAll" class="nav-count">0</span></a>
-        <a href="#/feed?status=PENDING" data-nav="feed-PENDING" class="nav-item"><span>🟡 На голосовании</span><span id="cntPending" class="nav-count">0</span></a>
-        <a href="#/feed?status=BANNED" data-nav="feed-BANNED" class="nav-item"><span>🔴 Чёрный список</span><span id="cntBanned" class="nav-count">0</span></a>
-        <a href="#/feed?status=APPEALED" data-nav="feed-APPEALED" class="nav-item"><span>🟣 Апелляции</span><span id="cntAppealed" class="nav-count">0</span></a>
-        <a href="#/feed?status=ARCHIVE" data-nav="feed-ARCHIVE" class="nav-item"><span>🗂 Архив и разбаны</span><span id="cntArchive" class="nav-count">0</span></a>
-        <a href="#/bedolaga" data-nav="bedolaga" class="nav-item"><span>🌐 Внешние базы</span><span id="cntBedolaga" class="nav-count nav-count-blue">0</span></a>
+        <a href="#/feed" data-nav="feed-ALL" class="nav-item active"><span class="nav-main"><span class="nav-ico">🔥</span><span class="nav-txt">Лента жалоб</span></span><span id="cntAll" class="nav-count">0</span></a>
+        <a href="#/feed?status=PENDING" data-nav="feed-PENDING" class="nav-item"><span class="nav-main"><span class="nav-ico">🟡</span><span class="nav-txt">На голосовании</span></span><span id="cntPending" class="nav-count">0</span></a>
+        <a href="#/feed?status=BANNED" data-nav="feed-BANNED" class="nav-item"><span class="nav-main"><span class="nav-ico">🔴</span><span class="nav-txt">Чёрный список</span></span><span id="cntBanned" class="nav-count">0</span></a>
+        <a href="#/feed?status=APPEALED" data-nav="feed-APPEALED" class="nav-item"><span class="nav-main"><span class="nav-ico">🟣</span><span class="nav-txt">Апелляции</span></span><span id="cntAppealed" class="nav-count">0</span></a>
+        <a href="#/feed?status=ARCHIVE" data-nav="feed-ARCHIVE" class="nav-item"><span class="nav-main"><span class="nav-ico">🗂</span><span class="nav-txt">Архив и разбаны</span></span><span id="cntArchive" class="nav-count">0</span></a>
+        <a href="#/bedolaga" data-nav="bedolaga" class="nav-item"><span class="nav-main"><span class="nav-ico">🌐</span><span class="nav-txt">Внешние базы</span></span><span id="cntBedolaga" class="nav-count nav-count-blue">0</span></a>
       </div>
 
       <div class="nav-group">
@@ -176,9 +176,9 @@
 
       <div class="nav-group">
         <div class="nav-group-title">Инструменты</div>
-        <a href="#/integrate" data-nav="integrate" class="nav-item"><span>🔌 Подключение к боту</span></a>
-        <a href="#/extension" data-nav="extension" class="nav-item"><span>🧩 Расширение Chrome</span><span id="extVerSidebar" class="nav-count nav-count-green">v5.5.3</span></a>
-        <a href="#/rules" data-nav="rules" class="nav-item"><span>⚖️ Правила и роли</span></a>
+        <a href="#/integrate" data-nav="integrate" class="nav-item"><span class="nav-main"><span class="nav-ico">🔌</span><span class="nav-txt">Подключение к боту</span></span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico">🧩</span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v5.6.0</span></a>
+        <a href="#/rules" data-nav="rules" class="nav-item"><span class="nav-main"><span class="nav-ico">⚖️</span><span class="nav-txt">Правила и роли</span></span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
           <span id="navRolesLabel">👑 Управление</span>
           <span id="navRolesBadge" class="nav-count nav-count-red">ADMIN</span>
@@ -191,9 +191,17 @@
       <section id="view-feed" class="view">
         <div class="hero-banner">
           <div class="hero-banner-content">
-            <div class="hero-kicker">
-              <span class="live-dot"></span>
-              <span id="heroKickerText">Открытый реестр сообщества с доказательствами в Git · Объединение внешних баз</span>
+            <div class="hero-status-bar">
+              <span class="hero-status-pill hero-status-live">
+                <span class="live-dot"></span>
+                <span id="heroKickerText">Открытый реестр сообщества с пруфами в Git</span>
+              </span>
+              <a href="#/bedolaga" class="hero-status-pill hero-status-ext" title="Открыть подключённые внешние базы">
+                <span class="hsp-ico">🌐</span>
+                <span>Внешних баз:</span>
+                <strong id="heroExtSourcesCount">1</strong>
+                <span class="hsp-arrow">↗</span>
+              </a>
             </div>
             <h1 id="feedHeading" class="hero-title">Лента жалоб</h1>
             <p id="feedSubheading" class="hero-sub">Публичные кейсы с доказательствами в единых ветках, учёт всех пожаловавшихся, голосование ролей и внешние чёрные списки.</p>
@@ -514,7 +522,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Vivaldi · Яндекс</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v5.5.3</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v5.6.0</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">

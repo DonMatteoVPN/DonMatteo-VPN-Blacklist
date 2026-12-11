@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Portal Auth Bridge v5.5.3
+ * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Portal Auth Bridge v5.6.0
  * - Zero intrusive popups: rich card appears ONLY when hovering a highlighted violator!
  * - Highlights banned Emails, @usernames, mailto: links & Telegram Web chat headers
  * - Automatically syncs verified GitHub OAuth session from our portal into the extension
@@ -17,60 +17,7 @@
   // ==========================================================================
   // A) Portal -> Extension Verified GitHub OAuth Token Bridge
   // ==========================================================================
-  if (IS_OUR_PORTAL) {
-    const EXT_AUTH_KEY = 'dm_vpn_blacklist_verified_auth_v53';
-    const MANUAL_LOGOUT_KEY = 'dm_manual_logout_v53';
-    let lastSyncedToken = '';
-
-    function syncPortalTokenToExtension() {
-      try {
-        let tok = localStorage.getItem(PORTAL_TOKEN_KEY) || '';
-        if (!tok) {
-          const m = (window.location.hash || '').match(/oauth_token=([^&]+)/);
-          if (m) tok = decodeURIComponent(m[1]);
-        }
-        if (tok && tok !== lastSyncedToken) {
-          lastSyncedToken = tok;
-          sessionStorage.removeItem(MANUAL_LOGOUT_KEY);
-          chrome.runtime.sendMessage({ type: 'BL_VERIFY_TOKEN', token: tok }, () => {});
-        }
-      } catch (_) {}
-    }
-
-    function applyExtensionTokenToPortal(extAuth, forceReload) {
-      try {
-        if (!extAuth || !extAuth.token) return;
-        if (!forceReload && sessionStorage.getItem(MANUAL_LOGOUT_KEY) === '1') return;
-        const currentPortalTok = localStorage.getItem(PORTAL_TOKEN_KEY) || '';
-        if (currentPortalTok !== extAuth.token) {
-          lastSyncedToken = extAuth.token;
-          localStorage.setItem(PORTAL_TOKEN_KEY, extAuth.token);
-          sessionStorage.removeItem(MANUAL_LOGOUT_KEY);
-          window.dispatchEvent(new CustomEvent('dm-ext-auth-ready', { detail: { token: extAuth.token } }));
-        }
-      } catch (_) {}
-    }
-
-    // 1. Sync Portal -> Extension if portal already signed in, or Extension -> Portal if extension signed in via Device Flow!
-    syncPortalTokenToExtension();
-    try {
-      chrome.storage.local.get(EXT_AUTH_KEY, (r) => {
-        if (!chrome.runtime.lastError && r && r[EXT_AUTH_KEY]) {
-          applyExtensionTokenToPortal(r[EXT_AUTH_KEY], false);
-        }
-      });
-      chrome.storage.onChanged.addListener((changes, area) => {
-        if (area === 'local' && changes[EXT_AUTH_KEY]?.newValue?.token) {
-          applyExtensionTokenToPortal(changes[EXT_AUTH_KEY].newValue, true);
-        }
-      });
-    } catch (_) {}
-
-    window.addEventListener('hashchange', () => setTimeout(syncPortalTokenToExtension, 250));
-    window.addEventListener('storage', (e) => { if (e.key === PORTAL_TOKEN_KEY) syncPortalTokenToExtension(); });
-    setInterval(syncPortalTokenToExtension, 2500);
-    return; // Never run page highlighting inside our own portal!
-  }
+  if (IS_OUR_PORTAL) return; // Handled at document_start by content/portal-auth.js
 
 
   // ==========================================================================

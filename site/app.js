@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.5.3
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.6.0
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -522,7 +522,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v5.5.3)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v5.6.0)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -806,7 +806,9 @@
   function syncAuthGateAndGuards() {
     const isAuthed = Boolean(state.user && state.token);
     const isGuestChosen = sessionStorage.getItem(GUEST_KEY) === '1';
-    $('authGate')?.classList.toggle('hidden', isAuthed || isGuestChosen);
+    const extHydrating = document.documentElement?.dataset?.dmExtAuthed === '1' && Boolean(localStorage.getItem(TOKEN_KEY));
+    $('authGate')?.classList.toggle('hidden', isAuthed || isGuestChosen || extHydrating);
+    if (isAuthed) closeModal('authModal');
     $('guestPill')?.classList.toggle('hidden', isAuthed || !isGuestChosen);
     $('createAuthGuard')?.classList.toggle('hidden', isAuthed);
     $('createFormCard')?.classList.toggle('hidden', !isAuthed);
@@ -1007,7 +1009,10 @@
     }
 
     if ($('heroKickerText')) {
-      $('heroKickerText').textContent = `Открытый реестр сообщества с пруфами в Git · Подключено внешних баз: ${activeSrcs}`;
+      $('heroKickerText').textContent = 'Открытый реестр сообщества с пруфами в Git';
+    }
+    if ($('heroExtSourcesCount')) {
+      $('heroExtSourcesCount').textContent = String(activeSrcs);
     }
 
     const cats = state.config?.categories || [];
@@ -1016,7 +1021,7 @@
         const count = cases.filter((c) => c.category === cat.id).length;
         return `
           <a href="#/feed?cat=${encodeURIComponent(cat.id)}" data-nav="cat-${escapeHtml(cat.id)}" class="nav-item cat-nav-item">
-            <span class="cat-nav-label">${escapeHtml(cat.icon || '📎')} ${escapeHtml(cat.label)}</span>
+            <span class="nav-main"><span class="nav-ico">${escapeHtml(cat.icon || '📎')}</span><span class="nav-txt cat-nav-label">${escapeHtml(cat.label)}</span></span>
             <span class="nav-count">${count}</span>
           </a>
         `;
@@ -3422,17 +3427,39 @@
       localStorage.removeItem(TG_SESSION_KEY);
       sessionStorage.removeItem(GUEST_KEY);
       sessionStorage.setItem('dm_manual_logout_v53', '1');
+      try { delete document.documentElement.dataset.dmExtAuthed; window.postMessage({ source: 'dm-portal', type: 'PORTAL_LOGOUT' }, window.location.origin); } catch {}
       hydrateAuth(null);
       showToast('Вы вышли из аккаунта GitHub');
     });
-    window.addEventListener('dm-ext-auth-ready', async (ev) => {
-      const tok = ev?.detail?.token;
-      if (tok && tok !== state.token) {
-        sessionStorage.removeItem(GUEST_KEY);
-        await hydrateAuth(tok);
-        closeModal('authModal');
-        showToast(`Вход синхронизирован с расширением: @${state.user?.login || ''}!`);
+    async function handleExtensionAuthToken(incomingToken) {
+      const tok = String(incomingToken || localStorage.getItem(TOKEN_KEY) || '').trim();
+      if (!tok) return;
+      // Immediately hide auth gate & auth modal so user sees the authorized portal right away
+      $('authGate')?.classList.add('hidden');
+      closeModal('authModal');
+      sessionStorage.removeItem(GUEST_KEY);
+      sessionStorage.removeItem('dm_manual_logout_v53');
+      if (tok === state.token && state.user) {
+        syncAuthGateAndGuards();
+        return;
       }
+      localStorage.setItem(TOKEN_KEY, tok);
+      await hydrateAuth(tok);
+      $('authGate')?.classList.add('hidden');
+      closeModal('authModal');
+      if (state.user) {
+        showToast(`Вход выполнен через расширение: @${state.user.login}`);
+      }
+    }
+
+    window.addEventListener('message', (ev) => {
+      if (ev.origin !== window.location.origin || !ev.data || ev.data.source !== 'dm-ext-auth-bridge') return;
+      if (ev.data.type === 'EXT_AUTH_READY') {
+        handleExtensionAuthToken(ev.data.token);
+      }
+    });
+    window.addEventListener('dm-ext-auth-ready', (ev) => {
+      handleExtensionAuthToken(ev?.detail?.token);
     });
     $('gateOauthBtn')?.addEventListener('click', () => {
       const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
@@ -3763,9 +3790,13 @@
     restoreSidebarPref();
     initTelegramMiniAppEnvironment();
     bindEvents();
-    const initialToken = captureOAuthHashToken();
+    try { window.postMessage({ source: 'dm-portal', type: 'REQUEST_EXT_AUTH' }, window.location.origin); } catch {}
+    let initialToken = captureOAuthHashToken();
     await loadAllData();
+    if (!initialToken) initialToken = localStorage.getItem(TOKEN_KEY);
     if (initialToken) {
+      $('authGate')?.classList.add('hidden');
+      closeModal('authModal');
       await hydrateAuth(initialToken);
     } else if (state.tgInitData && getTelegramBackendUrl()) {
       const ok = await loginWithTelegramMiniApp(true);
