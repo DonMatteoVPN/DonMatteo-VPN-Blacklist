@@ -1,0 +1,56 @@
+{
+  "telegramId": "5367956099",
+  "usernames": [],
+  "emails": [],
+  "status": "PENDING",
+  "category": "sharing",
+  "author": "DonMatteoVPN",
+  "reporters": [
+    "DonMatteoVPN"
+  ],
+  "authorAvatar": "https://avatars.githubusercontent.com/u/203658654?v=4",
+  "evidenceFolder": "evidence/sharing/5367956099",
+  "summary": "Тест два",
+  "evidence": [
+    "evidence/sharing/5367956099/20261211124357_1_dm-blacklist-512.png"
+  ],
+  "inBedolagaUpstream": false,
+  "bedolagaReason": "",
+  "externalSources": [],
+  "latestIssueNumber": 3,
+  "activeIssue": {
+    "number": 3,
+    "type": "report",
+    "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/3",
+    "author": "DonMatteoVPN",
+    "authorEligible": true,
+    "createdAt": "2026-12-11T12:44:01Z",
+    "expiresAt": "2026-12-12T12:44:01.000Z"
+  },
+  "commentCount": 0,
+  "votes": {
+    "scoreFor": 0,
+    "scoreAgainst": 0,
+    "voters": []
+  },
+  "createdAt": "2026-12-11T12:44:01Z",
+  "updatedAt": "2026-12-11T12:44:13.851Z",
+  "timeline": [
+    {
+      "eventKey": "report-open-3",
+      "type": "REPORT_OPENED",
+      "at": "2026-12-11T12:44:01Z",
+      "actor": "DonMatteoVPN",
+      "issueNumber": 3,
+      "issueUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/3",
+      "category": "sharing",
+      "note": "Тест два",
+      "evidence": [
+        "evidence/sharing/5367956099/20261211124357_1_dm-blacklist-512.png"
+      ]
+    }
+  ],
+  "notifiedKeys": [
+    "report:5367956099:2026-12-11T12:44:01Z"
+  ]
+}

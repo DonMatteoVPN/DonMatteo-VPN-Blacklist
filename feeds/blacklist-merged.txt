@@ -1,6 +1,6 @@
-# DonMatteo Eco System — VPN Blacklist — Объединённый чёрный список (DonMatteo + BEDOLAGA-DEV/VPN-BLACKLIST)
+# DonMatteo Eco System — VPN Blacklist — Объединённый чёрный список (DonMatteo + все подключённые внешние списки)
 # Портал и доказательства: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
-# Всего записей: 1215 (DonMatteo: 0, BEDOLAGA-DEV/VPN-BLACKLIST: 1215) | Обновлено (UTC): 2026-12-10T18:40:56.907Z
+# Всего записей: 1215 (DonMatteo: 0, Внешние базы: 1215) | Обновлено (UTC): 2026-12-11T12:44:13.858Z
 # Формат: <telegram_id> # <причина бана>
 777000 # https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок
 79156181 # https://t.me/c/2941121338/98424/121354 Багоюз (переход лимита трафика: 112 ГБ / 5 ГБ)
