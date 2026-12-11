@@ -25,14 +25,14 @@
     "createdAt": "2026-12-10T18:10:43Z",
     "expiresAt": "2026-12-11T18:10:43.000Z"
   },
-  "commentCount": 0,
+  "commentCount": 1,
   "votes": {
     "scoreFor": 0,
     "scoreAgainst": 0,
     "voters": []
   },
   "createdAt": "2026-12-10T18:10:43Z",
-  "updatedAt": "2026-12-10T18:40:56.899Z",
+  "updatedAt": "2026-12-11T11:57:49.724Z",
   "timeline": [
     {
       "eventKey": "report-open-1",
@@ -44,7 +44,6 @@
       "category": "sharing",
       "note": "Тестовый \nааа",
       "evidence": [
-        "evidence/sharing/12345_test/20261210181041_1_dm-blacklist-512.png",
         "evidence/sharing/12345_test/20261210181041_1_dm-blacklist-512.png"
       ]
     },
@@ -58,9 +57,13 @@
       "category": "sharing",
       "note": "Плюс Пруфы",
       "evidence": [
-        "evidence/sharing/12345_test/20261210184022_1_3.jpg",
         "evidence/sharing/12345_test/20261210184022_1_3.jpg"
       ]
     }
-  ]
+  ],
+  "reporters": [
+    "DonMatteoVPN"
+  ],
+  "externalSources": [],
+  "emails": []
 }

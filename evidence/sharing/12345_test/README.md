@@ -3,8 +3,10 @@
 - **Статус:** `PENDING`
 - **Категория:** Шаринг подписок / слив ключей (`sharing`)
 - **Username:** @test
-- **Тема на форуме:** https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/12345
-- **Обновлено:** 2026-12-10T18:40:56.899Z
+- **Email:** не указан
+- **Пожаловались (1):** @DonMatteoVPN
+- **Карточка на форуме:** https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/12345
+- **Обновлено:** 2026-12-11T11:57:49.724Z
 
 ## Описание
 Тестовый 
