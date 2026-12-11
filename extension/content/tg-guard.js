@@ -1,31 +1,154 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Portal Auth Bridge v6.3.0
- * - Zero intrusive popups: rich card appears ONLY when hovering a highlighted violator!
- * - Highlights banned Emails, @usernames, mailto: links & Telegram Web chat headers
- * - Automatically syncs verified GitHub OAuth session from our portal into the extension
+ * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.4.3
+ * - Exact Obsidian/Zinc Enterprise Security Console design matching the main portal
+ * - Zero intrusive popups: structured dossier card appears ONLY on hover over highlighted hits
+ * - Accurate GitHub Device Flow autofill (filters hidden/readonly/hyphen separator inputs + self-verifies)
  */
-(function initDonMatteoHoverRadarV53() {
+(function initDonMatteoHoverRadarV642() {
   'use strict';
 
   const STORAGE_KEY = 'dm_vpn_blacklist_db_v3';
   const PREFS_KEY = 'dm_vpn_blacklist_prefs_v50';
-  const PORTAL_TOKEN_KEY = 'dm_vpn_blacklist_gh_token_v3';
   const PORTAL_URL = 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
   const IS_OUR_PORTAL = (window.location.href || '').startsWith(PORTAL_URL);
   const IS_TELEGRAM_WEB = /(^|\.)web\.telegram\.org$/i.test(window.location.hostname || '');
 
-  // ==========================================================================
-  // A) Portal -> Extension Verified GitHub OAuth Token Bridge
-  // ==========================================================================
   if (IS_OUR_PORTAL) return; // Handled at document_start by content/portal-auth.js
 
+  function createSvgEl(paths, size = 14) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', String(size));
+    svg.setAttribute('height', String(size));
+    svg.setAttribute('aria-hidden', 'true');
+    svg.style.cssText = 'fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;display:inline-block;';
+    for (const def of paths) {
+      const el = document.createElementNS(ns, def.tag);
+      for (const [k, v] of Object.entries(def.attrs)) el.setAttribute(k, String(v));
+      svg.appendChild(el);
+    }
+    return svg;
+  }
+
+  const SVG_SHIELD = () => createSvgEl([
+    { tag: 'path', attrs: { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' } },
+  ], 13);
+  const SVG_EXT = () => createSvgEl([
+    { tag: 'path', attrs: { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' } },
+    { tag: 'polyline', attrs: { points: '15 3 21 3 21 9' } },
+    { tag: 'line', attrs: { x1: 10, y1: 14, x2: 21, y2: 3 } },
+  ], 13);
+  const SVG_COPY = () => createSvgEl([
+    { tag: 'rect', attrs: { x: 9, y: 9, width: 13, height: 13, rx: 2, ry: 2 } },
+    { tag: 'path', attrs: { d: 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1' } },
+  ], 13);
+  const SVG_CHECK = () => createSvgEl([
+    { tag: 'polyline', attrs: { points: '20 6 9 17 4 12' } },
+  ], 13);
+  const SVG_KEY = () => createSvgEl([
+    { tag: 'path', attrs: { d: 'M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4' } },
+  ], 13);
 
   // ==========================================================================
-  // A2) Helper Banner on github.com/login/device (displays active code + 1-click autofill!)
+  // A2) Helper Card on github.com/login/device (Enterprise Style + Exact 8-Box Autofill)
   // ==========================================================================
   if (/^https:\/\/github\.com\/login\/device/i.test(window.location.href || '')) {
     const DF_KEY = 'dm_vpn_blacklist_device_flow_v55';
     let helperBox = null;
+
+    function isVisibleEditableCharInput(el) {
+      if (!el || el.tagName !== 'INPUT') return false;
+      const t = String(el.type || 'text').toLowerCase();
+      if (['hidden', 'submit', 'button', 'checkbox', 'radio', 'reset', 'file'].includes(t)) return false;
+      if (el.disabled || el.readOnly) return false;
+      if (el.getAttribute('aria-hidden') === 'true') return false;
+      const dv = String(el.defaultValue || '').trim();
+      const ph = String(el.placeholder || '').trim();
+      const val = String(el.value || '').trim();
+      if (dv === '-' || ph === '-' || val === '-') return false;
+      const cs = window.getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return false;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return false;
+      return true;
+    }
+
+    function findGitHubDeviceCharInputs() {
+      // Prefer inputs strictly inside GitHub's device code form first
+      const primary = Array.from(document.querySelectorAll('form input[id^="user-code-"], form input[name="user_code[]"]'))
+        .filter(isVisibleEditableCharInput);
+      if (primary.length >= 8) return primary;
+
+      const fallback = Array.from(new Set([
+        ...document.querySelectorAll('input[id^="user-code-"]'),
+        ...document.querySelectorAll('input[name="user_code[]"]'),
+        ...document.querySelectorAll('form input[maxlength="1"]'),
+      ])).filter(isVisibleEditableCharInput);
+      return fallback;
+    }
+
+    function setNativeInputValue(el, val) {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+      if (setter) setter.call(el, val);
+      else el.value = val;
+    }
+
+    function fillDeviceCodeAccurately(rawUserCode) {
+      const fullCode = String(rawUserCode || '').trim().toUpperCase();
+      const clean = fullCode.replace(/[^A-Z0-9]/g, '');
+      const charInputs = findGitHubDeviceCharInputs();
+
+      if (charInputs.length >= clean.length) {
+        // Choose exact target boxes & characters (8 boxes -> 8 alphanumeric chars; 9 boxes -> include hyphen)
+        let targetInputs = charInputs;
+        let charsToWrite = clean;
+        if (charInputs.length === fullCode.length && fullCode.includes('-')) {
+          charsToWrite = fullCode;
+        } else {
+          targetInputs = charInputs.slice(0, clean.length);
+          charsToWrite = clean;
+        }
+
+        // Step 1: Clear all boxes silently first so no stale chars remain
+        for (const el of targetInputs) setNativeInputValue(el, '');
+
+        // Step 2: Set every character directly without triggering mid-loop focus jumps first
+        for (let i = 0; i < charsToWrite.length; i += 1) {
+          setNativeInputValue(targetInputs[i], charsToWrite[i]);
+        }
+
+        // Step 3: Notify GitHub's JS framework cleanly on each box
+        for (let i = 0; i < charsToWrite.length; i += 1) {
+          const el = targetInputs[i];
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        targetInputs[targetInputs.length - 1]?.focus();
+
+        // Step 4: Verify read-back; if GitHub's input listener shifted a box, re-apply value-only cleanly
+        const readBack = () => targetInputs.map((el) => String(el.value || '')).join('').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+        if (readBack() !== clean) {
+          for (let i = 0; i < charsToWrite.length; i += 1) {
+            setNativeInputValue(targetInputs[i], charsToWrite[i]);
+          }
+          targetInputs[targetInputs.length - 1]?.dispatchEvent(new Event('input', { bubbles: true }));
+          targetInputs[targetInputs.length - 1]?.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        return { ok: readBack() === clean, read: readBack(), expected: clean, mode: 'boxes' };
+      }
+
+      const single = document.querySelector('input[name="user_code"], input#user_code');
+      if (single && isVisibleEditableCharInput(single)) {
+        single.focus();
+        setNativeInputValue(single, fullCode);
+        single.dispatchEvent(new Event('input', { bubbles: true }));
+        single.dispatchEvent(new Event('change', { bubbles: true }));
+        return { ok: true, read: clean, expected: clean, mode: 'single' };
+      }
+
+      return { ok: false, read: '', expected: clean, mode: 'none' };
+    }
 
     function renderDeviceHelper(flow) {
       if (helperBox) { helperBox.remove(); helperBox = null; }
@@ -35,69 +158,103 @@
       helperBox.setAttribute('data-dm-device-helper', '1');
       Object.assign(helperBox.style, {
         position: 'fixed', top: '16px', right: '16px', zIndex: '2147483647',
-        padding: '14px 16px', borderRadius: '14px', maxWidth: '330px',
-        background: 'rgba(13, 15, 24, 0.96)', color: '#f3f5fa',
+        width: '320px', maxWidth: 'calc(100vw - 24px)',
+        borderRadius: '14px', overflow: 'hidden',
+        background: '#111318', color: '#f4f5f7',
         border: '1px solid #323747',
-        boxShadow: '0 18px 44px rgba(0,0,0,0.65)',
-        fontFamily: 'Inter, -apple-system, Segoe UI, sans-serif',
+        boxShadow: '0 24px 64px rgba(0, 0, 0, 0.72)',
+        fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif',
       });
 
-      const title = document.createElement('div');
-      title.style.cssText = 'font-size:10px;font-weight:800;letter-spacing:1.1px;color:#ff8a2b;text-transform:uppercase;margin-bottom:4px;';
-      title.textContent = 'DonMatteo VPN Blacklist · Вход';
+      const head = document.createElement('div');
+      head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:#0e1015;border-bottom:1px solid #232733;';
+      const brandWrap = document.createElement('div');
+      brandWrap.style.cssText = 'display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:700;letter-spacing:0.1em;color:#7b8396;text-transform:uppercase;';
+      brandWrap.appendChild(SVG_SHIELD());
+      const bTxt = document.createElement('span'); bTxt.textContent = 'DonMatteo Blacklist';
+      brandWrap.appendChild(bTxt);
+      const tag = document.createElement('span');
+      tag.style.cssText = 'font-size:10px;font-weight:600;padding:2px 7px;border-radius:5px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.34);color:#7dd3fc;';
+      tag.textContent = 'Device Flow';
+      head.appendChild(brandWrap);
+      head.appendChild(tag);
+
+      const body = document.createElement('div');
+      body.style.cssText = 'padding:14px;';
+
+      const lbl = document.createElement('div');
+      lbl.style.cssText = 'font-size:11.5px;color:#7b8396;margin-bottom:6px;';
+      lbl.textContent = 'Код подтверждения авторизации:';
 
       const codeRow = document.createElement('div');
-      codeRow.style.cssText = 'font-family:ui-monospace,monospace;font-size:22px;font-weight:900;letter-spacing:3px;color:#7dd3fc;margin:4px 0 8px;user-select:all;';
+      codeRow.style.cssText = 'font-family:JetBrains Mono,ui-monospace,SFMono-Regular,Menlo,monospace;font-size:21px;font-weight:700;letter-spacing:3px;text-align:center;color:#f4f5f7;padding:9px 12px;border-radius:8px;background:#0c0d11;border:1px solid #232733;margin-bottom:10px;user-select:all;';
       codeRow.textContent = flow.userCode;
 
       const btnRow = document.createElement('div');
-      btnRow.style.cssText = 'display:flex;gap:8px;';
+      btnRow.style.cssText = 'display:flex;gap:7px;';
 
       const fillBtn = document.createElement('button');
       fillBtn.type = 'button';
-      fillBtn.textContent = 'Вставить код';
-      fillBtn.style.cssText = 'flex:1;padding:7px 10px;border-radius:8px;border:none;background:#e86c1c;color:#fff;font-size:12px;font-weight:800;cursor:pointer;';
+      fillBtn.style.cssText = 'flex:1;height:34px;padding:0 12px;border-radius:7px;border:1px solid rgba(255,255,255,0.1);background:#e86c1c;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-family:inherit;';
+      const setFillBtnContent = (iconFn, label) => {
+        while (fillBtn.firstChild) fillBtn.removeChild(fillBtn.firstChild);
+        fillBtn.appendChild(iconFn());
+        const sp = document.createElement('span'); sp.textContent = label;
+        fillBtn.appendChild(sp);
+      };
+      setFillBtnContent(SVG_KEY, 'Вставить код');
+
+      const statusNote = document.createElement('div');
+      statusNote.style.cssText = 'display:none;margin-top:8px;font-size:11.5px;line-height:1.4;padding:7px 9px;border-radius:7px;background:#0e1015;border:1px solid #232733;color:#b4bac8;';
+
       fillBtn.addEventListener('click', () => {
-        const clean = String(flow.userCode).replace(/[^A-Za-z0-9]/g, '');
-        const charInputs = Array.from(document.querySelectorAll('input[id^="user-code-"], input[name="user_code[]"], input[maxlength="1"]'));
-        if (charInputs.length >= clean.length) {
-          clean.split('').forEach((ch, idx) => {
-            const el = charInputs[idx];
-            el.focus();
-            const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
-            if (setter) setter.call(el, ch); else el.value = ch;
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-            el.dispatchEvent(new Event('change', { bubbles: true }));
-          });
-          fillBtn.textContent = '✓ Вставлено! Жмите Continue';
-        } else {
-          const single = document.querySelector('input[name="user_code"], input#user_code');
-          if (single) {
-            single.focus();
-            single.value = flow.userCode;
-            single.dispatchEvent(new Event('input', { bubbles: true }));
-            fillBtn.textContent = '✓ Вставлено!';
+        navigator.clipboard?.writeText(flow.userCode).catch(() => {});
+        const res = fillDeviceCodeAccurately(flow.userCode);
+        setTimeout(() => {
+          const checkInputs = findGitHubDeviceCharInputs();
+          const finalVal = checkInputs.length >= res.expected.length
+            ? checkInputs.slice(0, res.expected.length).map((e) => String(e.value || '')).join('').replace(/[^A-Za-z0-9]/g, '').toUpperCase()
+            : res.read;
+          if (res.ok && finalVal === res.expected) {
+            fillBtn.style.background = 'rgba(16,185,129,0.18)';
+            fillBtn.style.borderColor = 'rgba(16,185,129,0.42)';
+            fillBtn.style.color = '#a7f3d0';
+            setFillBtnContent(SVG_CHECK, 'Вставлено · жмите Continue');
+            statusNote.style.display = 'none';
           } else {
-            navigator.clipboard?.writeText(flow.userCode).catch(() => {});
-            fillBtn.textContent = '✓ Скопировано (Ctrl+V)';
+            setFillBtnContent(SVG_COPY, 'Скопировано — нажмите Ctrl+V');
+            statusNote.style.display = 'block';
+            statusNote.textContent = `Код ${flow.userCode} скопирован в буфер. Кликните в первую ячейку и нажмите Ctrl+V.`;
           }
-        }
+        }, 70);
       });
 
       const copyBtn = document.createElement('button');
       copyBtn.type = 'button';
-      copyBtn.textContent = 'Копир.';
       copyBtn.title = 'Копировать код';
-      copyBtn.style.cssText = 'padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.08);color:#fff;font-size:12px;cursor:pointer;';
+      copyBtn.style.cssText = 'height:34px;padding:0 11px;border-radius:7px;border:1px solid #323747;background:#171a21;color:#f4f5f7;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;font-family:inherit;';
+      const setCopyBtn = (iconFn, label) => {
+        while (copyBtn.firstChild) copyBtn.removeChild(copyBtn.firstChild);
+        copyBtn.appendChild(iconFn());
+        const sp = document.createElement('span'); sp.textContent = label;
+        copyBtn.appendChild(sp);
+      };
+      setCopyBtn(SVG_COPY, 'Копир.');
       copyBtn.addEventListener('click', () => {
-        navigator.clipboard?.writeText(flow.userCode).then(() => { copyBtn.textContent = '✓'; }).catch(() => {});
+        navigator.clipboard?.writeText(flow.userCode).then(() => {
+          setCopyBtn(SVG_CHECK, 'Ок');
+          setTimeout(() => setCopyBtn(SVG_COPY, 'Копир.'), 1400);
+        }).catch(() => {});
       });
 
       btnRow.appendChild(fillBtn);
       btnRow.appendChild(copyBtn);
-      helperBox.appendChild(title);
-      helperBox.appendChild(codeRow);
-      helperBox.appendChild(btnRow);
+      body.appendChild(lbl);
+      body.appendChild(codeRow);
+      body.appendChild(btnRow);
+      body.appendChild(statusNote);
+      helperBox.appendChild(head);
+      helperBox.appendChild(body);
       (document.body || document.documentElement).appendChild(helperBox);
     }
 
@@ -111,7 +268,7 @@
   }
 
   // ==========================================================================
-  // B) Universal Hover-Only Violator Highlighter & Rich Glassmorphic Popover
+  // B) Universal Hover-Only Violator Highlighter & Enterprise Obsidian/Zinc Popover
   // ==========================================================================
   let cachedDb = { cases: [], categories: [], externalMap: {}, bedolagaMap: {} };
   let pageRadarEnabled = true;
@@ -156,8 +313,8 @@
   function getCategoryText(catId) {
     const cats = Array.isArray(cachedDb?.categories) ? cachedDb.categories : [];
     const hit = cats.find((c) => c.id === catId);
-    if (hit) return `${hit.icon || '📎'} ${hit.label}`;
-    return catId ? `📎 ${catId}` : '📎 Нарушение';
+    if (hit) return String(hit.label || catId);
+    return catId ? String(catId) : 'Нарушение';
   }
 
   function formatDateShort(iso) {
@@ -170,18 +327,23 @@
   function buildPayloadFromCase(c, matchedToken) {
     const repCnt = c.reporterCount || (c.reporters || []).length || 1;
     const isBanned = c.status === 'BANNED';
-    const isVoting = c.status === 'PENDING' || c.status === 'APPEALED';
-    const theme = isBanned ? 'red' : (isVoting ? 'amber' : 'green');
-    const markClass = isBanned ? 'dm-bl-hit' : (isVoting ? 'dm-bl-hit dm-bl-warn' : 'dm-bl-hit dm-bl-past');
-    const badgePrefix = isBanned ? 'ЧС:' : (c.status === 'APPEALED' ? 'Апелляция:' : (isVoting ? 'Жалоба:' : 'Ранее в ЧС:'));
+    const isAppealed = c.status === 'APPEALED';
+    const isVoting = c.status === 'PENDING' || isAppealed;
+    const theme = isBanned ? 'red' : (isAppealed ? 'purple' : (isVoting ? 'amber' : 'green'));
+    const markClass = isBanned ? 'dm-bl-hit' : (isAppealed ? 'dm-bl-hit dm-bl-purple' : (isVoting ? 'dm-bl-hit dm-bl-warn' : 'dm-bl-hit dm-bl-past'));
+    const badgePrefix = isBanned ? 'ЧС:' : (isAppealed ? 'Апелляция:' : (isVoting ? 'Жалоба:' : 'Ранее в ЧС:'));
+    const shortTag = isBanned ? 'ЧС' : (isAppealed ? 'АПЕЛЛ.' : (isVoting ? 'ЖАЛОБА' : 'РАНЕЕ ЧС'));
+    const headerTag = isBanned ? 'В ЧС' : (isAppealed ? 'Апелляция' : (isVoting ? 'На голосовании' : 'Ранее в ЧС'));
     const statusLabel = isBanned
       ? 'В чёрном списке'
-      : (c.status === 'APPEALED' ? 'На апелляции' : (c.status === 'PENDING' ? 'На голосовании' : 'Разбанен · ранее в ЧС'));
+      : (isAppealed ? 'На апелляции' : (c.status === 'PENDING' ? 'На голосовании' : 'Разбанен · ранее в ЧС'));
 
     return {
       theme,
       markClass,
       badgePrefix,
+      shortTag,
+      headerTag,
       statusLabel,
       telegramId: String(c.telegramId),
       usernames: Array.isArray(c.usernames) ? c.usernames : [],
@@ -196,7 +358,7 @@
       updatedAt: formatDateShort(c.updatedAt),
       matchedToken,
       url: `${PORTAL_URL}/#/case/${c.telegramId}`,
-      btnText: isBanned ? 'Открыть досье и пруфы ↗' : 'Открыть карточку ↗',
+      btnText: isBanned ? 'Открыть досье' : 'Открыть карточку',
     };
   }
 
@@ -206,11 +368,13 @@
       theme: 'blue',
       markClass: 'dm-bl-hit dm-bl-ext',
       badgePrefix: 'Внешний ЧС:',
+      shortTag: 'ВНЕШН. ЧС',
+      headerTag: 'Внешний ЧС',
       statusLabel: 'Внешний чёрный список',
       telegramId: String(tgId),
       usernames: [],
       emails: [],
-      categoryLabel: `${srcNames}`,
+      categoryLabel: srcNames,
       reporterCount: 0,
       votesFor: 0,
       votesAgainst: 0,
@@ -220,7 +384,7 @@
       updatedAt: '',
       matchedToken: `ID ${tgId}`,
       url: `${PORTAL_URL}/#/bedolaga/${tgId}`,
-      btnText: 'Открыть карточку ↗',
+      btnText: 'Открыть карточку',
     };
   }
 
@@ -232,43 +396,144 @@
       mark.dm-bl-hit, span.dm-bl-hit {
         display: inline-flex;
         align-items: center;
-        gap: 4px;
+        gap: 5px;
         padding: 1px 7px;
-        border-radius: 6px;
-        font-weight: 700;
+        border-radius: 5px;
+        font-family: inherit;
+        font-weight: 600;
         cursor: pointer;
         text-decoration: none;
-        line-height: 1.35;
-        background: rgba(239, 68, 68, 0.2);
-        color: #fecaca !important;
-        border: 1px solid rgba(239, 68, 68, 0.65);
-        box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.14);
-        transition: filter 0.14s ease, transform 0.14s ease;
+        line-height: 1.38;
+        background: rgba(239, 68, 68, 0.14);
+        color: #fca5a5 !important;
+        border: 1px solid rgba(239, 68, 68, 0.38);
+        transition: background 0.14s ease, border-color 0.14s ease;
         vertical-align: baseline;
       }
-      mark.dm-bl-hit.dm-bl-warn, span.dm-bl-hit.dm-bl-warn {
-        background: rgba(245, 158, 11, 0.22);
-        color: #fde68a !important;
-        border-color: rgba(245, 158, 11, 0.65);
-      }
-      mark.dm-bl-hit.dm-bl-ext, span.dm-bl-hit.dm-bl-ext {
-        background: rgba(56, 189, 248, 0.2);
-        color: #bae6fd !important;
-        border-color: rgba(56, 189, 248, 0.65);
-      }
-      mark.dm-bl-hit.dm-bl-past, span.dm-bl-hit.dm-bl-past {
-        background: rgba(16, 185, 129, 0.18);
-        color: #a7f3d0 !important;
-        border-color: rgba(16, 185, 129, 0.6);
+      mark.dm-bl-hit::before, span.dm-bl-hit::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #ef4444;
+        flex-shrink: 0;
       }
       mark.dm-bl-hit:hover, span.dm-bl-hit:hover {
-        filter: brightness(1.18);
+        background: rgba(239, 68, 68, 0.24);
+        border-color: rgba(239, 68, 68, 0.62);
       }
-      span.dm-bl-tg-pill {
-        margin-left: 8px;
-        font-size: 11.5px;
-        padding: 2px 8px;
-        border-radius: 999px;
+      mark.dm-bl-hit.dm-bl-warn, span.dm-bl-hit.dm-bl-warn {
+        background: rgba(245, 158, 11, 0.14);
+        color: #fcd34d !important;
+        border-color: rgba(245, 158, 11, 0.38);
+      }
+      mark.dm-bl-hit.dm-bl-warn::before, span.dm-bl-hit.dm-bl-warn::before { background: #f59e0b; }
+      mark.dm-bl-hit.dm-bl-purple, span.dm-bl-hit.dm-bl-purple {
+        background: rgba(167, 139, 250, 0.14);
+        color: #ddd6fe !important;
+        border-color: rgba(167, 139, 250, 0.38);
+      }
+      mark.dm-bl-hit.dm-bl-purple::before, span.dm-bl-hit.dm-bl-purple::before { background: #a78bfa; }
+      mark.dm-bl-hit.dm-bl-ext, span.dm-bl-hit.dm-bl-ext {
+        background: rgba(56, 189, 248, 0.14);
+        color: #7dd3fc !important;
+        border-color: rgba(56, 189, 248, 0.38);
+      }
+      mark.dm-bl-hit.dm-bl-ext::before, span.dm-bl-hit.dm-bl-ext::before { background: #38bdf8; }
+      mark.dm-bl-hit.dm-bl-past, span.dm-bl-hit.dm-bl-past {
+        background: rgba(16, 185, 129, 0.14);
+        color: #6ee7b7 !important;
+        border-color: rgba(16, 185, 129, 0.38);
+      }
+      mark.dm-bl-hit.dm-bl-past::before, span.dm-bl-hit.dm-bl-past::before { background: #10b981; }
+      /* Sleek Native-Look Telegram Web Badges (Chat List, Group Members, Messages & Header) */
+      span.dm-tg-badge {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 4px !important;
+        flex-shrink: 0 !important;
+        vertical-align: middle !important;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+        font-weight: 700 !important;
+        letter-spacing: 0.03em !important;
+        line-height: 1 !important;
+        white-space: nowrap !important;
+        cursor: pointer !important;
+        user-select: none !important;
+        box-sizing: border-box !important;
+        transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease !important;
+      }
+      span.dm-tg-badge:hover {
+        transform: translateY(-0.5px);
+      }
+      span.dm-tg-badge-compact {
+        height: 18px !important;
+        padding: 0 5.5px !important;
+        margin-left: 6px !important;
+        border-radius: 4px !important;
+        font-size: 9.5px !important;
+      }
+      span.dm-tg-badge-header {
+        height: 22px !important;
+        padding: 0 8px !important;
+        margin-left: 8px !important;
+        border-radius: 6px !important;
+        font-size: 11px !important;
+      }
+      span.dm-tg-badge.dm-t-red {
+        background: rgba(239, 68, 68, 0.16) !important;
+        color: #fca5a5 !important;
+        border: 1px solid rgba(239, 68, 68, 0.48) !important;
+      }
+      span.dm-tg-badge.dm-t-red:hover { background: rgba(239, 68, 68, 0.28) !important; }
+      span.dm-tg-badge.dm-t-amber {
+        background: rgba(245, 158, 11, 0.16) !important;
+        color: #fcd34d !important;
+        border: 1px solid rgba(245, 158, 11, 0.48) !important;
+      }
+      span.dm-tg-badge.dm-t-amber:hover { background: rgba(245, 158, 11, 0.28) !important; }
+      span.dm-tg-badge.dm-t-purple {
+        background: rgba(167, 139, 250, 0.16) !important;
+        color: #ddd6fe !important;
+        border: 1px solid rgba(167, 139, 250, 0.48) !important;
+      }
+      span.dm-tg-badge.dm-t-purple:hover { background: rgba(167, 139, 250, 0.28) !important; }
+      span.dm-tg-badge.dm-t-blue {
+        background: rgba(56, 189, 248, 0.16) !important;
+        color: #7dd3fc !important;
+        border: 1px solid rgba(56, 189, 248, 0.48) !important;
+      }
+      span.dm-tg-badge.dm-t-blue:hover { background: rgba(56, 189, 248, 0.28) !important; }
+      span.dm-tg-badge.dm-t-green {
+        background: rgba(16, 185, 129, 0.16) !important;
+        color: #6ee7b7 !important;
+        border: 1px solid rgba(16, 185, 129, 0.48) !important;
+      }
+      span.dm-tg-badge.dm-t-green:hover { background: rgba(16, 185, 129, 0.28) !important; }
+
+      /* Subtle 3px Left Accent on Chat List & Group Member Rows (instant visual scan!) */
+      .dm-tg-row-hit {
+        position: relative !important;
+      }
+      .dm-tg-row-red {
+        box-shadow: inset 3px 0 0 #ef4444 !important;
+        background-color: rgba(239, 68, 68, 0.065) !important;
+      }
+      .dm-tg-row-amber {
+        box-shadow: inset 3px 0 0 #f59e0b !important;
+        background-color: rgba(245, 158, 11, 0.06) !important;
+      }
+      .dm-tg-row-purple {
+        box-shadow: inset 3px 0 0 #a78bfa !important;
+        background-color: rgba(167, 139, 250, 0.06) !important;
+      }
+      .dm-tg-row-blue {
+        box-shadow: inset 3px 0 0 #38bdf8 !important;
+        background-color: rgba(56, 189, 248, 0.055) !important;
+      }
+      .dm-tg-row-green {
+        box-shadow: inset 3px 0 0 #10b981 !important;
+        background-color: rgba(16, 185, 129, 0.05) !important;
       }
     `;
     (document.head || document.documentElement).appendChild(style);
@@ -292,92 +557,203 @@
         z-index: 2147483647;
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
       .dm-pop {
         position: fixed;
-        width: 356px;
+        width: 364px;
         max-width: calc(100vw - 24px);
-        border-radius: 12px;
+        border-radius: 14px;
         background: #111318;
-        backdrop-filter: blur(18px);
-        -webkit-backdrop-filter: blur(18px);
-        color: #f3f5fa;
+        color: #f4f5f7;
         border: 1px solid #323747;
-        box-shadow: 0 20px 52px rgba(0, 0, 0, 0.78);
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.76);
         overflow: hidden;
         opacity: 0;
-        transform: translateY(6px) scale(0.98);
+        transform: translateY(5px);
         pointer-events: none;
-        transition: opacity 0.16s ease, transform 0.16s ease;
+        transition: opacity 0.14s ease, transform 0.14s ease;
       }
       .dm-pop.visible {
         opacity: 1;
-        transform: translateY(0) scale(1);
+        transform: translateY(0);
         pointer-events: auto;
       }
-      .dm-pop-accent { height: 3.5px; width: 100%; background: #ef4444; }
-      .dm-pop.amber .dm-pop-accent { background: #f59e0b; }
-      .dm-pop.blue  .dm-pop-accent { background: #38bdf8; }
-      .dm-pop.green .dm-pop-accent { background: #10b981; }
 
-      .dm-pop-inner { padding: 14px 15px; display: flex; flex-direction: column; gap: 10px; }
-      .dm-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-      .dm-pop-brand { font-size: 9.5px; font-weight: 800; letter-spacing: 1.2px; color: #7b8396; text-transform: uppercase; }
+      /* Enterprise Console Header Bar (Matches Main Portal Modal Head) */
+      .dm-pop-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 11px 14px;
+        background: #0e1015;
+        border-bottom: 1px solid #232733;
+      }
+      .dm-pop-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        color: #7b8396;
+        text-transform: uppercase;
+      }
       .dm-pop-status {
-        display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800;
-        padding: 3px 9px; border-radius: 999px;
-        background: rgba(239, 68, 68, 0.18); color: #fecaca; border: 1px solid rgba(239, 68, 68, 0.42);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 5px;
+        background: rgba(239, 68, 68, 0.12);
+        color: #fca5a5;
+        border: 1px solid rgba(239, 68, 68, 0.34);
+        white-space: nowrap;
       }
-      .dm-pop.amber .dm-pop-status { background: rgba(245, 158, 11, 0.18); color: #fde68a; border-color: rgba(245, 158, 11, 0.42); }
-      .dm-pop.blue  .dm-pop-status { background: rgba(56, 189, 248, 0.18); color: #bae6fd; border-color: rgba(56, 189, 248, 0.42); }
-      .dm-pop.green .dm-pop-status { background: rgba(16, 185, 129, 0.18); color: #a7f3d0; border-color: rgba(16, 185, 129, 0.42); }
+      .dm-sdot {
+        width: 6.5px;
+        height: 6.5px;
+        border-radius: 50%;
+        background: #ef4444;
+        flex-shrink: 0;
+      }
+      .dm-pop.amber .dm-pop-status { background: rgba(245, 158, 11, 0.12); color: #fcd34d; border-color: rgba(245, 158, 11, 0.34); }
+      .dm-pop.amber .dm-sdot { background: #f59e0b; }
+      .dm-pop.purple .dm-pop-status { background: rgba(167, 139, 250, 0.12); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.34); }
+      .dm-pop.purple .dm-sdot { background: #a78bfa; }
+      .dm-pop.blue .dm-pop-status { background: rgba(56, 189, 248, 0.12); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.34); }
+      .dm-pop.blue .dm-sdot { background: #38bdf8; }
+      .dm-pop.green .dm-pop-status { background: rgba(16, 185, 129, 0.12); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.34); }
+      .dm-pop.green .dm-sdot { background: #10b981; }
 
+      .dm-pop-inner {
+        padding: 13px 14px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      /* Structured Metadata Card */
       .dm-pop-grid {
-        display: grid; grid-template-columns: 1fr; gap: 5px; padding: 9px 11px;
-        border-radius: 10px; background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.06);
-        font-size: 11.5px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 10px 11px;
+        border-radius: 9px;
+        background: #0e1015;
+        border: 1px solid #232733;
+        font-size: 12px;
       }
-      .dm-pop-kv { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
-      .dm-pop-k { color: #8c96ae; font-weight: 600; flex-shrink: 0; }
-      .dm-pop-v { color: #f1f5f9; font-weight: 700; text-align: right; word-break: break-word; }
-      .dm-pop-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #ffba7a; }
-      .dm-pop-email { color: #d8b4fe; }
+      .dm-pop-kv {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: baseline;
+      }
+      .dm-pop-k { color: #7b8396; font-weight: 500; flex-shrink: 0; font-size: 11.5px; }
+      .dm-pop-v { color: #f4f5f7; font-weight: 600; text-align: right; word-break: break-word; font-size: 12px; }
+      .dm-pop-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; color: #fdba74; }
+      .dm-pop-email { color: #ddd6fe; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; }
 
+      /* Description Panel */
       .dm-pop-desc-box {
-        padding: 10px 11px; border-radius: 10px;
-        background: rgba(8, 10, 16, 0.72); border: 1px solid rgba(255, 255, 255, 0.07);
+        padding: 10px 11px;
+        border-radius: 9px;
+        background: #0c0d11;
+        border: 1px solid #232733;
       }
-      .dm-pop-desc-lbl { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; color: #7e88a3; margin-bottom: 4px; }
+      .dm-pop-desc-lbl {
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #7b8396;
+        margin-bottom: 5px;
+      }
       .dm-pop-desc {
-        font-size: 12px; color: #dce1ef; line-height: 1.45;
-        display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
-        white-space: pre-wrap; word-break: break-word;
+        font-size: 12.5px;
+        color: #b4bac8;
+        line-height: 1.48;
+        display: -webkit-box;
+        -webkit-line-clamp: 4;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        white-space: pre-wrap;
+        word-break: break-word;
       }
-      .dm-pop-verdict { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.07); font-size: 11px; color: #a7f3d0; }
+      .dm-pop-verdict {
+        margin-top: 7px;
+        padding-top: 7px;
+        border-top: 1px solid #1b1e28;
+        font-size: 11.5px;
+        color: #a7f3d0;
+      }
 
+      /* Footer Stats Strip */
       .dm-pop-stats {
-        display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-        font-size: 11px; color: #96a0b8;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        padding-top: 2px;
+        font-size: 11.5px;
+        color: #7b8396;
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
       }
       .dm-pop-rep-pill {
-        padding: 2px 7px; border-radius: 999px; font-weight: 800; font-size: 10.5px;
-        background: rgba(255, 122, 24, 0.16); color: #ffc591; border: 1px solid rgba(255, 122, 24, 0.35);
+        font-family: 'Inter', -apple-system, sans-serif;
+        padding: 2px 8px;
+        border-radius: 5px;
+        font-weight: 600;
+        font-size: 11px;
+        background: rgba(232, 108, 28, 0.14);
+        color: #fdba74;
+        border: 1px solid rgba(232, 108, 28, 0.36);
       }
 
+      /* Enterprise Action Buttons (Matches .btn-primary & .btn-secondary in site/styles.css) */
       .dm-pop-actions { display: flex; gap: 7px; align-items: center; }
       .dm-pop-btn {
-        flex: 1; display: inline-flex; align-items: center; justify-content: center;
-        padding: 8px 12px; border-radius: 9px; font-size: 12px; font-weight: 800;
-        text-decoration: none; color: #fff; cursor: pointer; border: none;
+        flex: 1;
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 7px;
+        font-size: 12.5px;
+        font-weight: 600;
+        font-family: inherit;
+        text-decoration: none;
+        color: #fff;
         background: #e86c1c;
-        box-shadow: none;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: background 0.14s ease;
       }
-      .dm-pop-btn:hover { filter: brightness(1.08); }
+      .dm-pop-btn:hover { background: #f27b2f; }
       .dm-pop-copy {
-        padding: 8px 10px; border-radius: 9px; font-size: 11.5px; font-weight: 700;
-        background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14);
-        color: #e2e8f0; cursor: pointer;
+        height: 34px;
+        padding: 0 11px;
+        border-radius: 7px;
+        font-size: 12px;
+        font-weight: 600;
+        font-family: inherit;
+        background: #171a21;
+        border: 1px solid #323747;
+        color: #f4f5f7;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: background 0.14s ease, border-color 0.14s ease;
       }
-      .dm-pop-copy:hover { border-color: #ff7a18; color: #fff; }
+      .dm-pop-copy:hover { background: #1c2029; border-color: #41485c; }
     `;
     shadow.appendChild(style);
 
@@ -403,7 +779,7 @@
     const rect = anchorEl.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const popW = Math.min(356, vw - 24);
+    const popW = Math.min(364, vw - 24);
     const popH = popoverEl.offsetHeight || 260;
 
     let left = rect.left;
@@ -429,25 +805,31 @@
     popoverEl.className = `dm-pop ${payload.theme || 'red'}`;
     while (popoverEl.firstChild) popoverEl.removeChild(popoverEl.firstChild);
 
-    const accent = document.createElement('div');
-    accent.className = 'dm-pop-accent';
-    popoverEl.appendChild(accent);
-
-    const inner = document.createElement('div');
-    inner.className = 'dm-pop-inner';
-
-    // Header
+    // Enterprise Header Bar
     const head = document.createElement('div');
     head.className = 'dm-pop-head';
     const brand = document.createElement('span');
     brand.className = 'dm-pop-brand';
-    brand.textContent = 'DONMATTEO BLACKLIST';
+    brand.appendChild(SVG_SHIELD());
+    const brandTxt = document.createElement('span');
+    brandTxt.textContent = 'DONMATTEO BLACKLIST';
+    brand.appendChild(brandTxt);
+
     const st = document.createElement('span');
     st.className = 'dm-pop-status';
-    st.textContent = payload.statusLabel;
+    const dot = document.createElement('span');
+    dot.className = 'dm-sdot';
+    const stTxt = document.createElement('span');
+    stTxt.textContent = payload.statusLabel;
+    st.appendChild(dot);
+    st.appendChild(stTxt);
+
     head.appendChild(brand);
     head.appendChild(st);
-    inner.appendChild(head);
+    popoverEl.appendChild(head);
+
+    const inner = document.createElement('div');
+    inner.className = 'dm-pop-inner';
 
     // Structured Metadata Grid
     const grid = document.createElement('div');
@@ -484,7 +866,7 @@
     }
     inner.appendChild(descBox);
 
-    // Stats Row (for DonMatteo cases)
+    // Stats Row
     if (payload.reporterCount > 0 || payload.evidenceCount > 0) {
       const stats = document.createElement('div');
       stats.className = 'dm-pop-stats';
@@ -500,27 +882,39 @@
       inner.appendChild(stats);
     }
 
-    // Action Buttons
+    // Action Buttons with Monochrome SVG Icons
     const actions = document.createElement('div');
     actions.className = 'dm-pop-actions';
+
     const openLink = document.createElement('a');
     openLink.className = 'dm-pop-btn';
     openLink.href = payload.url;
     openLink.target = '_blank';
     openLink.rel = 'noopener noreferrer';
-    openLink.textContent = payload.btnText;
+    openLink.appendChild(SVG_EXT());
+    const openSp = document.createElement('span');
+    openSp.textContent = payload.btnText;
+    openLink.appendChild(openSp);
+
     const copyBtn = document.createElement('button');
     copyBtn.className = 'dm-pop-copy';
     copyBtn.type = 'button';
-    copyBtn.textContent = 'Копировать ID';
+    const setCopyLabel = (iconFn, text) => {
+      while (copyBtn.firstChild) copyBtn.removeChild(copyBtn.firstChild);
+      copyBtn.appendChild(iconFn());
+      const sp = document.createElement('span'); sp.textContent = text;
+      copyBtn.appendChild(sp);
+    };
+    setCopyLabel(SVG_COPY, 'Копировать ID');
     copyBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
       navigator.clipboard?.writeText(payload.telegramId).then(() => {
-        copyBtn.textContent = '✓ Скопировано';
-        setTimeout(() => { copyBtn.textContent = 'Копировать ID'; }, 1400);
+        setCopyLabel(SVG_CHECK, 'Скопировано');
+        setTimeout(() => setCopyLabel(SVG_COPY, 'Копировать ID'), 1400);
       }).catch(() => {});
     });
+
     actions.appendChild(openLink);
     actions.appendChild(copyBtn);
     inner.appendChild(actions);
@@ -625,7 +1019,166 @@
     }
   }
 
-  // Telegram Web: inject a clean hoverable pill badge into the chat header (NO auto-popup!)
+  function lookupTelegramPeerPayload(tgId, username) {
+    const cleanId = String(tgId || '').replace(/\D/g, '');
+    const cleanUser = String(username || '').replace(/^@+/, '').trim().toLowerCase();
+
+    const foundCase = (cleanId && idCaseMap.get(cleanId)) || (cleanUser && userMap.get(cleanUser)) || null;
+    if (foundCase) {
+      return buildPayloadFromCase(foundCase, cleanId ? `ID ${cleanId}` : `@${cleanUser}`);
+    }
+    if (cleanId) {
+      const extEntry = cachedDb.externalMap?.[cleanId]
+        || (cachedDb.bedolagaMap?.[cleanId] ? { reason: cachedDb.bedolagaMap[cleanId], sources: [{ name: 'Внешняя база' }] } : null);
+      if (extEntry) return buildPayloadFromExternal(cleanId, extEntry);
+    }
+    return null;
+  }
+
+  function createTelegramShieldBadge(payload, isHeader) {
+    const badge = document.createElement('span');
+    badge.className = `dm-tg-badge ${isHeader ? 'dm-tg-badge-header' : 'dm-tg-badge-compact'} dm-t-${payload.theme || 'red'}`;
+    badge.setAttribute('data-dm-tg-badge', '1');
+    badge.setAttribute('data-dm-tg-peer', `${payload.telegramId}|${payload.statusLabel}`);
+    badge.appendChild(createSvgEl([
+      { tag: 'path', attrs: { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' } },
+    ], isHeader ? 12 : 10));
+    const txt = document.createElement('span');
+    txt.textContent = isHeader ? (payload.headerTag || payload.statusLabel) : (payload.shortTag || 'ЧС');
+    badge.appendChild(txt);
+    attachHoverHandlers(badge, payload);
+    return badge;
+  }
+
+  function clearRowHighlight(rowEl) {
+    if (!rowEl) return;
+    rowEl.classList.remove('dm-tg-row-hit', 'dm-tg-row-red', 'dm-tg-row-amber', 'dm-tg-row-purple', 'dm-tg-row-blue', 'dm-tg-row-green');
+    delete rowEl.dataset.dmTgRowPeer;
+    const stale = rowEl.querySelector(':scope [data-dm-tg-badge="1"]');
+    if (stale && !stale.closest('.ChatInfo, .chat-info, .MiddleHeader, .top')) {
+      stale.remove();
+    }
+  }
+
+  function extractPeerIdFromElement(el) {
+    if (!el) return '';
+    // Positive numeric IDs = Telegram users (negative IDs = groups/channels)
+    const rawPeer = el.getAttribute('data-peer-id') || el.getAttribute('data-sender-id') || '';
+    if (/^\d{5,15}$/.test(rawPeer.trim())) return rawPeer.trim();
+
+    const href = el.getAttribute('href') || '';
+    const hm = href.match(/^#(\d{5,15})$/);
+    if (hm) return hm[1];
+
+    const avatarWithId = el.querySelector('[data-peer-id]');
+    if (avatarWithId) {
+      const aid = (avatarWithId.getAttribute('data-peer-id') || '').trim();
+      if (/^\d{5,15}$/.test(aid)) return aid;
+    }
+    const linkWithId = el.querySelector('a[href^="#"]');
+    if (linkWithId) {
+      const lm = (linkWithId.getAttribute('href') || '').match(/^#(\d{5,15})$/);
+      if (lm) return lm[1];
+    }
+    return '';
+  }
+
+  function extractUsernameFromRow(rowEl) {
+    if (!rowEl || !userMap.size) return '';
+    const sub = rowEl.querySelector('.subtitle, .status, .user-handle, .last-message, .row-subtitle');
+    const txt = (sub ? sub.textContent : rowEl.textContent) || '';
+    const m = txt.match(/@([A-Za-z][A-Za-z0-9_]{2,31})\b/);
+    return m ? m[1].toLowerCase() : '';
+  }
+
+  function decorateTelegramListRow(rowEl, tgId, username) {
+    const payload = lookupTelegramPeerPayload(tgId, username);
+    const key = payload ? `${payload.telegramId}|${payload.statusLabel}` : '';
+
+    if (!payload) {
+      if (rowEl.dataset.dmTgRowPeer || rowEl.classList.contains('dm-tg-row-hit')) {
+        clearRowHighlight(rowEl);
+      }
+      return;
+    }
+
+    // Already decorated with exact same payload on this row? Skip DOM churn!
+    if (rowEl.dataset.dmTgRowPeer === key && rowEl.querySelector('[data-dm-tg-badge="1"]')) return;
+
+    // Clean any old badge if Telegram Web recycled this DOM row for another user
+    clearRowHighlight(rowEl);
+    injectInlineMarkStyles();
+
+    // Find the best title container inside Web K or Web A chat/member row
+    const titleSlot = rowEl.querySelector(
+      '.user-title, .peer-title, .dialog-title, .row-title, .title .fullName, .info .title h3, .info .title, .fullName'
+    );
+    if (!titleSlot) return;
+
+    rowEl.classList.add('dm-tg-row-hit', `dm-tg-row-${payload.theme || 'red'}`);
+    rowEl.dataset.dmTgRowPeer = key;
+
+    const badge = createTelegramShieldBadge(payload, false);
+    // Place badge right after the name span so it stays cleanly aligned in flex rows without clipping
+    if (titleSlot.matches('.fullName') && titleSlot.parentElement) {
+      titleSlot.insertAdjacentElement('afterend', badge);
+    } else {
+      titleSlot.appendChild(badge);
+    }
+  }
+
+  function decorateTelegramListsAndGroups() {
+    if (!IS_TELEGRAM_WEB || !pageRadarEnabled) return;
+    if (!idCaseMap.size && !userMap.size && !Object.keys(cachedDb.externalMap || {}).length) return;
+
+    // 1. Chat List & Group Members List rows (both Telegram Web K and Web A!)
+    const rowCandidates = new Set();
+    // Web K chatlist & group member rows
+    document.querySelectorAll('.chatlist-chat[data-peer-id], .chatlist .row[data-peer-id], .profile-members-list [data-peer-id], .search-super-content-members [data-peer-id], .sidebar-right .row[data-peer-id]').forEach((el) => {
+      const row = el.closest('.row, .chatlist-chat, li') || el;
+      rowCandidates.add(row);
+    });
+    // Web A chat list & group member rows (ListItem / Chat / chat-item-clickable)
+    document.querySelectorAll('.ListItem.Chat, .ListItem.chat-item-clickable, .Profile .ListItem, .RightColumn .ListItem, .ChatList .ListItem, .chat-list .ListItem').forEach((row) => {
+      rowCandidates.add(row);
+    });
+
+    for (const row of rowCandidates) {
+      if (!row || !row.isConnected) continue;
+      // Do not treat the top open-chat header as a list row
+      if (row.closest('.MiddleHeader, .sidebar-header, .chat-info-container .top')) continue;
+      const tgId = extractPeerIdFromElement(row);
+      const username = tgId ? '' : extractUsernameFromRow(row);
+      if (tgId || username) {
+        decorateTelegramListRow(row, tgId, username);
+      } else if (row.dataset.dmTgRowPeer) {
+        clearRowHighlight(row);
+      }
+    }
+
+    // 2. Group Chat Message Senders (shows compact badge next to sender name in group chats!)
+    const msgEls = document.querySelectorAll('.Message[data-sender-id], .bubble[data-peer-id], .bubbles-group[data-peer-id]');
+    for (const msg of msgEls) {
+      if (!msg || !msg.isConnected) continue;
+      const tgId = extractPeerIdFromElement(msg);
+      if (!tgId) continue;
+      const payload = lookupTelegramPeerPayload(tgId, '');
+      const key = payload ? `${payload.telegramId}|${payload.statusLabel}` : '';
+      const nameEl = msg.querySelector('.message-title-name, .sender-title, .name .peer-title, .bubble-name .peer-title, .name');
+      if (!nameEl) continue;
+
+      const existing = nameEl.querySelector('[data-dm-tg-badge="1"]') || (nameEl.nextElementSibling?.matches?.('[data-dm-tg-badge="1"]') ? nameEl.nextElementSibling : null);
+      if (!payload) {
+        if (existing) existing.remove();
+        continue;
+      }
+      if (existing && existing.getAttribute('data-dm-tg-peer') === key) continue;
+      if (existing) existing.remove();
+      injectInlineMarkStyles();
+      nameEl.insertAdjacentElement('afterend', createTelegramShieldBadge(payload, false));
+    }
+  }
+
   function extractTelegramPeer() {
     const hash = window.location.hash || '';
     const idMatch = hash.match(/#(\d{5,15})\b/);
@@ -633,7 +1186,7 @@
     let tgId = idMatch ? idMatch[1] : '';
     let username = userMatch ? userMatch[1].toLowerCase() : '';
     if (!tgId) {
-      const pid = document.querySelector('[data-peer-id].active, .chat-info [data-peer-id]')?.getAttribute('data-peer-id') || '';
+      const pid = document.querySelector('.MiddleHeader [data-peer-id], .chat-info [data-peer-id], .top [data-peer-id], [data-peer-id].active')?.getAttribute('data-peer-id') || '';
       if (/^\d{5,15}$/.test(pid)) tgId = pid;
     }
     if (!username) {
@@ -647,44 +1200,45 @@
     if (!IS_TELEGRAM_WEB || !pageRadarEnabled) return;
     const { tgId, username } = extractTelegramPeer();
     const existingPill = document.getElementById('dm-tg-header-pill');
-    const key = `${tgId}|${username}`;
-
-    let payload = null;
-    const foundCase = (tgId && idCaseMap.get(tgId)) || (username && userMap.get(username)) || null;
-    if (foundCase) {
-      payload = buildPayloadFromCase(foundCase, tgId ? `ID ${tgId}` : `@${username}`);
-    } else if (tgId) {
-      const extEntry = cachedDb.externalMap?.[tgId] || (cachedDb.bedolagaMap?.[tgId] ? { reason: cachedDb.bedolagaMap[tgId], sources: [{ name: 'Внешняя база' }] } : null);
-      if (extEntry) payload = buildPayloadFromExternal(tgId, extEntry);
-    }
+    const payload = lookupTelegramPeerPayload(tgId, username);
+    const key = payload ? `${payload.telegramId}|${payload.statusLabel}` : '';
 
     if (!payload) {
       if (existingPill) existingPill.remove();
       return;
     }
 
-    if (existingPill && existingPill.getAttribute('data-dm-key') === key) return;
+    if (existingPill && existingPill.getAttribute('data-dm-key') === key && existingPill.isConnected) return;
     if (existingPill) existingPill.remove();
 
-    const headerTitle = document.querySelector('.ChatInfo .title, .chat-info .user-title, .top .peer-title, .MiddleHeader .fullName');
+    const headerTitle = document.querySelector('.MiddleHeader .ChatInfo .fullName, .MiddleHeader .fullName, .ChatInfo .title, .chat-info .user-title, .chat-info .peer-title, .top .peer-title');
     if (!headerTitle) return;
 
     injectInlineMarkStyles();
-    const pill = document.createElement('span');
+    const pill = createTelegramShieldBadge(payload, true);
     pill.id = 'dm-tg-header-pill';
     pill.setAttribute('data-dm-key', key);
-    pill.className = `${payload.markClass} dm-bl-tg-pill`;
-    pill.textContent = payload.statusLabel;
-    attachHoverHandlers(pill, payload);
-    headerTitle.appendChild(pill);
+    if (headerTitle.matches('.fullName') && headerTitle.parentElement) {
+      headerTitle.insertAdjacentElement('afterend', pill);
+    } else {
+      headerTitle.appendChild(pill);
+    }
+  }
+
+  function runTelegramWebDecorators() {
+    if (!IS_TELEGRAM_WEB || !pageRadarEnabled) return;
+    decorateTelegramChatHeader();
+    decorateTelegramListsAndGroups();
   }
 
   function scheduleScan() {
     clearTimeout(scanTimer);
     scanTimer = setTimeout(() => {
+      if (IS_TELEGRAM_WEB) {
+        runTelegramWebDecorators();
+      }
       scanPageForBannedEntities();
-      if (IS_TELEGRAM_WEB) decorateTelegramChatHeader();
-    }, 350);
+    }, 260);
   }
 
   function hydrate(db, prefs) {
@@ -709,11 +1263,14 @@
   } catch (_) {}
 
   window.addEventListener('hashchange', scheduleScan);
-  window.addEventListener('scroll', () => { if (activeAnchorEl && popoverEl?.classList.contains('visible')) positionPopoverNear(activeAnchorEl); }, true);
+  window.addEventListener('scroll', () => {
+    if (activeAnchorEl && popoverEl?.classList.contains('visible')) positionPopoverNear(activeAnchorEl);
+    if (IS_TELEGRAM_WEB) scheduleScan();
+  }, true);
 
   if (document.body) {
     const obs = new MutationObserver(() => scheduleScan());
     obs.observe(document.body, { childList: true, subtree: true });
   }
-  if (IS_TELEGRAM_WEB) setInterval(decorateTelegramChatHeader, 1400);
+  if (IS_TELEGRAM_WEB) setInterval(runTelegramWebDecorators, 1200);
 })();

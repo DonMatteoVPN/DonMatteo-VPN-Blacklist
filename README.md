@@ -12,8 +12,8 @@
 ## 👉 [**donmatteovpn.github.io/DonMatteo-VPN-Blacklist ↗**](https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist)
 
 [![Открыть портал](https://img.shields.io/badge/ОТКРЫТЬ_ПОРТАЛ-DonMatteo_VPN_Blacklist-ff7a18?style=for-the-badge&logo=githubpages&logoColor=white)](https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist)
-[![Версия](https://img.shields.io/badge/Версия-v6.3.0_Zero--Server-a855f7?style=for-the-badge&logo=githubactions&logoColor=white)](SETUP.md)
-[![Расширение Chrome](https://img.shields.io/badge/Расширение_Chrome-v6.3.0-10b981?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip)
+[![Версия](https://img.shields.io/badge/Версия-v6.4.3_Zero--Server-a855f7?style=for-the-badge&logo=githubactions&logoColor=white)](SETUP.md)
+[![Расширение Chrome](https://img.shields.io/badge/Расширение_Chrome-v6.4.3-10b981?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip)
 [![Релизы](https://img.shields.io/badge/GitHub-Releases-38bdf8?style=for-the-badge&logo=github&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases)
 
 </div>
@@ -48,8 +48,9 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
 
 ---
 
-## Ключевые возможности v6.3.0
+## Ключевые возможности v6.4.3
 
+* **Два режима работы на выбор — GitHub Pages (0 ₽) или All-in-One VPS Docker Compose (`vps-docker/`):** можно начать полностью бесплатно на GitHub Pages и в любой момент одной командой перенести весь форум со всеми кейсами и пруфами на свой VPS (SQLite WAL + Real-Time SSE < 50 мс + встроенные GitHub OAuth и Telegram OIDC + автозеркалирование списков обратно в GitHub).
 * **100% без сервера и без Cloudflare:** портал работает на GitHub Pages, логика вердиктов, синхронизации внешних баз и Telegram-уведомлений — на GitHub Actions (Node.js 24), а подтверждённая авторизация в расширении Chrome — через официальный **GitHub OAuth Device Flow**.
 * **Единая ветка, единая папка пруфов и учёт всех пожаловавшихся (`reporters[]`):** повторные жалобы и новые доказательства на одного и того же нарушителя не создают дубли — они объединяются в существующую папку `evidence/<категория>/<ID>_<user>/` и ветку, а на карточке виден стек аватаров и счётчик всех заявителей (`👥 Жалоб: N`).
 * **Поддержка Email-адресов нарушителей:** Email указываются при подаче жалобы или добавлении пруфов, ищутся через единый поиск, попадают в `feeds/emails-blacklist.txt`, Telegram-уведомления и браузерный радар.
@@ -66,7 +67,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
 
 ---
 
-## Расширение Chrome v6.3.0
+## Расширение Chrome v6.4.3
 
 * **Hover-подсветка в реальном времени:** подсвечивает забаненные Email и `@username` на любых сайтах (почта, биллинги, админ-панели) и добавляет бейдж в шапке чата **Telegram Web**. Подробная карточка с описанием, ID, Email, голосами и кнопками появляется **только при наведении мыши** на подсвеченный элемент.
 * **Криптографически подтверждённый вход через GitHub Device Flow:** нельзя вручную вписать чужой логин — расширение подтверждает реальный аккаунт GitHub, определяет вашу роль, применяет обязательные push-уведомления и синхронизирует сессию с порталом.
@@ -76,7 +77,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
 
 <div align="center">
 
-📘 **[Настройка без сервера (SETUP.md)](SETUP.md)** · 📱 **[Интеграция Telegram Mini App и вход через Telegram (TELEGRAM-MINIAPP.md)](TELEGRAM-MINIAPP.md)**
+📘 **[Настройка без сервера (SETUP.md)](SETUP.md)** · 📱 **[Telegram Mini App / OIDC (TELEGRAM-MINIAPP.md)](TELEGRAM-MINIAPP.md)** · 🚀 **[Перенос на свой VPS в Docker (VPS-DEPLOY.md)](VPS-DEPLOY.md)**
 
 <sub>Экосистема DonMatteo: <a href="https://reshala-app-portal.ru/">DonMatteo Shop</a> · <a href="https://github.com/DonMatteoVPN">GitHub Профиль</a> · <a href="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist">Веб-портал</a></sub>
 

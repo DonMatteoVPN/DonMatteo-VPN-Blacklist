@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.3.0
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.4.3
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -150,6 +150,9 @@
     livePollTimer: null,
     etagCache: new Map(),
     liveOverlays: new Map(), // tgId -> { evidence: [], reporters: [], emails: [], comments: [] }
+    vpsMode: false,
+    vpsInfo: null,
+    vpsEventSource: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -216,7 +219,7 @@
     const list = Array.isArray(reporters) && reporters.length ? reporters : ['DonMatteoVPN'];
     const shown = list.slice(0, 4);
     const avatars = shown
-      .map((u) => `<img src="https://github.com/${encodeURIComponent(u)}.png?size=48" alt="@${escapeHtml(u)}" title="@${escapeHtml(u)}" />`)
+      .map((u) => `<img src="https://github.com/${encodeURIComponent(u)}.png?size=48" alt="" title="@${escapeHtml(u)}" />`)
       .join('');
     const label = list.length === 1
       ? `@${escapeHtml(list[0])}`
@@ -260,9 +263,100 @@
 
   function resolveProofUrl(rawItem) {
     const val = String(rawItem || '').trim();
-    if (val.startsWith('evidence/')) return `https://raw.githubusercontent.com/${state.repoFull}/main/${val}`;
+    if (val.startsWith('evidence/')) {
+      return state.vpsMode ? `/${val}` : `https://raw.githubusercontent.com/${state.repoFull}/main/${val}`;
+    }
     return val;
   }
+  async function detectVpsRuntime() {
+    // On GitHub Pages (*.github.io), stay 100% in pure GitHub mode with zero extra requests!
+    if (/\.github\.io$/i.test(window.location.hostname || '')) {
+      state.vpsMode = false;
+      return false;
+    }
+    try {
+      const res = await fetch('/api/vps/info', { cache: 'no-store' });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (data && data.ok && data.mode === 'vps') {
+        state.vpsMode = true;
+        state.vpsInfo = data;
+        return true;
+      }
+    } catch {}
+    state.vpsMode = false;
+    return false;
+  }
+
+  async function vpsApi(path, options = {}) {
+    const method = String(options.method || 'GET').toUpperCase();
+    const res = await fetch(path, {
+      cache: method === 'GET' ? 'no-store' : 'default',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}),
+        ...(options.headers || {}),
+      },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) throw new Error(data.error || `VPS API HTTP ${res.status}`);
+    return data;
+  }
+
+  function connectVpsRealtimeStream() {
+    if (!state.vpsMode || typeof EventSource === 'undefined') return;
+    if (state.vpsEventSource) { try { state.vpsEventSource.close(); } catch {} }
+    try {
+      const es = new EventSource('/api/vps/events');
+      state.vpsEventSource = es;
+      es.onmessage = async (ev) => {
+        try {
+          const msg = JSON.parse(ev.data || '{}');
+          if (!msg || !msg.type || msg.type === 'connected') return;
+
+          if (msg.type === 'comment_created' && state.activeThreadContext && Number(msg.issueNumber) === Number(state.activeThreadContext.issueNum)) {
+            const listEl = $('threadCommentsList');
+            if (listEl && msg.comment) {
+              const cid = String(msg.comment.id || '');
+              if (!cid || !listEl.querySelector(`[data-comment-id="${cid}"]`)) {
+                if (listEl.querySelector('.muted') && !listEl.querySelector('.comment-item')) {
+                  listEl.innerHTML = renderSingleCommentHtml(msg.comment);
+                } else {
+                  listEl.insertAdjacentHTML('beforeend', renderSingleCommentHtml(msg.comment));
+                }
+                bindLightboxOn(listEl);
+              }
+            }
+            if (msg.telegramId && String(msg.telegramId) === String(state.activeThreadContext.tgId)) {
+              syncLiveThreadData(msg.telegramId, msg.issueNumber, state.activeThreadContext.quorum, state.activeThreadContext.isAppeal, false);
+            }
+            return;
+          }
+
+          if (msg.type === 'votes_updated' && state.activeThreadContext && Number(msg.issueNumber) === Number(state.activeThreadContext.issueNum)) {
+            syncLiveThreadData(state.activeThreadContext.tgId, msg.issueNumber, state.activeThreadContext.quorum, state.activeThreadContext.isAppeal, false);
+            return;
+          }
+
+          if (msg.type === 'case_updated' || msg.type === 'feed_updated' || msg.type === 'config_updated') {
+            await loadAllData();
+            if (!$('view-feed')?.classList.contains('hidden')) renderFeed();
+            if (state.activeThreadContext && !$('view-thread')?.classList.contains('hidden') && (!msg.telegramId || String(msg.telegramId) === String(state.activeThreadContext.tgId))) {
+              renderThreadPage(state.activeThreadContext.tgId, false);
+            }
+            return;
+          }
+
+          if (msg.type === 'requests_updated' && !$('view-roles')?.classList.contains('hidden')) {
+            if (state.canApproveRoleRequests) loadPendingRoleRequests();
+            if (state.canApproveSourceRequests) loadPendingSourceRequests();
+          }
+        } catch {}
+      };
+    } catch {}
+  }
+
 
   function isImageProof(url) {
     return /\.(png|jpe?g|webp|gif|bmp)(\?.*)?$/i.test(url) ||
@@ -282,7 +376,38 @@
 
   async function fetchTextSafe(localPath, rawFallbackPath) {
     const bust = `t=${Date.now()}`;
-    // Prefer fresh raw GitHub file if available so updates show faster than Pages CDN cache, with local fallback
+    if (state.vpsMode) {
+      try {
+        const resLocal = await fetch(`/${String(localPath).replace(/^\/+/, '')}?${bust}`, { cache: 'no-store' });
+        if (resLocal.ok) return (await resLocal.text()).replace(/^\uFEFF/, '');
+      } catch {}
+      return null;
+    }
+
+    // For authenticated GitHub users, read mutable small repo JSONs directly from GitHub Contents API
+    // (ZERO Fastly 5-minute CDN lag — updates appear in < 1 second after commit!)
+    if (
+      rawFallbackPath &&
+      !rawFallbackPath.startsWith('https://') &&
+      state.token &&
+      state.authMode !== 'telegram' &&
+      /^(data\/|extension\/version\.json$)/i.test(rawFallbackPath)
+    ) {
+      try {
+        const apiUrl = `https://api.github.com/repos/${state.repoFull}/contents/${rawFallbackPath}?ref=main&_=${Date.now()}`;
+        const resApi = await fetch(apiUrl, {
+          cache: 'no-store',
+          headers: {
+            Accept: 'application/vnd.github.raw+json',
+            Authorization: `Bearer ${state.token}`,
+          },
+        });
+        if (resApi.ok) return (await resApi.text()).replace(/^\uFEFF/, '');
+        if (resApi.status === 404) return null;
+      } catch {}
+    }
+
+    // Fallback to raw.githubusercontent.com (guests / large feeds)
     if (rawFallbackPath) {
       try {
         const url = rawFallbackPath.startsWith('https://')
@@ -347,6 +472,117 @@
     }
   }
 
+
+  const OPT_CASES_KEY = 'dm_opt_cases_v64';
+
+  function loadOptimisticCases() {
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(OPT_CASES_KEY) || '{}');
+      const now = Date.now();
+      const valid = {};
+      for (const [k, v] of Object.entries(raw || {})) {
+        if (v && v._exp && now < v._exp) valid[k] = v;
+      }
+      return valid;
+    } catch { return {}; }
+  }
+
+  function saveOptimisticCase(caseObj) {
+    if (!caseObj || !caseObj.telegramId) return;
+    try {
+      const cur = loadOptimisticCases();
+      cur[String(caseObj.telegramId)] = { ...caseObj, isOptimistic: true, _exp: Date.now() + 10 * 60_000 };
+      sessionStorage.setItem(OPT_CASES_KEY, JSON.stringify(cur));
+    } catch {}
+  }
+
+  function recomputeIndexStatsFromCases(casesArr) {
+    const arr = Array.isArray(casesArr) ? casesArr : [];
+    state.index = {
+      ...(state.index || {}),
+      cases: arr,
+      stats: {
+        ...(state.index?.stats || {}),
+        totalCases: arr.length,
+        pending: arr.filter((x) => x.status === 'PENDING').length,
+        appealed: arr.filter((x) => x.status === 'APPEALED').length,
+        banned: arr.filter((x) => x.status === 'BANNED').length,
+        unbanned: arr.filter((x) => x.status === 'UNBANNED').length,
+        rejected: arr.filter((x) => x.status === 'REJECTED').length,
+      },
+    };
+  }
+
+  const OPT_VERDICTS_KEY = 'dm_opt_verdicts_v64';
+
+  function loadOptimisticVerdicts() {
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(OPT_VERDICTS_KEY) || '{}');
+      const now = Date.now();
+      const valid = {};
+      for (const [k, v] of Object.entries(raw || {})) {
+        if (v && v._exp && now < v._exp) valid[k] = v;
+      }
+      return valid;
+    } catch { return {}; }
+  }
+
+  function saveOptimisticVerdict(tgId, verdictPatch) {
+    const id = String(tgId || '').replace(/\D/g, '');
+    if (!id) return;
+    try {
+      const cur = loadOptimisticVerdicts();
+      cur[id] = { ...verdictPatch, _exp: Date.now() + 10 * 60_000 };
+      sessionStorage.setItem(OPT_VERDICTS_KEY, JSON.stringify(cur));
+      // Also update cached optimistic case if present
+      const optCases = loadOptimisticCases();
+      if (optCases[id]) {
+        optCases[id] = {
+          ...optCases[id],
+          status: verdictPatch.status,
+          activeIssue: null,
+          hadPastBan: Boolean(optCases[id].hadPastBan || verdictPatch.status === 'BANNED'),
+          lastVerdict: verdictPatch.lastVerdict || optCases[id].lastVerdict,
+          updatedAt: verdictPatch.updatedAt || new Date().toISOString(),
+        };
+        sessionStorage.setItem(OPT_CASES_KEY, JSON.stringify(optCases));
+      }
+    } catch {}
+  }
+
+  function applyOptimisticVerdictsToCases(casesArr) {
+    const verdicts = loadOptimisticVerdicts();
+    const keys = Object.keys(verdicts);
+    if (!keys.length) return casesArr;
+    return (Array.isArray(casesArr) ? casesArr : []).map((c) => {
+      const v = verdicts[String(c.telegramId)];
+      if (!v) return c;
+      const caseMs = Date.parse(c.updatedAt || '') || 0;
+      const verdMs = Date.parse(v.updatedAt || '') || 0;
+      if (verdMs >= caseMs - 2000) {
+        return {
+          ...c,
+          status: v.status,
+          activeIssue: null,
+          hadPastBan: Boolean(c.hadPastBan || v.status === 'BANNED'),
+          lastVerdict: v.lastVerdict || c.lastVerdict,
+          timeline: v.timelineEvent
+            ? [...(Array.isArray(c.timeline) ? c.timeline : []), v.timelineEvent]
+            : c.timeline,
+          timelineCount: Math.max(c.timelineCount || 0, (c.timelineCount || 0) + (v.timelineEvent ? 1 : 0)),
+          updatedAt: v.updatedAt,
+        };
+      }
+      return c;
+    });
+  }
+
+  function notifyExtensionDataChanged() {
+    try {
+      window.postMessage({ source: 'dm-portal', type: 'PORTAL_DATA_CHANGED' }, window.location.origin);
+    } catch {}
+  }
+
   function recordLiveOverlay(tgId, patch) {
     const id = String(tgId || '').replace(/\D/g, '');
     if (!id) return;
@@ -402,7 +638,7 @@
   function startThreadLivePolling(tgId, issueNum, quorum, isAppeal) {
     stopLivePolling();
     state.activeThreadContext = { tgId, issueNum, quorum, isAppeal };
-    if (!issueNum) return;
+    if (!issueNum || state.vpsMode) return;
 
     const intervalMs = state.token ? 12000 : 35000;
     state.livePollTimer = setInterval(async () => {
@@ -416,6 +652,7 @@
   function startFeedLivePolling() {
     stopLivePolling();
     state.activeThreadContext = null;
+    if (state.vpsMode) return;
     const intervalMs = state.token ? 25000 : 60000;
     state.livePollTimer = setInterval(async () => {
       if (document.visibilityState !== 'visible') return;
@@ -624,6 +861,17 @@
   }
 
   async function handleRoute() {
+    try {
+      await handleRouteInner();
+    } catch (err) {
+      console.error('[RouteError]', err);
+      activateView('view-feed', 'feed-ALL', 'feed');
+      try { renderFeed(); } catch {}
+      showToast(`Ошибка отображения: ${err?.message || 'попробуйте обновить'}`);
+    }
+  }
+
+  async function handleRouteInner() {
     closeMobileDrawer();
     const rawHash = (window.location.hash || '').replace(/^#/, '');
     const normalized = rawHash.startsWith('/') ? rawHash : `/${rawHash}`;
@@ -666,7 +914,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.3.0)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.4.3)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -861,6 +1109,9 @@
   }
 
   async function submitCommunityIssue({ title, body, labels }) {
+    if (state.vpsMode) {
+      return vpsApi('/api/vps/issues', { method: 'POST', body: JSON.stringify({ title, body, labels }) });
+    }
     if (state.authMode === 'telegram') {
       return tgBackendApi('/api/issues', {
         method: 'POST',
@@ -875,6 +1126,9 @@
   }
 
   async function submitCommunityComment(issueNumber, body) {
+    if (state.vpsMode) {
+      return vpsApi('/api/vps/comments', { method: 'POST', body: JSON.stringify({ issueNumber, body }) });
+    }
     if (state.authMode === 'telegram') {
       return tgBackendApi('/api/comments', {
         method: 'POST',
@@ -1048,7 +1302,7 @@
       loginBtn.classList.remove('hidden');
       chip.classList.add('hidden');
     }
-    const hasWorker = Boolean((state.config?.oauthWorkerUrl || '').trim());
+    const hasWorker = Boolean((state.config?.oauthWorkerUrl || '').trim() || (state.vpsMode && state.vpsInfo?.githubOAuthConfigured));
     $('oauthStartBtn')?.classList.toggle('hidden', !hasWorker);
     $('oauthDivider')?.classList.toggle('hidden', !hasWorker);
     $('gateOauthBtn')?.classList.toggle('hidden', !hasWorker);
@@ -1150,6 +1404,14 @@
       }
     }
 
+    // Merge session-persisted optimistic cases so brand-new complaints never vanish before CDN updates!
+    for (const [optId, optC] of Object.entries(loadOptimisticCases())) {
+      if (!byTgId.has(optId)) {
+        byTgId.set(optId, { ...optC });
+        changedLive = true;
+      }
+    }
+
     // Apply local optimistic overlays (instant visibility before GitHub API/CDN settles)
     for (const [ovId, ov] of state.liveOverlays.entries()) {
       const c = byTgId.get(ovId);
@@ -1166,6 +1428,20 @@
         c.previewImages = mergedEv.filter((u) => isImageProof(resolveProofUrl(u))).slice(0, 3);
       }
       changedLive = true;
+    }
+
+    const verdictsMap = loadOptimisticVerdicts();
+    for (const [vId, vObj] of Object.entries(verdictsMap)) {
+      const c = byTgId.get(vId);
+      if (!c) continue;
+      if ((Date.parse(vObj.updatedAt || '') || 0) >= (Date.parse(c.updatedAt || '') || 0) - 2000) {
+        c.status = vObj.status;
+        c.activeIssue = null;
+        c.hadPastBan = Boolean(c.hadPastBan || vObj.status === 'BANNED');
+        if (vObj.lastVerdict) c.lastVerdict = vObj.lastVerdict;
+        c.updatedAt = vObj.updatedAt;
+        changedLive = true;
+      }
     }
 
     if (changedLive) {
@@ -1209,13 +1485,28 @@
       };
     }
     if (idx) state.index = idx;
+    const savedOpt = Object.values(loadOptimisticCases());
+    if (savedOpt.length) {
+      const existingIds = new Set((state.index.cases || []).map((c) => String(c.telegramId)));
+      let added = false;
+      const merged = (state.index.cases || []).slice();
+      for (const oc of savedOpt) {
+        if (!existingIds.has(String(oc.telegramId))) { merged.unshift(oc); added = true; }
+      }
+      if (added) recomputeIndexStatsFromCases(merged);
+    }
     if (extVer) state.extVersion = extVer;
 
-    try {
-      const liveIssues = await ghApi(`/repos/${state.repoFull}/issues?state=open&per_page=100`);
-      mergeLiveIssuesIntoIndex(liveIssues);
-    } catch {}
+    if (!state.vpsMode) {
+      try {
+        const liveIssues = await ghApi(`/repos/${state.repoFull}/issues?state=open&per_page=100`);
+        mergeLiveIssuesIntoIndex(liveIssues);
+      } catch {}
+    }
 
+    if (Array.isArray(state.index?.cases) && Object.keys(loadOptimisticVerdicts()).length) {
+      recomputeIndexStatsFromCases(applyOptimisticVerdictsToCases(state.index.cases));
+    }
     state.externalMap = await loadExternalResilient();
     state.externalIds = Array.from(state.externalMap.keys()).sort((a, b) => Number(a) - Number(b));
 
@@ -1265,7 +1556,7 @@
     }
 
     if ($('heroKickerText')) {
-      $('heroKickerText').textContent = 'Открытый реестр сообщества с пруфами в Git';
+      $('heroKickerText').textContent = state.vpsMode ? 'Режим VPS Real-Time (SQLite WAL + SSE)' : 'Открытый реестр сообщества с пруфами в Git';
     }
     if ($('heroExtSourcesCount')) {
       $('heroExtSourcesCount').textContent = String(activeSrcs);
@@ -1585,15 +1876,17 @@
   async function syncLiveThreadData(tgId, issueNum, quorum, isAppeal, conditional = true) {
     if (!issueNum) return;
     try {
-      const cEndpoint = `/repos/${state.repoFull}/issues/${issueNum}/comments?per_page=100`;
-      const cRes = conditional ? await ghApiConditional(cEndpoint) : { modified: true, data: await ghApi(cEndpoint) };
+      const cRes = state.vpsMode
+        ? { modified: true, data: await vpsApi(`/api/vps/issues/${issueNum}/comments`) }
+        : (conditional ? await ghApiConditional(`/repos/${state.repoFull}/issues/${issueNum}/comments?per_page=100`) : { modified: true, data: await ghApi(`/repos/${state.repoFull}/issues/${issueNum}/comments?per_page=100`) });
       if (cRes.modified || !conditional) {
         applyLiveCommentsAndProofsToThreadDom(tgId, cRes.data);
       }
 
       if ($('threadVotersBox')) {
-        const rEndpoint = `/repos/${state.repoFull}/issues/${issueNum}/reactions?per_page=100`;
-        const rRes = conditional ? await ghApiConditional(rEndpoint) : { modified: true, data: await ghApi(rEndpoint) };
+        const rRes = state.vpsMode
+          ? { modified: true, data: await vpsApi(`/api/vps/issues/${issueNum}/reactions`) }
+          : (conditional ? await ghApiConditional(`/repos/${state.repoFull}/issues/${issueNum}/reactions?per_page=100`) : { modified: true, data: await ghApi(`/repos/${state.repoFull}/issues/${issueNum}/reactions?per_page=100`) });
         if (rRes.modified || !conditional) {
           const tally = computeLiveTallyFromReactions(rRes.data);
           const pct = Math.min(100, Math.round((tally.scoreFor / Math.max(1, quorum)) * 100));
@@ -1620,26 +1913,29 @@
       : `Лента жалоб / Досье ID ${tgId}`;
     wrap.innerHTML = '<div class="empty-card">Загрузка карточки, доказательств и истории...</div>';
 
-    let fullCase = await fetchJsonSafe(`data/cases/${tgId}.json`, `data/cases/${tgId}.json`);
+    const liveEntry = (state.index.cases || []).find((c) => String(c.telegramId) === String(tgId))
+      || loadOptimisticCases()[String(tgId)] || null;
     const extInfo = state.externalMap.get(String(tgId)) || null;
+    let fullCase = null;
 
-    // Fallback to live-merged index entry if brand-new issue hasn't written case JSON yet
-    if (!fullCase) {
-      const liveEntry = (state.index.cases || []).find((c) => String(c.telegramId) === String(tgId));
-      if (liveEntry) {
-        fullCase = {
-          ...liveEntry,
-          evidence: liveEntry.previewImages || [],
-          timeline: [{
-            type: liveEntry.status === 'APPEALED' ? 'APPEAL_OPENED' : 'REPORT_OPENED',
-            at: liveEntry.createdAt,
-            actor: liveEntry.author,
-            issueNumber: liveEntry.activeIssue?.number,
-            issueUrl: liveEntry.activeIssue?.url,
-            note: liveEntry.summary,
-          }],
-        };
-      }
+    // For brand-new optimistic cases, render immediately in 0ms without blocking on 404 JSON fetches!
+    if (!(liveEntry && liveEntry.isOptimistic && !state.vpsMode)) {
+      fullCase = await fetchJsonSafe(`data/cases/${tgId}.json`, `data/cases/${tgId}.json`);
+    }
+
+    if (!fullCase && liveEntry) {
+      fullCase = {
+        ...liveEntry,
+        evidence: Array.from(new Set([...(liveEntry.evidence || []), ...(liveEntry.previewImages || [])])),
+        timeline: Array.isArray(liveEntry.timeline) && liveEntry.timeline.length ? liveEntry.timeline : [{
+          type: liveEntry.status === 'APPEALED' ? 'APPEAL_OPENED' : 'REPORT_OPENED',
+          at: liveEntry.createdAt,
+          actor: liveEntry.author,
+          issueNumber: liveEntry.activeIssue?.number,
+          issueUrl: liveEntry.activeIssue?.url,
+          note: liveEntry.summary,
+        }],
+      };
     }
 
     if (!fullCase) {
@@ -1677,6 +1973,21 @@
       `;
       $('copyIdBtn')?.addEventListener('click', async () => { if (await copyTextReliable(tgId)) showToast(`ID ${tgId} скопирован`); });
       return;
+    }
+
+    const optVerd = loadOptimisticVerdicts()[String(fullCase.telegramId)];
+    if (optVerd && (Date.parse(optVerd.updatedAt || '') || 0) >= (Date.parse(fullCase.updatedAt || '') || 0) - 2000) {
+      fullCase = {
+        ...fullCase,
+        status: optVerd.status,
+        activeIssue: null,
+        hadPastBan: Boolean(fullCase.hadPastBan || optVerd.status === 'BANNED'),
+        lastVerdict: optVerd.lastVerdict || fullCase.lastVerdict,
+        updatedAt: optVerd.updatedAt,
+        timeline: optVerd.timelineEvent && !(fullCase.timeline || []).some((e) => e.eventKey === optVerd.timelineEvent.eventKey)
+          ? [...(fullCase.timeline || []), optVerd.timelineEvent]
+          : (fullCase.timeline || []),
+      };
     }
 
     const meta = STATUS_META[fullCase.status] || STATUS_META.PENDING;
@@ -1979,6 +2290,7 @@
           renderInlineQueue();
           if ($('inlineProofNote')) $('inlineProofNote').value = '';
           if ($('inlineProofEmail')) $('inlineProofEmail').value = '';
+          notifyExtensionDataChanged();
           showToast(`Пруфы добавлены в ${folderRel}/ — уже отображаются в карточке!`);
           if (discussionIssueNum) {
             await syncLiveThreadData(fullCase.telegramId, discussionIssueNum, quorum, isAppeal, false);
@@ -2004,46 +2316,101 @@
         const cmd = btn.getAttribute('data-admin-cmd');
         const note = $('adminReasonInput')?.value.trim() || '';
         const targetIssueNum = fullCase.activeIssue?.number || discussionIssueNum || null;
+        const allStaffBtns = Array.from(wrap.querySelectorAll('[data-admin-cmd]'));
+        allStaffBtns.forEach((b) => { b.disabled = true; });
+        const origHtml = btn.innerHTML;
+        btn.textContent = 'Применение...';
 
-        if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
-          try {
+        try {
+          if (state.vpsMode) {
+            await vpsApi('/api/vps/staff/decision', {
+              method: 'POST',
+              body: JSON.stringify({ telegramId: fullCase.telegramId, command: cmd, note, issueNumber: targetIssueNum || 0 }),
+            });
+            notifyExtensionDataChanged();
+            showToast(`Решение ${cmd} применено мгновенно!`);
+            await loadAllData();
+            await renderThreadPage(fullCase.telegramId, isExternalRoute);
+            return;
+          }
+
+          if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
             await tgBackendApi('/api/staff/decision', {
               method: 'POST',
               body: JSON.stringify({ telegramId: fullCase.telegramId, command: cmd, note, issueNumber: targetIssueNum || 0 }),
             });
+            notifyExtensionDataChanged();
             showToast(`Решение ${cmd} применено от имени @${state.user.linkedGithub || state.user.login}!`);
             await loadAllData();
             await renderThreadPage(fullCase.telegramId, isExternalRoute);
-          } catch (err) {
-            showToast(`Ошибка: ${err.message}`);
+            return;
           }
-          return;
-        }
 
-        if (targetIssueNum) await sendStaffDecision(targetIssueNum, cmd, note);
+          // Compute exact target status & timeline event type
+          const wasAppeal = fullCase.status === 'APPEALED' || fullCase.activeIssue?.type === 'appeal';
+          let nextStatus = fullCase.status;
+          let verdictSuffix = 'REJECTED';
+          if (cmd === '/unban' || (cmd === '/approve' && wasAppeal)) {
+            nextStatus = 'UNBANNED';
+            verdictSuffix = 'UNBANNED';
+          } else if (cmd === '/ban' || (cmd === '/approve' && !wasAppeal)) {
+            nextStatus = 'BANNED';
+            verdictSuffix = 'BANNED';
+          } else if (cmd === '/deny' && wasAppeal) {
+            nextStatus = 'BANNED';
+            verdictSuffix = 'APPEAL_DENIED';
+          } else if (cmd === '/reject' || cmd === '/deny') {
+            nextStatus = 'REJECTED';
+            verdictSuffix = 'REJECTED';
+          }
 
-        if (state.canPushDirectly) {
-          try {
+          const prefix = state.canManageRoles ? 'ADMIN' : 'MOD';
+          const evType = `${prefix}_${verdictSuffix}`;
+          const nowIso = new Date().toISOString();
+          const defaultNote = nextStatus === 'UNBANNED'
+            ? 'Бан снят через панель форума'
+            : (nextStatus === 'BANNED' ? 'Заблокирован решением модерации' : 'Жалоба отклонена и перенесена в архив');
+          const timelineEv = {
+            eventKey: `direct-${Date.now()}`,
+            type: evType,
+            at: nowIso,
+            actor: state.user.login,
+            issueNumber: targetIssueNum || undefined,
+            note: note || defaultNote,
+          };
+
+          // 1. Always post command comment on issue if present (this triggers judge.yml ONCE!)
+          let triggeredByComment = false;
+          if (targetIssueNum) {
+            await sendStaffDecision(targetIssueNum, cmd, note);
+            triggeredByComment = true;
+          }
+
+          // 2. If owner/collaborator has direct push access: write data/cases/<id>.json + close Issue immediately!
+          if (state.canPushDirectly) {
             const casePath = `data/cases/${fullCase.telegramId}.json`;
-            const fileObj = await ghApi(`/repos/${state.repoFull}/contents/${casePath}`);
-            const latestCase = JSON.parse(decodeUtf8Base64(fileObj.content).replace(/^\uFEFF/, ''));
-            const nextStatus = (cmd === '/unban' || cmd === '/approve')
-              ? 'UNBANNED'
-              : (cmd === '/ban' ? 'BANNED' : (cmd === '/reject' ? 'REJECTED' : latestCase.status));
-            const prefix = state.canManageRoles ? 'ADMIN' : 'MOD';
-            const evType = nextStatus === 'UNBANNED' ? `${prefix}_UNBANNED` : (nextStatus === 'BANNED' ? `${prefix}_BANNED` : `${prefix}_REJECTED`);
+            let latestCase = null;
+            let fileSha = null;
+            try {
+              const fileObj = await ghApi(`/repos/${state.repoFull}/contents/${casePath}`);
+              fileSha = fileObj.sha;
+              latestCase = JSON.parse(decodeUtf8Base64(fileObj.content).replace(/^\uFEFF/, ''));
+            } catch {
+              // Case JSON not committed yet (brand-new complaint) — build from current fullCase!
+              latestCase = {
+                ...fullCase,
+                evidence: Array.from(new Set(fullCase.evidence || [])),
+                reporters: getCaseReporters(fullCase),
+                timeline: Array.isArray(fullCase.timeline) ? fullCase.timeline.slice() : [],
+              };
+            }
 
             latestCase.status = nextStatus;
             latestCase.activeIssue = null;
-            latestCase.updatedAt = new Date().toISOString();
+            latestCase.hadPastBan = Boolean(latestCase.hadPastBan || nextStatus === 'BANNED');
+            latestCase.updatedAt = nowIso;
             latestCase.timeline = Array.isArray(latestCase.timeline) ? latestCase.timeline : [];
-            latestCase.timeline.push({
-              eventKey: `direct-${Date.now()}`,
-              type: evType,
-              at: latestCase.updatedAt,
-              actor: state.user.login,
-              note: note || (nextStatus === 'UNBANNED' ? 'Бан снят через панель форума' : 'Решение вынесено через панель форума'),
-            });
+            latestCase.timeline.push(timelineEv);
 
             await ghApi(`/repos/${state.repoFull}/contents/${casePath}`, {
               method: 'PUT',
@@ -2051,27 +2418,61 @@
               body: JSON.stringify({
                 message: `chore(judge): ${cmd} ${fullCase.telegramId} by @${state.user.login}`,
                 content: encodeUtf8Base64(JSON.stringify(latestCase, null, 2) + '\n'),
-                sha: fileObj.sha,
+                ...(fileSha ? { sha: fileSha } : {}),
                 branch: 'main',
               }),
             });
 
-            try {
+            // Close the GitHub Issue immediately so open-issues queries never resurrect it as PENDING!
+            if (targetIssueNum) {
+              const labelMap = { BANNED: 'status:banned', REJECTED: 'status:rejected', UNBANNED: 'status:unbanned' };
+              await ghApi(`/repos/${state.repoFull}/issues/${targetIssueNum}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ state: 'closed' }),
+              }).catch(() => {});
+              if (labelMap[nextStatus]) {
+                await ghApi(`/repos/${state.repoFull}/issues/${targetIssueNum}/labels`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ labels: [labelMap[nextStatus]] }),
+                }).catch(() => {});
+              }
+            }
+
+            // Dispatch judge.yml ONLY if we did NOT already trigger it via comment (eliminates duplicate runs!)
+            if (!triggeredByComment) {
               await ghApi(`/repos/${state.repoFull}/actions/workflows/judge.yml/dispatches`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ ref: 'main' }),
-              });
-            } catch {}
-
-            showToast(nextStatus === 'UNBANNED'
-              ? `Бан с ID ${fullCase.telegramId} снят! ID исключится из активного ЧС, история сохранена.`
-              : `Статус ID ${fullCase.telegramId} изменён на ${nextStatus}!`);
-            await loadAllData();
-            await renderThreadPage(fullCase.telegramId, isExternalRoute);
-          } catch (err) {
-            showToast(`Команда отправлена: ${err.message}`);
+              }).catch(() => {});
+            }
           }
+
+          // 3. INSTANT optimistic state update (0ms move to «Чёрный список» or «Архив и разбаны»!)
+          saveOptimisticVerdict(fullCase.telegramId, {
+            status: nextStatus,
+            updatedAt: nowIso,
+            lastVerdict: { type: evType, actor: state.user.login, at: nowIso, note: timelineEv.note },
+            timelineEvent: timelineEv,
+          });
+          invalidateEtagFor('/issues?state=open');
+          recomputeIndexStatsFromCases(applyOptimisticVerdictsToCases(state.index.cases || []));
+          renderSidebarAndStats();
+          notifyExtensionDataChanged();
+
+          const toastMap = {
+            BANNED: `ID ${fullCase.telegramId} перенесён в «Чёрный список»!`,
+            REJECTED: `Жалоба по ID ${fullCase.telegramId} отклонена и перенесена в «Архив и разбаны»!`,
+            UNBANNED: `Бан с ID ${fullCase.telegramId} снят — карточка перенесена в «Архив и разбаны»!`,
+          };
+          showToast(toastMap[nextStatus] || `Статус ID ${fullCase.telegramId} изменён на ${nextStatus}!`);
+          await renderThreadPage(fullCase.telegramId, isExternalRoute);
+        } catch (err) {
+          showToast(`Ошибка применения решения: ${err.message}`);
+          allStaffBtns.forEach((b) => { b.disabled = false; });
+          btn.innerHTML = origHtml;
         }
       });
     });
@@ -2150,11 +2551,15 @@
   }
 
   async function castVote(issueNumber, reactionContent) {
-    if (!state.token) { openModal('authModal'); showToast('Войдите через GitHub, чтобы проголосовать'); return; }
+    if (!state.token) { openModal('authModal'); showToast('Войдите, чтобы проголосовать'); return; }
     try {
-      await ghApi(`/repos/${state.repoFull}/issues/${issueNumber}/reactions`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: reactionContent }),
-      });
+      if (state.vpsMode) {
+        await vpsApi('/api/vps/vote', { method: 'POST', body: JSON.stringify({ issueNumber, content: reactionContent }) });
+      } else {
+        await ghApi(`/repos/${state.repoFull}/issues/${issueNumber}/reactions`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: reactionContent }),
+        });
+      }
       invalidateEtagFor(`/issues/${issueNumber}/reactions`);
       showToast('Ваш голос учтён!');
       if (state.activeThreadContext && state.activeThreadContext.issueNum === issueNumber) {
@@ -2425,6 +2830,18 @@
       const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 72) || `proof_${i + 1}.png`;
       const targetPath = `${folderRel}/${stamp}_${i + 1}_${safeName}`;
 
+      if (state.vpsMode) {
+        const vpsUp = await vpsApi('/api/vps/upload-evidence', {
+          method: 'POST',
+          body: JSON.stringify({ telegramId: tgId, username, category, targetFolder: folderRel, fileName: safeName, contentBase64: base64 }),
+        });
+        if (vpsUp.rawUrl) {
+          uploadedUrls.push(vpsUp.rawUrl);
+          if (vpsUp.path) repoPaths.push(vpsUp.path);
+          continue;
+        }
+      }
+
       if (state.authMode === 'telegram') {
         const tgUp = await tgBackendApi('/api/upload-evidence', {
           method: 'POST',
@@ -2564,6 +2981,8 @@
 
         state.attachedFiles = []; renderAttachedFiles();
         $('formReason').value = ''; $('formEvidenceLinks').value = ''; if ($('formEmail')) $('formEmail').value = '';
+        notifyExtensionDataChanged();
+        btn.disabled = false;
         showToast(`Ваша жалоба и пруфы объединены с веткой #${mergeIntoIssueNum} (заявителей: ${reps.length})!`);
         navigateTo(`/case/${tgId}`);
         return;
@@ -2626,18 +3045,25 @@
       };
       const curList = (state.index.cases || []).filter((c) => String(c.telegramId) !== String(tgId));
       curList.unshift(optCase);
-      state.index.cases = curList;
+      saveOptimisticCase(optCase);
+      recomputeIndexStatsFromCases(curList);
       renderSidebarAndStats();
       invalidateEtagFor('/issues?state=open');
+      notifyExtensionDataChanged();
 
       state.attachedFiles = []; renderAttachedFiles();
+      $('formTgId').value = ''; $('formUsername').value = '';
       $('formReason').value = ''; $('formEvidenceLinks').value = ''; if ($('formEmail')) $('formEmail').value = '';
-      showToast(`Жалоба #${created.number} опубликована и сразу доступна на портале!`);
-      navigateTo(`/case/${tgId}`);
+      btn.disabled = false;
+      updateTargetFolderPreview();
+
+      showToast(`Жалоба #${created.number} опубликована и сразу доступна на портале и в расширении!`);
+      const targetHash = `#/case/${tgId}`;
+      if (window.location.hash === targetHash) await handleRoute();
+      else navigateTo(targetHash);
     } catch (err) {
       notice.textContent = `Ошибка: ${err.message}`;
       notice.className = 'alert alert-err';
-    } finally {
       btn.disabled = false;
       updateTargetFolderPreview();
     }
@@ -2854,7 +3280,7 @@
     cardEl?.classList.remove('hidden');
     listEl.innerHTML = '<div class="muted">Загрузка заявок...</div>';
     try {
-      const issues = await ghApi(`/repos/${state.repoFull}/issues?state=open&labels=role-request&per_page=50`);
+      const issues = state.vpsMode ? await vpsApi('/api/vps/requests?kind=role-request') : await ghApi(`/repos/${state.repoFull}/issues?state=open&labels=role-request&per_page=50`);
       const items = (Array.isArray(issues) ? issues : []).filter((i) => !i.pull_request);
       if (!items.length) {
         listEl.innerHTML = '<div class="muted">Открытых заявок на роли сейчас нет.</div>';
@@ -2910,9 +3336,13 @@
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ body: `✅ **Заявка одобрена** (@${state.user.login}): пользователю @${user} выдана роль \`${rId}\`.` }),
             }).catch(() => {});
-            await ghApi(`/repos/${state.repoFull}/issues/${issNum}`, {
-              method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
-            }).catch(() => {});
+            if (state.vpsMode) {
+              await vpsApi('/api/vps/requests/close', { method: 'POST', body: JSON.stringify({ issueNumber: Number(issNum) }) }).catch(() => {});
+            } else {
+              await ghApi(`/repos/${state.repoFull}/issues/${issNum}`, {
+                method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
+              }).catch(() => {});
+            }
             showToast(`Роль выдана @${user}, заявка #${issNum} закрыта!`);
             await loadPendingRoleRequests();
           } catch (err) {
@@ -2931,9 +3361,13 @@
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ body: `❌ **Заявка на роль отклонена** (@${state.user.login}).` }),
             }).catch(() => {});
-            await ghApi(`/repos/${state.repoFull}/issues/${issNum}`, {
-              method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
-            });
+            if (state.vpsMode) {
+              await vpsApi('/api/vps/requests/close', { method: 'POST', body: JSON.stringify({ issueNumber: Number(issNum) }) });
+            } else {
+              await ghApi(`/repos/${state.repoFull}/issues/${issNum}`, {
+                method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
+              });
+            }
             showToast(`Заявка #${issNum} отклонена`);
             await loadPendingRoleRequests();
           } catch (err) { showToast(`Ошибка: ${err.message}`); }
@@ -2956,7 +3390,7 @@
     cardEl?.classList.remove('hidden');
     listEl.innerHTML = '<div class="muted">Загрузка заявок...</div>';
     try {
-      const issues = await ghApi(`/repos/${state.repoFull}/issues?state=open&labels=source-request&per_page=50`);
+      const issues = state.vpsMode ? await vpsApi('/api/vps/requests?kind=source-request') : await ghApi(`/repos/${state.repoFull}/issues?state=open&labels=source-request&per_page=50`);
       const items = (Array.isArray(issues) ? issues : []).filter((i) => !i.pull_request);
       if (!items.length) {
         listEl.innerHTML = '<div class="muted">Открытых заявок на подключение списков сейчас нет.</div>';
@@ -3008,9 +3442,13 @@
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ body: `✅ **Список подключён** (@${state.user.login}) под ID \`${slug}\`! Синхронизация и объединение запустятся автоматически.` }),
             }).catch(() => {});
-            await ghApi(`/repos/${state.repoFull}/issues/${issNum}`, {
-              method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
-            }).catch(() => {});
+            if (state.vpsMode) {
+              await vpsApi('/api/vps/requests/close', { method: 'POST', body: JSON.stringify({ issueNumber: Number(issNum) }) }).catch(() => {});
+            } else {
+              await ghApi(`/repos/${state.repoFull}/issues/${issNum}`, {
+                method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
+              }).catch(() => {});
+            }
             showToast(`Список «${p.name}» подключён и начнёт синхронизацию!`);
             await loadPendingSourceRequests();
           } catch (err) {
@@ -3029,9 +3467,13 @@
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ body: `❌ **Заявка на подключение списка отклонена** (@${state.user.login}).` }),
             }).catch(() => {});
-            await ghApi(`/repos/${state.repoFull}/issues/${issNum}`, {
-              method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
-            });
+            if (state.vpsMode) {
+              await vpsApi('/api/vps/requests/close', { method: 'POST', body: JSON.stringify({ issueNumber: Number(issNum) }) });
+            } else {
+              await ghApi(`/repos/${state.repoFull}/issues/${issNum}`, {
+                method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
+              });
+            }
             showToast(`Заявка #${issNum} отклонена`);
             await loadPendingSourceRequests();
           } catch (err) { showToast(`Ошибка: ${err.message}`); }
@@ -3066,7 +3508,13 @@
   }
 
   async function saveRolesChange({ op, targetLogin, roleId, fromRoleRequest = false, nextRolesObj, commitMsg }) {
-    if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
+    if (state.vpsMode) {
+      const data = await vpsApi('/api/vps/admin/update-roles', {
+        method: 'POST',
+        body: JSON.stringify({ op, targetLogin, roleId, fromRoleRequest: Boolean(fromRoleRequest), rolesPayload: op === 'replace_full' ? buildSyncedRolesPayload(nextRolesObj) : undefined, commitMessage: commitMsg }),
+      });
+      state.roles = normalizeRolesData(data.roles);
+    } else if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
       const data = await tgBackendApi('/api/admin/update-roles', {
         method: 'POST',
         body: JSON.stringify({ op, targetLogin, roleId, fromRoleRequest: Boolean(fromRoleRequest), rolesPayload: op === 'replace_full' ? buildSyncedRolesPayload(nextRolesObj) : undefined, commitMessage: commitMsg }),
@@ -3111,7 +3559,13 @@
       ...(governance !== undefined ? { governance: { ...(state.config.governance || {}), ...governance } } : {}),
     };
 
-    if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
+    if (state.vpsMode) {
+      const data = await vpsApi('/api/vps/admin/update-config', {
+        method: 'POST',
+        body: JSON.stringify({ categories, externalSources, fromSourceRequest: Boolean(fromSourceRequest), governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, ensureFolderSlug, commitMessage: commitMsg }),
+      });
+      state.config = data.config || nextCfg;
+    } else if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
       const data = await tgBackendApi('/api/admin/update-config', {
         method: 'POST',
         body: JSON.stringify({ categories, externalSources, fromSourceRequest: Boolean(fromSourceRequest), governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, ensureFolderSlug, commitMessage: commitMsg }),
@@ -3864,7 +4318,10 @@
         const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
         let modeUsed = '';
 
-        if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
+        if (state.vpsMode) {
+          await vpsApi('/api/vps/notifications/save', { method: 'POST', body: JSON.stringify(prefs) });
+          modeUsed = 'vps';
+        } else if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
           await tgBackendApi('/api/notifications/save', { method: 'POST', body: JSON.stringify(prefs) });
           modeUsed = 'tg-server';
         }
@@ -3942,6 +4399,12 @@
     const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
 
     try {
+      if (state.vpsMode) {
+        await vpsApi('/api/vps/notifications/test', { method: 'POST', body: JSON.stringify({ chatId }) });
+        msgBox.textContent = 'Тестовое сообщение мгновенно отправлено в Telegram с вашего VPS!';
+        msgBox.className = 'alert';
+        return;
+      }
       if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
         await tgBackendApi('/api/notifications/test', { method: 'POST', body: JSON.stringify({ chatId }) });
         msgBox.textContent = '✅ Тестовое сообщение мгновенно отправлено в Telegram (с кнопкой Mini App)!';
@@ -4244,6 +4707,7 @@
       handleExtensionAuthToken(ev?.detail?.token);
     });
     $('gateOauthBtn')?.addEventListener('click', () => {
+      if (state.vpsMode && state.vpsInfo?.githubOAuthConfigured) { window.location.href = '/auth/github/start'; return; }
       const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
       if (!worker) { $('gatePatBox')?.classList.remove('hidden'); return; }
       window.location.href = `${worker}/login`;
@@ -4267,6 +4731,7 @@
       } catch (err) { state.token = null; errBox.textContent = `Неверный токен: ${err.message}`; errBox.classList.remove('hidden'); }
     });
     $('oauthStartBtn').addEventListener('click', () => {
+      if (state.vpsMode && state.vpsInfo?.githubOAuthConfigured) { window.location.href = '/auth/github/start'; return; }
       const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
       if (!worker) { $('oauthMissingHint').classList.remove('hidden'); return; }
       window.location.href = `${worker}/login`;
@@ -4539,6 +5004,13 @@
     $('triggerSyncSourcesBtn')?.addEventListener('click', async () => {
       if (!state.token) return;
       try {
+        if (state.vpsMode) {
+          const r = await vpsApi('/api/vps/sync-sources', { method: 'POST', body: '{}' });
+          await loadAllData();
+          renderExternalSourcesManager();
+          showToast(`Внешние списки синхронизированы (${r.totalUnique} записей)!`);
+          return;
+        }
         await ghApi(`/repos/${state.repoFull}/actions/workflows/sync-upstream.yml/dispatches`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }),
         });
@@ -4606,11 +5078,13 @@
 
   (async function boot() {
     restoreSidebarPref();
+    await detectVpsRuntime();
     initTelegramMiniAppEnvironment();
     bindEvents();
     try { window.postMessage({ source: 'dm-portal', type: 'REQUEST_EXT_AUTH' }, window.location.origin); } catch {}
     let initialToken = captureOAuthHashToken();
     await loadAllData();
+    if (state.vpsMode) connectVpsRealtimeStream();
     if (!initialToken) initialToken = localStorage.getItem(TOKEN_KEY);
     if (localStorage.getItem(TG_SESSION_KEY) && !initialToken && getTelegramBackendUrl()) {
       $('authGate')?.classList.add('hidden');

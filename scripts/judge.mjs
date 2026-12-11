@@ -517,7 +517,7 @@ async function inspectIssueComments(issueNumber) {
 
     const staffRole = getStaffRole(login);
     if (staffRole && staffRole.canDecideBans) {
-      const m = text.match(/^\/(ban|approve|reject|unban|deny)\b(?:\s+([\s\S]+))?/i);
+      const m = text.match(/(?:^|\n)\s*\/(ban|approve|reject|unban|deny)\b(?:\s+([^\n]+))?/i);
       if (m) {
         override = {
           command: m[1].toLowerCase(),
@@ -689,6 +689,17 @@ async function processOpenIssues() {
         eventKey: `report-open-${issue.number}`, type: 'REPORT_OPENED', at: issue.created_at, actor: reporter,
         issueNumber: issue.number, issueUrl: issue.html_url, category: parsed.category, note: parsed.reason, evidence: mirroredProofs,
       });
+      const hasNewerDirectVerdict = (caseObj.timeline || []).some((ev) =>
+        ev && /^((ADMIN|MOD)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED))$/.test(ev.type || '') &&
+        (Date.parse(ev.at || '') || 0) >= createdMs
+      );
+      if (hasNewerDirectVerdict && ['BANNED', 'REJECTED', 'UNBANNED'].includes(caseObj.status)) {
+        const lblMap = { BANNED: 'status:banned', REJECTED: 'status:rejected', UNBANNED: 'status:unbanned' };
+        caseObj.activeIssue = null;
+        await finalizeIssue(issue.number, lblMap[caseObj.status] || 'status:rejected', `✅ Решение по \`${tgId}\` уже зафиксировано (**${caseObj.status}**). Ветка закрыта автоматически.`);
+        saveCase(caseObj);
+        continue;
+      }
       if (caseObj.status !== 'BANNED' && caseObj.status !== 'APPEALED') caseObj.status = 'PENDING';
     } else {
       appendTimeline(caseObj, {

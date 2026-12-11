@@ -2,7 +2,7 @@ name: Dispatch User Telegram Notifications
 
 on:
   issues:
-    types: [opened, labeled]
+    types: [opened]
   push:
     branches: [main]
     paths:

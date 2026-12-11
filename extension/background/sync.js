@@ -10,6 +10,7 @@ const BL_SYNC = Object.freeze({
   versionUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/extension/version.json',
   manifestUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/extension/manifest.json',
   latestReleaseApiUrl: 'https://api.github.com/repos/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest',
+  openIssuesApiUrl: 'https://api.github.com/repos/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues?state=open&per_page=100',
   portalUrl: 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist',
   oauthWorkerUrl: 'https://donmatteo-blacklist-oauth.donmatteogame.workers.dev',
   storageKey: 'dm_vpn_blacklist_db_v3',
@@ -20,7 +21,7 @@ const BL_SYNC = Object.freeze({
   alertsKey: 'dm_vpn_blacklist_alerts_v50',
   nativeHost: 'com.donmatteo.vpnblacklist.updater',
   alarmName: 'dm_vpn_blacklist_sync_alarm',
-  intervalMinutes: 5,
+  intervalMinutes: 2,
 });
 
 let updateInProgress = false;
@@ -498,16 +499,99 @@ async function runSelfUpdate(explicitUrl) {
   }
 }
 
+
+function mergeLiveIssuesIntoExtCases(baseCases, liveIssues) {
+  const byId = new Map((Array.isArray(baseCases) ? baseCases : []).map((c) => [String(c.telegramId), { ...c }]));
+  for (const iss of (Array.isArray(liveIssues) ? liveIssues : [])) {
+    if (!iss || iss.pull_request) continue;
+    const labels = (iss.labels || []).map((l) => String(l.name || '').toLowerCase());
+    if (!labels.includes('report') && !labels.includes('appeal')) continue;
+
+    const body = String(iss.body || '');
+    let tgId = ''; let username = ''; let emails = []; let category = labels.includes('appeal') ? 'appeals' : 'other'; let reason = '';
+    const mData = body.match(/<!--\s*DM_BLACKLIST_DATA\s*([\s\S]*?)\s*-->/);
+    if (mData) {
+      try {
+        const p = JSON.parse(mData[1]);
+        tgId = String(p.telegramId || '').replace(/\D/g, '');
+        username = String(p.username || '').replace(/^@+/, '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 64);
+        emails = Array.isArray(p.emails) ? p.emails.map((e) => String(e).trim().toLowerCase()).filter((e) => e.includes('@')) : [];
+        if (p.category) category = String(p.category);
+        reason = String(p.reason || '').trim();
+      } catch {}
+    }
+    if (!tgId) {
+      const mId = (iss.title || '').match(/\b([0-9]{5,15})\b/) || body.match(/\b([0-9]{5,15})\b/);
+      tgId = mId ? mId[1] : '';
+    }
+    if (!tgId) continue;
+
+    const isAppeal = labels.includes('appeal') || /^\[APPEAL\]/i.test(iss.title || '');
+    const reporter = iss.user?.login || 'DonMatteoVPN';
+    const cur = byId.get(tgId);
+    if (!cur) {
+      byId.set(tgId, {
+        telegramId: tgId,
+        usernames: username ? [username] : [],
+        emails,
+        status: isAppeal ? 'APPEALED' : 'PENDING',
+        category,
+        author: reporter,
+        reporters: [reporter],
+        reporterCount: 1,
+        summary: reason || (iss.title || '').replace(/^\[(REPORT|APPEAL)\]\s*/i, '').slice(0, 260),
+        evidenceCount: (body.match(/https?:\/\/[^\s)>\"']+/g) || []).length,
+        votes: { scoreFor: 0, scoreAgainst: 0, voterCount: 0 },
+        createdAt: iss.created_at,
+        updatedAt: iss.updated_at || iss.created_at,
+      });
+    } else if (!isAppeal && !((cur.reporters || []).some((r) => r.toLowerCase() === reporter.toLowerCase()))) {
+      cur.reporters = Array.from(new Set([...(cur.reporters || [cur.author].filter(Boolean)), reporter]));
+      cur.reporterCount = cur.reporters.length;
+    }
+  }
+  return Array.from(byId.values()).sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
+}
+
+
+async function fetchRepoJsonFresh(repoRelPath, rawUrl, ts, ghToken) {
+  if (ghToken) {
+    try {
+      const apiRes = await fetch(
+        `https://api.github.com/repos/DonMatteoVPN/DonMatteo-VPN-Blacklist/contents/${repoRelPath}?ref=main&_=${ts}`,
+        {
+          cache: 'no-store',
+          headers: {
+            Accept: 'application/vnd.github.raw+json',
+            Authorization: `Bearer ${ghToken}`,
+          },
+        }
+      );
+      if (apiRes.ok) return await apiRes.json();
+    } catch (_) {}
+  }
+  try {
+    const rawRes = await fetch(`${rawUrl}?t=${ts}`, { cache: 'no-store' });
+    if (rawRes.ok) return await rawRes.json();
+  } catch (_) {}
+  return null;
+}
+
 async function fetchDatabaseAndCheckUpdate() {
   const ts = Date.now();
   const localVersion = chrome.runtime.getManifest().version;
 
   try {
-    const [idxRes, cfgRes, rolesRes, linksRes, extRes, bedRes, verInfo, pingRes, prefs, verifiedUser] = await Promise.all([
-      fetch(`${BL_SYNC.indexUrl}?t=${ts}`, { cache: 'no-store' }),
-      fetch(`${BL_SYNC.configUrl}?t=${ts}`, { cache: 'no-store' }),
-      fetch(`${BL_SYNC.rolesUrl}?t=${ts}`, { cache: 'no-store' }),
-      fetch(`${BL_SYNC.linksUrl}?t=${ts}`, { cache: 'no-store' }),
+    const authRec = await getStoredAuth();
+    const ghHeaders = { Accept: 'application/vnd.github+json', ...(authRec?.token ? { Authorization: `Bearer ${authRec.token}` } : {}) };
+
+    const ghTok = authRec?.token || '';
+    const [indexData, liveIssRes, configData, rolesData, linksData, extRes, bedRes, verInfo, pingRes, prefs, verifiedUser] = await Promise.all([
+      fetchRepoJsonFresh('data/index.json', BL_SYNC.indexUrl, ts, ghTok),
+      fetch(BL_SYNC.openIssuesApiUrl, { cache: 'no-store', headers: ghHeaders }).catch(() => ({ ok: false })),
+      fetchRepoJsonFresh('data/config.json', BL_SYNC.configUrl, ts, ghTok),
+      fetchRepoJsonFresh('data/roles.json', BL_SYNC.rolesUrl, ts, ghTok),
+      fetchRepoJsonFresh('data/links.json', BL_SYNC.linksUrl, ts, ghTok),
       fetch(`${BL_SYNC.externalUrl}?t=${ts}`, { cache: 'no-store' }),
       fetch(`${BL_SYNC.bedolagaUrl}?t=${ts}`, { cache: 'no-store' }),
       fetchLatestRemoteVersion(ts, localVersion),
@@ -516,10 +600,11 @@ async function fetchDatabaseAndCheckUpdate() {
       getVerifiedUser(),
     ]);
 
-    const index = idxRes.ok ? await idxRes.json() : { stats: {}, cases: [] };
-    const config = cfgRes.ok ? await cfgRes.json() : {};
-    const rolesJson = rolesRes.ok ? await rolesRes.json() : {};
-    const linksJson = linksRes.ok ? await linksRes.json() : { byGithub: {}, byTelegram: {} };
+    const index = indexData || { stats: {}, cases: [] };
+    const liveIssues = liveIssRes.ok ? await liveIssRes.json().catch(() => []) : [];
+    const config = configData || {};
+    const rolesJson = rolesData || {};
+    const linksJson = linksData || { byGithub: {}, byTelegram: {} };
     const extJson = extRes.ok ? await extRes.json() : null;
     const bedRaw = bedRes.ok ? await bedRes.json() : {};
 
@@ -528,7 +613,16 @@ async function fetchDatabaseAndCheckUpdate() {
     for (const [id, info] of Object.entries(externalMap)) bedolagaMap[id] = info.reason;
 
     const nativeUpdaterReady = Boolean(pingRes && pingRes.ok && pingRes.ready);
-    const cases = Array.isArray(index.cases) ? index.cases : [];
+    const cases = mergeLiveIssuesIntoExtCases(Array.isArray(index.cases) ? index.cases : [], liveIssues);
+    index.stats = {
+      ...(index.stats || {}),
+      totalCases: cases.length,
+      banned: cases.filter((c) => c.status === 'BANNED').length,
+      pending: cases.filter((c) => c.status === 'PENDING').length,
+      appealed: cases.filter((c) => c.status === 'APPEALED').length,
+      unbanned: cases.filter((c) => c.status === 'UNBANNED').length,
+      rejected: cases.filter((c) => c.status === 'REJECTED').length,
+    };
     const notifState = await processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser);
 
     await updateBadge(verInfo.hasUpdate, notifState.unreadCount);

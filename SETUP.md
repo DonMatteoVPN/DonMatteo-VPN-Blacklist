@@ -1,4 +1,4 @@
-# Руководство по установке и настройке «DonMatteo Eco System — VPN Blacklist» v6.3.0 (100% без сервера и без Cloudflare)
+# Руководство по установке и настройке «DonMatteo Eco System — VPN Blacklist» v6.4.3 (100% без сервера и без Cloudflare)
 
 Платформа работает **полностью на инфраструктуре GitHub** (GitHub Pages + GitHub Actions + GitHub Issues + расширение Chrome). Ни VPS, ни Cloudflare Worker **не требуются**.
 
@@ -14,7 +14,7 @@
 | **`GITHUB_CLIENT_SECRET`** | **Удалить (больше не нужна)** | Device Flow и PAT не используют `client_secret` |
 | **`IMGBB_API_KEY`** | **Удалить (больше не нужна)** | Доказательства загружаются напрямую в папку `evidence/` репозитория GitHub |
 
-> В настройках форума поле **`Cloudflare Worker URL`** (`oauthWorkerUrl` в `data/config.json`) оставьте **пустым** — начиная с v6.3.0 оно пустое по умолчанию.
+> В настройках форума поле **`Cloudflare Worker URL`** (`oauthWorkerUrl` в `data/config.json`) оставьте **пустым** — начиная с v6.4.3 оно пустое по умолчанию.
 
 ---
 
@@ -124,3 +124,9 @@
 
 Портал уже содержит встроенный Telegram WebApp SDK и готовую Docker-заготовку сервера авторизации `telegram-miniapp-server/`.
 Подробная пошаговая инструкция по подключению портала как Mini App в вашего бота уведомлений и запуску авторизации через Telegram находится в файле **[TELEGRAM-MINIAPP.md](TELEGRAM-MINIAPP.md)**.
+
+---
+
+## 11. Перенос всей платформы на свой VPS в одном Docker Compose
+
+Если посещаемость вырастет до 1 000+ пользователей или потребуются мгновенные WebSocket/SSE-комментарии (< 50 мс) без лимитов GitHub API, в папке **`vps-docker/`** лежит готовая Docker-сборка (Node.js 24 + SQLite WAL + SSE + автоматический импорт всех существующих кейсов/пруфов из GitHub + опциональный авто-SSL Caddy). Подробная инструкция: **[VPS-DEPLOY.md](VPS-DEPLOY.md)**.

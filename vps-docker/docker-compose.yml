@@ -1,0 +1,34 @@
+services:
+  blacklist-app:
+    build:
+      context: ..
+      dockerfile: vps-docker/Dockerfile
+    container_name: donmatteo-vpn-blacklist-vps
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./storage:/app/storage
+    ports:
+      - "${BIND_HOST:-127.0.0.1}:${PORT:-3080}:3080"
+
+  # Опциональный встроенный HTTPS (Let's Encrypt) через Caddy:
+  # Запускается командой: docker compose --profile ssl up -d --build
+  # Требует указать DOMAIN=blacklist.yourdomain.ru в .env (порты 80 и 443 должны быть свободны)
+  caddy:
+    image: caddy:2-alpine
+    container_name: donmatteo-vpn-blacklist-caddy
+    profiles: ["ssl"]
+    restart: unless-stopped
+    depends_on:
+      - blacklist-app
+    environment:
+      - DOMAIN=${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy-data:/data
+      - ./caddy-config:/config

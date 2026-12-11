@@ -1,4 +1,2 @@
 # DonMatteo Eco System — VPN Blacklist — Заблокированные Email-адреса
-# Портал и доказательства: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
-# Активных email в ЧС: 0 | Обновлено (UTC): 2026-12-11T12:44:28.650Z
 # Формат: <email> # ID <telegram_id> — <причина бана>
