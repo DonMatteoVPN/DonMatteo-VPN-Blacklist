@@ -47,6 +47,44 @@ function writeJson(filePath, data) {
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2) + '\n', 'utf8');
 }
 
+function stripDynamicTimestampsTxt(str) {
+  return String(str || '').replace(/\|\s*Обновлено \(UTC\):\s*[^\n]+/g, '| Обновлено (UTC): <TS>');
+}
+
+function writeTextIfChanged(filePath, content) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  try {
+    const prev = fs.readFileSync(filePath, 'utf8');
+    if (stripDynamicTimestampsTxt(prev) === stripDynamicTimestampsTxt(content)) return false;
+  } catch {}
+  fs.writeFileSync(filePath, content, 'utf8');
+  return true;
+}
+
+function stripDynamicTimestampsJson(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) return obj.map(stripDynamicTimestampsJson);
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (k === 'generatedAt' || k === 'syncedAt' || k === 'bedolagaSyncedAt') continue;
+    out[k] = stripDynamicTimestampsJson(v);
+  }
+  return out;
+}
+
+function writeJsonIfChanged(filePath, data) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  try {
+    const prev = JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
+    if (JSON.stringify(stripDynamicTimestampsJson(prev)) === JSON.stringify(stripDynamicTimestampsJson(data))) {
+      return false;
+    }
+  } catch {}
+  fs.writeFileSync(filePath, JSON.stringify(data, null, 2) + '\n', 'utf8');
+  return true;
+}
+
+
 function cleanSingleLine(str, maxLen = 160) {
   const s = String(str || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
   return s.length > maxLen ? `${s.slice(0, maxLen - 1)}…` : s;
@@ -397,8 +435,8 @@ function writeFolderDossier(caseObj) {
     ...(caseObj.timeline || []).map((ev) => `- **${ev.at}** — \`${ev.type}\` (@${ev.actor || 'system'})${ev.note ? `: ${ev.note}` : ''}`),
     '',
   ];
-  fs.writeFileSync(path.join(folderAbs, 'README.md'), mdLines.join('\n'), 'utf8');
-  writeJson(path.join(folderAbs, 'case.json'), caseObj);
+  writeTextIfChanged(path.join(folderAbs, 'README.md'), mdLines.join('\n'));
+  writeJsonIfChanged(path.join(folderAbs, 'case.json'), caseObj);
 }
 
 function loadCase(tgId) { return readJson(path.join(CASES_DIR, `${tgId}.json`), null); }
@@ -565,6 +603,7 @@ async function processOpenIssues() {
     const inBedolaga = Boolean(extInfo && extInfo.sources.some((s) => s.id === 'bedolaga'));
 
     let caseObj = loadCase(tgId);
+    const beforeCaseSnapshot = caseObj ? JSON.stringify({ ...caseObj, updatedAt: '' }) : '';
     if (!caseObj) {
       const initCat = parsed.type === 'appeal' ? 'appeals' : parsed.category;
       caseObj = {
@@ -751,8 +790,11 @@ async function processOpenIssues() {
       await finalizeIssue(issue.number, decision.label, decision.message);
     }
 
-    caseObj.updatedAt = new Date().toISOString();
-    saveCase(caseObj);
+    const afterCaseSnapshot = JSON.stringify({ ...caseObj, updatedAt: '' });
+    if (afterCaseSnapshot !== beforeCaseSnapshot) {
+      caseObj.updatedAt = new Date().toISOString();
+      saveCase(caseObj);
+    }
   }
 }
 
@@ -806,7 +848,7 @@ function rebuildFeedsAndIndex() {
   const pagesUrl = config.pagesUrl || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
 
   const verifiedSorted = Array.from(activeBannedMap.keys()).sort((a, b) => Number(a) - Number(b));
-  fs.writeFileSync(BLACKLIST_TXT_PATH, [
+  writeTextIfChanged(BLACKLIST_TXT_PATH, [
     '# DonMatteo Eco System — VPN Blacklist — Проверенный чёрный список (с доказательствами)',
     `# Портал и доказательства: ${pagesUrl}`,
     `# Активных банов: ${verifiedSorted.length} | Обновлено (UTC): ${nowIso}`,
@@ -828,7 +870,7 @@ function rebuildFeedsAndIndex() {
     }
   }
   bannedEmailLines.sort();
-  fs.writeFileSync(FEEDS_EMAILS_PATH, [
+  writeTextIfChanged(FEEDS_EMAILS_PATH, [
     '# DonMatteo Eco System — VPN Blacklist — Заблокированные Email-адреса',
     `# Портал и доказательства: ${pagesUrl}`,
     `# Активных email в ЧС: ${bannedEmailLines.length} | Обновлено (UTC): ${nowIso}`,
@@ -853,7 +895,7 @@ function rebuildFeedsAndIndex() {
   }
 
   const mergedSorted = Array.from(mergedMap.keys()).sort((a, b) => Number(a) - Number(b));
-  fs.writeFileSync(FEEDS_MERGED_PATH, [
+  writeTextIfChanged(FEEDS_MERGED_PATH, [
     '# DonMatteo Eco System — VPN Blacklist — Объединённый чёрный список (DonMatteo + все подключённые внешние списки)',
     `# Портал и доказательства: ${pagesUrl}`,
     `# Всего записей: ${mergedSorted.length} (DonMatteo: ${verifiedSorted.length}, Внешние базы: ${externalOnlyIds.length}) | Обновлено (UTC): ${nowIso}`,
@@ -916,7 +958,7 @@ function rebuildFeedsAndIndex() {
     }
   }
 
-  writeJson(FEEDS_JSON_PATH, {
+  writeJsonIfChanged(FEEDS_JSON_PATH, {
     schemaVersion: '5.0',
     service: 'DonMatteo Eco System — VPN Blacklist',
     portalUrl: pagesUrl,
@@ -955,7 +997,7 @@ function rebuildFeedsAndIndex() {
     bedolagaSyncedAt: externalSyncedAt,
   };
 
-  writeJson(INDEX_PATH, {
+  writeJsonIfChanged(INDEX_PATH, {
     generatedAt: nowIso,
     stats,
     cases: allCases.map((c) => {

@@ -27,6 +27,44 @@ function readJson(p, fallback) {
   }
 }
 
+
+function stripDynamicTimestampsTxt(str) {
+  return String(str || '').replace(/\|\s*Обновлено \(UTC\):\s*[^\n]+/g, '| Обновлено (UTC): <TS>');
+}
+
+function writeTextIfChanged(filePath, content) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  try {
+    const prev = fs.readFileSync(filePath, 'utf8');
+    if (stripDynamicTimestampsTxt(prev) === stripDynamicTimestampsTxt(content)) return false;
+  } catch {}
+  fs.writeFileSync(filePath, content, 'utf8');
+  return true;
+}
+
+function stripDynamicTimestampsJson(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) return obj.map(stripDynamicTimestampsJson);
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (k === 'generatedAt' || k === 'syncedAt' || k === 'bedolagaSyncedAt') continue;
+    out[k] = stripDynamicTimestampsJson(v);
+  }
+  return out;
+}
+
+function writeJsonIfChanged(filePath, data) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  try {
+    const prev = JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
+    if (JSON.stringify(stripDynamicTimestampsJson(prev)) === JSON.stringify(stripDynamicTimestampsJson(data))) {
+      return false;
+    }
+  } catch {}
+  fs.writeFileSync(filePath, JSON.stringify(data, null, 2) + '\n', 'utf8');
+  return true;
+}
+
 function cleanSingleLine(str, maxLen = 180) {
   const s = String(str || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
   return s.length > maxLen ? `${s.slice(0, maxLen - 1)}…` : s;
@@ -187,32 +225,32 @@ async function run() {
 
   if (bedolagaMap && bedolagaMap.size > 0) {
     const bedSorted = Array.from(bedolagaMap.keys()).sort((a, b) => Number(a) - Number(b));
-    fs.writeFileSync(BEDOLAGA_TXT_PATH, [
+    writeTextIfChanged(BEDOLAGA_TXT_PATH, [
       '# DonMatteo Eco System — VPN Blacklist — Зеркало BEDOLAGA-DEV/VPN-BLACKLIST',
       '# Источник: https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST/blob/main/blacklist.txt',
       `# Записей: ${bedSorted.length} | Обновлено (UTC): ${nowIso}`,
       '# Формат: <telegram_id> # <причина бана>',
       ...bedSorted.map((id) => `${id} # ${bedolagaMap.get(id) || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST'}`),
       '',
-    ].join('\n'), 'utf8');
+    ].join('\n'));
 
     const flatBed = {};
     for (const id of bedSorted) flatBed[id] = bedolagaMap.get(id) || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST';
-    fs.writeFileSync(BEDOLAGA_JSON_PATH, JSON.stringify(flatBed, null, 2) + '\n', 'utf8');
+    writeJsonIfChanged(BEDOLAGA_JSON_PATH, flatBed);
   }
 
   const sortedCombined = Array.from(combinedEntries.keys()).sort((a, b) => Number(a) - Number(b));
   const entriesObj = {};
   for (const id of sortedCombined) entriesObj[id] = combinedEntries.get(id);
 
-  fs.writeFileSync(EXTERNAL_JSON_PATH, JSON.stringify({
+  writeJsonIfChanged(EXTERNAL_JSON_PATH, {
     generatedAt: nowIso,
     totalUnique: sortedCombined.length,
     sources: sourceReports,
     entries: entriesObj,
-  }, null, 2) + '\n', 'utf8');
+  });
 
-  fs.writeFileSync(EXTERNAL_TXT_PATH, [
+  writeTextIfChanged(EXTERNAL_TXT_PATH, [
     '# DonMatteo Eco System — VPN Blacklist — Объединённый реестр всех внешних источников',
     `# Подключено источников: ${sourceReports.filter((s) => s.enabled).length} | Всего уникальных ID: ${sortedCombined.length} | Обновлено (UTC): ${nowIso}`,
     '# Формат: <telegram_id> # [Источник] <причина бана>',
@@ -222,7 +260,7 @@ async function run() {
       return `${id} # [${srcTag}] ${entry.reason}`;
     }),
     '',
-  ].join('\n'), 'utf8');
+  ].join('\n'));
 
   console.log(`Synced ${sourceReports.filter((s) => s.enabled).length} external source(s): ${sortedCombined.length} unique entries total.`);
 }

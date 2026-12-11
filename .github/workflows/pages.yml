@@ -12,8 +12,13 @@ on:
       - 'blacklist.txt'
       - 'assets/**'
       - '.github/workflows/pages.yml'
+  workflow_run:
+    workflows:
+      - 'Automated Blacklist Judge'
+      - 'Sync External Blacklist Sources'
+      - 'Auto-Release Chrome Extension & OTA Manifest'
+    types: [completed]
   workflow_dispatch:
-  workflow_call:
 
 permissions:
   contents: read
@@ -26,11 +31,41 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    outputs:
+      should_deploy: ${{ steps.cmp.outputs.should_deploy }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Check if HEAD commit needs a new Pages deployment
+        id: cmp
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ github.event_name }}" != "workflow_run" ]; then
+            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          HEAD_SHA=$(git rev-parse HEAD)
+          LAST_SHA=$(gh api "repos/${{ github.repository }}/deployments?environment=github-pages&per_page=1" --jq '.[0].sha // ""' 2>/dev/null || echo "")
+          echo "HEAD_SHA=$HEAD_SHA | LAST_DEPLOYED_SHA=$LAST_SHA"
+          if [ "$HEAD_SHA" != "$LAST_SHA" ]; then
+            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Already deployed this commit; skipping duplicate deploy."
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: check
+    if: needs.check.outputs.should_deploy == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

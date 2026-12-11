@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
     paths:
-      - 'data/index.json'
       - 'data/notifications.json'
   workflow_dispatch:
 
@@ -20,12 +19,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
-      - name: Setup Node.js 20
-        uses: actions/setup-node@v4
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v6
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Send filtered Telegram alerts per user preferences
         env:

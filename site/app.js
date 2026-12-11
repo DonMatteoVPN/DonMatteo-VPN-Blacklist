@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.1.0
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.2.0
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -109,7 +109,8 @@
     feedSort: 'newest',
     feedSearch: '',
     bedolagaQuery: '',
-    bedolagaPage: 1,
+    openExternalAccordions: new Set(),
+    externalPagesBySource: {},
     attachedFiles: [],
     inlineProofFiles: [],
     lastFeedRoute: '#/feed',
@@ -973,36 +974,6 @@
       });
     }
 
-    const strip = $('feedBedolagaStrip');
-    const showStrip = state.externalIds.length > 0 && (state.feedStatus === 'ALL' || state.feedStatus === 'BANNED') && !state.feedCategory;
-    strip.classList.toggle('hidden', !showStrip);
-    if (showStrip) {
-      const filteredExt = q
-        ? state.externalIds.filter((id) => {
-            const info = state.externalMap.get(id);
-            const hay = `${id} ${info?.reason || ''} ${(info?.sources || []).map((s) => s.name).join(' ')}`.toLowerCase();
-            return hay.includes(q);
-          })
-        : state.externalIds;
-      $('stripBedolagaCount').textContent = filteredExt.length;
-      $('feedBedolagaGrid').innerHTML = filteredExt.slice(-12).reverse().map((id) => {
-        const info = state.externalMap.get(id);
-        const srcBadge = (info?.sources || []).map((s) => s.name).join(' + ') || 'BEDOLAGA-DEV/VPN-BLACKLIST';
-        return `
-          <div class="bed-card" data-strip-bed="${escapeHtml(id)}">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <span class="bed-id">${escapeHtml(id)}</span>
-              <span class="badge badge-blue" style="max-width:130px;overflow:hidden;text-overflow:ellipsis;">🌐 ${escapeHtml(srcBadge)}</span>
-            </div>
-            <div class="muted" style="font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;" title="${escapeHtml(info?.reason || '')}">${escapeHtml(info?.reason || '')}</div>
-            <div style="font-size:11.5px;color:var(--accent);font-weight:700;margin-top:auto;">Открыть карточку →</div>
-          </div>
-        `;
-      }).join('');
-      $('feedBedolagaGrid').querySelectorAll('[data-strip-bed]').forEach((el) => {
-        el.addEventListener('click', () => navigateTo(`/bedolaga/${el.getAttribute('data-strip-bed')}`));
-      });
-    }
   }
 
   // ---------------------------------------------------------------------------
@@ -1528,86 +1499,134 @@
   // VIEW 3: Multi-Source External Directory (#/bedolaga)
   // ---------------------------------------------------------------------------
   function renderExternalDirectoryPage() {
-    const grid = $('bedolagaCardsGrid');
-    const pager = $('bedolagaPagination');
-    const chipsWrap = $('externalSourceChips');
+    const container = $('externalAccordionsList');
+    if (!container) return;
     const syncedAt = state.index?.stats?.bedolagaSyncedAt;
 
-    const sources = (state.externalSources || []).filter((s) => s.enabled !== false);
-    $('bedolagaSourceBadge').textContent = `${state.externalSourceLabel} · ${state.externalIds.length} ID`;
+    const configuredSources = (state.externalSources || []).filter((s) => s.enabled !== false);
+    const sourcesList = configuredSources.length
+      ? configuredSources
+      : [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', enabled: true, status: 'ok', count: state.externalIds.length, syncedAt }];
+
+    $('bedolagaSourceBadge').textContent = `Подключено баз: ${sourcesList.length} · ${state.externalIds.length} ID`;
     $('bedolagaSyncInfo').textContent = syncedAt
-      ? `Синхронизация: ${formatDate(syncedAt)} · Всего: ${state.externalIds.length}`
+      ? `Синхронизация: ${formatDate(syncedAt)} · Всего записей: ${state.externalIds.length}`
       : `Подгружено записей: ${state.externalIds.length}`;
 
-    if (chipsWrap) {
-      chipsWrap.innerHTML = [
-        `<button class="source-chip ${state.externalSourceFilter === 'ALL' ? 'active' : ''}" data-src-filter="ALL" type="button">🌐 Все базы (${state.externalIds.length})</button>`,
-        ...sources.map((s) => `<button class="source-chip ${state.externalSourceFilter === s.id ? 'active' : ''}" data-src-filter="${escapeHtml(s.id)}" type="button">📦 ${escapeHtml(s.name)} (${s.count ?? 0})</button>`),
-      ].join('');
-      chipsWrap.querySelectorAll('[data-src-filter]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.externalSourceFilter = btn.getAttribute('data-src-filter');
-          state.bedolagaPage = 1;
-          renderExternalDirectoryPage();
-        });
-      });
-    }
-
     const q = state.bedolagaQuery.trim().toLowerCase();
-    const filtered = state.externalIds.filter((id) => {
-      const info = state.externalMap.get(id);
-      if (state.externalSourceFilter !== 'ALL' && !(info?.sources || []).some((s) => s.id === state.externalSourceFilter)) return false;
-      if (!q) return true;
-      const hay = `${id} ${info?.reason || ''} ${(info?.sources || []).map((s) => s.name).join(' ')}`.toLowerCase();
-      return hay.includes(q);
+    const caseById = new Map((state.index.cases || []).map((c) => [String(c.telegramId), c]));
+
+    // Group IDs by each external source
+    const grouped = sourcesList.map((src) => {
+      const ids = state.externalIds.filter((id) => {
+        const info = state.externalMap.get(id);
+        const belongs = (info?.sources || []).some((s) => s.id === src.id);
+        if (!belongs) return false;
+        if (!q) return true;
+        const hay = `${id} ${info?.reason || ''} ${src.name}`.toLowerCase();
+        return hay.includes(q);
+      });
+      return { src, ids };
     });
 
-    if (!filtered.length) {
-      grid.innerHTML = `<div class="empty-card">${state.externalIds.length ? 'По вашему запросу ничего не найдено.' : 'Не удалось загрузить внешние базы.'}</div>`;
-      pager.classList.add('hidden');
+    if (!grouped.some((g) => g.ids.length > 0)) {
+      container.innerHTML = `<div class="empty-card">${state.externalIds.length ? 'По вашему запросу во внешних базах ничего не найдено.' : 'Внешние базы пока не загружены.'}</div>`;
       return;
     }
 
-    const totalPages = Math.max(1, Math.ceil(filtered.length / BEDOLAGA_PAGE_SIZE));
-    if (state.bedolagaPage > totalPages) state.bedolagaPage = totalPages;
-    const start = (state.bedolagaPage - 1) * BEDOLAGA_PAGE_SIZE;
-    const slice = filtered.slice(start, start + BEDOLAGA_PAGE_SIZE);
-    const caseById = new Map((state.index.cases || []).map((c) => [String(c.telegramId), c]));
+    container.innerHTML = grouped.map(({ src, ids }) => {
+      // Collapsed by default! Auto-expand ONLY if user explicitly clicked it OR typed a search query that matched it.
+      const isOpen = q ? ids.length > 0 : state.openExternalAccordions.has(src.id);
+      const totalPages = Math.max(1, Math.ceil(ids.length / BEDOLAGA_PAGE_SIZE));
+      let curPage = state.externalPagesBySource[src.id] || 1;
+      if (curPage > totalPages) curPage = totalPages;
+      state.externalPagesBySource[src.id] = curPage;
 
-    grid.innerHTML = slice.map((id) => {
-      const linked = caseById.get(String(id));
-      const unbanned = linked && linked.status === 'UNBANNED';
-      const info = state.externalMap.get(id);
-      const srcLabel = (info?.sources || []).map((s) => s.name).join(' + ') || 'BEDOLAGA-DEV/VPN-BLACKLIST';
+      const start = (curPage - 1) * BEDOLAGA_PAGE_SIZE;
+      const slice = isOpen ? ids.slice(start, start + BEDOLAGA_PAGE_SIZE) : [];
+      const syncLabel = src.syncedAt ? `Обновлено: ${formatDate(src.syncedAt)}` : 'Актуально';
+
+      const cardsHtml = isOpen
+        ? (slice.length
+            ? `<div class="bedolaga-grid">
+                ${slice.map((id) => {
+                  const linked = caseById.get(String(id));
+                  const unbanned = linked && linked.status === 'UNBANNED';
+                  const info = state.externalMap.get(id);
+                  const srcRec = (info?.sources || []).find((s) => s.id === src.id);
+                  const reason = srcRec?.reason || info?.reason || `Бан из ${src.name}`;
+                  return `
+                    <div class="bed-card" data-bed-id="${escapeHtml(id)}">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                        <span class="bed-id">${escapeHtml(id)}</span>
+                        ${unbanned ? '<span class="badge badge-green">🟢 Разбанен</span>' : `<span class="badge badge-blue">📦 ${escapeHtml(src.id)}</span>`}
+                      </div>
+                      <div class="muted" style="font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;" title="${escapeHtml(reason)}">${escapeHtml(reason)}</div>
+                      <div style="font-size:12px;color:var(--accent);font-weight:700;margin-top:auto;">Открыть карточку →</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+              ${totalPages > 1 ? `
+                <div class="pagination">
+                  <button class="btn btn-secondary btn-sm" data-acc-prev="${escapeHtml(src.id)}" ${curPage <= 1 ? 'disabled' : ''} type="button">← Назад</button>
+                  <span class="muted">Стр. ${curPage} из ${totalPages} (${ids.length})</span>
+                  <button class="btn btn-secondary btn-sm" data-acc-next="${escapeHtml(src.id)}" ${curPage >= totalPages ? 'disabled' : ''} type="button">Вперёд →</button>
+                </div>
+              ` : ''}`
+            : '<div class="muted">В этой базе совпадений нет.</div>')
+        : '';
+
       return `
-        <div class="bed-card" data-bed-id="${escapeHtml(id)}">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <span class="bed-id">${escapeHtml(id)}</span>
-            ${unbanned ? '<span class="badge badge-green">🟢 Разбанен</span>' : `<span class="badge badge-blue" style="max-width:130px;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(srcLabel)}">🌐 ${escapeHtml(srcLabel)}</span>`}
-          </div>
-          <div class="muted" style="font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;" title="${escapeHtml(info?.reason || '')}">${escapeHtml(info?.reason || '')}</div>
-          <div style="font-size:12px;color:var(--accent);font-weight:700;margin-top:auto;">Открыть карточку →</div>
+        <div class="ext-accordion ${isOpen ? 'open' : ''}">
+          <button class="ext-acc-head" data-toggle-acc="${escapeHtml(src.id)}" type="button" aria-expanded="${isOpen ? 'true' : 'false'}">
+            <div class="ext-acc-left">
+              <div class="ext-acc-title-row">
+                <span class="ext-acc-title">🌐 ${escapeHtml(src.name)}</span>
+                <span class="badge badge-blue">${q ? `Найдено: ${ids.length}` : `${ids.length} ID`}</span>
+                ${src.status === 'error' ? '<span class="badge badge-red">Кэш (ошибка сети)</span>' : '<span class="badge badge-green">Активна</span>'}
+              </div>
+              <div class="ext-acc-meta">${escapeHtml(syncLabel)} · Нажмите, чтобы ${isOpen ? 'свернуть' : 'развернуть'} список</div>
+            </div>
+            <div class="ext-acc-right">
+              <span class="ext-acc-chevron">▾</span>
+            </div>
+          </button>
+          <div class="ext-acc-body ${isOpen ? '' : 'hidden'}">${cardsHtml}</div>
         </div>
       `;
     }).join('');
 
-    grid.querySelectorAll('[data-bed-id]').forEach((el) => {
+    container.querySelectorAll('[data-toggle-acc]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sid = btn.getAttribute('data-toggle-acc');
+        if (state.openExternalAccordions.has(sid)) state.openExternalAccordions.delete(sid);
+        else state.openExternalAccordions.add(sid);
+        renderExternalDirectoryPage();
+      });
+    });
+
+    container.querySelectorAll('[data-bed-id]').forEach((el) => {
       el.addEventListener('click', () => {
         const id = el.getAttribute('data-bed-id');
         navigateTo(caseById.has(String(id)) ? `/case/${id}` : `/bedolaga/${id}`);
       });
     });
 
-    if (totalPages > 1) {
-      pager.classList.remove('hidden');
-      pager.innerHTML = `
-        <button class="btn btn-secondary btn-sm" id="bedPrevBtn" ${state.bedolagaPage <= 1 ? 'disabled' : ''} type="button">← Назад</button>
-        <span class="muted">Стр. ${state.bedolagaPage} из ${totalPages} (${filtered.length})</span>
-        <button class="btn btn-secondary btn-sm" id="bedNextBtn" ${state.bedolagaPage >= totalPages ? 'disabled' : ''} type="button">Вперёд →</button>
-      `;
-      $('bedPrevBtn')?.addEventListener('click', () => { state.bedolagaPage -= 1; renderExternalDirectoryPage(); });
-      $('bedNextBtn')?.addEventListener('click', () => { state.bedolagaPage += 1; renderExternalDirectoryPage(); });
-    } else { pager.classList.add('hidden'); }
+    container.querySelectorAll('[data-acc-prev]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sid = btn.getAttribute('data-acc-prev');
+        state.externalPagesBySource[sid] = Math.max(1, (state.externalPagesBySource[sid] || 1) - 1);
+        renderExternalDirectoryPage();
+      });
+    });
+    container.querySelectorAll('[data-acc-next]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sid = btn.getAttribute('data-acc-next');
+        state.externalPagesBySource[sid] = (state.externalPagesBySource[sid] || 1) + 1;
+        renderExternalDirectoryPage();
+      });
+    });
   }
 
   // ---------------------------------------------------------------------------
@@ -2695,7 +2714,7 @@
         }
         msgBox.textContent = syncedRemote
           ? '✅ Подписка сохранена на сервере! Бот будет присылать выбранные уведомления в Telegram.'
-          : '⚠️ Сохранено в браузере (для серверной доставки обновите Cloudflare Worker до v5.1.0).';
+          : '⚠️ Сохранено в браузере (для серверной доставки обновите Cloudflare Worker до v5.2.0).';
         msgBox.className = syncedRemote ? 'alert' : 'alert alert-warn';
       } else {
         msgBox.textContent = '⚠️ Сохранено локально в браузере. Войдите через GitHub, чтобы бот мог отправлять вам уведомления в Telegram.';
@@ -2761,26 +2780,6 @@
     $('closeSidebarBtn').addEventListener('click', closeMobileDrawer);
     $('sidebarBackdrop').addEventListener('click', closeMobileDrawer);
     $('threadBackBtn').addEventListener('click', () => navigateTo(state.lastFeedRoute || '#/feed'));
-
-    // Mobile Search
-    $('mobileSearchBtn').addEventListener('click', () => {
-      $('mobileSearchPanel').classList.toggle('hidden');
-      if (!$('mobileSearchPanel').classList.contains('hidden')) $('mobileSearchInput').focus();
-    });
-    $('mobileSearchClose').addEventListener('click', () => {
-      $('mobileSearchPanel').classList.add('hidden');
-      $('mobileSearchResults').classList.add('hidden');
-    });
-    $('mobileSearchInput').addEventListener('input', (e) => {
-      const html = buildSearchHitsHtml(e.target.value);
-      const box = $('mobileSearchResults');
-      box.innerHTML = html;
-      box.classList.toggle('hidden', !html);
-    });
-    $('mobileSearchResults').addEventListener('click', () => {
-      $('mobileSearchPanel').classList.add('hidden');
-      $('mobileSearchResults').classList.add('hidden');
-    });
 
     // Modals & Hotkeys
     document.querySelectorAll('[data-close-modal]').forEach((el) => {
@@ -2888,7 +2887,20 @@
 
     $('quickCheckBtn').addEventListener('click', runQuickCheck);
     $('quickCheckInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') runQuickCheck(); });
-    $('bedolagaSearchInput').addEventListener('input', (e) => { state.bedolagaQuery = e.target.value; state.bedolagaPage = 1; renderExternalDirectoryPage(); });
+    $('bedolagaSearchInput').addEventListener('input', (e) => {
+      state.bedolagaQuery = e.target.value;
+      state.externalPagesBySource = {};
+      renderExternalDirectoryPage();
+    });
+    $('expandAllSourcesBtn')?.addEventListener('click', () => {
+      const list = (state.externalSources || []).length ? state.externalSources : [{ id: 'bedolaga' }];
+      list.forEach((s) => state.openExternalAccordions.add(s.id));
+      renderExternalDirectoryPage();
+    });
+    $('collapseAllSourcesBtn')?.addEventListener('click', () => {
+      state.openExternalAccordions.clear();
+      renderExternalDirectoryPage();
+    });
 
     // Create Complaint Form
     $('modeReportBtn').addEventListener('click', () => setupCreatePage('report'));

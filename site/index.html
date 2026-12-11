@@ -79,7 +79,7 @@
           <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
           <div class="brand-meta">
             <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
-            <span class="brand-name">VPN Blacklist <span class="forum-pill">v5.1.0</span></span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">v5.2.0</span></span>
           </div>
         </a>
       </div>
@@ -95,12 +95,6 @@
       </div>
 
       <div class="topbar-right">
-        <button id="mobileSearchBtn" class="icon-btn mobile-search-trigger" type="button" aria-label="Поиск">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-        </button>
 
         <button id="notifSettingsBtn" class="icon-btn notif-bell-btn" type="button" title="Настроить уведомления в Telegram" aria-label="Уведомления в Telegram">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
@@ -129,14 +123,6 @@
           <button id="authLogoutBtn" class="icon-btn icon-btn-sm" type="button" title="Выйти">✕</button>
         </div>
       </div>
-    </div>
-
-    <div id="mobileSearchPanel" class="mobile-search-panel hidden">
-      <div class="mobile-search-box">
-        <input id="mobileSearchInput" class="input" type="search" placeholder="Telegram ID, @username, Email или причина..." autocomplete="off" />
-        <button id="mobileSearchClose" class="icon-btn" type="button">✕</button>
-      </div>
-      <div id="mobileSearchResults" class="mobile-search-results hidden"></div>
     </div>
   </header>
 
@@ -168,7 +154,7 @@
       <div class="nav-group">
         <div class="nav-group-title">Инструменты</div>
         <a href="#/integrate" data-nav="integrate" class="nav-item"><span>🔌 Подключение к боту</span></a>
-        <a href="#/extension" data-nav="extension" class="nav-item"><span>🧩 Расширение Chrome</span><span id="extVerSidebar" class="nav-count nav-count-green">v5.1.0</span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item"><span>🧩 Расширение Chrome</span><span id="extVerSidebar" class="nav-count nav-count-green">v5.2.0</span></a>
         <a href="#/rules" data-nav="rules" class="nav-item"><span>⚖️ Правила и роли</span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
           <span id="navRolesLabel">👑 Управление</span>
@@ -213,17 +199,6 @@
         <div id="threadsList" class="threads-list">
           <div class="empty-card">Загрузка жалоб и истории реестра...</div>
         </div>
-
-        <div id="feedBedolagaStrip" class="bedolaga-strip hidden">
-          <div class="bedolaga-strip-head">
-            <div>
-              <span class="badge badge-blue">🌐 Подключённые внешние базы</span>
-              <h2 class="strip-title">Записи из объединённых внешних списков (<span id="stripBedolagaCount">0</span>)</h2>
-            </div>
-            <a href="#/bedolaga" class="btn btn-secondary btn-sm">Открыть все базы →</a>
-          </div>
-          <div id="feedBedolagaGrid" class="bedolaga-preview-grid"></div>
-        </div>
       </section>
 
       <!-- VIEW 2: FULL DOSSIER -->
@@ -235,7 +210,7 @@
         <div id="threadContainer"></div>
       </section>
 
-      <!-- VIEW 3: MULTI-SOURCE EXTERNAL BLACKLISTS -->
+      <!-- VIEW 3: MULTI-SOURCE EXTERNAL BLACKLISTS (COLLAPSED ACCORDIONS BY DEFAULT) -->
       <section id="view-bedolaga" class="view hidden">
         <div class="panel-card bedolaga-hero">
           <div class="bedolaga-hero-top">
@@ -246,19 +221,21 @@
               </div>
               <h1 class="view-title">Внешние чёрные списки сообщества</h1>
               <p class="view-sub">
-                Объединённые записи из <code>BEDOLAGA-DEV/VPN-BLACKLIST</code> и всех дополнительных списков, подключённых администратором. Автоматически попадают в <code>feeds/blacklist-merged.txt</code> (за вычетом разбаненных).
+                Все подключённые сторонние базы сгруппированы ниже и свернуты для удобства. Нажмите на нужную базу, чтобы раскрыть записи, или начните вводить ID / причину в поиск — совпадения раскроются автоматически.
               </p>
             </div>
             <div class="bedolaga-sync-meta">
               <div id="bedolagaSyncInfo" class="muted">Загрузка...</div>
               <input id="bedolagaSearchInput" class="input" type="search" placeholder="Поиск по Telegram ID, источнику или причине..." />
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button id="expandAllSourcesBtn" class="btn btn-secondary btn-xs" type="button">Развернуть все ▾</button>
+                <button id="collapseAllSourcesBtn" class="btn btn-secondary btn-xs" type="button">Свернуть все ▴</button>
+              </div>
             </div>
           </div>
-          <div id="externalSourceChips" class="source-filter-chips"></div>
         </div>
 
-        <div id="bedolagaCardsGrid" class="bedolaga-grid"></div>
-        <div id="bedolagaPagination" class="pagination hidden"></div>
+        <div id="externalAccordionsList" class="ext-accordions-list"></div>
       </section>
 
       <!-- VIEW 4: SUBMIT COMPLAINT / APPEAL -->
@@ -434,7 +411,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Vivaldi · Яндекс</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v5.1.0</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v5.2.0</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">

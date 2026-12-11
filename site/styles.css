@@ -1390,3 +1390,121 @@ body.sidebar-collapsed .sidebar-left {
 .verdict-history-banner.banned {
   background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.28); color: #fecaca;
 }
+
+/* ============================================================================
+   v5.2.0 UNIFIED MAIN SEARCH BAR (PC + MOBILE) & COLLAPSIBLE EXTERNAL BASES
+   ============================================================================ */
+.ext-accordions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ext-accordion {
+  border-radius: 15px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.25);
+  transition: border-color 0.16s ease;
+}
+.ext-accordion.open {
+  border-color: rgba(56, 189, 248, 0.42);
+}
+.ext-acc-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 18px;
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.08), rgba(18, 20, 29, 0.4));
+  border: none;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: background 0.15s ease;
+}
+.ext-acc-head:hover {
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.14), rgba(26, 29, 43, 0.7));
+}
+.ext-acc-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.ext-acc-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ext-acc-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #fff;
+}
+.ext-acc-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ext-acc-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.ext-acc-chevron {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: var(--text-2);
+  transition: transform 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+.ext-accordion.open .ext-acc-chevron {
+  transform: rotate(180deg);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.5);
+}
+.ext-acc-body {
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--border);
+  background: rgba(11, 13, 20, 0.55);
+}
+
+/* Unified Main Search Bar on Mobile (replaces removed duplicate search button!) */
+@media (max-width: 860px) {
+  .topbar-inner {
+    height: auto !important;
+    min-height: 58px;
+    padding: 8px 12px 10px !important;
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .topbar-search {
+    display: block !important;
+    order: 3;
+    flex: 1 0 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  .topbar-search input {
+    height: 38px;
+    padding: 0 12px 0 36px;
+    font-size: 13px;
+  }
+  .ext-acc-head {
+    padding: 13px 14px;
+    flex-wrap: wrap;
+  }
+  .ext-acc-body {
+    padding: 12px;
+  }
+}
