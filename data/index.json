@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T13:21:39.618Z",
+  "generatedAt": "2026-12-11T13:51:49.164Z",
   "stats": {
     "totalCases": 2,
     "banned": 0,
@@ -26,6 +26,9 @@
   "cases": [
     {
       "telegramId": "12345",
+      "telegramIds": [
+        "12345"
+      ],
       "usernames": [
         "test"
       ],
@@ -69,6 +72,9 @@
     },
     {
       "telegramId": "5367956099",
+      "telegramIds": [
+        "5367956099"
+      ],
       "usernames": [],
       "emails": [],
       "status": "PENDING",
