@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.4.3
+ *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.4.4
  *  - 3-Layer Deduplication: NEVER re-sends old alerts after updates!
  *    1) State inside `data/cases/.tg-notified-state.json` (preserved across updates)
  *    2) Per-case `notifiedKeys[]` stored directly inside `data/cases/<id>.json`
@@ -49,7 +49,7 @@ async function ghApi(endpoint, options = {}) {
     ...options,
     headers: {
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.4.3',
+      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.4.4',
       ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
       ...(options.headers || {}),
     },
@@ -296,7 +296,7 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
   if (!subs.length) return false;
 
   const mandatoryMap = config?.mandatoryNotifications || {};
-  const cacheVer = String(config?.version || '6.4.3');
+  const cacheVer = String(config?.version || '6.4.4');
   const useMiniApp = Boolean(config?.telegramMiniAppEnabled);
 
   for (const label of ['role-request', 'source-request']) {
@@ -376,7 +376,7 @@ async function run() {
       text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n${TEST_LOGIN ? `👤 Аккаунт: <code>@${escapeHtml(TEST_LOGIN)}</code>\n` : ''}🔔 Telegram-бот работает корректно!`,
       eventUrl: `${pagesUrl}/#/feed`,
       buttonText: 'Открыть форум ↗',
-    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.4.3'));
+    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.4.4'));
     console.log(`Sent direct workflow_dispatch test alert to ${TEST_CHAT_ID}`);
   }
 
@@ -454,7 +454,7 @@ async function run() {
         const decision = checkDeliveryForSubscriber(login, sub, ev, rolesJson, config);
         if (decision.send) {
           const rich = formatRichMessage(ev, config, pagesUrl, decision.mandatory);
-          await sendTelegramRich(sub.chatId, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.4.3'));
+          await sendTelegramRich(sub.chatId, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.4.4'));
           sentCount += 1;
         }
       }

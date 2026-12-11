@@ -774,20 +774,24 @@ async function processOpenIssues() {
         }
       }
     } else if (parsed.type === 'report') {
-      if (tally.scoreFor >= BAN_QUORUM && ratioFor >= BAN_RATIO) {
+      const pctFor = Math.round(ratioFor * 100);
+      const pctAgainst = Math.round(ratioAgainst * 100);
+      if (totalScore >= BAN_QUORUM && ratioFor >= BAN_RATIO) {
         decision = { nextStatus: 'BANNED', label: 'status:banned', eventType: 'AUTO_BANNED', actor: 'DonMatteo Blacklist Judge',
-          message: `🔨 **Автоматическое решение:** кворум достигнут (ЗА: ${tally.scoreFor}, ПРОТИВ: ${tally.scoreAgainst}). Пользователь \`${tgId}\` добавлен в \`blacklist.txt\`.` };
-      } else if ((tally.scoreAgainst >= BAN_QUORUM && ratioAgainst >= BAN_RATIO) || expired) {
+          message: `🔨 **Автоматическое решение:** кворум набран (${totalScore} / ${BAN_QUORUM}), ЗА: ${tally.scoreFor} (${pctFor}%), ПРОТИВ: ${tally.scoreAgainst} (${pctAgainst}%). Пользователь \`${tgId}\` добавлен в \`blacklist.txt\`.` };
+      } else if ((totalScore >= BAN_QUORUM && ratioAgainst >= BAN_RATIO) || expired) {
         decision = { nextStatus: 'REJECTED', label: 'status:rejected', eventType: 'AUTO_REJECTED', actor: 'DonMatteo Blacklist Judge',
-          message: `⚪ **Автоматическое решение:** заявка по \`${tgId}\` **отклонена** (ЗА: ${tally.scoreFor}, ПРОТИВ: ${tally.scoreAgainst}).` };
+          message: `⚪ **Автоматическое решение:** заявка по \`${tgId}\` **отклонена** (голосов: ${totalScore} / ${BAN_QUORUM} · ЗА: ${tally.scoreFor} [${pctFor}%], ПРОТИВ: ${tally.scoreAgainst} [${pctAgainst}%]).` };
       }
     } else {
-      if (tally.scoreFor >= APPEAL_QUORUM && ratioFor >= APPEAL_RATIO) {
+      const pctFor = Math.round(ratioFor * 100);
+      const pctAgainst = Math.round(ratioAgainst * 100);
+      if (totalScore >= APPEAL_QUORUM && ratioFor >= APPEAL_RATIO) {
         decision = { nextStatus: 'UNBANNED', label: 'status:unbanned', eventType: 'AUTO_UNBANNED', actor: 'DonMatteo Blacklist Judge',
-          message: `✅ **Автоматическое решение по апелляции:** \`${tgId}\` исключён из активных списков (ЗА: ${tally.scoreFor}, ПРОТИВ: ${tally.scoreAgainst}).` };
-      } else if ((tally.scoreAgainst >= APPEAL_QUORUM && ratioAgainst >= APPEAL_RATIO) || expired) {
+          message: `✅ **Автоматическое решение по апелляции:** кворум набран (${totalScore} / ${APPEAL_QUORUM}), ЗА: ${tally.scoreFor} (${pctFor}%), ПРОТИВ: ${tally.scoreAgainst} (${pctAgainst}%). Пользователь \`${tgId}\` исключён из активных списков.` };
+      } else if ((totalScore >= APPEAL_QUORUM && ratioAgainst >= APPEAL_RATIO) || expired) {
         decision = { nextStatus: 'BANNED', label: 'status:appeal-denied', eventType: 'AUTO_APPEAL_DENIED', actor: 'DonMatteo Blacklist Judge',
-          message: `🔴 **Автоматическое решение по апелляции:** апелляция по \`${tgId}\` **отклонена** (ЗА: ${tally.scoreFor}, ПРОТИВ: ${tally.scoreAgainst}).` };
+          message: `🔴 **Автоматическое решение по апелляции:** апелляция по \`${tgId}\` **отклонена** (голосов: ${totalScore} / ${APPEAL_QUORUM} · ЗА: ${tally.scoreFor} [${pctFor}%], ПРОТИВ: ${tally.scoreAgainst} [${pctAgainst}%]).` };
       }
     }
 
@@ -806,6 +810,70 @@ async function processOpenIssues() {
     if (afterCaseSnapshot !== beforeCaseSnapshot) {
       caseObj.updatedAt = new Date().toISOString();
       saveCase(caseObj);
+    }
+  }
+
+  // Reconcile any PENDING/APPEALED case whose active GitHub Issue is already closed
+  // (protects against manual Issue closures or restored case files!)
+  const openNumSet = new Set(openIssues.filter((i) => i && !i.pull_request).map((i) => Number(i.number)));
+  const caseFilesOnDisk = fs.readdirSync(CASES_DIR).filter((f) => f.endsWith('.json'));
+  for (const cf of caseFilesOnDisk) {
+    const c = readJson(path.join(CASES_DIR, cf), null);
+    if (!c || !c.telegramId) continue;
+    if (c.status !== 'PENDING' && c.status !== 'APPEALED') continue;
+    const issNum = Number(c.activeIssue?.number || c.latestIssueNumber || 0);
+    if (!issNum || openNumSet.has(issNum)) continue;
+
+    try {
+      const closedIss = await ghApi(`/repos/${REPOSITORY}/issues/${issNum}`);
+      if (!closedIss || closedIss.state !== 'closed') continue;
+      const issLabels = (closedIss.labels || []).map((l) => String(l.name || '').toLowerCase());
+      const { override, commentCount } = await inspectIssueComments(issNum);
+      const isAppeal = c.status === 'APPEALED' || c.activeIssue?.type === 'appeal' || issLabels.includes('appeal');
+
+      let nextStatus = isAppeal ? 'BANNED' : 'REJECTED';
+      let evType = isAppeal ? 'ADMIN_APPEAL_DENIED' : 'ADMIN_REJECTED';
+      let actor = override?.actor || closedIss.closed_by?.login || 'DonMatteo Blacklist Judge';
+      let note = override?.note || 'Issue закрыт';
+
+      if (override) {
+        const prefix = override.actorRole === 'admin' ? 'ADMIN' : 'MOD';
+        if (override.command === 'unban' || (override.command === 'approve' && isAppeal)) {
+          nextStatus = 'UNBANNED'; evType = `${prefix}_UNBANNED`;
+        } else if (override.command === 'ban' || (override.command === 'approve' && !isAppeal)) {
+          nextStatus = 'BANNED'; evType = `${prefix}_BANNED`;
+        } else if (override.command === 'deny' && isAppeal) {
+          nextStatus = 'BANNED'; evType = `${prefix}_APPEAL_DENIED`;
+        } else {
+          nextStatus = 'REJECTED'; evType = `${prefix}_REJECTED`;
+        }
+      } else if (issLabels.includes('status:banned')) {
+        nextStatus = 'BANNED'; evType = 'ADMIN_BANNED';
+      } else if (issLabels.includes('status:unbanned')) {
+        nextStatus = 'UNBANNED'; evType = 'ADMIN_UNBANNED';
+      } else if (issLabels.includes('status:rejected')) {
+        nextStatus = 'REJECTED'; evType = 'ADMIN_REJECTED';
+      } else if (issLabels.includes('status:appeal-denied')) {
+        nextStatus = 'BANNED'; evType = 'ADMIN_APPEAL_DENIED';
+      }
+
+      c.status = nextStatus;
+      c.activeIssue = null;
+      c.commentCount = Math.max(c.commentCount || 0, commentCount || 0);
+      appendTimeline(c, {
+        eventKey: `reconciled-${issNum}-${evType}`,
+        type: evType,
+        at: override?.at || closedIss.closed_at || new Date().toISOString(),
+        actor,
+        issueNumber: issNum,
+        issueUrl: closedIss.html_url,
+        note,
+      });
+      c.updatedAt = new Date().toISOString();
+      saveCase(c);
+      console.log(`Reconciled closed Issue #${issNum} for ID ${c.telegramId} -> ${nextStatus}`);
+    } catch (err) {
+      console.warn(`Could not reconcile closed issue #${issNum}:`, err.message);
     }
   }
 }

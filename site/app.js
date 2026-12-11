@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.4.3
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.4.4
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -914,7 +914,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.4.3)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.4.4)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -1659,19 +1659,22 @@
           const reporters = getCaseReporters(c);
           const scoreFor = c.votes?.scoreFor || 0;
           const scoreAgainst = c.votes?.scoreAgainst || 0;
-          const netScore = scoreFor - scoreAgainst;
+          const totalScore = scoreFor + scoreAgainst;
           const quorum = c.status === 'APPEALED' ? appealQuorum : banQuorum;
-          const pct = Math.min(100, Math.round((scoreFor / Math.max(1, quorum)) * 100));
+          const pctFor = totalScore > 0 ? Math.round((scoreFor / totalScore) * 100) : 0;
+          const pctAgainst = totalScore > 0 ? (100 - pctFor) : 0;
+          const minRatioPct = Math.round(((c.status === 'APPEALED' ? state.config?.governance?.appealMinApprovalRatio : state.config?.governance?.banMinApprovalRatio) ?? 0.75) * 100);
+          const scoreColor = totalScore === 0 ? '' : (pctFor >= minRatioPct ? 'vote-score-for' : (pctAgainst >= minRatioPct ? 'vote-score-against' : ''));
           const userLabel = (c.usernames || []).length ? ` (${c.usernames.map((u) => `@${u}`).join(', ')})` : '';
           const thumbs = (c.previewImages || []).slice(0, 3);
           const extraFiles = Math.max(0, (c.evidenceCount || 0) - thumbs.length);
 
           return `
             <article class="thread-card" data-open-thread="${escapeHtml(c.telegramId)}">
-              <div class="thread-vote-col">
-                <span class="vote-arrow">▲</span>
-                <span class="vote-score">${netScore >= 0 ? `+${netScore}` : netScore}</span>
-                <span class="vote-sub">${scoreFor} / ${quorum}</span>
+              <div class="thread-vote-col" title="ЗА: ${scoreFor} (${pctFor}%) · ПРОТИВ: ${scoreAgainst} (${pctAgainst}%) · Кворум: ${totalScore}/${quorum}">
+                <span class="vote-arrow">ЗА</span>
+                <span class="vote-score ${scoreColor}">${pctFor}%</span>
+                <span class="vote-sub">${totalScore} / ${quorum}</span>
               </div>
               <div class="thread-body">
                 <div class="thread-meta-top">
@@ -1702,7 +1705,7 @@
                   </div>
                 ` : ''}
                 ${c.status === 'PENDING' || c.status === 'APPEALED'
-                  ? `<div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>` : ''}
+                  ? `<div class="progress-track progress-split" title="ЗА: ${pctFor}% · ПРОТИВ: ${pctAgainst}% · Кворум: ${totalScore}/${quorum}"><div class="progress-fill-for" style="width:${pctFor}%"></div><div class="progress-fill-against" style="width:${pctAgainst}%"></div></div>` : ''}
                 <div class="thread-footer">
                   <div class="thread-stats">
                     <span>Заявителей: <strong>${reporters.length}</strong></span>
@@ -1889,10 +1892,17 @@
           : (conditional ? await ghApiConditional(`/repos/${state.repoFull}/issues/${issueNum}/reactions?per_page=100`) : { modified: true, data: await ghApi(`/repos/${state.repoFull}/issues/${issueNum}/reactions?per_page=100`) });
         if (rRes.modified || !conditional) {
           const tally = computeLiveTallyFromReactions(rRes.data);
-          const pct = Math.min(100, Math.round((tally.scoreFor / Math.max(1, quorum)) * 100));
+          const total = tally.scoreFor + tally.scoreAgainst;
+          const pctFor = total > 0 ? Math.round((tally.scoreFor / total) * 100) : 0;
+          const pctAgainst = total > 0 ? (100 - pctFor) : 0;
           if ($('threadScoreForVal')) $('threadScoreForVal').textContent = String(tally.scoreFor);
+          if ($('threadPctForVal')) $('threadPctForVal').textContent = `${pctFor}%`;
           if ($('threadScoreAgainstVal')) $('threadScoreAgainstVal').textContent = String(tally.scoreAgainst);
-          if ($('threadVoteBarFill')) $('threadVoteBarFill').style.width = `${pct}%`;
+          if ($('threadPctAgainstVal')) $('threadPctAgainstVal').textContent = `${pctAgainst}%`;
+          if ($('threadTotalQuorumVal')) $('threadTotalQuorumVal').textContent = `${total} / ${quorum}`;
+          if ($('threadQuorumBadge')) $('threadQuorumBadge').classList.toggle('hidden', total < quorum);
+          if ($('threadVoteBarFor')) $('threadVoteBarFor').style.width = `${pctFor}%`;
+          if ($('threadVoteBarAgainst')) $('threadVoteBarAgainst').style.width = `${pctAgainst}%`;
           $('threadVotersBox').innerHTML = tally.voters.length
             ? tally.voters.map((v) => `
                 <span class="badge ${v.vote === 'for' ? 'badge-green' : 'badge-red'}" style="margin:2px;">
@@ -1998,7 +2008,10 @@
     const quorum = isAppeal ? (state.config?.governance?.appealQuorumScore ?? 8) : (state.config?.governance?.banQuorumScore ?? 6);
     const scoreFor = fullCase.votes?.scoreFor || 0;
     const scoreAgainst = fullCase.votes?.scoreAgainst || 0;
-    const pct = Math.min(100, Math.round((scoreFor / Math.max(1, quorum)) * 100));
+    const totalScore = scoreFor + scoreAgainst;
+    const pctFor = totalScore > 0 ? Math.round((scoreFor / totalScore) * 100) : 0;
+    const pctAgainst = totalScore > 0 ? (100 - pctFor) : 0;
+    const minRatioPct = Math.round(((isAppeal ? state.config?.governance?.appealMinApprovalRatio : state.config?.governance?.banMinApprovalRatio) ?? 0.75) * 100);
     const folderRel = fullCase.evidenceFolder || buildFolderPath(fullCase.category, fullCase.telegramId, (fullCase.usernames || [])[0] || '');
     const githubFolderUrl = `https://github.com/${state.repoFull}/tree/main/${folderRel}`;
     const discussionIssueNum = fullCase.activeIssue?.number || fullCase.latestIssueNumber || (fullCase.timeline || []).slice().reverse().find((e) => e.issueNumber)?.issueNumber || null;
@@ -2132,12 +2145,13 @@
         ${isVoting ? `
         <div class="panel-card">
           <h3 class="card-h3" style="margin-bottom:10px;">${isAppeal ? 'Голосование по апелляции' : 'Голосование сообщества'}</h3>
-          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
-            <span>ЗА: <strong id="threadScoreForVal">${scoreFor}</strong> / ${quorum} баллов</span>
-            <span>ПРОТИВ: <strong id="threadScoreAgainstVal">${scoreAgainst}</strong></span>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+            <span style="color:#6ee7b7;">ЗА: <strong id="threadScoreForVal">${scoreFor}</strong> (<span id="threadPctForVal">${pctFor}%</span>)</span>
+            <span style="color:#fca5a5;">ПРОТИВ: <strong id="threadScoreAgainstVal">${scoreAgainst}</strong> (<span id="threadPctAgainstVal">${pctAgainst}%</span>)</span>
+            <span>Кворум: <strong id="threadTotalQuorumVal">${totalScore} / ${quorum}</strong> <span class="muted">(порог ${minRatioPct}%)</span> <span id="threadQuorumBadge" class="badge badge-green ${totalScore >= quorum ? '' : 'hidden'}">Набран</span></span>
             ${fullCase.activeIssue.expiresAt ? `<span class="muted">До: ${formatDate(fullCase.activeIssue.expiresAt)}</span>` : ''}
           </div>
-          <div class="progress-track" style="height:8px;margin-bottom:12px;"><div id="threadVoteBarFill" class="progress-fill" style="width:${pct}%"></div></div>
+          <div class="progress-track progress-split" style="height:8px;margin-bottom:12px;"><div id="threadVoteBarFor" class="progress-fill-for" style="width:${pctFor}%"></div><div id="threadVoteBarAgainst" class="progress-fill-against" style="width:${pctAgainst}%"></div></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
             <button class="btn btn-success btn-sm" id="voteForBtn" type="button">${UI_ICONS.thumbUp}<span>За: ${isAppeal ? 'Разбанить' : 'Поддержать бан'}</span></button>
             <button class="btn btn-danger btn-sm" id="voteAgainstBtn" type="button">${UI_ICONS.thumbDown}<span>Против: ${isAppeal ? 'Оставить бан' : 'Отклонить жалобу'}</span></button>

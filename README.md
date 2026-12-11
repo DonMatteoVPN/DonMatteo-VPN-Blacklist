@@ -12,8 +12,8 @@
 ## 👉 [**donmatteovpn.github.io/DonMatteo-VPN-Blacklist ↗**](https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist)
 
 [![Открыть портал](https://img.shields.io/badge/ОТКРЫТЬ_ПОРТАЛ-DonMatteo_VPN_Blacklist-ff7a18?style=for-the-badge&logo=githubpages&logoColor=white)](https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist)
-[![Версия](https://img.shields.io/badge/Версия-v6.4.3_Zero--Server-a855f7?style=for-the-badge&logo=githubactions&logoColor=white)](SETUP.md)
-[![Расширение Chrome](https://img.shields.io/badge/Расширение_Chrome-v6.4.3-10b981?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip)
+[![Версия](https://img.shields.io/badge/Версия-v6.4.4_Zero--Server-a855f7?style=for-the-badge&logo=githubactions&logoColor=white)](SETUP.md)
+[![Расширение Chrome](https://img.shields.io/badge/Расширение_Chrome-v6.4.4-10b981?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip)
 [![Релизы](https://img.shields.io/badge/GitHub-Releases-38bdf8?style=for-the-badge&logo=github&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases)
 
 </div>
@@ -48,7 +48,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
 
 ---
 
-## Ключевые возможности v6.4.3
+## Ключевые возможности v6.4.4
 
 * **Два режима работы на выбор — GitHub Pages (0 ₽) или All-in-One VPS Docker Compose (`vps-docker/`):** можно начать полностью бесплатно на GitHub Pages и в любой момент одной командой перенести весь форум со всеми кейсами и пруфами на свой VPS (SQLite WAL + Real-Time SSE < 50 мс + встроенные GitHub OAuth и Telegram OIDC + автозеркалирование списков обратно в GitHub).
 * **100% без сервера и без Cloudflare:** портал работает на GitHub Pages, логика вердиктов, синхронизации внешних баз и Telegram-уведомлений — на GitHub Actions (Node.js 24), а подтверждённая авторизация в расширении Chrome — через официальный **GitHub OAuth Device Flow**.
@@ -67,7 +67,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
 
 ---
 
-## Расширение Chrome v6.4.3
+## Расширение Chrome v6.4.4
 
 * **Hover-подсветка в реальном времени:** подсвечивает забаненные Email и `@username` на любых сайтах (почта, биллинги, админ-панели) и добавляет бейдж в шапке чата **Telegram Web**. Подробная карточка с описанием, ID, Email, голосами и кнопками появляется **только при наведении мыши** на подсвеченный элемент.
 * **Криптографически подтверждённый вход через GitHub Device Flow:** нельзя вручную вписать чужой логин — расширение подтверждает реальный аккаунт GitHub, определяет вашу роль, применяет обязательные push-уведомления и синхронизирует сессию с порталом.
