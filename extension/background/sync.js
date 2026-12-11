@@ -116,6 +116,56 @@ async function verifyAndSaveGitHubToken(rawToken) {
   }
 }
 
+
+async function startGitHubDeviceFlow(clientId) {
+  const cid = String(clientId || '').trim();
+  if (!cid) return { ok: false, error: 'Не задан GitHub Client ID в настройках форума.' };
+  try {
+    const res = await fetch('https://github.com/login/device/code', {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `client_id=${encodeURIComponent(cid)}&scope=${encodeURIComponent('public_repo read:user')}`,
+    });
+    const data = await res.json();
+    if (!res.ok || !data.device_code) {
+      return { ok: false, error: data.error_description || data.error || 'Включите Enable Device Flow в настройках GitHub OAuth App.' };
+    }
+    return {
+      ok: true,
+      deviceCode: data.device_code,
+      userCode: data.user_code,
+      verificationUri: data.verification_uri || 'https://github.com/login/device',
+      interval: Math.max(5, Number(data.interval || 5)),
+      expiresIn: Number(data.expires_in || 900),
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Ошибка подключения к GitHub Device Flow' };
+  }
+}
+
+async function pollGitHubDeviceFlow(clientId, deviceCode) {
+  try {
+    const res = await fetch('https://github.com/login/oauth/access_token', {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `client_id=${encodeURIComponent(clientId)}&device_code=${encodeURIComponent(deviceCode)}&grant_type=urn:ietf:params:oauth:grant-type:device_code`,
+    });
+    const data = await res.json();
+    if (data.access_token) {
+      const check = await verifyAndSaveGitHubToken(data.access_token);
+      if (!check.ok) return check;
+      const db = await fetchDatabaseAndCheckUpdate();
+      return { ok: true, done: true, user: check.user, db };
+    }
+    if (data.error === 'authorization_pending' || data.error === 'slow_down') {
+      return { ok: true, done: false, slowDown: data.error === 'slow_down' };
+    }
+    return { ok: false, done: true, error: data.error_description || data.error || 'Авторизация отменена или истекла' };
+  } catch (err) {
+    return { ok: false, done: true, error: err?.message || 'Ошибка проверки Device Flow' };
+  }
+}
+
 async function getVerifiedUser() {
   const auth = await getStoredAuth();
   if (!auth) return null;
@@ -383,7 +433,8 @@ async function fetchDatabaseAndCheckUpdate() {
       syncedAt: ts, status: 'ok', localVersion, latestVersion: verInfo.latestVersion,
       hasUpdate: verInfo.hasUpdate, nativeUpdaterReady,
       updateDownloadUrl: verInfo.downloadUrl, updateChangelog: verInfo.changelog,
-      oauthWorkerUrl: config?.oauthWorkerUrl || BL_SYNC.oauthWorkerUrl,
+      oauthWorkerUrl: String(config?.oauthWorkerUrl ?? '').trim(),
+      githubClientId: String(config?.githubClientId ?? '').trim(),
       categories: Array.isArray(config?.categories) ? config.categories : [],
       stats: index.stats || {}, cases, externalMap, externalSources,
       externalCount: Object.keys(externalMap).length, bedolagaMap, bedolagaCount: Object.keys(externalMap).length,
@@ -460,6 +511,16 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         nativeUpdaterReady: Boolean(db.nativeUpdaterReady),
       });
     });
+    return true;
+  }
+
+  if (msg.type === 'BL_DEVICE_FLOW_START') {
+    startGitHubDeviceFlow(msg.clientId).then((res) => sendResponse(res));
+    return true;
+  }
+
+  if (msg.type === 'BL_DEVICE_FLOW_POLL') {
+    pollGitHubDeviceFlow(msg.clientId, msg.deviceCode).then((res) => sendResponse(res));
     return true;
   }
 

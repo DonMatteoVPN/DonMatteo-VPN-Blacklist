@@ -1,7 +1,12 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Rich Telegram Alert Dispatcher with Mandatory Role Rules v5.0.0
+ *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v5.3.2
+ *  - 3-Layer Deduplication: NEVER re-sends old alerts after updates!
+ *    1) State inside `data/cases/.tg-notified-state.json` (preserved across updates)
+ *    2) Per-case `notifiedKeys[]` stored directly inside `data/cases/<id>.json`
+ *    3) Cold-start baseline guard: if state is missing, cases older than 20 min are baselined silently
+ *  - 100% Zero-Cloudflare Subscriptions: processes `notify-prefs` GitHub Issues from ANY user!
  * ============================================================================
  */
 import fs from 'node:fs';
@@ -12,23 +17,44 @@ const NOTIF_PATH = path.join(ROOT, 'data', 'notifications.json');
 const INDEX_PATH = path.join(ROOT, 'data', 'index.json');
 const CONFIG_PATH = path.join(ROOT, 'data', 'config.json');
 const ROLES_PATH = path.join(ROOT, 'data', 'roles.json');
+const CASES_DIR = path.join(ROOT, 'data', 'cases');
+const SENT_STATE_PATH = path.join(CASES_DIR, '.tg-notified-state.json');
+const LEGACY_STATE_PATH = path.join(ROOT, 'data', '.tg-notified-state.json');
+
 const BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
-const SENT_STATE_PATH = path.join(ROOT, 'data', '.tg-notified-state.json');
+const GITHUB_TOKEN = (process.env.GITHUB_TOKEN || '').trim();
+const REPOSITORY = process.env.GITHUB_REPOSITORY || 'DonMatteoVPN/DonMatteo-VPN-Blacklist';
+const TEST_CHAT_ID = (process.env.TEST_CHAT_ID || '').trim();
+const TEST_LOGIN = (process.env.TEST_LOGIN || '').trim();
+
+fs.mkdirSync(CASES_DIR, { recursive: true });
 
 function readJson(p, fallback) {
-  try {
-    return JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, ''));
-  } catch {
-    return fallback;
-  }
+  try { return JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '')); } catch { return fallback; }
 }
 
 function writeJson(p, d) {
+  fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, JSON.stringify(d, null, 2) + '\n', 'utf8');
 }
 
 function escapeHtml(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+async function ghApi(endpoint, options = {}) {
+  const url = endpoint.startsWith('https://') ? endpoint : `https://api.github.com${endpoint}`;
+  const res = await fetch(url, {
+    ...options,
+    headers: {
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/5.3.2',
+      ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
+      ...(options.headers || {}),
+    },
+  });
+  if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+  return res.status === 204 ? null : res.json();
 }
 
 function resolveUserRoleId(rolesJson, login) {
@@ -50,6 +76,106 @@ function resolveCategoryLabel(config, catId) {
   if (found) return `${found.icon ? found.icon + ' ' : ''}${found.label}`;
   if (catId === 'appeals') return '🟣 Апелляция на разбан';
   return catId || '📎 Другое нарушение';
+}
+
+async function sendTelegramRich(chatId, payload) {
+  if (!BOT_TOKEN) return { ok: false, error: 'TELEGRAM_BOT_TOKEN not configured' };
+  const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: String(chatId).trim(),
+      text: payload.text,
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
+      reply_markup: { inline_keyboard: [[{ text: payload.buttonText, url: payload.eventUrl }]] },
+    }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.ok) {
+    console.warn(`Telegram send failed for ${chatId}: ${json.description || res.status}`);
+    return { ok: false, error: json.description || `HTTP ${res.status}` };
+  }
+  return { ok: true };
+}
+
+async function processServerlessSubscriptionIssues(notifStore, rolesJson, config, pagesUrl) {
+  if (!GITHUB_TOKEN) return false;
+  let storeChanged = false;
+  try {
+    const issues = await ghApi(`/repos/${REPOSITORY}/issues?state=open&labels=notify-prefs&per_page=50`);
+    if (!Array.isArray(issues) || !issues.length) return false;
+
+    for (const iss of issues) {
+      if (!iss || iss.pull_request) continue;
+      const login = String(iss.user?.login || '').trim();
+      if (!login) continue;
+
+      const m = String(iss.body || '').match(/<!--\s*DM_NOTIFY_PREFS\s*([\s\S]*?)\s*-->/);
+      if (!m) {
+        await ghApi(`/repos/${REPOSITORY}/issues/${iss.number}`, { method: 'PATCH', body: JSON.stringify({ state: 'closed' }) }).catch(() => {});
+        continue;
+      }
+
+      try {
+        const parsed = JSON.parse(m[1]);
+        const chatId = String(parsed.chatId || '').trim();
+        const roleId = resolveUserRoleId(rolesJson, login);
+        const mandatory = roleId && Array.isArray(config?.mandatoryNotifications?.[roleId]) ? config.mandatoryNotifications[roleId] : [];
+
+        if (!/^-?\d{5,20}$/.test(chatId) && (parsed.enabled !== false || mandatory.length > 0)) {
+          await ghApi(`/repos/${REPOSITORY}/issues/${iss.number}/comments`, { method: 'POST', body: JSON.stringify({ body: '⚠️ Некорректный числовой Telegram Chat ID.' }) }).catch(() => {});
+          await ghApi(`/repos/${REPOSITORY}/issues/${iss.number}`, { method: 'PATCH', body: JSON.stringify({ state: 'closed' }) }).catch(() => {});
+          continue;
+        }
+
+        if (parsed.action !== 'test_only') {
+          const events = {
+            newReport: parsed?.events?.newReport !== false,
+            newProof: parsed?.events?.newProof !== false,
+            banDecided: parsed?.events?.banDecided !== false,
+            newAppeal: parsed?.events?.newAppeal !== false,
+            unbanDecided: parsed?.events?.unbanDecided !== false,
+            externalSync: Boolean(parsed?.events?.externalSync || parsed?.events?.bedolagaSync),
+          };
+          for (const mk of mandatory) events[mk] = true;
+
+          notifStore.subscribers = notifStore.subscribers || {};
+          notifStore.subscribers[login] = {
+            login,
+            enabled: mandatory.length > 0 ? true : parsed.enabled !== false,
+            chatId,
+            events,
+            categories: Array.isArray(parsed.categories) ? parsed.categories.map((c) => String(c).toLowerCase().replace(/[^a-z0-9_-]/g, '')).filter(Boolean) : [],
+            watchedIds: Array.isArray(parsed.watchedIds) ? parsed.watchedIds.map((x) => String(x).replace(/\D/g, '')).filter((x) => /^\d{5,15}$/.test(x)) : [],
+            updatedAt: new Date().toISOString(),
+          };
+          storeChanged = true;
+        }
+
+        let tgNote = '✅ Настройки подписки сохранены.';
+        if (chatId && BOT_TOKEN && (parsed.sendTest || parsed.action === 'test_only')) {
+          const sendRes = await sendTelegramRich(chatId, {
+            text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n👤 GitHub: <code>@${escapeHtml(login)}</code>\n🔔 Подписка активна (работает без сервера через GitHub Actions)!`,
+            eventUrl: `${pagesUrl}/#/feed`,
+            buttonText: 'Открыть форум ↗',
+          });
+          tgNote = sendRes.ok
+            ? '✅ Настройки сохранены и тестовое сообщение доставлено в Telegram!'
+            : `⚠️ Настройки сохранены, но Telegram вернул ошибку: ${sendRes.error}. Убедитесь, что вы нажали /start в боте.`;
+        }
+
+        await ghApi(`/repos/${REPOSITORY}/issues/${iss.number}/comments`, { method: 'POST', body: JSON.stringify({ body: tgNote }) }).catch(() => {});
+        await ghApi(`/repos/${REPOSITORY}/issues/${iss.number}`, { method: 'PATCH', body: JSON.stringify({ state: 'closed' }) }).catch(() => {});
+      } catch (err) {
+        console.warn(`Invalid notify-prefs issue #${iss.number}:`, err.message);
+      }
+    }
+  } catch (err) {
+    console.warn('Could not inspect notify-prefs issues:', err.message);
+  }
+  if (storeChanged) writeJson(NOTIF_PATH, notifStore);
+  return storeChanged;
 }
 
 function formatRichMessage(ev, config, pagesUrl, isMandatoryForUser) {
@@ -82,34 +208,19 @@ function formatRichMessage(ev, config, pagesUrl, isMandatoryForUser) {
     `📌 <b>Статус:</b> <code>${escapeHtml(ev.status || '—')}</code>`,
     `🗳 <b>Голоса:</b> 👍 <b>${votesFor}</b> · 👎 <b>${votesAgainst}</b> · 📎 Пруфов: <b>${ev.evidenceCount ?? 0}</b>`,
   ];
-
-  if (reporters.length) {
-    lines.push(`👥 <b>Пожаловались (${reporters.length}):</b> ${reporters.slice(0, 5).map((u) => `@${escapeHtml(u)}`).join(', ')}${reporters.length > 5 ? ` +${reporters.length - 5}` : ''}`);
-  }
-  if (ev.summary) {
-    const cleanSum = String(ev.summary).replace(/\s+/g, ' ').trim().slice(0, 240);
-    lines.push('', `💬 <i>«${escapeHtml(cleanSum)}»</i>`);
-  }
+  if (Array.isArray(ev.emails) && ev.emails.length) lines.push(`📧 <b>Email:</b> <code>${escapeHtml(ev.emails.join(', '))}</code>`);
+  if (reporters.length) lines.push(`👥 <b>Пожаловались (${reporters.length}):</b> ${reporters.slice(0, 5).map((u) => `@${escapeHtml(u)}`).join(', ')}${reporters.length > 5 ? ` +${reporters.length - 5}` : ''}`);
+  if (ev.summary) lines.push('', `💬 <i>«${escapeHtml(String(ev.summary).replace(/\s+/g, ' ').trim().slice(0, 240))}»</i>`);
   if (mandatoryBadge) lines.push(mandatoryBadge.trim());
 
-  return {
-    text: lines.join('\n'),
-    eventUrl,
-    buttonText: ev.buttonText || 'Открыть событие на форуме ↗',
-  };
+  return { text: lines.join('\n'), eventUrl, buttonText: ev.buttonText || 'Открыть событие на форуме ↗' };
 }
 
 function checkDeliveryForSubscriber(login, sub, ev, rolesJson, config) {
-  if (!sub || !sub.chatId || !/^-?\d{5,20}$/.test(String(sub.chatId).trim())) {
-    return { send: false, mandatory: false };
-  }
-
+  if (!sub || !sub.chatId || !/^-?\d{5,20}$/.test(String(sub.chatId).trim())) return { send: false, mandatory: false };
   const roleId = resolveUserRoleId(rolesJson, login);
-  const mandatoryMap = config?.mandatoryNotifications || {};
-  const mandatoryForRole = roleId && Array.isArray(mandatoryMap[roleId]) ? mandatoryMap[roleId] : [];
-  const isMandatory = mandatoryForRole.includes(ev.kind);
-  if (isMandatory) return { send: true, mandatory: true };
-
+  const mandatoryForRole = roleId && Array.isArray(config?.mandatoryNotifications?.[roleId]) ? config.mandatoryNotifications[roleId] : [];
+  if (mandatoryForRole.includes(ev.kind)) return { send: true, mandatory: true };
   if (sub.enabled === false) return { send: false, mandatory: false };
 
   const events = sub.events || {};
@@ -125,25 +236,22 @@ function checkDeliveryForSubscriber(login, sub, ev, rolesJson, config) {
 
   const watched = Array.isArray(sub.watchedIds) ? sub.watchedIds.map(String).filter(Boolean) : [];
   if (watched.length > 0 && ev.telegramId && !watched.includes(String(ev.telegramId))) return { send: false, mandatory: false };
-
   return { send: true, mandatory: false };
 }
 
-async function sendTelegramRich(chatId, payload) {
-  const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      chat_id: String(chatId).trim(),
-      text: payload.text,
-      parse_mode: 'HTML',
-      disable_web_page_preview: true,
-      reply_markup: { inline_keyboard: [[{ text: payload.buttonText, url: payload.eventUrl }]] },
-    }),
-  });
-  if (!res.ok) {
-    const err = await res.text().catch(() => '');
-    console.warn(`Telegram send failed for ${chatId}: ${err.slice(0, 180)}`);
+function loadCaseNotifiedKeys(tgId) {
+  const c = readJson(path.join(CASES_DIR, `${tgId}.json`), null);
+  return Array.isArray(c?.notifiedKeys) ? c.notifiedKeys : [];
+}
+
+function markCaseNotifiedKey(tgId, key) {
+  const p = path.join(CASES_DIR, `${tgId}.json`);
+  const c = readJson(p, null);
+  if (!c) return;
+  c.notifiedKeys = Array.isArray(c.notifiedKeys) ? c.notifiedKeys : [];
+  if (!c.notifiedKeys.includes(key)) {
+    c.notifiedKeys.push(key);
+    writeJson(p, c);
   }
 }
 
@@ -152,14 +260,33 @@ async function run() {
   const index = readJson(INDEX_PATH, { cases: [], stats: {} });
   const config = readJson(CONFIG_PATH, {});
   const rolesJson = readJson(ROLES_PATH, {});
-  const pagesUrl = config.pagesUrl || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
-  const prevSent = readJson(SENT_STATE_PATH, { sentKeys: [] });
-  const sentSet = new Set(prevSent.sentKeys || []);
+  const pagesUrl = String(config.pagesUrl || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist').replace(/\/+$/, '');
+
+  if (TEST_CHAT_ID && /^-?\d{5,20}$/.test(TEST_CHAT_ID) && BOT_TOKEN) {
+    await sendTelegramRich(TEST_CHAT_ID, {
+      text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n${TEST_LOGIN ? `👤 Аккаунт: <code>@${escapeHtml(TEST_LOGIN)}</code>\n` : ''}🔔 Telegram-бот работает корректно!`,
+      eventUrl: `${pagesUrl}/#/feed`,
+      buttonText: 'Открыть форум ↗',
+    });
+    console.log(`Sent direct workflow_dispatch test alert to ${TEST_CHAT_ID}`);
+  }
+
+  await processServerlessSubscriptionIssues(notifStore, rolesJson, config, pagesUrl);
+
+  const stateExists = fs.existsSync(SENT_STATE_PATH) || fs.existsSync(LEGACY_STATE_PATH);
+  const prevState = readJson(SENT_STATE_PATH, readJson(LEGACY_STATE_PATH, { sentKeys: [] }));
+  const sentSet = new Set(Array.isArray(prevState.sentKeys) ? prevState.sentKeys : []);
+
+  for (const c of (index.cases || [])) {
+    for (const k of loadCaseNotifiedKeys(c.telegramId)) sentSet.add(k);
+  }
 
   const subs = Object.entries(notifStore.subscribers || {});
-  if (!subs.length) { console.log('No Telegram notification subscribers configured yet.'); return; }
-
+  const nowMs = Date.now();
+  const COLD_START_WINDOW_MS = 20 * 60 * 1000;
+  let stateDirty = false;
   const events = [];
+
   for (const c of (index.cases || [])) {
     const base = {
       telegramId: String(c.telegramId),
@@ -174,52 +301,65 @@ async function run() {
       evidenceCount: c.evidenceCount || 0,
     };
 
+    const considerEvent = (key, evObj, eventTimestampIso) => {
+      if (sentSet.has(key)) return;
+      const evMs = Date.parse(eventTimestampIso || '');
+      if (!stateExists && Number.isFinite(evMs) && (nowMs - evMs > COLD_START_WINDOW_MS)) {
+        sentSet.add(key);
+        markCaseNotifiedKey(base.telegramId, key);
+        stateDirty = true;
+        console.log(`Baselined existing old event without re-sending: ${key}`);
+        return;
+      }
+      events.push({ ...base, ...evObj, key });
+    };
+
     if (c.status === 'PENDING') {
-      const k = `report:${c.telegramId}:${c.createdAt}`;
-      if (!sentSet.has(k)) events.push({ ...base, key: k, kind: 'newReport', badgeIcon: '🟡', title: 'Новая жалоба на блокировку', buttonText: 'Открыть жалобу и голосовать ↗' });
+      considerEvent(`report:${c.telegramId}:${c.createdAt}`, { kind: 'newReport', badgeIcon: '🟡', title: 'Новая жалоба на блокировку', buttonText: 'Открыть жалобу и голосовать ↗' }, c.createdAt);
     } else if (c.status === 'APPEALED') {
-      const k = `appeal:${c.telegramId}:${c.latestIssueNumber || c.updatedAt}`;
-      if (!sentSet.has(k)) events.push({ ...base, key: k, kind: 'newAppeal', badgeIcon: '🟣', title: 'Подана апелляция на разбан', buttonText: 'Открыть апелляцию ↗' });
+      considerEvent(`appeal:${c.telegramId}:${c.latestIssueNumber || c.updatedAt}`, { kind: 'newAppeal', badgeIcon: '🟣', title: 'Подана апелляция на разбан', buttonText: 'Открыть апелляцию ↗' }, c.updatedAt);
     } else if (c.status === 'BANNED') {
-      const k = `banned:${c.telegramId}:${c.lastVerdict?.at || c.updatedAt}`;
-      if (!sentSet.has(k)) events.push({ ...base, key: k, kind: 'banDecided', badgeIcon: '🔴', title: 'Вынесен бан (в чёрном списке)', buttonText: 'Открыть карточку бана ↗' });
+      considerEvent(`banned:${c.telegramId}:${c.lastVerdict?.at || c.updatedAt}`, { kind: 'banDecided', badgeIcon: '🔴', title: 'Вынесен бан (в чёрном списке)', buttonText: 'Открыть карточку бана ↗' }, c.lastVerdict?.at || c.updatedAt);
     } else if (c.status === 'UNBANNED') {
-      const k = `unbanned:${c.telegramId}:${c.lastVerdict?.at || c.updatedAt}`;
-      if (!sentSet.has(k)) events.push({ ...base, key: k, kind: 'unbanDecided', badgeIcon: '🟢', title: 'Бан снят (Разбанен)', buttonText: 'Открыть историю кейса ↗' });
+      considerEvent(`unbanned:${c.telegramId}:${c.lastVerdict?.at || c.updatedAt}`, { kind: 'unbanDecided', badgeIcon: '🟢', title: 'Бан снят (Разбанен)', buttonText: 'Открыть историю кейса ↗' }, c.lastVerdict?.at || c.updatedAt);
     }
 
     if (c.lastProofAt) {
-      const pk = `proof:${c.telegramId}:${c.lastProofAt}`;
-      if (!sentSet.has(pk)) events.push({ ...base, key: pk, kind: 'newProof', badgeIcon: '📎', title: `Добавлены жалобы/пруфы (всего заявителей: ${base.reporters.length})`, buttonText: 'Посмотреть доказательства ↗' });
+      considerEvent(`proof:${c.telegramId}:${c.lastProofAt}`, { kind: 'newProof', badgeIcon: '📎', title: `Добавлены жалобы/пруфы (всего заявителей: ${base.reporters.length})`, buttonText: 'Посмотреть доказательства ↗' }, c.lastProofAt);
     }
   }
 
   if (index.stats?.bedolagaSyncedAt && index.stats?.externalTotal > 0) {
-    const extKey = `ext:${index.stats.externalTotal}:${index.stats.bedolagaSyncedAt.slice(0, 13)}`;
+    const extKey = `ext:${index.stats.externalTotal}:${index.stats.bedolagaSyncedAt.slice(0, 10)}`;
     if (!sentSet.has(extKey)) {
       const activeNames = (index.stats.externalSources || []).filter((s) => s.enabled !== false).map((s) => `${s.name} (${s.count})`).join(', ');
-      events.push({ key: extKey, kind: 'externalSync', totalExternal: index.stats.externalTotal, sourcesSummary: activeNames || 'BEDOLAGA-DEV/VPN-BLACKLIST' });
+      events.push({ key: extKey, kind: 'externalSync', totalExternal: index.stats.externalTotal, sourcesSummary: activeNames || 'Внешние базы' });
     }
   }
 
-  if (!events.length) { console.log('No new notification events to dispatch.'); return; }
-  if (!BOT_TOKEN) { console.log(`TELEGRAM_BOT_TOKEN not set; ${events.length} event(s) skipped.`); return; }
-
-  let sentCount = 0;
-  for (const ev of events) {
-    for (const [login, sub] of subs) {
-      const decision = checkDeliveryForSubscriber(login, sub, ev, rolesJson, config);
-      if (decision.send) {
-        const rich = formatRichMessage(ev, config, pagesUrl, decision.mandatory);
-        await sendTelegramRich(sub.chatId, rich);
-        sentCount += 1;
+  if (events.length && subs.length && BOT_TOKEN) {
+    let sentCount = 0;
+    for (const ev of events) {
+      for (const [login, sub] of subs) {
+        const decision = checkDeliveryForSubscriber(login, sub, ev, rolesJson, config);
+        if (decision.send) {
+          const rich = formatRichMessage(ev, config, pagesUrl, decision.mandatory);
+          await sendTelegramRich(sub.chatId, rich);
+          sentCount += 1;
+        }
       }
+      sentSet.add(ev.key);
+      if (ev.telegramId) markCaseNotifiedKey(ev.telegramId, ev.key);
+      stateDirty = true;
     }
-    sentSet.add(ev.key);
+    console.log(`Dispatched ${sentCount} Telegram message(s) for ${events.length} new event(s).`);
+  } else {
+    console.log(`No new Telegram events to send (queued=${events.length}, subscribers=${subs.length}).`);
   }
 
-  writeJson(SENT_STATE_PATH, { updatedAt: new Date().toISOString(), sentKeys: Array.from(sentSet).slice(-600) });
-  console.log(`Dispatched ${sentCount} Telegram message(s) for ${events.length} event(s).`);
+  if (stateDirty || !fs.existsSync(SENT_STATE_PATH)) {
+    writeJson(SENT_STATE_PATH, { updatedAt: new Date().toISOString(), sentKeys: Array.from(sentSet).slice(-1000) });
+  }
 }
 
 run().catch((err) => {

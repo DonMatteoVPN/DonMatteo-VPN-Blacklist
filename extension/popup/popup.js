@@ -202,9 +202,54 @@
   $('autoInstallCheckbox').addEventListener('change', (e) => chrome.runtime.sendMessage({ type: 'BL_SET_PREFS', prefs: { autoInstall: e.target.checked } }));
 
   // Verified GitHub Auth buttons (no free-text spoofing!)
+  let devicePollTimer = null;
   $('extOauthLoginBtn').addEventListener('click', () => {
-    const worker = String(db?.oauthWorkerUrl || OAUTH_WORKER).replace(/\/$/, '');
-    openTab(`${worker}/login`);
+    const cid = String(db?.githubClientId || '').trim();
+    const worker = String(db?.oauthWorkerUrl || '').trim().replace(/\/$/, '');
+    const err = $('extAuthErr');
+
+    if (cid) {
+      clearInterval(devicePollTimer);
+      $('extOauthLoginBtn').disabled = true;
+      $('extOauthLoginBtn').textContent = 'Запрос кода GitHub...';
+      chrome.runtime.sendMessage({ type: 'BL_DEVICE_FLOW_START', clientId: cid }, (res) => {
+        $('extOauthLoginBtn').disabled = false;
+        $('extOauthLoginBtn').textContent = 'Войти через GitHub ↗';
+        if (chrome.runtime.lastError || !res || !res.ok) {
+          if (worker) { openTab(`${worker}/login`); return; }
+          $('extPatBox').classList.remove('dm-hidden');
+          err.textContent = res?.error || 'Не удалось запустить Device Flow';
+          err.classList.remove('dm-hidden');
+          return;
+        }
+        $('extDeviceCodeVal').textContent = res.userCode;
+        $('extDeviceStatus').textContent = 'Код скопирован! Подтвердите вход на открывшейся вкладке...';
+        $('extDeviceCodeBox').classList.remove('dm-hidden');
+        navigator.clipboard?.writeText(res.userCode).catch(() => {});
+        openTab(res.verificationUri);
+
+        const intervalMs = (res.interval || 5) * 1000 + 500;
+        devicePollTimer = setInterval(() => {
+          chrome.runtime.sendMessage({ type: 'BL_DEVICE_FLOW_POLL', clientId: cid, deviceCode: res.deviceCode }, (pr) => {
+            if (chrome.runtime.lastError || !pr) return;
+            if (pr.done) {
+              clearInterval(devicePollTimer);
+              if (pr.ok) {
+                $('extDeviceCodeBox').classList.add('dm-hidden');
+                renderDb(pr.db || db, alerts, prefs, nativeReady, pr.user);
+              } else {
+                $('extDeviceStatus').textContent = pr.error || 'Ошибка входа';
+              }
+            }
+          });
+        }, intervalMs);
+      });
+      return;
+    }
+
+    if (worker) { openTab(`${worker}/login`); return; }
+    $('extPatBox').classList.remove('dm-hidden');
+    openTab('https://github.com/settings/tokens/new?scopes=public_repo&description=DonMatteo%20VPN%20Blacklist');
   });
   $('extPatToggleBtn').addEventListener('click', () => $('extPatBox').classList.toggle('dm-hidden'));
   $('extPatVerifyBtn').addEventListener('click', () => {

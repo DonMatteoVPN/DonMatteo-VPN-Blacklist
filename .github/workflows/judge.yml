@@ -38,6 +38,8 @@ jobs:
       - name: Dispatch Telegram Alerts (with Mandatory Role Rules)
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: node scripts/notify-telegram.mjs
 
       - name: Commit updated ledger, evidence, feeds & alert state safely

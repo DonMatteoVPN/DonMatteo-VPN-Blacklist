@@ -1,8 +1,106 @@
-# Обновление и запуск «DonMatteo Eco System — VPN Blacklist» v3.0.0
+# Руководство по установке и настройке «DonMatteo Eco System — VPN Blacklist» v5.3.3 (100% без сервера и без Cloudflare)
 
-1. Распакуйте архив `DonMatteo-VPN-Blacklist-v3.0.0.zip`.
-2. Залейте содержимое папки `DonMatteo-VPN-Blacklist` в ветку `main` репозитория `DonMatteoVPN/DonMatteo-VPN-Blacklist`.
-3. В **Settings → Actions → General → Workflow permissions** должно быть включено **Read and write permissions**.
-4. В **Settings → Pages → Source** выберите **GitHub Actions**.
-5. В Cloudflare Worker `donmatteo-blacklist-oauth` обновите код из `cloudflare-worker/worker.js` и при необходимости добавьте `GITHUB_REPO_TOKEN` (Secret, `Contents: Read and write` для `DonMatteo-VPN-Blacklist`).
-6. Для автоматического обновления установленного расширения Chrome на Windows просто запускайте `update-extension.bat` в папке расширения, когда на иконке появится бейдж **UPD**.
+Платформа работает **полностью на инфраструктуре GitHub** (GitHub Pages + GitHub Actions + GitHub Issues + расширение Chrome). Ни VPS, ни Cloudflare Worker **не требуются**.
+
+---
+
+## 1. Миграция переменных (если ранее использовался Cloudflare Worker)
+
+| Старая переменная Cloudflare | Куда перенести в режиме «Без сервера» | Зачем нужна |
+| --- | --- | --- |
+| **`TELEGRAM_BOT_TOKEN`** | **GitHub → Репозиторий → Settings → Secrets and variables → Actions → Repository secrets** (Имя: `TELEGRAM_BOT_TOKEN`) | Отправка красивых Telegram-уведомлений и кнопки «🧪 Отправить тест» через GitHub Actions |
+| **`GITHUB_CLIENT_ID`** *(публичный ID вида `Ov23li...`)* | На портале: **👑 Управление → ⚙️ Настройки и уведомления → `GitHub OAuth Client ID`** (или напрямую в `data/config.json` → `"githubClientId"`) | Вход в расширении Chrome через официальный **GitHub OAuth Device Flow** (8-значный код, без `client_secret` и без сервера) |
+| **`ALLOWED_ORIGIN`** | **Удалить (больше не нужна)** | Использовалась только для CORS в Cloudflare Worker |
+| **`GITHUB_CLIENT_SECRET`** | **Удалить (больше не нужна)** | Device Flow и PAT не используют `client_secret` |
+| **`IMGBB_API_KEY`** | **Удалить (больше не нужна)** | Доказательства загружаются напрямую в папку `evidence/` репозитория GitHub |
+
+> В настройках форума поле **`Cloudflare Worker URL`** (`oauthWorkerUrl` в `data/config.json`) оставьте **пустым** — начиная с v5.3.3 оно пустое по умолчанию.
+
+---
+
+## 2. Настройка репозитория GitHub (1 раз)
+
+1. **Включите права записи для GitHub Actions:**
+   * Откройте `https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/settings/actions`
+   * Прокрутите вниз до **Workflow permissions**
+   * Выберите **Read and write permissions** и нажмите **Save**.
+2. **Включите публикацию сайта через GitHub Actions:**
+   * Откройте `https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/settings/pages`
+   * В пункте **Build and deployment → Source** выберите **GitHub Actions**.
+3. **Добавьте токен Telegram-бота в секреты репозитория:**
+   * Откройте `https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/settings/secrets/actions`
+   * Нажмите **New repository secret**
+   * **Name:** `TELEGRAM_BOT_TOKEN`
+   * **Secret:** токен вашего бота от `@BotFather`
+   * Нажмите **Add secret**.
+
+---
+
+## 3. Настройка существующего GitHub OAuth App (создавать GitHub App НЕ нужно!)
+
+Для входа в расширении Chrome без сервера используется ваш **существующий OAuth App** с включённым **Device Flow**:
+
+1. Откройте **GitHub → Settings (ваш профиль) → Developer settings → OAuth Apps**.
+2. Нажмите на ваш существующий OAuth App (тот, чей `Client ID` начинается с `Ov23li...`).
+3. Прокрутите страницу вниз, поставьте галочку **☑ Enable Device Flow** и нажмите **Update application**.
+4. Скопируйте публичный **Client ID** (секрет копировать НЕ нужно).
+5. Укажите этот **Client ID** в настройках портала (**👑 Управление → ⚙️ Настройки и уведомления → `GitHub OAuth Client ID`**) и нажмите **Сохранить настройки**.
+
+> Как это работает: когда вы или модератор нажимаете **«Войти через GitHub ↗»** в расширении Chrome, оно запрашивает 8-значный код у GitHub, открывает `github.com/login/device`, после подтверждения проверяет аккаунт через `api.github.com/user`, автоматически подтягивает роль (и обязательные алерты), а при открытии портала — автоматически авторизовывает вас и на сайте!
+
+---
+
+## 4. Настройка Telegram-уведомлений и обязательных алертов
+
+1. Откройте портал `https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist` и войдите через GitHub (по PAT с правом `public_repo` или автоматически из расширения).
+2. Перейдите в **👑 Управление → ⚙️ Настройки и уведомления**:
+   * **Ссылка на Telegram-бота уведомлений:** укажите `https://t.me/<username_вашего_бота>` (покажется пользователям вверху окна колокольчика `🔔` с напоминанием нажать `/start`).
+   * **GitHub OAuth Client ID:** вставьте скопированный `Client ID` из шага 3.
+   * **Cloudflare Worker URL:** оставьте пустым.
+   * **Матрица обязательных уведомлений по ролям:** отметьте события (например, новые жалобы, пруфы и апелляции для `admin` и `moderator`), которые команда будет получать всегда без возможности отключить.
+   * Нажмите **Сохранить настройки**.
+3. Нажмите на колокольчик **`🔔`** в шапке сайта:
+   * Перейдите по ссылке бота и нажмите **`/start`**.
+   * Введите свой числовой Telegram Chat ID (узнать можно через `@userinfobot`), выберите фильтры и нажмите **Сохранить настройки** / **🧪 Отправить тест**.
+   * *Примечание:* без сервера тест и подписка обычных пользователей/модераторов (без прав записи в репо) работают автоматически через GitHub Actions (`notify-telegram.yml` + Issue с меткой `notify-prefs`) за ~15–20 секунд.
+
+---
+
+## 5. Подключение сторонних чёрных списков
+
+1. Откройте **👑 Управление → 🌐 Внешние списки**.
+2. Нажмите **+ Добавить источник**, укажите название, латинский ID и любую ссылку (`.txt`, `.csv`, `.json` или обычную ссылку GitHub `blob/...`).
+3. GitHub Actions (`Sync External Blacklist Sources`) каждые 4 часа и сразу при сохранении объединяет вашу базу и все включённые внешние списки в `feeds/blacklist-merged.txt` и `feeds/blacklist.json` (за вычетом разбаненных).
+
+---
+
+## 6. Установка расширения Chrome и 1-клик автообновления (Windows и Mac)
+
+1. Скачайте релиз **[DonMatteo-VPN-Blacklist-Chrome.zip](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip)** и распакуйте в любую удобную папку (например, `C:\DonMatteo-Extension` на ПК или `~/DonMatteo-Extension` на Mac).
+2. Откройте `chrome://extensions/` (или страницу расширений в Edge / Brave / Vivaldi / Яндекс.Браузере), включите **Режим разработчика** и нажмите **Загрузить распакованное расширение**.
+3. **Подключите 1-клик автообновление (работает из любой папки, даже после перемещения):**
+   * **Windows:** дважды кликните `install-autoupdate.bat` внутри папки расширения — дождитесь зелёной строки `[OK] Live PING passed`.
+   * **macOS:** откройте Терминал в папке расширения и выполните:
+     ```bash
+     chmod +x install-autoupdate.command native-updater/*.sh && ./install-autoupdate.command
+     ```
+4. В окне расширения откройте вкладку **🔔 Уведомления** и нажмите **«Войти через GitHub ↗»** — подтвердите 8-значный код Device Flow.
+
+---
+
+## 7. Делегирование прав без Cloudflare
+
+* **Выдача/снятие банов, апелляции, добавление пруфов и настройка уведомлений** для модераторов и всех участников работают **100% без Cloudflare** (через GitHub Issues + `judge.mjs` / `notify-telegram.mjs`).
+* Если вы хотите, чтобы конкретный старший модератор мог менять файлы `data/roles.json` и `data/config.json` (создавать категории, добавлять внешние базы или выдавать роли) прямо с сайта без Cloudflare — просто добавьте его в **Settings → Collaborators** вашего репозитория на GitHub.
+
+---
+
+## 8. Архитектура воркфлоу (Node.js 24)
+
+| Файл воркфлоу | Когда запускается | Что делает |
+| --- | --- | --- |
+| `judge.yml` | Новые/изменённые Issue, комментарии, каждые 10 мин | Подсчитывает голоса, объединяет дубли жалоб и `reporters[]`, применяет `/ban` и `/unban`, обновляет `blacklist.txt`, `feeds/emails-blacklist.txt`, `feeds/blacklist-merged.txt`, `data/index.json` и шлёт новые Telegram-алерты |
+| `sync-upstream.yml` | Изменение `data/config.json`, каждые 4 ч | Скачивает и объединяет все включённые сторонние списки в `feeds/external-sources.json` и `feeds/blacklist-merged.txt` |
+| `notify-telegram.yml` | Issue с меткой `notify-prefs`, изменение `data/notifications.json`, ручной тест | Сохраняет подписки пользователей без сервера, отправляет тестовые сообщения и следит за 3-уровневой защитой от дублей |
+| `release-extension.yml` | Изменения в `extension/**` | Автоматически нормализует CRLF/LF, пакует `DonMatteo-VPN-Blacklist-Chrome.zip` и публикует GitHub Release |
+| `pages.yml` | Push в `main` или завершение `Judge` / `Sync` / `Release` | Деплоит обновлённый портал на GitHub Pages только при реальном изменении коммита |

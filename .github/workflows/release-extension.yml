@@ -30,12 +30,9 @@ jobs:
           echo "tag=ext-v$VERSION" >> "$GITHUB_OUTPUT"
           node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('./extension/version.json','utf8'));p.version='$VERSION';p.releasedAt=new Date().toISOString();p.downloadUrl='https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip';fs.writeFileSync('./extension/version.json',JSON.stringify(p,null,2)+String.fromCharCode(10));"
 
-      - name: Package Chrome extension archive (preserve CRLF for Windows & +x for Mac)
+      - name: Package Chrome extension archive (CRLF for Windows & +x for Mac)
         run: |
-          python3 -c "import glob,pathlib
-for p in glob.glob('extension/**/*.bat', recursive=True) + glob.glob('extension/**/*.ps1', recursive=True):
-  raw = pathlib.Path(p).read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
-  pathlib.Path(p).write_bytes(raw)"
+          node -e "const fs=require('fs'),path=require('path');function walk(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,e.name);if(e.isDirectory())walk(p);else if(/\.(bat|ps1)$/i.test(e.name)){const t=fs.readFileSync(p,'utf8').replace(/\r\n/g,'\n').replace(/\n/g,'\r\n');fs.writeFileSync(p,t,'utf8');}}}walk('extension');"
           chmod +x extension/install-autoupdate.command extension/native-updater/*.sh 2>/dev/null || true
           mkdir -p dist
           cd extension
@@ -63,7 +60,5 @@ for p in glob.glob('extension/**/*.bat', recursive=True) + glob.glob('extension/
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "dist/DonMatteo-VPN-Blacklist-Chrome.zip" --clobber
           else
-            gh release create "$TAG" "dist/DonMatteo-VPN-Blacklist-Chrome.zip" \
-              --title "DonMatteo Eco System — VPN Blacklist — Chrome Extension v$VERSION" \
-              --notes "Расширение **DonMatteo Eco System — VPN Blacklist v$VERSION** с автообновлением базы и проверкой версий."
+            gh release create "$TAG" "dist/DonMatteo-VPN-Blacklist-Chrome.zip"               --title "DonMatteo Eco System — VPN Blacklist — Chrome Extension v$VERSION"               --notes "Расширение **DonMatteo Eco System — VPN Blacklist v$VERSION** с автообновлением базы и проверкой версий."
           fi

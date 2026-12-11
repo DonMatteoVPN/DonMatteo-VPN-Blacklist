@@ -79,7 +79,7 @@
           <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
           <div class="brand-meta">
             <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
-            <span class="brand-name">VPN Blacklist <span class="forum-pill">v5.3.1</span></span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">v5.3.3</span></span>
           </div>
         </a>
       </div>
@@ -154,7 +154,7 @@
       <div class="nav-group">
         <div class="nav-group-title">Инструменты</div>
         <a href="#/integrate" data-nav="integrate" class="nav-item"><span>🔌 Подключение к боту</span></a>
-        <a href="#/extension" data-nav="extension" class="nav-item"><span>🧩 Расширение Chrome</span><span id="extVerSidebar" class="nav-count nav-count-green">v5.3.1</span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item"><span>🧩 Расширение Chrome</span><span id="extVerSidebar" class="nav-count nav-count-green">v5.3.3</span></a>
         <a href="#/rules" data-nav="rules" class="nav-item"><span>⚖️ Правила и роли</span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
           <span id="navRolesLabel">👑 Управление</span>
@@ -446,7 +446,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Vivaldi · Яндекс</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v5.3.1</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v5.3.3</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">
@@ -704,6 +704,17 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
                   <input id="setNotifBotUrl" class="input" type="url" placeholder="https://t.me/YourBlacklistBot" />
                 </label>
 
+                <div class="form-grid-2">
+                  <label class="field">
+                    <span>🔑 GitHub OAuth Client ID (вход в расширении без сервера)</span>
+                    <input id="setGithubClientId" class="input" type="text" placeholder="Ov23li... (включите Device Flow в OAuth App)" />
+                  </label>
+                  <label class="field">
+                    <span>☁️ Cloudflare Worker URL (пусто = 100% без Cloudflare)</span>
+                    <input id="setOauthWorkerUrl" class="input" type="url" placeholder="Пусто = 100% GitHub Serverless" />
+                  </label>
+                </div>
+
                 <div class="delegation-box">
                   <div class="delegation-title">🔒 Обязательные уведомления по ролям (Telegram + Расширение Chrome)</div>
                   <p class="muted" style="font-size:12px;margin-bottom:10px;">
@@ -803,8 +814,8 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
       <div class="modal-body">
         <p class="muted" style="margin-bottom:14px;">Авторизуйтесь через GitHub, чтобы подавать жалобы, добавлять доказательства в ветки, голосовать, комментировать и получать уведомления.</p>
         <button id="oauthStartBtn" class="btn btn-primary btn-full" type="button">Войти в 1 клик через GitHub OAuth</button>
-        <div id="oauthMissingHint" class="alert alert-warn hidden" style="margin-top:12px;">OAuth Worker не указан в <code>data/config.json</code>. Можно войти через Personal Access Token ниже.</div>
-        <div class="divider"><span>или вход по токену GitHub (PAT)</span></div>
+        <div id="oauthMissingHint" class="alert hidden" style="margin-top:0;margin-bottom:12px;">⚡ <strong>Режим 100% на GitHub (без сервера):</strong> войдите по GitHub Token (PAT) ниже — либо авторизуйтесь в расширении Chrome через <strong>Device Flow</strong>, и портал войдёт автоматически.</div>
+        <div id="oauthDivider" class="divider"><span>вход по токену GitHub (PAT)</span></div>
         <label class="field"><span>GitHub Personal Access Token (права: <code>public_repo</code>)</span><input id="patInput" class="input" type="password" placeholder="ghp_... или github_pat_..." /></label>
         <div id="authError" class="alert alert-err hidden" style="margin-top:10px;"></div>
         <div class="form-footer" style="margin-top:14px;">

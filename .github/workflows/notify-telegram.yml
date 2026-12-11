@@ -1,14 +1,26 @@
 name: Dispatch User Telegram Notifications
 
 on:
+  issues:
+    types: [opened, labeled]
   push:
     branches: [main]
     paths:
       - 'data/notifications.json'
   workflow_dispatch:
+    inputs:
+      test_chat_id:
+        description: 'Optional Telegram Chat ID for a test alert'
+        required: false
+        default: ''
+      test_login:
+        description: 'Optional GitHub login for test alert'
+        required: false
+        default: ''
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: dm-wf-notify-tg
@@ -17,6 +29,7 @@ concurrency:
 jobs:
   notify-users:
     runs-on: ubuntu-latest
+    if: github.event_name != 'issues' || contains(github.event.issue.labels.*.name, 'notify-prefs')
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -26,18 +39,22 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Send filtered Telegram alerts per user preferences
+      - name: Sync Serverless Subscriptions & Dispatch Filtered Telegram Alerts
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          TEST_CHAT_ID: ${{ inputs.test_chat_id || '' }}
+          TEST_LOGIN: ${{ inputs.test_login || '' }}
         run: node scripts/notify-telegram.mjs
 
-      - name: Save delivery log state
+      - name: Save notification preferences & delivery log safely
         run: |
           git config user.name "DonMatteo VPN Blacklist Bot"
           git config user.email "bot@donmatteo.ecosystem"
-          git add data/.tg-notified-state.json 2>/dev/null || true
+          git add data/notifications.json data/cases/ 2>/dev/null || true
           if ! git diff --cached --quiet; then
-            git commit -m "chore(notify): record dispatched Telegram notification keys"
+            git commit -m "chore(notify): sync Telegram subscriptions & delivery log"
             for i in 1 2 3 4 5; do
               git pull --rebase -X theirs origin main && git push origin main && break
               sleep $((3 + RANDOM % 4))

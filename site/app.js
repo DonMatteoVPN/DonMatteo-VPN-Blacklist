@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.3.1
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.3.3
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -64,7 +64,7 @@
     config: {
       repoOwner: 'DonMatteoVPN',
       repoName: 'DonMatteo-VPN-Blacklist',
-      oauthWorkerUrl: 'https://donmatteo-blacklist-oauth.donmatteogame.workers.dev',
+      oauthWorkerUrl: '',
       upstreamBlacklistUrl: UPSTREAM_RAW_URL,
       notificationBotUrl: '',
       mandatoryNotifications: { admin: ['newReport', 'newAppeal', 'newProof'], moderator: ['newReport', 'newAppeal', 'newProof'] },
@@ -647,7 +647,13 @@
       loginBtn.classList.remove('hidden');
       chip.classList.add('hidden');
     }
-    $('oauthMissingHint')?.classList.toggle('hidden', Boolean((state.config?.oauthWorkerUrl || '').trim()));
+    const hasWorker = Boolean((state.config?.oauthWorkerUrl || '').trim());
+    $('oauthStartBtn')?.classList.toggle('hidden', !hasWorker);
+    $('oauthDivider')?.classList.toggle('hidden', !hasWorker);
+    $('gateOauthBtn')?.classList.toggle('hidden', !hasWorker);
+    $('gatePatToggleBtn')?.classList.toggle('hidden', !hasWorker);
+    $('gatePatBox')?.classList.toggle('hidden', hasWorker);
+    $('oauthMissingHint')?.classList.toggle('hidden', hasWorker);
     const canAccessHub = hasAnyManagementAccess();
     $('navRolesItem')?.classList.toggle('hidden', !canAccessHub);
     if (canAccessHub) {
@@ -2029,12 +2035,14 @@
     renderAdminRolesPage();
   }
 
-  async function saveConfigChange({ categories, externalSources, governance, notificationBotUrl, mandatoryNotifications, ensureFolderSlug, commitMsg }) {
+  async function saveConfigChange({ categories, externalSources, governance, notificationBotUrl, githubClientId, oauthWorkerUrl, mandatoryNotifications, ensureFolderSlug, commitMsg }) {
     const nextCfg = {
       ...state.config,
       ...(categories !== undefined ? { categories } : {}),
       ...(externalSources !== undefined ? { externalSources } : {}),
       ...(notificationBotUrl !== undefined ? { notificationBotUrl } : {}),
+      ...(githubClientId !== undefined ? { githubClientId } : {}),
+      ...(oauthWorkerUrl !== undefined ? { oauthWorkerUrl } : {}),
       ...(mandatoryNotifications !== undefined ? { mandatoryNotifications } : {}),
       ...(governance !== undefined ? { governance: { ...(state.config.governance || {}), ...governance } } : {}),
     };
@@ -2272,6 +2280,8 @@
   function renderSettingsForm() {
     const g = state.config?.governance || {};
     if ($('setNotifBotUrl')) $('setNotifBotUrl').value = state.config?.notificationBotUrl || '';
+    if ($('setGithubClientId')) $('setGithubClientId').value = state.config?.githubClientId || '';
+    if ($('setOauthWorkerUrl')) $('setOauthWorkerUrl').value = state.config?.oauthWorkerUrl || '';
     if ($('setMinAgeDays')) {
       $('setMinAgeDays').value = g.minAccountAgeDays ?? 30;
       $('setMemberWeight').value = g.memberVoteWeight ?? 1;
@@ -2685,9 +2695,7 @@
     };
 
     const prefs = {
-      enabled,
-      chatId,
-      events,
+      enabled, chatId, events,
       categories: Array.from(document.querySelectorAll('.notif-cat-cb:checked')).map((el) => el.value),
       watchedIds: Array.from(new Set($('notifWatchedIds').value.split(/[\s,;]+/).map((x) => x.replace(/\D/g, '')).filter((x) => /^\d{5,15}$/.test(x)))),
       updatedAt: new Date().toISOString(),
@@ -2702,7 +2710,8 @@
     try {
       if (state.token && state.user) {
         const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
-        let syncedRemote = false;
+        let modeUsed = '';
+
         if (worker) {
           try {
             const wRes = await fetch(`${worker}/notifications/save`, {
@@ -2710,10 +2719,11 @@
               headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
               body: JSON.stringify(prefs),
             });
-            if (wRes.ok) syncedRemote = true;
+            if (wRes.ok) modeUsed = 'worker';
           } catch {}
         }
-        if (!syncedRemote && state.canPushDirectly) {
+
+        if (!modeUsed && state.canPushDirectly) {
           const fileData = await ghApi(`/repos/${state.repoFull}/contents/data/notifications.json`);
           const store = JSON.parse(decodeUtf8Base64(fileData.content).replace(/^\uFEFF/, '') || '{"subscribers":{}}');
           store.subscribers = store.subscribers || {};
@@ -2722,14 +2732,28 @@
             method: 'PUT', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ message: `chore(notify): update Telegram prefs for @${state.user.login}`, content: encodeUtf8Base64(JSON.stringify(store, null, 2) + '\n'), sha: fileData.sha, branch: 'main' }),
           });
-          syncedRemote = true;
+          modeUsed = 'direct';
         }
-        msgBox.textContent = syncedRemote
-          ? '✅ Подписка сохранена на сервере! Бот будет присылать выбранные уведомления в Telegram.'
-          : '⚠️ Сохранено в браузере (для серверной доставки обновите Cloudflare Worker до v5.3.1).';
-        msgBox.className = syncedRemote ? 'alert' : 'alert alert-warn';
+
+        if (!modeUsed) {
+          await ghApi(`/repos/${state.repoFull}/issues`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: `[NOTIFY] Подписка @${state.user.login}`,
+              body: `Автоматическая заявка на сохранение настроек Telegram-уведомлений (закроется ботом через ~15 сек).\n\n<!-- DM_NOTIFY_PREFS ${JSON.stringify({ ...prefs, sendTest: true })} -->`,
+              labels: ['notify-prefs'],
+            }),
+          });
+          modeUsed = 'serverless-issue';
+        }
+
+        msgBox.textContent = modeUsed === 'serverless-issue'
+          ? '✅ Заявка на подписку отправлена через GitHub Actions (без сервера)! Через ~15 сек бот сохранит настройки и пришлёт подтверждение в Telegram.'
+          : '✅ Подписка сохранена! Бот будет присылать выбранные уведомления в Telegram.';
+        msgBox.className = 'alert';
       } else {
-        msgBox.textContent = '⚠️ Сохранено локально в браузере. Войдите через GitHub, чтобы бот мог отправлять вам уведомления в Telegram.';
+        msgBox.textContent = '⚠️ Сохранено локально. Войдите через GitHub, чтобы подключить доставку в Telegram.';
         msgBox.className = 'alert alert-warn';
       }
       showToast('Настройки уведомлений сохранены');
@@ -2755,24 +2779,52 @@
       msgBox.className = 'alert alert-err';
       return;
     }
-    const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
-    if (!worker) { msgBox.textContent = 'Worker не настроен.'; msgBox.className = 'alert alert-warn'; return; }
 
     const btn = $('notifTestBtn');
     btn.disabled = true; btn.textContent = 'Отправка...';
+    const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
+
     try {
-      const res = await fetch(`${worker}/notifications/test`, {
+      if (worker) {
+        try {
+          const res = await fetch(`${worker}/notifications/test`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
+            body: JSON.stringify({ chatId }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.ok) {
+            msgBox.textContent = '✅ Тестовое сообщение мгновенно отправлено в Telegram! Проверьте чат с ботом.';
+            msgBox.className = 'alert';
+            return;
+          }
+        } catch {}
+      }
+
+      if (state.canPushDirectly) {
+        await ghApi(`/repos/${state.repoFull}/actions/workflows/notify-telegram.yml/dispatches`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ref: 'main', inputs: { test_chat_id: chatId, test_login: state.user.login } }),
+        });
+        msgBox.textContent = '✅ Тест запущен через GitHub Actions (без Cloudflare)! Сообщение придёт в Telegram через ~15–20 секунд.';
+        msgBox.className = 'alert';
+        return;
+      }
+
+      await ghApi(`/repos/${state.repoFull}/issues`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
-        body: JSON.stringify({ chatId }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: `[NOTIFY-TEST] Проверка бота для @${state.user.login}`,
+          body: `Тестовый запрос уведомления (закроется автоматически).\n\n<!-- DM_NOTIFY_PREFS ${JSON.stringify({ action: 'test_only', chatId, sendTest: true })} -->`,
+          labels: ['notify-prefs'],
+        }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      msgBox.textContent = '✅ Тестовое сообщение отправлено в Telegram! Проверьте чат с ботом.';
+      msgBox.textContent = '✅ Тест отправлен через GitHub Actions (без сервера)! Сообщение придёт в Telegram через ~15–20 секунд.';
       msgBox.className = 'alert';
     } catch (err) {
-      const isNet = /failed to fetch|networkerror/i.test(String(err.message || ''));
-      msgBox.textContent = isNet ? 'Ошибка сети/CORS (Failed to fetch): обновите код Cloudflare Worker из файла cloudflare-worker/worker.js (v5.3.1) и нажмите Deploy.' : `Ошибка теста: ${err.message}`;
+      msgBox.textContent = `Ошибка теста: ${err.message}`;
       msgBox.className = 'alert alert-err';
     } finally {
       btn.disabled = false; btn.textContent = '🧪 Отправить тест';
@@ -2842,8 +2894,18 @@
     $('authLogoutBtn').addEventListener('click', () => {
       localStorage.removeItem(TOKEN_KEY);
       sessionStorage.removeItem(GUEST_KEY);
+      sessionStorage.setItem('dm_manual_logout_v53', '1');
       hydrateAuth(null);
       showToast('Вы вышли из аккаунта GitHub');
+    });
+    window.addEventListener('dm-ext-auth-ready', async (ev) => {
+      const tok = ev?.detail?.token;
+      if (tok && tok !== state.token) {
+        sessionStorage.removeItem(GUEST_KEY);
+        await hydrateAuth(tok);
+        closeModal('authModal');
+        showToast(`Вход синхронизирован с расширением: @${state.user?.login || ''}!`);
+      }
     });
     $('gateOauthBtn')?.addEventListener('click', () => {
       const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
@@ -3103,6 +3165,8 @@
       const btn = $('saveSettingsBtn'); btn.disabled = true; btn.textContent = 'Сохранение...';
       try {
         const notificationBotUrl = ($('setNotifBotUrl')?.value || '').trim();
+        const githubClientId = ($('setGithubClientId')?.value || '').trim();
+        const oauthWorkerUrl = ($('setOauthWorkerUrl')?.value || '').trim();
         const mandatoryNotifications = {};
         document.querySelectorAll('.mand-matrix-cb:checked').forEach((cb) => {
           const rId = cb.getAttribute('data-role-id');
@@ -3122,6 +3186,8 @@
         await saveConfigChange({
           governance,
           notificationBotUrl,
+          githubClientId,
+          oauthWorkerUrl,
           mandatoryNotifications,
           commitMsg: `chore(settings): update governance, bot URL & mandatory notifications by @${state.user.login}`,
         });

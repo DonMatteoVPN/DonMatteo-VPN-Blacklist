@@ -40,13 +40,15 @@ jobs:
       - name: Dispatch external sync Telegram notifications
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: node scripts/notify-telegram.mjs
 
       - name: Commit external sync safely
         run: |
           git config user.name "DonMatteo VPN Blacklist Bot"
           git config user.email "bot@donmatteo.ecosystem"
-          git add blacklist.txt data/index.json data/.tg-notified-state.json feeds/ 2>/dev/null || true
+          git add blacklist.txt data/index.json data/cases/.tg-notified-state.json feeds/ 2>/dev/null || true
           if ! git diff --cached --quiet; then
             git commit -m "chore(sync): refresh external blacklist sources and merged feeds"
             for i in 1 2 3 4 5; do
