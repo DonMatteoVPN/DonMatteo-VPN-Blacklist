@@ -34,7 +34,7 @@
     "voters": []
   },
   "createdAt": "2026-12-11T12:44:01Z",
-  "updatedAt": "2026-12-11T12:44:28.640Z",
+  "updatedAt": "2026-12-11T13:57:11.049Z",
   "timeline": [
     {
       "eventKey": "report-open-3",
@@ -52,5 +52,8 @@
   ],
   "notifiedKeys": [
     "report:5367956099:2026-12-11T12:44:01Z"
+  ],
+  "telegramIds": [
+    "5367956099"
   ]
 }
