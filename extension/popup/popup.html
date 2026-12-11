@@ -11,7 +11,7 @@
       <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="dm-logo" />
       <div class="dm-brand">
         <span class="dm-tag">DONMATTEO ECO SYSTEM</span>
-        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v5.5.2</span></h1>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v5.5.3</span></h1>
       </div>
       <button id="syncBtn" class="dm-sync-btn" type="button" title="Обновить базу и проверить обновления">↻</button>
     </header>
@@ -56,10 +56,14 @@
           <div id="extAuthLoggedOut">
             <span class="dm-notif-lbl">🔐 Подтвердите свой GitHub (для роли и обязательных алертов):</span>
             <button id="extOauthLoginBtn" class="dm-oauth-btn" type="button">Войти через GitHub ↗</button>
-            <div id="extDeviceCodeBox" class="dm-pat-box dm-hidden" style="text-align:center;padding:8px;border-radius:8px;background:#0a0c12;border:1px solid rgba(56,189,248,0.4);">
-              <div style="font-size:10.5px;color:#98a2bb;margin-bottom:4px;">Введите код на github.com/login/device:</div>
-              <div id="extDeviceCodeVal" style="font-family:monospace;font-size:16px;font-weight:900;letter-spacing:2px;color:#7dd3fc;">XXXX-XXXX</div>
-              <div id="extDeviceStatus" style="font-size:10.5px;color:#fde68a;margin-top:4px;">Ожидание подтверждения...</div>
+            <div id="extDeviceCodeBox" class="dm-pat-box dm-hidden" style="text-align:center;padding:10px;border-radius:9px;background:#0a0c12;border:1px solid rgba(56,189,248,0.45);">
+              <div style="font-size:10.5px;color:#98a2bb;margin-bottom:5px;">Ваш код подтверждения для GitHub:</div>
+              <div id="extDeviceCodeVal" style="font-family:monospace;font-size:20px;font-weight:900;letter-spacing:3px;color:#7dd3fc;user-select:all;padding:4px 0;">XXXX-XXXX</div>
+              <div id="extDeviceStatus" style="font-size:10.5px;color:#fde68a;margin:4px 0 8px;">Нажмите кнопку ниже, вставьте код (Ctrl+V) и подтвердите вход</div>
+              <div style="display:flex;gap:6px;">
+                <button id="extDeviceOpenBtn" class="dm-oauth-btn" type="button" style="flex:1;">📋 Копировать и открыть GitHub ↗</button>
+                <button id="extDeviceCancelBtn" class="dm-logout-btn" type="button">✕</button>
+              </div>
             </div>
             <button id="extPatToggleBtn" class="dm-pat-link" type="button">или войти по GitHub Token (PAT)</button>
             <div id="extPatBox" class="dm-pat-box dm-hidden">

@@ -5,6 +5,7 @@
   let db = { cases: [], externalMap: {}, bedolagaMap: {}, stats: {} };
   let alerts = [];
   let verifiedUser = null;
+  let pendingFlow = null;
   let prefs = { autoInstall: true, desktopEnabled: true, pageRadar: true, events: {} };
   let nativeReady = false;
   const $ = (id) => document.getElementById(id);
@@ -40,6 +41,12 @@
 
     $('extAuthLoggedOut').classList.toggle('dm-hidden', Boolean(user));
     $('extAuthLoggedIn').classList.toggle('dm-hidden', !user);
+    if (!user && pendingFlow && pendingFlow.userCode) {
+      $('extDeviceCodeVal').textContent = pendingFlow.userCode;
+      $('extDeviceCodeBox').classList.remove('dm-hidden');
+    } else {
+      $('extDeviceCodeBox').classList.add('dm-hidden');
+    }
     if (user) {
       $('extAuthAvatar').src = user.avatar_url || `https://github.com/${encodeURIComponent(user.login)}.png?size=64`;
       $('extAuthLogin').textContent = `@${user.login} ✓`;
@@ -202,47 +209,30 @@
   $('autoInstallCheckbox').addEventListener('change', (e) => chrome.runtime.sendMessage({ type: 'BL_SET_PREFS', prefs: { autoInstall: e.target.checked } }));
 
   // Verified GitHub Auth buttons (no free-text spoofing!)
-  let devicePollTimer = null;
   $('extOauthLoginBtn').addEventListener('click', () => {
     const cid = String(db?.githubClientId || '').trim();
     const worker = String(db?.oauthWorkerUrl || '').trim().replace(/\/$/, '');
     const err = $('extAuthErr');
 
     if (cid) {
-      clearInterval(devicePollTimer);
       $('extOauthLoginBtn').disabled = true;
-      $('extOauthLoginBtn').textContent = 'Запрос кода GitHub...';
+      $('extOauthLoginBtn').textContent = 'Получение кода GitHub...';
+      err.classList.add('dm-hidden');
       chrome.runtime.sendMessage({ type: 'BL_DEVICE_FLOW_START', clientId: cid }, (res) => {
         $('extOauthLoginBtn').disabled = false;
         $('extOauthLoginBtn').textContent = 'Войти через GitHub ↗';
         if (chrome.runtime.lastError || !res || !res.ok) {
           if (worker) { openTab(`${worker}/login`); return; }
           $('extPatBox').classList.remove('dm-hidden');
-          err.textContent = res?.error || 'Не удалось запустить Device Flow';
+          err.textContent = res?.error || 'Не удалось получить код Device Flow';
           err.classList.remove('dm-hidden');
           return;
         }
+        pendingFlow = res;
         $('extDeviceCodeVal').textContent = res.userCode;
-        $('extDeviceStatus').textContent = 'Код скопирован! Подтвердите вход на открывшейся вкладке...';
+        $('extDeviceStatus').textContent = 'Код готов! Нажмите кнопку ниже — он скопируется и откроется GitHub.';
         $('extDeviceCodeBox').classList.remove('dm-hidden');
         navigator.clipboard?.writeText(res.userCode).catch(() => {});
-        openTab(res.verificationUri);
-
-        const intervalMs = (res.interval || 5) * 1000 + 500;
-        devicePollTimer = setInterval(() => {
-          chrome.runtime.sendMessage({ type: 'BL_DEVICE_FLOW_POLL', clientId: cid, deviceCode: res.deviceCode }, (pr) => {
-            if (chrome.runtime.lastError || !pr) return;
-            if (pr.done) {
-              clearInterval(devicePollTimer);
-              if (pr.ok) {
-                $('extDeviceCodeBox').classList.add('dm-hidden');
-                renderDb(pr.db || db, alerts, prefs, nativeReady, pr.user);
-              } else {
-                $('extDeviceStatus').textContent = pr.error || 'Ошибка входа';
-              }
-            }
-          });
-        }, intervalMs);
       });
       return;
     }
@@ -250,6 +240,31 @@
     if (worker) { openTab(`${worker}/login`); return; }
     $('extPatBox').classList.remove('dm-hidden');
     openTab('https://github.com/settings/tokens/new?scopes=public_repo&description=DonMatteo%20VPN%20Blacklist');
+  });
+
+  $('extDeviceOpenBtn').addEventListener('click', async () => {
+    if (!pendingFlow || !pendingFlow.userCode) return;
+    try { await navigator.clipboard.writeText(pendingFlow.userCode); } catch (_) {}
+    openTab(pendingFlow.verificationUri || 'https://github.com/login/device');
+  });
+
+  $('extDeviceCancelBtn').addEventListener('click', () => {
+    pendingFlow = null;
+    $('extDeviceCodeBox').classList.add('dm-hidden');
+    chrome.runtime.sendMessage({ type: 'BL_DEVICE_FLOW_CANCEL' });
+  });
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (changes.dm_vpn_blacklist_verified_auth_v53?.newValue?.user) {
+      pendingFlow = null;
+      verifiedUser = changes.dm_vpn_blacklist_verified_auth_v53.newValue.user;
+      renderNotificationControls();
+    }
+    if (changes.dm_vpn_blacklist_device_flow_v55) {
+      pendingFlow = changes.dm_vpn_blacklist_device_flow_v55.newValue || null;
+      renderNotificationControls();
+    }
   });
   $('extPatToggleBtn').addEventListener('click', () => $('extPatBox').classList.toggle('dm-hidden'));
   $('extPatVerifyBtn').addEventListener('click', () => {
@@ -290,11 +305,11 @@
   $('checkInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') checkQuery(); });
   $('syncBtn').addEventListener('click', () => {
     $('syncLine').textContent = 'Проверка базы, уведомлений и обновлений...';
-    chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (res) => { if (!chrome.runtime.lastError && res?.db) renderDb(res.db, res.alerts, res.prefs, res.nativeUpdaterReady, res.verifiedUser); });
+    chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (res) => { if (!chrome.runtime.lastError && res?.db) { pendingFlow = res.pendingDeviceFlow || null; renderDb(res.db, res.alerts, res.prefs, res.nativeUpdaterReady, res.verifiedUser); } });
   });
 
   chrome.runtime.sendMessage({ type: 'BL_GET_DB' }, (res) => {
-    if (!chrome.runtime.lastError && res?.db) renderDb(res.db, res.alerts, res.prefs, res.nativeUpdaterReady, res.verifiedUser);
+    if (!chrome.runtime.lastError && res?.db) { pendingFlow = res.pendingDeviceFlow || null; renderDb(res.db, res.alerts, res.prefs, res.nativeUpdaterReady, res.verifiedUser); }
     else chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (r2) => { if (!chrome.runtime.lastError && r2?.db) renderDb(r2.db, r2.alerts, r2.prefs, r2.nativeUpdaterReady, r2.verifiedUser); });
   });
 })();

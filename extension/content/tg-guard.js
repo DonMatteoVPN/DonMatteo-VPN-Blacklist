@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Portal Auth Bridge v5.5.2
+ * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Portal Auth Bridge v5.5.3
  * - Zero intrusive popups: rich card appears ONLY when hovering a highlighted violator!
  * - Highlights banned Emails, @usernames, mailto: links & Telegram Web chat headers
  * - Automatically syncs verified GitHub OAuth session from our portal into the extension
@@ -70,6 +70,97 @@
     window.addEventListener('storage', (e) => { if (e.key === PORTAL_TOKEN_KEY) syncPortalTokenToExtension(); });
     setInterval(syncPortalTokenToExtension, 2500);
     return; // Never run page highlighting inside our own portal!
+  }
+
+
+  // ==========================================================================
+  // A2) Helper Banner on github.com/login/device (displays active code + 1-click autofill!)
+  // ==========================================================================
+  if (/^https:\/\/github\.com\/login\/device/i.test(window.location.href || '')) {
+    const DF_KEY = 'dm_vpn_blacklist_device_flow_v55';
+    let helperBox = null;
+
+    function renderDeviceHelper(flow) {
+      if (helperBox) { helperBox.remove(); helperBox = null; }
+      if (!flow || !flow.userCode || (flow.expiresAt && Date.now() > flow.expiresAt)) return;
+
+      helperBox = document.createElement('div');
+      helperBox.setAttribute('data-dm-device-helper', '1');
+      Object.assign(helperBox.style, {
+        position: 'fixed', top: '16px', right: '16px', zIndex: '2147483647',
+        padding: '14px 16px', borderRadius: '14px', maxWidth: '330px',
+        background: 'rgba(13, 15, 24, 0.96)', color: '#f3f5fa',
+        border: '1.5px solid rgba(56, 189, 248, 0.65)',
+        boxShadow: '0 18px 44px rgba(0,0,0,0.65)',
+        fontFamily: 'Inter, -apple-system, Segoe UI, sans-serif',
+      });
+
+      const title = document.createElement('div');
+      title.style.cssText = 'font-size:10px;font-weight:800;letter-spacing:1.1px;color:#ff8a2b;text-transform:uppercase;margin-bottom:4px;';
+      title.textContent = 'DonMatteo VPN Blacklist · Вход';
+
+      const codeRow = document.createElement('div');
+      codeRow.style.cssText = 'font-family:ui-monospace,monospace;font-size:22px;font-weight:900;letter-spacing:3px;color:#7dd3fc;margin:4px 0 8px;user-select:all;';
+      codeRow.textContent = flow.userCode;
+
+      const btnRow = document.createElement('div');
+      btnRow.style.cssText = 'display:flex;gap:8px;';
+
+      const fillBtn = document.createElement('button');
+      fillBtn.type = 'button';
+      fillBtn.textContent = '⚡ Вставить код';
+      fillBtn.style.cssText = 'flex:1;padding:7px 10px;border-radius:8px;border:none;background:linear-gradient(135deg,#ff7a18,#ff9938);color:#fff;font-size:12px;font-weight:800;cursor:pointer;';
+      fillBtn.addEventListener('click', () => {
+        const clean = String(flow.userCode).replace(/[^A-Za-z0-9]/g, '');
+        const charInputs = Array.from(document.querySelectorAll('input[id^="user-code-"], input[name="user_code[]"], input[maxlength="1"]'));
+        if (charInputs.length >= clean.length) {
+          clean.split('').forEach((ch, idx) => {
+            const el = charInputs[idx];
+            el.focus();
+            const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+            if (setter) setter.call(el, ch); else el.value = ch;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+          });
+          fillBtn.textContent = '✓ Вставлено! Жмите Continue';
+        } else {
+          const single = document.querySelector('input[name="user_code"], input#user_code');
+          if (single) {
+            single.focus();
+            single.value = flow.userCode;
+            single.dispatchEvent(new Event('input', { bubbles: true }));
+            fillBtn.textContent = '✓ Вставлено!';
+          } else {
+            navigator.clipboard?.writeText(flow.userCode).catch(() => {});
+            fillBtn.textContent = '✓ Скопировано (Ctrl+V)';
+          }
+        }
+      });
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.textContent = '📋';
+      copyBtn.title = 'Копировать код';
+      copyBtn.style.cssText = 'padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.08);color:#fff;font-size:12px;cursor:pointer;';
+      copyBtn.addEventListener('click', () => {
+        navigator.clipboard?.writeText(flow.userCode).then(() => { copyBtn.textContent = '✓'; }).catch(() => {});
+      });
+
+      btnRow.appendChild(fillBtn);
+      btnRow.appendChild(copyBtn);
+      helperBox.appendChild(title);
+      helperBox.appendChild(codeRow);
+      helperBox.appendChild(btnRow);
+      (document.body || document.documentElement).appendChild(helperBox);
+    }
+
+    try {
+      chrome.storage.local.get(DF_KEY, (r) => { if (!chrome.runtime.lastError && r) renderDeviceHelper(r[DF_KEY]); });
+      chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && changes[DF_KEY]) renderDeviceHelper(changes[DF_KEY].newValue);
+      });
+    } catch (_) {}
+    return;
   }
 
   // ==========================================================================

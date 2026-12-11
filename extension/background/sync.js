@@ -14,6 +14,7 @@ const BL_SYNC = Object.freeze({
   storageKey: 'dm_vpn_blacklist_db_v3',
   prefsKey: 'dm_vpn_blacklist_prefs_v50',
   authKey: 'dm_vpn_blacklist_verified_auth_v53',
+  deviceFlowKey: 'dm_vpn_blacklist_device_flow_v55',
   snapshotKey: 'dm_vpn_blacklist_seen_v50',
   alertsKey: 'dm_vpn_blacklist_alerts_v50',
   nativeHost: 'com.donmatteo.vpnblacklist.updater',
@@ -117,9 +118,42 @@ async function verifyAndSaveGitHubToken(rawToken) {
 }
 
 
+let bgDeviceFlowTimer = null;
+
+async function getPendingDeviceFlow() {
+  const r = await chrome.storage.local.get(BL_SYNC.deviceFlowKey);
+  const flow = r[BL_SYNC.deviceFlowKey] || null;
+  if (!flow) return null;
+  if (flow.expiresAt && Date.now() > flow.expiresAt) {
+    await chrome.storage.local.remove(BL_SYNC.deviceFlowKey);
+    return null;
+  }
+  return flow;
+}
+
+async function clearPendingDeviceFlow() {
+  clearTimeout(bgDeviceFlowTimer);
+  bgDeviceFlowTimer = null;
+  await chrome.storage.local.remove(BL_SYNC.deviceFlowKey);
+}
+
+async function scheduleBackgroundDevicePoll(delayMs) {
+  clearTimeout(bgDeviceFlowTimer);
+  bgDeviceFlowTimer = setTimeout(async () => {
+    const flow = await getPendingDeviceFlow();
+    if (!flow) return;
+    const res = await pollGitHubDeviceFlow(flow.clientId, flow.deviceCode);
+    if (res && !res.done) {
+      const nextMs = ((flow.interval || 5) + (res.slowDown ? 5 : 0)) * 1000 + 400;
+      scheduleBackgroundDevicePoll(nextMs);
+    }
+  }, delayMs);
+}
+
 async function startGitHubDeviceFlow(clientId) {
   const cid = String(clientId || '').trim();
   if (!cid) return { ok: false, error: 'Не задан GitHub Client ID в настройках форума.' };
+  await clearPendingDeviceFlow();
   try {
     const res = await fetch('https://github.com/login/device/code', {
       method: 'POST',
@@ -130,14 +164,31 @@ async function startGitHubDeviceFlow(clientId) {
     if (!res.ok || !data.device_code) {
       return { ok: false, error: data.error_description || data.error || 'Включите Enable Device Flow в настройках GitHub OAuth App.' };
     }
-    return {
-      ok: true,
+    const interval = Math.max(5, Number(data.interval || 5));
+    const expiresIn = Number(data.expires_in || 900);
+    const flow = {
+      clientId: cid,
       deviceCode: data.device_code,
       userCode: data.user_code,
       verificationUri: data.verification_uri || 'https://github.com/login/device',
-      interval: Math.max(5, Number(data.interval || 5)),
-      expiresIn: Number(data.expires_in || 900),
+      interval,
+      expiresAt: Date.now() + expiresIn * 1000,
+      createdAt: Date.now(),
     };
+    await chrome.storage.local.set({ [BL_SYNC.deviceFlowKey]: flow });
+    scheduleBackgroundDevicePoll(interval * 1000 + 500);
+
+    try {
+      chrome.notifications.create(`dm_code_${Date.now()}`, {
+        type: 'basic',
+        iconUrl: chrome.runtime.getURL('assets/icons/dm-blacklist-128.png'),
+        title: `🔑 Код входа GitHub: ${flow.userCode}`,
+        message: 'Введите этот код на странице github.com/login/device для подтверждения.',
+        priority: 2,
+      });
+    } catch (_) {}
+
+    return { ok: true, ...flow };
   } catch (err) {
     return { ok: false, error: err?.message || 'Ошибка подключения к GitHub Device Flow' };
   }
@@ -152,17 +203,28 @@ async function pollGitHubDeviceFlow(clientId, deviceCode) {
     });
     const data = await res.json();
     if (data.access_token) {
+      await clearPendingDeviceFlow();
       const check = await verifyAndSaveGitHubToken(data.access_token);
-      if (!check.ok) return check;
+      if (!check.ok) return { ...check, done: true };
       const db = await fetchDatabaseAndCheckUpdate();
+      try {
+        chrome.notifications.create(`dm_auth_ok_${Date.now()}`, {
+          type: 'basic',
+          iconUrl: chrome.runtime.getURL('assets/icons/dm-blacklist-128.png'),
+          title: `✅ Вход выполнен: @${check.user.login}`,
+          message: db?.roleObj ? `Роль подтверждена: ${db.roleObj.name}` : 'Аккаунт GitHub привязан к расширению и порталу.',
+          priority: 2,
+        });
+      } catch (_) {}
       return { ok: true, done: true, user: check.user, db };
     }
     if (data.error === 'authorization_pending' || data.error === 'slow_down') {
       return { ok: true, done: false, slowDown: data.error === 'slow_down' };
     }
+    await clearPendingDeviceFlow();
     return { ok: false, done: true, error: data.error_description || data.error || 'Авторизация отменена или истекла' };
   } catch (err) {
-    return { ok: false, done: true, error: err?.message || 'Ошибка проверки Device Flow' };
+    return { ok: false, done: false, error: err?.message || 'Временная ошибка сети' };
   }
 }
 
@@ -489,14 +551,18 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       getPrefs(),
       sendNative({ action: 'ping' }),
       getVerifiedUser(),
-    ]).then(([r, prefs, pingRes, verifiedUser]) => {
+      getPendingDeviceFlow(),
+    ]).then(([r, prefs, pingRes, verifiedUser, pendingDeviceFlow]) => {
       const db = r[BL_SYNC.storageKey] || null;
       const alerts = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
       if (db) {
         db.nativeUpdaterReady = Boolean(pingRes && pingRes.ok && pingRes.ready);
         db.verifiedUser = verifiedUser;
       }
-      sendResponse({ ok: true, db, alerts, prefs, verifiedUser, nativeUpdaterReady: Boolean(pingRes && pingRes.ok && pingRes.ready) });
+      if (pendingDeviceFlow && !bgDeviceFlowTimer) {
+        scheduleBackgroundDevicePoll(2000);
+      }
+      sendResponse({ ok: true, db, alerts, prefs, verifiedUser, pendingDeviceFlow, nativeUpdaterReady: Boolean(pingRes && pingRes.ok && pingRes.ready) });
     });
     return true;
   }
@@ -516,6 +582,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 
   if (msg.type === 'BL_DEVICE_FLOW_START') {
     startGitHubDeviceFlow(msg.clientId).then((res) => sendResponse(res));
+    return true;
+  }
+
+  if (msg.type === 'BL_DEVICE_FLOW_CANCEL') {
+    clearPendingDeviceFlow().then(() => sendResponse({ ok: true }));
     return true;
   }
 
