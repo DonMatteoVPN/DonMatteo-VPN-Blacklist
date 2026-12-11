@@ -1,11 +1,12 @@
 {
-  "version": "5.5.1",
-  "releasedAt": "2026-12-11T13:50:00.000Z",
+  "version": "5.5.2",
+  "releasedAt": "2026-12-11T14:15:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлено обрезание пути папки расширения до одной буквы диска ('C') в Windows host.ps1 (PowerShell single-element array unwrapping)",
-    "Усилена проверка пути в живом тесте PING внутри install-autoupdate.bat — автообновление теперь гарантированно работает из любой папки"
+    "Исправлена синтаксическая ошибка Illegal continue в site/app.js (из-за которой сайт не прогружался и кнопки не реагировали)",
+    "Исправлен лишний закрывающий тег </div> в окне авторизации site/index.html",
+    "В pages.yml добавлена автоматическая проверка синтаксиса node --check перед публикацией сайта"
   ]
 }

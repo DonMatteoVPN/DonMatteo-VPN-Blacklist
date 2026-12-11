@@ -67,6 +67,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
+      - name: Verify JavaScript syntax before deploy
+        run: |
+          node --check site/app.js
+          node --check extension/background/sync.js
+          node --check extension/content/tg-guard.js
+          node --check extension/popup/popup.js
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 

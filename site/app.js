@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.5.1
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.5.2
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -522,7 +522,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v5.5.1)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v5.5.2)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -1557,19 +1557,7 @@
 
         if (targetIssueNum) await sendStaffDecision(targetIssueNum, cmd, note);
 
-        if (state.authMode === 'telegram') {
-        const tgUp = await tgBackendApi('/api/upload-evidence', {
-          method: 'POST',
-          body: JSON.stringify({ telegramId: tgId, username, category, targetFolder: folderRel, fileName: safeName, contentBase64: base64 }),
-        });
-        if (tgUp.rawUrl) {
-          uploadedUrls.push(tgUp.rawUrl);
-          if (tgUp.path) repoPaths.push(tgUp.path);
-          continue;
-        }
-      }
-
-      if (state.canPushDirectly) {
+        if (state.canPushDirectly) {
           try {
             const casePath = `data/cases/${fullCase.telegramId}.json`;
             const fileObj = await ghApi(`/repos/${state.repoFull}/contents/${casePath}`);
@@ -1941,6 +1929,18 @@
       const stamp = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14);
       const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 72) || `proof_${i + 1}.png`;
       const targetPath = `${folderRel}/${stamp}_${i + 1}_${safeName}`;
+
+      if (state.authMode === 'telegram') {
+        const tgUp = await tgBackendApi('/api/upload-evidence', {
+          method: 'POST',
+          body: JSON.stringify({ telegramId: tgId, username, category, targetFolder: folderRel, fileName: safeName, contentBase64: base64 }),
+        });
+        if (tgUp.rawUrl) {
+          uploadedUrls.push(tgUp.rawUrl);
+          if (tgUp.path) repoPaths.push(tgUp.path);
+          continue;
+        }
+      }
 
       if (state.canPushDirectly) {
         await ghApi(`/repos/${state.repoFull}/contents/${targetPath}`, {
