@@ -1,25 +1,24 @@
 {
-  "serviceName": "DonMatteo Eco System — VPN Blacklist",
-  "shortName": "VPN Blacklist",
-  "version": "5.0.0",
   "repoOwner": "DonMatteoVPN",
   "repoName": "DonMatteo-VPN-Blacklist",
-  "pagesUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
   "oauthWorkerUrl": "https://donmatteo-blacklist-oauth.donmatteogame.workers.dev",
-  "upstreamRepo": "BEDOLAGA-DEV/VPN-BLACKLIST",
   "upstreamBlacklistUrl": "https://raw.githubusercontent.com/BEDOLAGA-DEV/VPN-BLACKLIST/main/blacklist.txt",
-  "evidenceRoot": "evidence",
-  "notificationBotUrl": "",
+  "notificationBotUrl": "https://t.me/DonMatteoVPNBlacklist_bot",
   "mandatoryNotifications": {
     "admin": [
       "newReport",
-      "newAppeal",
-      "newProof"
+      "newProof",
+      "newAppeal"
     ],
     "moderator": [
       "newReport",
-      "newAppeal",
-      "newProof"
+      "newProof",
+      "newAppeal"
+    ],
+    "trusted": [
+      "newReport",
+      "newProof",
+      "newAppeal"
     ]
   },
   "externalSources": [
@@ -33,17 +32,6 @@
       "system": true
     }
   ],
-  "governance": {
-    "minAccountAgeDays": 30,
-    "memberVoteWeight": 1,
-    "banQuorumScore": 6,
-    "banMinApprovalRatio": 0.75,
-    "banVotingWindowHours": 24,
-    "appealQuorumScore": 8,
-    "appealMinApprovalRatio": 0.75,
-    "appealVotingWindowHours": 48,
-    "appealCooldownDays": 14
-  },
   "categories": [
     {
       "id": "sharing",
@@ -75,5 +63,22 @@
       "icon": "📎",
       "label": "Другое нарушение"
     }
-  ]
+  ],
+  "serviceName": "DonMatteo Eco System — VPN Blacklist",
+  "shortName": "VPN Blacklist",
+  "version": "5.0.0",
+  "pagesUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
+  "upstreamRepo": "BEDOLAGA-DEV/VPN-BLACKLIST",
+  "evidenceRoot": "evidence",
+  "governance": {
+    "minAccountAgeDays": 30,
+    "memberVoteWeight": 1,
+    "banQuorumScore": 6,
+    "banMinApprovalRatio": 0.75,
+    "banVotingWindowHours": 24,
+    "appealQuorumScore": 8,
+    "appealMinApprovalRatio": 0.75,
+    "appealVotingWindowHours": 48,
+    "appealCooldownDays": 14
+  }
 }
