@@ -1,12 +1,12 @@
 {
-  "version": "5.0.0",
-  "releasedAt": "2026-12-11T07:15:00.000Z",
+  "version": "5.1.0",
+  "releasedAt": "2026-12-11T08:00:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Браузерные push-уведомления для модераторов и участников с обязательными алертами от администратора",
-    "Мульти-заявители: объединение повторных жалоб и пруфов в одну папку/ветку с подсчётом всех пожаловавшихся",
-    "Объединение с любыми сторонними чёрными списками + усиленная 3-уровневая проверка обновлений"
+    "Поддержка Email-адресов нарушителей на форуме, в поиске, фиде feeds/emails-blacklist.txt и расширении",
+    "Реалтайм-подсветка забаненных Email, Telegram ID и @username прямо в браузере (Telegram Web, почта, админ-панели и любые сайты)",
+    "Исправлена отмена воркфлоу GitHub Actions (раздельные concurrency-группы для релизов, синхронизации и судьи)"
   ]
 }

@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.0.0
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.1.0
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -200,6 +200,15 @@
     if (found) return found;
     if (catId === 'appeals') return { id: 'appeals', icon: '🟣', label: 'Апелляция' };
     return { id: catId || 'other', icon: '📎', label: catId || 'Другое' };
+  }
+
+  function parseEmailsInput(raw) {
+    const out = new Set();
+    for (const part of String(raw || '').split(/[\s,;]+/)) {
+      const em = part.trim().toLowerCase();
+      if (/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(em) && em.length <= 120) out.add(em);
+    }
+    return Array.from(out);
   }
 
   function sanitizeUsername(raw) {
@@ -681,13 +690,14 @@
           if (!labels.includes('report') && !labels.includes('appeal')) continue;
 
           const body = String(iss.body || '');
-          let tgId = ''; let username = ''; let category = labels.includes('appeal') ? 'appeals' : 'other'; let reason = '';
+          let tgId = ''; let username = ''; let emails = []; let category = labels.includes('appeal') ? 'appeals' : 'other'; let reason = '';
           const mData = body.match(/<!--\s*DM_BLACKLIST_DATA\s*([\s\S]*?)\s*-->/);
           if (mData) {
             try {
               const p = JSON.parse(mData[1]);
               tgId = String(p.telegramId || '').replace(/\D/g, '');
               username = sanitizeUsername(p.username || '');
+              emails = parseEmailsInput((p.emails || []).join(','));
               if (p.category) category = String(p.category);
               reason = String(p.reason || '').trim();
             } catch {}
@@ -705,6 +715,7 @@
             byTgId.set(tgId, {
               telegramId: tgId,
               usernames: username ? [username] : [],
+              emails,
               status: isAppeal ? 'APPEALED' : 'PENDING',
               inBedolagaUpstream: false,
               bedolagaReason: '',
@@ -850,7 +861,7 @@
     const q = state.feedSearch.trim().toLowerCase().replace(/^@/, '');
     if (q) {
       list = list.filter((c) => {
-        const hay = [c.telegramId, ...(c.usernames || []), ...(c.reporters || []), c.category, getCategoryInfo(c.category).label, c.summary, c.lastVerdict?.note || ''].join(' ').toLowerCase();
+        const hay = [c.telegramId, ...(c.usernames || []), ...(c.emails || []), ...(c.reporters || []), c.category, getCategoryInfo(c.category).label, c.summary, c.lastVerdict?.note || ''].join(' ').toLowerCase();
         return hay.includes(q);
       });
     }
@@ -923,6 +934,7 @@
                     <span class="badge ${meta.badge}">${meta.icon} ${meta.label}</span>
                     ${c.status === 'UNBANNED' && c.hadPastBan ? '<span class="badge badge-amber">📜 Ранее был в ЧС</span>' : ''}
                     <span class="badge badge-gray">${escapeHtml(cat.icon || '📎')} ${escapeHtml(cat.label)}</span>
+                    ${(c.emails || []).length ? `<span class="badge badge-purple" title="${escapeHtml(c.emails.join(', '))}">📧 ${escapeHtml(c.emails[0])}${c.emails.length > 1 ? ` +${c.emails.length - 1}` : ''}</span>` : ''}
                     ${(c.externalSources || []).length || c.inBedolagaUpstream ? '<span class="badge badge-blue">🌐 Внешняя база</span>' : ''}
                   </div>
                 </div>
@@ -1136,6 +1148,7 @@
               <h1 class="op-title">Telegram ID: <code>${escapeHtml(fullCase.telegramId)}</code></h1>
               <div class="muted" style="margin-top:4px;">
                 Username: <strong style="color:#7dd3fc;">${(fullCase.usernames || []).length ? fullCase.usernames.map((u) => `@${escapeHtml(u)}`).join(', ') : 'не указан'}</strong>
+                ${(fullCase.emails || []).length ? ` · Email: <strong style="color:#d8b4fe;">${fullCase.emails.map((e) => escapeHtml(e)).join(', ')}</strong>` : ''}
                 · Создано: ${formatDate(fullCase.createdAt)}
               </div>
             </div>
@@ -1179,6 +1192,7 @@
               Новые файлы загрузятся прямо в <code>${escapeHtml(folderRel)}/</code> и прикрепятся к текущей ветке без создания дублей, а ваш аккаунт <strong>@${escapeHtml(state.user.login)}</strong> добавится в список пожаловавшихся.
             </p>
             <div class="form-stack">
+              <input id="inlineProofEmail" class="input input-sm" type="text" placeholder="Email нарушителя (если известен, через запятую — необязательно)" />
               <textarea id="inlineProofNote" class="input input-sm textarea" rows="2" placeholder="Опишите ваш эпизод нарушения или комментарий к новым пруфам..."></textarea>
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                 <input id="inlineProofInput" type="file" accept="image/*,.txt,.log,.pdf,.json" multiple hidden />
@@ -1311,7 +1325,8 @@
 
       $('inlineUploadProofBtn')?.addEventListener('click', async () => {
         const note = $('inlineProofNote')?.value.trim() || '';
-        if (!state.inlineProofFiles.length && !note) {
+        const addedEmails = parseEmailsInput($('inlineProofEmail')?.value || '');
+        if (!state.inlineProofFiles.length && !note && !addedEmails.length) {
           showToast('Прикрепите файлы или напишите описание вашего эпизода');
           return;
         }
@@ -1322,9 +1337,10 @@
           const uploaded = await uploadFileListToFolder(state.inlineProofFiles, folderRel, fullCase.category, fullCase.telegramId, (fullCase.usernames || [])[0] || '');
           const commentBody = [
             `### 📎 Дополнительная жалоба и доказательства от @${state.user.login}`,
+            addedEmails.length ? `\n- **Email:** ${addedEmails.join(', ')}` : '',
             note ? `\n${note}` : '',
             uploaded.urls.length ? '\n' + uploaded.urls.map((u) => (isImageProof(u) ? `![proof](${u})` : `- ${u}`)).join('\n') : '',
-            `\n<!-- DM_PROOF_ADDITION ${JSON.stringify({ actor: state.user.login, note, isComplaint: true, repoFiles: uploaded.repoPaths, evidence: uploaded.urls })} -->`,
+            `\n<!-- DM_PROOF_ADDITION ${JSON.stringify({ actor: state.user.login, note, emails: addedEmails, isComplaint: true, repoFiles: uploaded.repoPaths, evidence: uploaded.urls })} -->`,
           ].filter(Boolean).join('\n');
 
           if (discussionIssueNum) {
@@ -1350,6 +1366,7 @@
           state.inlineProofFiles = [];
           renderInlineQueue();
           if ($('inlineProofNote')) $('inlineProofNote').value = '';
+          if ($('inlineProofEmail')) $('inlineProofEmail').value = '';
           showToast(`Пруфы добавлены в ${folderRel}/, вы добавлены в список пожаловавшихся!`);
           if (discussionIssueNum) await loadIssueComments(discussionIssueNum);
         } catch (err) {
@@ -1765,6 +1782,7 @@
     const type = $('formType').value;
     const tgId = $('formTgId').value.replace(/\D/g, '');
     const username = sanitizeUsername($('formUsername').value);
+    const emails = parseEmailsInput($('formEmail')?.value || '');
     const category = type === 'appeal' ? 'appeals' : $('formCategory').value;
     const reason = $('formReason').value.trim();
     const extraLinks = $('formEvidenceLinks').value.split(/\r?\n/).map((l) => l.trim()).filter((l) => /^https?:\/\//i.test(l));
@@ -1804,12 +1822,13 @@
           `### 👥 Дополнительная жалоба от @${state.user.login}`,
           '',
           `- **Папка доказательств:** \`${folderRel}/\``,
+          emails.length ? `- **Email:** ${emails.join(', ')}` : '',
           '',
           reason,
           '',
           allEvidence.length ? allEvidence.map((u) => (isImageProof(u) ? `![evidence](${u})` : `- ${u}`)).join('\n') : '',
           '',
-          `<!-- DM_PROOF_ADDITION ${JSON.stringify({ actor: state.user.login, note: reason, isComplaint: true, repoFiles: uploaded.repoPaths, evidence: allEvidence })} -->`,
+          `<!-- DM_PROOF_ADDITION ${JSON.stringify({ actor: state.user.login, note: reason, emails, isComplaint: true, repoFiles: uploaded.repoPaths, evidence: allEvidence })} -->`,
         ].filter(Boolean).join('\n');
 
         await ghApi(`/repos/${state.repoFull}/issues/${mergeIntoIssueNum}/comments`, {
@@ -1826,7 +1845,7 @@
         existingCase.evidenceCount = (existingCase.evidenceCount || 0) + allEvidence.length;
 
         state.attachedFiles = []; renderAttachedFiles();
-        $('formReason').value = ''; $('formEvidenceLinks').value = '';
+        $('formReason').value = ''; $('formEvidenceLinks').value = ''; if ($('formEmail')) $('formEmail').value = '';
         showToast(`Ваша жалоба и пруфы объединены с веткой #${mergeIntoIssueNum} (заявителей: ${reps.length})!`);
         navigateTo(`/case/${tgId}`);
         return;
@@ -1834,7 +1853,7 @@
 
       // Create brand-new Issue
       btn.textContent = 'Отправка жалобы...';
-      const payload = { type, telegramId: tgId, username, category, evidenceFolder: folderRel, reason, evidence: allEvidence, repoFiles: uploaded.repoPaths };
+      const payload = { type, telegramId: tgId, username, emails, category, evidenceFolder: folderRel, reason, evidence: allEvidence, repoFiles: uploaded.repoPaths };
       const title = type === 'appeal'
         ? `[APPEAL] Разблокировка Telegram ID ${tgId}`
         : `[REPORT] Блокировка Telegram ID ${tgId}${username ? ` (@${username})` : ''}`;
@@ -1844,8 +1863,10 @@
         '',
         `- **Telegram ID:** \`${tgId}\``,
         username ? `- **Username:** @${username}` : null,
+        emails.length ? `- **Email:** ${emails.join(', ')}` : null,
         `- **Категория:** ${getCategoryInfo(category).label}`,
         `- **Папка доказательств:** \`${folderRel}/\``,
+          emails.length ? `- **Email:** ${emails.join(', ')}` : '',
         '',
         '### Описание',
         reason,
@@ -1863,7 +1884,7 @@
       });
 
       state.attachedFiles = []; renderAttachedFiles();
-      $('formReason').value = ''; $('formEvidenceLinks').value = '';
+      $('formReason').value = ''; $('formEvidenceLinks').value = ''; if ($('formEmail')) $('formEmail').value = '';
       showToast(`Жалоба #${created.number} опубликована!`);
       await loadAllData();
       navigateTo(`/case/${tgId}`);
@@ -2415,7 +2436,7 @@
     if (!q) return '';
 
     const caseHits = (state.index.cases || [])
-      .filter((c) => [c.telegramId, ...(c.usernames || []), ...(c.reporters || []), c.summary, c.lastVerdict?.note || ''].join(' ').toLowerCase().includes(q))
+      .filter((c) => [c.telegramId, ...(c.usernames || []), ...(c.emails || []), ...(c.reporters || []), c.summary, c.lastVerdict?.note || ''].join(' ').toLowerCase().includes(q))
       .slice(0, 5);
     const extHits = state.externalIds
       .filter((id) => {
@@ -2463,7 +2484,7 @@
     if (!raw) { out.classList.add('hidden'); return; }
 
     const lower = raw.toLowerCase();
-    const found = (state.index.cases || []).find((c) => String(c.telegramId) === raw || (c.usernames || []).some((u) => u.toLowerCase() === lower));
+    const found = (state.index.cases || []).find((c) => String(c.telegramId) === raw || (c.usernames || []).some((u) => u.toLowerCase() === lower) || (c.emails || []).some((em) => em.toLowerCase() === lower));
     const extInfo = state.externalMap.get(raw) || null;
 
     out.classList.remove('hidden');
@@ -2674,7 +2695,7 @@
         }
         msgBox.textContent = syncedRemote
           ? '✅ Подписка сохранена на сервере! Бот будет присылать выбранные уведомления в Telegram.'
-          : '⚠️ Сохранено в браузере (для серверной доставки обновите Cloudflare Worker до v5.0.0).';
+          : '⚠️ Сохранено в браузере (для серверной доставки обновите Cloudflare Worker до v5.1.0).';
         msgBox.className = syncedRemote ? 'alert' : 'alert alert-warn';
       } else {
         msgBox.textContent = '⚠️ Сохранено локально в браузере. Войдите через GitHub, чтобы бот мог отправлять вам уведомления в Telegram.';

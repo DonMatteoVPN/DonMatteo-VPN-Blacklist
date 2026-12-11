@@ -21,6 +21,7 @@ const BLACKLIST_TXT_PATH = path.join(ROOT, 'blacklist.txt');
 const FEEDS_DIR = path.join(ROOT, 'feeds');
 const FEEDS_JSON_PATH = path.join(FEEDS_DIR, 'blacklist.json');
 const FEEDS_MERGED_PATH = path.join(FEEDS_DIR, 'blacklist-merged.txt');
+const FEEDS_EMAILS_PATH = path.join(FEEDS_DIR, 'emails-blacklist.txt');
 const BEDOLAGA_JSON_PATH = path.join(FEEDS_DIR, 'bedolaga-upstream.json');
 const BEDOLAGA_TXT_PATH = path.join(FEEDS_DIR, 'bedolaga-upstream.txt');
 const EXTERNAL_JSON_PATH = path.join(FEEDS_DIR, 'external-sources.json');
@@ -61,6 +62,19 @@ function addReporter(caseObj, login) {
   if (!caseObj.reporters.some((u) => u.toLowerCase() === clean.toLowerCase())) {
     caseObj.reporters.push(clean);
   }
+}
+
+
+function normalizeEmailList(raw) {
+  const arr = Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/);
+  const out = new Set();
+  for (const item of arr) {
+    const clean = String(item || '').trim().toLowerCase();
+    if (/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(clean) && clean.length <= 120) {
+      out.add(clean);
+    }
+  }
+  return Array.from(out);
 }
 
 const DEFAULT_ROLE_DEFS = [
@@ -263,6 +277,7 @@ function parseIssuePayload(issue) {
           type: parsed.type === 'appeal' ? 'appeal' : 'report',
           telegramId: String(parsed.telegramId).replace(/\D/g, ''),
           username: sanitizeUsername(parsed.username || ''),
+          emails: normalizeEmailList(parsed.emails || parsed.email || []),
           category: sanitizeCategory(parsed.category || 'other'),
           reason: String(parsed.reason || '').trim(),
           evidence: Array.isArray(parsed.evidence) ? parsed.evidence.map((e) => String(e).trim()).filter(Boolean) : [],
@@ -284,6 +299,7 @@ function parseIssuePayload(issue) {
     type: isAppeal ? 'appeal' : 'report',
     telegramId: idMatch ? idMatch[1] : '',
     username: sanitizeUsername(userMatch ? userMatch[1] : ''),
+    emails: normalizeEmailList((body.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || [])),
     category: sanitizeCategory(catMatch ? catMatch[1].trim() : 'other'),
     reason: reasonMatch ? reasonMatch[1].trim() : body.slice(0, 600).trim(),
     evidence: urls,
@@ -366,6 +382,7 @@ function writeFolderDossier(caseObj) {
     `- **Статус:** \`${caseObj.status}\``,
     `- **Категория:** ${getCategoryLabel(caseObj.category)} (\`${caseObj.category}\`)`,
     `- **Username:** ${(caseObj.usernames || []).length ? caseObj.usernames.map((u) => `@${u}`).join(', ') : 'не указан'}`,
+    `- **Email:** ${(caseObj.emails || []).length ? caseObj.emails.join(', ') : 'не указан'}`,
     `- **Пожаловались (${reporters.length}):** ${reporters.length ? reporters.map((u) => `@${u}`).join(', ') : '—'}`,
     `- **Карточка на форуме:** https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/${caseObj.telegramId}`,
     `- **Обновлено:** ${caseObj.updatedAt}`,
@@ -489,6 +506,7 @@ async function inspectIssueComments(issueNumber) {
           at: c.created_at,
           note: String(parsed.note || '').trim(),
           isComplaint: parsed.isComplaint !== false,
+          emails: normalizeEmailList(parsed.emails || parsed.email || []),
           urls,
         });
       } catch {}
@@ -552,6 +570,7 @@ async function processOpenIssues() {
       caseObj = {
         telegramId: tgId,
         usernames: parsed.username ? [parsed.username] : [],
+        emails: normalizeEmailList(parsed.emails || []),
         status: parsed.type === 'appeal' && extInfo ? 'APPEALED' : 'PENDING',
         category: initCat,
         author: reporter,
@@ -577,6 +596,7 @@ async function processOpenIssues() {
     caseObj.externalSources = extInfo ? extInfo.sources : [];
     if (extInfo) caseObj.bedolagaReason = extInfo.reason;
     if (parsed.username && !caseObj.usernames.includes(parsed.username)) caseObj.usernames.push(parsed.username);
+    caseObj.emails = normalizeEmailList([...(caseObj.emails || []), ...(parsed.emails || [])]);
     if (!caseObj.evidenceFolder) {
       caseObj.evidenceFolder = getUserFolderRel(caseObj.category, tgId, (caseObj.usernames || [])[0] || parsed.username);
     }
@@ -645,6 +665,7 @@ async function processOpenIssues() {
     // Merge all inline proof/complaint additions from comments into the SAME folder & add actor to reporters[]!
     for (const pa of proofAdditions) {
       if (pa.isComplaint) addReporter(caseObj, pa.actor);
+      if (pa.emails && pa.emails.length) caseObj.emails = normalizeEmailList([...(caseObj.emails || []), ...pa.emails]);
       const mirroredCommentProofs = pa.urls.length ? await mirrorProofsIntoRepoFolder(caseObj, pa.urls) : [];
       for (const ev of mirroredCommentProofs) {
         if (!caseObj.evidence.includes(ev)) caseObj.evidence.push(ev);
@@ -794,6 +815,28 @@ function rebuildFeedsAndIndex() {
     '',
   ].join('\n'), 'utf8');
 
+
+  const bannedEmailLines = [];
+  const seenBannedEmails = new Set();
+  for (const id of verifiedSorted) {
+    const c = activeBannedMap.get(id);
+    const reason = buildCaseReasonLine(c);
+    for (const em of normalizeEmailList(c.emails || [])) {
+      if (seenBannedEmails.has(em)) continue;
+      seenBannedEmails.add(em);
+      bannedEmailLines.push(`${em} # ID ${id} — ${reason}`);
+    }
+  }
+  bannedEmailLines.sort();
+  fs.writeFileSync(FEEDS_EMAILS_PATH, [
+    '# DonMatteo Eco System — VPN Blacklist — Заблокированные Email-адреса',
+    `# Портал и доказательства: ${pagesUrl}`,
+    `# Активных email в ЧС: ${bannedEmailLines.length} | Обновлено (UTC): ${nowIso}`,
+    '# Формат: <email> # ID <telegram_id> — <причина бана>',
+    ...bannedEmailLines,
+    '',
+  ].join('\n'), 'utf8');
+
   const mergedMap = new Map();
   for (const id of verifiedSorted) mergedMap.set(id, `[DonMatteo] ${buildCaseReasonLine(activeBannedMap.get(id))}`);
 
@@ -834,6 +877,7 @@ function rebuildFeedsAndIndex() {
       richEntries.push({
         telegramId: id,
         usernames: dmCase.usernames || [],
+        emails: normalizeEmailList(dmCase.emails || []),
         status: dmCase.status,
         reporters: dmCase.reporters || [dmCase.author || 'DonMatteoVPN'],
         reporterCount: (dmCase.reporters || [dmCase.author || 'DonMatteoVPN']).length,
@@ -854,6 +898,7 @@ function rebuildFeedsAndIndex() {
       richEntries.push({
         telegramId: id,
         usernames: [],
+        emails: [],
         status: 'EXTERNAL_UPSTREAM',
         source: (extInfo?.sources || []).map((s) => s.id).join('+') || 'external',
         sources: extSourceNames,
@@ -927,6 +972,7 @@ function rebuildFeedsAndIndex() {
       return {
         telegramId: c.telegramId,
         usernames: c.usernames || [],
+        emails: normalizeEmailList(c.emails || []),
         status: c.status,
         hadPastBan,
         inBedolagaUpstream: Boolean(c.inBedolagaUpstream),

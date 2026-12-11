@@ -3,7 +3,7 @@
   const PORTAL_URL = 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
   let db = { cases: [], externalMap: {}, bedolagaMap: {}, stats: {} };
   let alerts = [];
-  let prefs = { autoInstall: true, githubLogin: '', desktopEnabled: true, events: {} };
+  let prefs = { autoInstall: true, githubLogin: '', desktopEnabled: true, pageRadar: true, events: {} };
   let nativeReady = false;
   const $ = (id) => document.getElementById(id);
 
@@ -40,6 +40,7 @@
       : (prefs.githubLogin ? `Логин @${prefs.githubLogin} · Участник` : 'Привяжите GitHub логин для роли модератора');
     $('extDesktopEnabled').checked = mandatory.length > 0 ? true : (prefs.desktopEnabled !== false);
     $('extDesktopEnabled').disabled = mandatory.length > 0;
+    if ($('extPageRadar')) $('extPageRadar').checked = prefs.pageRadar !== false;
 
     for (const [evKey, cbId] of [['newReport', 'extEvReport'], ['newProof', 'extEvProof'], ['newAppeal', 'extEvAppeal'], ['banDecided', 'extEvBan'], ['unbanDecided', 'extEvUnban']]) {
       const cb = $(cbId);
@@ -106,6 +107,7 @@
     const nextPrefs = {
       githubLogin: $('extGhLogin').value.replace(/^@+/, '').trim(),
       desktopEnabled: $('extDesktopEnabled').checked,
+      pageRadar: $('extPageRadar') ? $('extPageRadar').checked : true,
       events: {
         newReport: $('extEvReport').checked, newProof: $('extEvProof').checked,
         newAppeal: $('extEvAppeal').checked, banDecided: $('extEvBan').checked, unbanDecided: $('extEvUnban').checked,
@@ -147,7 +149,7 @@
     const box = $('resultBox');
     if (!raw) { box.classList.add('dm-hidden'); return; }
     const lower = raw.toLowerCase();
-    const found = (db.cases || []).find((c) => String(c.telegramId) === raw || (c.usernames || []).some((u) => u.toLowerCase() === lower));
+    const found = (db.cases || []).find((c) => String(c.telegramId) === raw || (c.usernames || []).some((u) => u.toLowerCase() === lower) || (c.emails || []).some((em) => em.toLowerCase() === lower));
     const extEntry = db.externalMap?.[raw] || (db.bedolagaMap?.[raw] ? { reason: db.bedolagaMap[raw], sources: [{ name: 'BEDOLAGA-DEV/VPN-BLACKLIST' }] } : null);
 
     box.classList.remove('dm-hidden');
@@ -159,7 +161,7 @@
     if (found) {
       const repCnt = found.reporterCount || (found.reporters || []).length || 1;
       title.textContent = `Статус: ${found.status}${found.status === 'UNBANNED' && found.hadPastBan ? ' (ранее в ЧС)' : ''} · ID ${found.telegramId}${repCnt > 1 ? ` · Жалоб: ${repCnt}` : ''}`;
-      desc.textContent = found.summary || 'Найдена карточка на форуме DonMatteo.';
+      desc.textContent = [(found.emails || []).length ? `📧 ${found.emails.join(', ')}` : '', found.summary || 'Найдена карточка на форуме DonMatteo.'].filter(Boolean).join(' · ');
       link.textContent = 'Открыть карточку и историю ↗';
       link.addEventListener('click', (e) => { e.preventDefault(); openTab(`${PORTAL_URL}/#/case/${found.telegramId}`); });
     } else if (extEntry) {
@@ -187,7 +189,7 @@
   $('autoInstallCheckbox').addEventListener('change', (e) => chrome.runtime.sendMessage({ type: 'BL_SET_PREFS', prefs: { autoInstall: e.target.checked } }));
   $('saveGhLoginBtn').addEventListener('click', saveNotifToggles);
   $('extGhLogin').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveNotifToggles(); });
-  for (const id of ['extDesktopEnabled', 'extEvReport', 'extEvProof', 'extEvAppeal', 'extEvBan', 'extEvUnban']) $(id).addEventListener('change', saveNotifToggles);
+  for (const id of ['extDesktopEnabled', 'extPageRadar', 'extEvReport', 'extEvProof', 'extEvAppeal', 'extEvBan', 'extEvUnban']) $(id).addEventListener('change', saveNotifToggles);
   $('testDesktopBtn').addEventListener('click', () => chrome.runtime.sendMessage({ type: 'BL_TEST_DESKTOP_NOTIF' }));
   $('markReadBtn').addEventListener('click', () => {
     chrome.runtime.sendMessage({ type: 'BL_MARK_ALERTS_READ' }, (res) => { if (!chrome.runtime.lastError && res?.alerts) { alerts = res.alerts; renderNotificationControls(); } });

@@ -1,0 +1,2 @@
+# DonMatteo Eco System — VPN Blacklist — Заблокированные Email-адреса
+# Формат: <email> # ID <telegram_id> — <причина бана>

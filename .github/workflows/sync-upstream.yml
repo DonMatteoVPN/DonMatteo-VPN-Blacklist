@@ -17,7 +17,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: dm-repo-write
+  group: dm-wf-sync-external
   cancel-in-progress: false
 
 jobs:
@@ -55,9 +55,9 @@ jobs:
           git add blacklist.txt data/index.json data/.tg-notified-state.json feeds/ 2>/dev/null || true
           if ! git diff --cached --quiet; then
             git commit -m "chore(sync): refresh external blacklist sources and merged feeds"
-            for i in 1 2 3; do
+            for i in 1 2 3 4 5; do
               git pull --rebase -X theirs origin main && git push origin main && break
-              sleep 5
+              sleep $((3 + RANDOM % 4))
             done
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else

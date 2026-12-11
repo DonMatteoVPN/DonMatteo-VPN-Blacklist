@@ -60,6 +60,7 @@ function defaultPrefs() {
     autoInstall: true,
     githubLogin: '',
     desktopEnabled: true,
+    pageRadar: true,
     events: { newReport: true, newProof: true, newAppeal: true, banDecided: true, unbanDecided: false },
   };
 }

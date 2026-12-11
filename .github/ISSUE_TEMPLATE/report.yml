@@ -16,6 +16,14 @@ body:
       label: Username
       description: Текущий @username (если известен)
       placeholder: "@baduser"
+  - type: input
+    id: email
+    attributes:
+      label: Email нарушителя (необязательно)
+      placeholder: baduser@example.com
+    validations:
+      required: false
+
   - type: dropdown
     id: category
     attributes:

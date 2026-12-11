@@ -164,6 +164,7 @@ async function run() {
     const base = {
       telegramId: String(c.telegramId),
       username: (c.usernames || [])[0] || '',
+      emails: Array.isArray(c.emails) ? c.emails : [],
       category: c.category || 'other',
       status: c.status,
       summary: c.summary || '',

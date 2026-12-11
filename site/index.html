@@ -79,7 +79,7 @@
           <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
           <div class="brand-meta">
             <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
-            <span class="brand-name">VPN Blacklist <span class="forum-pill">v5.0.0</span></span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">v5.1.0</span></span>
           </div>
         </a>
       </div>
@@ -89,7 +89,7 @@
           <circle cx="11" cy="11" r="8"></circle>
           <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
         </svg>
-        <input id="globalSearchInput" type="search" placeholder="Поиск по Telegram ID, @username, причинам или внешним базам..." autocomplete="off" />
+        <input id="globalSearchInput" type="search" placeholder="Поиск по Telegram ID, @username, Email или причинам..." autocomplete="off" />
         <span class="search-kbd">/</span>
         <div id="globalSearchDropdown" class="search-dropdown hidden"></div>
       </div>
@@ -133,7 +133,7 @@
 
     <div id="mobileSearchPanel" class="mobile-search-panel hidden">
       <div class="mobile-search-box">
-        <input id="mobileSearchInput" class="input" type="search" placeholder="Telegram ID, @username или причина бана..." autocomplete="off" />
+        <input id="mobileSearchInput" class="input" type="search" placeholder="Telegram ID, @username, Email или причина..." autocomplete="off" />
         <button id="mobileSearchClose" class="icon-btn" type="button">✕</button>
       </div>
       <div id="mobileSearchResults" class="mobile-search-results hidden"></div>
@@ -168,7 +168,7 @@
       <div class="nav-group">
         <div class="nav-group-title">Инструменты</div>
         <a href="#/integrate" data-nav="integrate" class="nav-item"><span>🔌 Подключение к боту</span></a>
-        <a href="#/extension" data-nav="extension" class="nav-item"><span>🧩 Расширение Chrome</span><span id="extVerSidebar" class="nav-count nav-count-green">v5.0.0</span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item"><span>🧩 Расширение Chrome</span><span id="extVerSidebar" class="nav-count nav-count-green">v5.1.0</span></a>
         <a href="#/rules" data-nav="rules" class="nav-item"><span>⚖️ Правила и роли</span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
           <span id="navRolesLabel">👑 Управление</span>
@@ -296,7 +296,7 @@
           <form id="createTopicForm" class="form-stack">
             <input type="hidden" id="formType" value="report" />
 
-            <div class="form-grid-2">
+            <div class="form-grid-3">
               <label class="field">
                 <span>Telegram ID нарушителя *</span>
                 <input id="formTgId" class="input" type="text" inputmode="numeric" pattern="[0-9]{5,15}" placeholder="Например: 123456789" required />
@@ -304,6 +304,10 @@
               <label class="field">
                 <span>@username (если известен)</span>
                 <input id="formUsername" class="input" type="text" placeholder="@baduser" />
+              </label>
+              <label class="field">
+                <span>Email нарушителя (можно несколько)</span>
+                <input id="formEmail" class="input" type="text" placeholder="user@mail.ru, bad@gmail.com" />
               </label>
             </div>
 
@@ -430,7 +434,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Vivaldi · Яндекс</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v5.0.0</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v5.1.0</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">
@@ -456,7 +460,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
             <div class="howto-step-card">
               <span class="rule-idx">02 · TELEGRAM WEB РАДАР</span>
               <h3 class="card-h3">Автоподсветка нарушителей и истории</h3>
-              <p class="card-desc" style="margin-bottom:0;">При открытии чата в <code>web.telegram.org</code> мгновенно проверяет собеседника по DonMatteo и всем внешним спискам, показывая число жалоб, причину и историю прошлых банов.</p>
+              <p class="card-desc" style="margin-bottom:0;">В реальном времени подсвечивает забаненные <strong>Email-адреса</strong>, <strong>@username</strong> и <strong>Telegram ID</strong> прямо на страницах браузера (Telegram Web, Gmail, Яндекс.Почта, Mail.ru, админ-панели и любые сайты) и выводит карточку с причиной бана.</p>
             </div>
             <div class="howto-step-card">
               <span class="rule-idx">03 · АВТОБАЗА (OTA)</span>
@@ -724,7 +728,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
       <div class="widget-card">
         <div class="widget-title">⚡ Быстрая проверка ID</div>
         <div class="quick-form">
-          <input id="quickCheckInput" class="input input-sm" type="text" placeholder="Telegram ID или @username..." autocomplete="off" />
+          <input id="quickCheckInput" class="input input-sm" type="text" placeholder="ID, @username или Email..." autocomplete="off" />
           <button id="quickCheckBtn" class="btn btn-primary btn-sm" type="button">Пробить</button>
         </div>
         <div id="quickCheckResult" class="quick-result hidden"></div>
@@ -751,6 +755,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
         <a href="blacklist.txt" target="_blank">blacklist.txt</a> ·
         <a href="feeds/blacklist-merged.txt" target="_blank">merged.txt</a> ·
         <a href="feeds/external-merged.txt" target="_blank">external.txt</a> ·
+        <a href="feeds/emails-blacklist.txt" target="_blank">emails.txt</a> ·
         <a href="feeds/blacklist.json" target="_blank">json</a>
       </div>
     </aside>

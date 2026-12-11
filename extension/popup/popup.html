@@ -11,7 +11,7 @@
       <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="dm-logo" />
       <div class="dm-brand">
         <span class="dm-tag">DONMATTEO ECO SYSTEM</span>
-        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v5.0.0</span></h1>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v5.1.0</span></h1>
       </div>
       <button id="syncBtn" class="dm-sync-btn" type="button" title="Обновить базу и проверить обновления">↻</button>
     </header>
@@ -35,7 +35,7 @@
 
     <div id="panelSearch">
       <section class="dm-search-box">
-        <input id="checkInput" type="text" placeholder="Telegram ID или @username..." autocomplete="off" />
+        <input id="checkInput" type="text" placeholder="Telegram ID, @username или email..." autocomplete="off" />
         <button id="checkBtn" type="button">Пробить</button>
       </section>
       <div id="resultBox" class="dm-result dm-hidden"></div>
@@ -63,6 +63,10 @@
         <label class="dm-toggle-row">
           <input id="extDesktopEnabled" type="checkbox" checked />
           <span><strong>Push-уведомления в браузере</strong></span>
+        </label>
+        <label class="dm-toggle-row">
+          <input id="extPageRadar" type="checkbox" checked />
+          <span><strong>Подсветка Email и Telegram на сайтах</strong></span>
         </label>
         <div class="dm-ev-list">
           <label class="dm-toggle-row"><input id="extEvReport" type="checkbox" checked /><span>🟡 Новые жалобы</span><span class="dm-lock-tag dm-hidden" data-lock="newReport">🔒 Обяз.</span></label>
