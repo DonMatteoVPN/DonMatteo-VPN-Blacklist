@@ -1,0 +1,9 @@
+services:
+  tg-miniapp-auth:
+    build: .
+    container_name: donmatteo-blacklist-tg-auth
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:3080:3080"

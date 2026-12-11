@@ -1752,3 +1752,31 @@ select.input-modern {
   flex-wrap: wrap;
   align-items: center;
 }
+
+/* ============================================================================
+   v5.5.0 TELEGRAM MINI APP & TELEGRAM AUTH BUTTON STYLES
+   ============================================================================ */
+.btn-tg {
+  background: linear-gradient(135deg, #229ed9 0%, #2aabee 100%);
+  color: #fff;
+  border: none;
+  box-shadow: 0 6px 20px rgba(42, 171, 238, 0.32);
+}
+.btn-tg:hover { filter: brightness(1.08); }
+.tg-auth-box {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tg-widget-slot {
+  display: flex;
+  justify-content: center;
+  min-height: 0;
+}
+body.tg-miniapp {
+  padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+}
+body.tg-miniapp .topbar {
+  border-bottom-color: rgba(42, 171, 238, 0.28);
+}

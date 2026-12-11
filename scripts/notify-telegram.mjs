@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v5.3.2
+ *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v5.5.0
  *  - 3-Layer Deduplication: NEVER re-sends old alerts after updates!
  *    1) State inside `data/cases/.tg-notified-state.json` (preserved across updates)
  *    2) Per-case `notifiedKeys[]` stored directly inside `data/cases/<id>.json`
@@ -48,7 +48,7 @@ async function ghApi(endpoint, options = {}) {
     ...options,
     headers: {
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/5.3.2',
+      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/5.5.0',
       ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
       ...(options.headers || {}),
     },
@@ -78,17 +78,26 @@ function resolveCategoryLabel(config, catId) {
   return catId || '📎 Другое нарушение';
 }
 
-async function sendTelegramRich(chatId, payload) {
+async function sendTelegramRich(chatId, payload, useMiniApp = false) {
   if (!BOT_TOKEN) return { ok: false, error: 'TELEGRAM_BOT_TOKEN not configured' };
+  const cidStr = String(chatId).trim();
+  const isPrivateChat = /^\d+$/.test(cidStr);
+  const inlineRow = (useMiniApp && isPrivateChat && /^https:\/\//i.test(payload.eventUrl || ''))
+    ? [
+        { text: '📱 Открыть в Mini App', web_app: { url: payload.eventUrl } },
+        { text: '🌐 Браузер ↗', url: payload.eventUrl },
+      ]
+    : [{ text: payload.buttonText, url: payload.eventUrl }];
+
   const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      chat_id: String(chatId).trim(),
+      chat_id: cidStr,
       text: payload.text,
       parse_mode: 'HTML',
       disable_web_page_preview: true,
-      reply_markup: { inline_keyboard: [[{ text: payload.buttonText, url: payload.eventUrl }]] },
+      reply_markup: { inline_keyboard: [inlineRow] },
     }),
   });
   const json = await res.json().catch(() => ({}));
@@ -256,11 +265,10 @@ function markCaseNotifiedKey(tgId, key) {
 }
 
 
-async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pagesUrl) {
+async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pagesUrl, config) {
   if (!GITHUB_TOKEN || !BOT_TOKEN) return false;
   let dirty = false;
   const subs = Object.entries(notifStore.subscribers || {});
-  const appDirty = await dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pagesUrl);
   if (!subs.length) return false;
 
   const adminSubs = subs.filter(([login, sub]) => {
@@ -290,7 +298,7 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
             text,
             eventUrl: `${pagesUrl}/#/roles`,
             buttonText: 'Открыть панель управления ↗',
-          });
+          }, Boolean(config?.telegramMiniAppEnabled));
         }
         sentSet.add(key);
         dirty = true;
@@ -312,7 +320,7 @@ async function run() {
       text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n${TEST_LOGIN ? `👤 Аккаунт: <code>@${escapeHtml(TEST_LOGIN)}</code>\n` : ''}🔔 Telegram-бот работает корректно!`,
       eventUrl: `${pagesUrl}/#/feed`,
       buttonText: 'Открыть форум ↗',
-    });
+    }, Boolean(config?.telegramMiniAppEnabled));
     console.log(`Sent direct workflow_dispatch test alert to ${TEST_CHAT_ID}`);
   }
 
@@ -327,7 +335,7 @@ async function run() {
   }
 
   const subs = Object.entries(notifStore.subscribers || {});
-  const appDirty = await dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pagesUrl);
+  const appDirty = await dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pagesUrl, config);
   const nowMs = Date.now();
   const COLD_START_WINDOW_MS = 20 * 60 * 1000;
   let stateDirty = false;
@@ -390,7 +398,7 @@ async function run() {
         const decision = checkDeliveryForSubscriber(login, sub, ev, rolesJson, config);
         if (decision.send) {
           const rich = formatRichMessage(ev, config, pagesUrl, decision.mandatory);
-          await sendTelegramRich(sub.chatId, rich);
+          await sendTelegramRich(sub.chatId, rich, Boolean(config?.telegramMiniAppEnabled));
           sentCount += 1;
         }
       }

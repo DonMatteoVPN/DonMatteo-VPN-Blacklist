@@ -1,7 +1,7 @@
 {
   "serviceName": "DonMatteo Eco System — VPN Blacklist",
   "shortName": "VPN Blacklist",
-  "version": "5.4.0",
+  "version": "5.5.0",
   "repoOwner": "DonMatteoVPN",
   "repoName": "DonMatteo-VPN-Blacklist",
   "pagesUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
@@ -76,5 +76,8 @@
       "label": "Другое нарушение"
     }
   ],
-  "githubClientId": "Ov23lif06ltZDxe1pZPP"
+  "githubClientId": "Ov23lif06ltZDxe1pZPP",
+  "telegramAuthUrl": "",
+  "telegramBotUsername": "",
+  "telegramMiniAppEnabled": true
 }

@@ -1,4 +1,4 @@
-# Руководство по установке и настройке «DonMatteo Eco System — VPN Blacklist» v5.4.0 (100% без сервера и без Cloudflare)
+# Руководство по установке и настройке «DonMatteo Eco System — VPN Blacklist» v5.5.0 (100% без сервера и без Cloudflare)
 
 Платформа работает **полностью на инфраструктуре GitHub** (GitHub Pages + GitHub Actions + GitHub Issues + расширение Chrome). Ни VPS, ни Cloudflare Worker **не требуются**.
 
@@ -14,7 +14,7 @@
 | **`GITHUB_CLIENT_SECRET`** | **Удалить (больше не нужна)** | Device Flow и PAT не используют `client_secret` |
 | **`IMGBB_API_KEY`** | **Удалить (больше не нужна)** | Доказательства загружаются напрямую в папку `evidence/` репозитория GitHub |
 
-> В настройках форума поле **`Cloudflare Worker URL`** (`oauthWorkerUrl` в `data/config.json`) оставьте **пустым** — начиная с v5.4.0 оно пустое по умолчанию.
+> В настройках форума поле **`Cloudflare Worker URL`** (`oauthWorkerUrl` в `data/config.json`) оставьте **пустым** — начиная с v5.5.0 оно пустое по умолчанию.
 
 ---
 
@@ -112,3 +112,10 @@
 | `notify-telegram.yml` | Issue с меткой `notify-prefs`, изменение `data/notifications.json`, ручной тест | Сохраняет подписки пользователей без сервера, отправляет тестовые сообщения и следит за 3-уровневой защитой от дублей |
 | `release-extension.yml` | Изменения в `extension/**` | Автоматически нормализует CRLF/LF, пакует `DonMatteo-VPN-Blacklist-Chrome.zip` и публикует GitHub Release |
 | `pages.yml` | Push в `main` или завершение `Judge` / `Sync` / `Release` | Деплоит обновлённый портал на GitHub Pages только при реальном изменении коммита |
+
+---
+
+## 10. Telegram Mini App и вход через Telegram (опционально)
+
+Портал уже содержит встроенный Telegram WebApp SDK и готовую Docker-заготовку сервера авторизации `telegram-miniapp-server/`.
+Подробная пошаговая инструкция по подключению портала как Mini App в вашего бота уведомлений и запуску авторизации через Telegram находится в файле **[TELEGRAM-MINIAPP.md](TELEGRAM-MINIAPP.md)**.

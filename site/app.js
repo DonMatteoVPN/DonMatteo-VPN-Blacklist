@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.4.0
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.5.0
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -13,6 +13,7 @@
   const FALLBACK_REPO = 'DonMatteoVPN/DonMatteo-VPN-Blacklist';
   const UPSTREAM_RAW_URL = 'https://raw.githubusercontent.com/BEDOLAGA-DEV/VPN-BLACKLIST/main/blacklist.txt';
   const TOKEN_KEY = 'dm_vpn_blacklist_gh_token_v3';
+  const TG_SESSION_KEY = 'dm_vpn_blacklist_tg_jwt_v55';
   const GUEST_KEY = 'dm_forum_guest_mode_v41';
   const SIDEBAR_PREF_KEY = 'dm_forum_sidebar_collapsed_v4';
   const NOTIF_PREF_KEY = 'dm_tg_notif_prefs_v50';
@@ -67,6 +68,9 @@
       oauthWorkerUrl: '',
       upstreamBlacklistUrl: UPSTREAM_RAW_URL,
       notificationBotUrl: '',
+      telegramAuthUrl: '',
+      telegramBotUsername: '',
+      telegramMiniAppEnabled: true,
       mandatoryNotifications: { admin: ['newReport', 'newAppeal', 'newProof'], moderator: ['newReport', 'newAppeal', 'newProof'] },
       externalSources: [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', url: UPSTREAM_RAW_URL, repoUrl: 'https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST', enabled: true, system: true }],
       categories: [
@@ -92,6 +96,9 @@
     extVersion: { version: '5.0.0', downloadUrl: 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip', changelog: [] },
     repoFull: FALLBACK_REPO,
     canPushDirectly: false,
+    authMode: null,
+    tgInitData: '',
+    tgWebAppUser: null,
     token: null,
     user: null,
     userAgeDays: 0,
@@ -513,6 +520,176 @@
   // ---------------------------------------------------------------------------
   // GitHub Auth & Permissions
   // ---------------------------------------------------------------------------
+
+  // ---------------------------------------------------------------------------
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v5.5.0)
+  // ---------------------------------------------------------------------------
+  function getTelegramBackendUrl() {
+    return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
+  }
+
+  async function tgBackendApi(path, options = {}) {
+    const base = getTelegramBackendUrl();
+    if (!base) throw new Error('Telegram Auth Backend URL не настроен в data/config.json');
+    const res = await fetch(`${base}${path}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(state.authMode === 'telegram' && state.token ? { Authorization: `Bearer ${state.token}` } : {}),
+        ...(options.headers || {}),
+      },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) throw new Error(data.error || `Telegram Auth HTTP ${res.status}`);
+    return data;
+  }
+
+  async function hydrateTelegramSession(jwtToken) {
+    if (!jwtToken || !getTelegramBackendUrl()) return false;
+    try {
+      state.authMode = 'telegram';
+      state.token = jwtToken;
+      const res = await tgBackendApi('/auth/me', { method: 'GET' });
+      const u = res.user;
+      state.user = {
+        login: u.login,
+        displayName: u.displayName || u.login,
+        username: u.username || '',
+        telegramId: u.id,
+        avatar_url: u.avatar_url || 'assets/dm-blacklist-128.png',
+      };
+      state.userAgeDays = 365;
+      state.canPushDirectly = false;
+      applyResolvedPermissions(resolveCurrentUserPermissions(u.login, 365));
+      localStorage.setItem(TG_SESSION_KEY, jwtToken);
+      sessionStorage.removeItem(GUEST_KEY);
+      renderAuthUi();
+      renderPublicRulesRoster();
+      renderAdminRolesPage();
+      return true;
+    } catch {
+      localStorage.removeItem(TG_SESSION_KEY);
+      state.authMode = null;
+      state.token = null;
+      state.user = null;
+      return false;
+    }
+  }
+
+  async function loginWithTelegramMiniApp(silent = false) {
+    const base = getTelegramBackendUrl();
+    if (!base || !state.tgInitData) return false;
+    try {
+      const res = await fetch(`${base}/auth/webapp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ initData: state.tgInitData }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok || !data.sessionToken) throw new Error(data.error || `HTTP ${res.status}`);
+      await hydrateTelegramSession(data.sessionToken);
+      closeModal('authModal');
+      if (!silent) showToast(`✈️ Вход через Telegram выполнен: ${state.user?.displayName || state.user?.login}`);
+      return true;
+    } catch (err) {
+      if (!silent) showToast(`Ошибка входа через Telegram: ${err.message}`);
+      return false;
+    }
+  }
+
+  function mountTelegramLoginWidgets() {
+    const base = getTelegramBackendUrl();
+    const botUser = String(state.config?.telegramBotUsername || '').trim().replace(/^@+/, '');
+    const inMiniApp = Boolean(state.tgInitData);
+    const showBox = Boolean(base && (inMiniApp || botUser));
+
+    $('gateTelegramAuthBox')?.classList.toggle('hidden', !showBox);
+    $('modalTelegramAuthBox')?.classList.toggle('hidden', !showBox);
+    $('gateTelegramMiniAppBtn')?.classList.toggle('hidden', !(base && inMiniApp));
+    $('modalTelegramMiniAppBtn')?.classList.toggle('hidden', !(base && inMiniApp));
+
+    if (!base || !botUser || inMiniApp) return;
+
+    window.onDonMatteoTelegramAuth = async (tgUserObj) => {
+      try {
+        const res = await fetch(`${base}/auth/widget`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user: tgUserObj }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok || !data.sessionToken) throw new Error(data.error || `HTTP ${res.status}`);
+        await hydrateTelegramSession(data.sessionToken);
+        closeModal('authModal');
+        showToast(`✈️ Добро пожаловать, ${state.user?.displayName || state.user?.login}!`);
+      } catch (err) {
+        showToast(`Ошибка Telegram Login: ${err.message}`);
+      }
+    };
+
+    for (const slotId of ['gateTelegramWidgetSlot', 'modalTelegramWidgetSlot']) {
+      const slot = $(slotId);
+      if (!slot || slot.getAttribute('data-tg-mounted') === botUser) continue;
+      slot.innerHTML = '';
+      const s = document.createElement('script');
+      s.async = true;
+      s.src = 'https://telegram.org/js/telegram-widget.js?22';
+      s.setAttribute('data-telegram-login', botUser);
+      s.setAttribute('data-size', 'large');
+      s.setAttribute('data-radius', '10');
+      s.setAttribute('data-onauth', 'onDonMatteoTelegramAuth(user)');
+      s.setAttribute('data-request-access', 'write');
+      slot.appendChild(s);
+      slot.setAttribute('data-tg-mounted', botUser);
+    }
+  }
+
+  function initTelegramMiniAppEnvironment() {
+    const tg = window.Telegram?.WebApp;
+    if (!tg || !tg.initData) return;
+    state.tgInitData = tg.initData;
+    state.tgWebAppUser = tg.initDataUnsafe?.user || null;
+    document.body.classList.add('tg-miniapp');
+    try {
+      tg.ready();
+      tg.expand();
+      if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#090a10');
+      if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor('#07080d');
+    } catch {}
+    // Inside Mini App, default to seamless entry instead of blocking welcome modal if backend isn't deployed yet
+    if (!getTelegramBackendUrl() && !localStorage.getItem(TOKEN_KEY)) {
+      sessionStorage.setItem(GUEST_KEY, '1');
+    }
+  }
+
+  async function submitCommunityIssue({ title, body, labels }) {
+    if (state.authMode === 'telegram') {
+      return tgBackendApi('/api/issues', {
+        method: 'POST',
+        body: JSON.stringify({ title, body, labels }),
+      });
+    }
+    return ghApi(`/repos/${state.repoFull}/issues`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, body, labels }),
+    });
+  }
+
+  async function submitCommunityComment(issueNumber, body) {
+    if (state.authMode === 'telegram') {
+      return tgBackendApi('/api/comments', {
+        method: 'POST',
+        body: JSON.stringify({ issueNumber, body }),
+      });
+    }
+    return ghApi(`/repos/${state.repoFull}/issues/${issueNumber}/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body }),
+    });
+  }
+
   function captureOAuthHashToken() {
     const hash = window.location.hash || '';
     const m = hash.match(/oauth_token=([^&]+)/);
@@ -591,6 +768,7 @@
 
   async function hydrateAuth(token) {
     state.token = token || null;
+    state.authMode = token ? 'github' : null;
     state.canPushDirectly = false;
     if (!state.token) {
       state.user = null;
@@ -641,7 +819,7 @@
       loginBtn.classList.add('hidden');
       chip.classList.remove('hidden');
       $('userAvatar').src = state.user.avatar_url;
-      $('userLogin').textContent = `@${state.user.login}`;
+      $('userLogin').textContent = state.authMode === 'telegram' ? `✈️ ${state.user.displayName || state.user.login}` : `@${state.user.login}`;
       $('userRoleBadge').textContent = state.userRoleLabel || '';
     } else {
       loginBtn.classList.remove('hidden');
@@ -660,6 +838,7 @@
       $('navRolesLabel').textContent = state.canManageRoles ? '👑 Управление' : '🛡 Управление';
       $('navRolesBadge').textContent = state.canManageRoles ? 'ADMIN' : 'STAFF';
     }
+    mountTelegramLoginWidgets();
     updateBellDot();
     syncAuthGateAndGuards();
     renderPublicRulesRoster();
@@ -1333,11 +1512,7 @@
           ].filter(Boolean).join('\n');
 
           if (discussionIssueNum) {
-            await ghApi(`/repos/${state.repoFull}/issues/${discussionIssueNum}/comments`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ body: commentBody }),
-            });
+            await submitCommunityComment(discussionIssueNum, commentBody);
           } else {
             // Re-open or create discussion if case had no open issue
             const created = await ghApi(`/repos/${state.repoFull}/issues`, {
@@ -1382,7 +1557,19 @@
 
         if (targetIssueNum) await sendStaffDecision(targetIssueNum, cmd, note);
 
-        if (state.canPushDirectly) {
+        if (state.authMode === 'telegram') {
+        const tgUp = await tgBackendApi('/api/upload-evidence', {
+          method: 'POST',
+          body: JSON.stringify({ telegramId: tgId, username, category, targetFolder: folderRel, fileName: safeName, contentBase64: base64 }),
+        });
+        if (tgUp.rawUrl) {
+          uploadedUrls.push(tgUp.rawUrl);
+          if (tgUp.path) repoPaths.push(tgUp.path);
+          continue;
+        }
+      }
+
+      if (state.canPushDirectly) {
           try {
             const casePath = `data/cases/${fullCase.telegramId}.json`;
             const fileObj = await ghApi(`/repos/${state.repoFull}/contents/${casePath}`);
@@ -1446,11 +1633,7 @@
         const btn = $('postCommentBtn');
         btn.disabled = true; btn.textContent = 'Отправка...';
         try {
-          await ghApi(`/repos/${state.repoFull}/issues/${discussionIssueNum}/comments`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ body: text }),
-          });
+          await submitCommunityComment(discussionIssueNum, text);
           $('commentTextarea').value = '';
           showToast('Комментарий опубликован!');
           await loadIssueComments(discussionIssueNum);
@@ -1869,11 +2052,7 @@
           `<!-- DM_PROOF_ADDITION ${JSON.stringify({ actor: state.user.login, note: reason, emails, isComplaint: true, repoFiles: uploaded.repoPaths, evidence: allEvidence })} -->`,
         ].filter(Boolean).join('\n');
 
-        await ghApi(`/repos/${state.repoFull}/issues/${mergeIntoIssueNum}/comments`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ body: commentBody }),
-        });
+        await submitCommunityComment(mergeIntoIssueNum, commentBody);
 
         // Optimistically update local case state so reporter count jumps immediately!
         const reps = getCaseReporters(existingCase);
@@ -1915,11 +2094,7 @@
         `<!-- DM_BLACKLIST_DATA ${JSON.stringify(payload)} -->`,
       ].filter((x) => x !== null).join('\n');
 
-      const created = await ghApi(`/repos/${state.repoFull}/issues`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, body: issueBody, labels: [type] }),
-      });
+      const created = await submitCommunityIssue({ title, body: issueBody, labels: [type] });
 
       state.attachedFiles = []; renderAttachedFiles();
       $('formReason').value = ''; $('formEvidenceLinks').value = ''; if ($('formEmail')) $('formEmail').value = '';
@@ -2047,14 +2222,10 @@
         `<!-- DM_ROLE_REQUEST ${JSON.stringify(payload)} -->`,
       ].join('\n');
 
-      const created = await ghApi(`/repos/${state.repoFull}/issues`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: `[ROLE] Заявка на роль «${roleDef?.name || roleId}» от @${state.user.login}`,
-          body,
-          labels: ['role-request'],
-        }),
+      const created = await submitCommunityIssue({
+        title: `[ROLE] Заявка на роль «${roleDef?.name || roleId}» от @${state.user.login}`,
+        body,
+        labels: ['role-request'],
       });
 
       $('reqRoleTelegram').value = '';
@@ -2117,14 +2288,10 @@
         `<!-- DM_SOURCE_REQUEST ${JSON.stringify(payload)} -->`,
       ].filter((x) => x !== null).join('\n');
 
-      const created = await ghApi(`/repos/${state.repoFull}/issues`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: `[SOURCE] Добавить внешний список «${name}» от @${state.user.login}`,
-          body,
-          labels: ['source-request'],
-        }),
+      const created = await submitCommunityIssue({
+        title: `[SOURCE] Добавить внешний список «${name}» от @${state.user.login}`,
+        body,
+        labels: ['source-request'],
       });
 
       $('reqSrcName').value = ''; $('reqSrcUrl').value = '';
@@ -2374,7 +2541,7 @@
     renderAdminRolesPage();
   }
 
-  async function saveConfigChange({ categories, externalSources, governance, notificationBotUrl, githubClientId, oauthWorkerUrl, mandatoryNotifications, ensureFolderSlug, commitMsg }) {
+  async function saveConfigChange({ categories, externalSources, governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, ensureFolderSlug, commitMsg }) {
     const nextCfg = {
       ...state.config,
       ...(categories !== undefined ? { categories } : {}),
@@ -2382,6 +2549,9 @@
       ...(notificationBotUrl !== undefined ? { notificationBotUrl } : {}),
       ...(githubClientId !== undefined ? { githubClientId } : {}),
       ...(oauthWorkerUrl !== undefined ? { oauthWorkerUrl } : {}),
+      ...(telegramAuthUrl !== undefined ? { telegramAuthUrl } : {}),
+      ...(telegramBotUsername !== undefined ? { telegramBotUsername } : {}),
+      ...(telegramMiniAppEnabled !== undefined ? { telegramMiniAppEnabled } : {}),
       ...(mandatoryNotifications !== undefined ? { mandatoryNotifications } : {}),
       ...(governance !== undefined ? { governance: { ...(state.config.governance || {}), ...governance } } : {}),
     };
@@ -2621,6 +2791,9 @@
     if ($('setNotifBotUrl')) $('setNotifBotUrl').value = state.config?.notificationBotUrl || '';
     if ($('setGithubClientId')) $('setGithubClientId').value = state.config?.githubClientId || '';
     if ($('setOauthWorkerUrl')) $('setOauthWorkerUrl').value = state.config?.oauthWorkerUrl || '';
+    if ($('setTelegramAuthUrl')) $('setTelegramAuthUrl').value = state.config?.telegramAuthUrl || '';
+    if ($('setTelegramBotUsername')) $('setTelegramBotUsername').value = state.config?.telegramBotUsername || '';
+    if ($('setTelegramMiniAppEnabled')) $('setTelegramMiniAppEnabled').checked = state.config?.telegramMiniAppEnabled !== false;
     if ($('setMinAgeDays')) {
       $('setMinAgeDays').value = g.minAccountAgeDays ?? 30;
       $('setMemberWeight').value = g.memberVoteWeight ?? 1;
@@ -2976,7 +3149,7 @@
       }
     }
 
-    $('notifChatId').value = prefs.chatId || '';
+    $('notifChatId').value = prefs.chatId || (state.tgWebAppUser?.id ? String(state.tgWebAppUser.id) : (state.user?.telegramId ? String(state.user.telegramId) : ''));
     $('notifEnabled').checked = mandatory.length > 0 ? true : (prefs.enabled !== false);
     $('notifEnabled').disabled = mandatory.length > 0;
 
@@ -3052,6 +3225,11 @@
         const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
         let modeUsed = '';
 
+        if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
+          await tgBackendApi('/api/notifications/save', { method: 'POST', body: JSON.stringify(prefs) });
+          modeUsed = 'tg-server';
+        }
+
         if (worker) {
           try {
             const wRes = await fetch(`${worker}/notifications/save`, {
@@ -3125,6 +3303,12 @@
     const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
 
     try {
+      if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
+        await tgBackendApi('/api/notifications/test', { method: 'POST', body: JSON.stringify({ chatId }) });
+        msgBox.textContent = '✅ Тестовое сообщение мгновенно отправлено в Telegram (с кнопкой Mini App)!';
+        msgBox.className = 'alert';
+        return;
+      }
       if (worker) {
         try {
           const res = await fetch(`${worker}/notifications/test`, {
@@ -3230,9 +3414,12 @@
 
     // Auth & Entry Gateway
     $('authLoginBtn').addEventListener('click', () => openModal('authModal'));
+    $('gateTelegramMiniAppBtn')?.addEventListener('click', () => loginWithTelegramMiniApp(false));
+    $('modalTelegramMiniAppBtn')?.addEventListener('click', () => loginWithTelegramMiniApp(false));
     $('createGuardLoginBtn')?.addEventListener('click', () => openModal('authModal'));
     $('authLogoutBtn').addEventListener('click', () => {
       localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(TG_SESSION_KEY);
       sessionStorage.removeItem(GUEST_KEY);
       sessionStorage.setItem('dm_manual_logout_v53', '1');
       hydrateAuth(null);
@@ -3536,6 +3723,9 @@
         const notificationBotUrl = ($('setNotifBotUrl')?.value || '').trim();
         const githubClientId = ($('setGithubClientId')?.value || '').trim();
         const oauthWorkerUrl = ($('setOauthWorkerUrl')?.value || '').trim();
+        const telegramAuthUrl = ($('setTelegramAuthUrl')?.value || '').trim().replace(/\/+$/, '');
+        const telegramBotUsername = ($('setTelegramBotUsername')?.value || '').trim().replace(/^@+/, '');
+        const telegramMiniAppEnabled = $('setTelegramMiniAppEnabled') ? $('setTelegramMiniAppEnabled').checked : true;
         const mandatoryNotifications = {};
         document.querySelectorAll('.mand-matrix-cb:checked').forEach((cb) => {
           const rId = cb.getAttribute('data-role-id');
@@ -3557,6 +3747,9 @@
           notificationBotUrl,
           githubClientId,
           oauthWorkerUrl,
+          telegramAuthUrl,
+          telegramBotUsername,
+          telegramMiniAppEnabled,
           mandatoryNotifications,
           commitMsg: `chore(settings): update governance, bot URL & mandatory notifications by @${state.user.login}`,
         });
@@ -3568,10 +3761,21 @@
 
   (async function boot() {
     restoreSidebarPref();
+    initTelegramMiniAppEnvironment();
     bindEvents();
     const initialToken = captureOAuthHashToken();
     await loadAllData();
-    await hydrateAuth(initialToken);
+    if (initialToken) {
+      await hydrateAuth(initialToken);
+    } else if (state.tgInitData && getTelegramBackendUrl()) {
+      const ok = await loginWithTelegramMiniApp(true);
+      if (!ok) await hydrateAuth(null);
+    } else if (localStorage.getItem(TG_SESSION_KEY) && getTelegramBackendUrl()) {
+      const ok = await hydrateTelegramSession(localStorage.getItem(TG_SESSION_KEY));
+      if (!ok) await hydrateAuth(null);
+    } else {
+      await hydrateAuth(null);
+    }
     await handleRoute();
   })();
 })();
