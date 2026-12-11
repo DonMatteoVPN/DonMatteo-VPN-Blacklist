@@ -1,4 +1,4 @@
-# DonMatteo Eco System - VPN Blacklist Native Messaging Auto-Updater Host (Pure ASCII)
+# DonMatteo Eco System - VPN Blacklist Native Messaging Auto-Updater Host v5.5.1 (Pure ASCII)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $InformationPreference = 'SilentlyContinue'
@@ -37,6 +37,14 @@ function Send-NativeMessage($obj) {
   $stdout.Write($lenBytes, 0, 4)
   $stdout.Write($bytes, 0, $bytes.Length)
   $stdout.Flush()
+}
+
+function Is-ValidExtensionDir([string]$dirPath) {
+  if (-not $dirPath) { return $false }
+  $norm = $dirPath.Trim().TrimEnd('\', '/')
+  if ($norm.Length -lt 4) { return $false }
+  if (-not [System.IO.Path]::IsPathRooted($norm)) { return $false }
+  return (Test-Path -LiteralPath $norm) -and (Test-Path -LiteralPath (Join-Path $norm 'manifest.json'))
 }
 
 function Find-BrowserExtensionDirs([string]$extId) {
@@ -78,33 +86,33 @@ function Find-BrowserExtensionDirs([string]$extId) {
         $parsed = $raw | ConvertFrom-Json
         $extEntry = $parsed.extensions.settings.$extId
         if ($extEntry -and $extEntry.path) {
-          $p = [string]$extEntry.path
-          if ((Test-Path -LiteralPath $p) -and (Test-Path -LiteralPath (Join-Path $p 'manifest.json'))) {
-            $norm = $p.TrimEnd('\', '/')
-            if (-not ($found -contains $norm)) { $found.Add($norm) }
+          $norm = ([string]$extEntry.path).Trim().TrimEnd('\', '/')
+          if ((Is-ValidExtensionDir $norm) -and (-not ($found -contains $norm))) {
+            $found.Add($norm)
           }
         }
       } catch {}
     }
   }
-  return $found
+  return ,$found.ToArray()
 }
 
 function Resolve-TargetDirs([string]$configPath) {
   $targets = New-Object System.Collections.Generic.List[string]
-  $liveDirs = Find-BrowserExtensionDirs $EXT_ID
+  [string[]]$liveDirs = @(Find-BrowserExtensionDirs $EXT_ID)
   foreach ($d in $liveDirs) {
-    if (-not ($targets -contains $d)) { $targets.Add($d) }
+    if ((Is-ValidExtensionDir $d) -and (-not ($targets -contains $d))) {
+      $targets.Add($d)
+    }
   }
 
   if (Test-Path -LiteralPath $configPath) {
     try {
       $cfg = [System.IO.File]::ReadAllText($configPath, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
-      $cfgDir = ([string]$cfg.extensionDir).TrimEnd('\', '/')
-      if ($cfgDir -and (Test-Path -LiteralPath $cfgDir) -and (Test-Path -LiteralPath (Join-Path $cfgDir 'manifest.json'))) {
+      $cfgDir = ([string]$cfg.extensionDir).Trim().TrimEnd('\', '/')
+      if (Is-ValidExtensionDir $cfgDir) {
         if (-not ($targets -contains $cfgDir)) { $targets.Add($cfgDir) }
       } elseif ($targets.Count -gt 0) {
-        # Auto-heal config.json if user moved the extension folder!
         $utf8 = New-Object System.Text.UTF8Encoding($false)
         $newCfg = ([ordered]@{ extensionDir = $targets[0] } | ConvertTo-Json -Depth 4)
         [System.IO.File]::WriteAllText($configPath, $newCfg, $utf8)
@@ -118,7 +126,7 @@ function Resolve-TargetDirs([string]$configPath) {
     } catch {}
   }
 
-  return $targets
+  return ,$targets.ToArray()
 }
 
 try {
@@ -126,10 +134,10 @@ try {
   if ($null -eq $req) { exit 0 }
 
   $configPath = Join-Path $PSScriptRoot 'config.json'
-  $targetDirs = Resolve-TargetDirs $configPath
+  [string[]]$targetDirs = @(Resolve-TargetDirs $configPath)
 
   if ($req.action -eq 'ping') {
-    if ($targetDirs.Count -eq 0) {
+    if ($targetDirs.Length -eq 0) {
       Send-NativeMessage @{
         ok = $false
         ready = $false
@@ -140,14 +148,14 @@ try {
     Send-NativeMessage @{
       ok = $true
       ready = $true
-      extensionDir = $targetDirs[0]
-      targetCount = $targetDirs.Count
+      extensionDir = [string]$targetDirs[0]
+      targetCount = $targetDirs.Length
     }
     exit 0
   }
 
   if ($req.action -eq 'update') {
-    if ($targetDirs.Count -eq 0) {
+    if ($targetDirs.Length -eq 0) {
       Send-NativeMessage @{
         ok = $false
         error = 'Extension folder not found. Run install-autoupdate.bat inside your extension folder.'
@@ -182,13 +190,13 @@ try {
       }
 
       foreach ($dir in $targetDirs) {
+        if (-not (Is-ValidExtensionDir $dir)) { continue }
         $items = Get-ChildItem -LiteralPath $sourceRoot -Force
         foreach ($it in $items) {
           $null = Copy-Item -LiteralPath $it.FullName -Destination $dir -Recurse -Force
         }
       }
 
-      # Self-update host.ps1 and host.bat inside %LOCALAPPDATA% bridge folder
       foreach ($hf in @('host.ps1', 'host.bat')) {
         $newHf = Join-Path $sourceRoot ("native-updater\" + $hf)
         if (Test-Path -LiteralPath $newHf) {
@@ -196,12 +204,14 @@ try {
         }
       }
 
-      $manifestRaw = [System.IO.File]::ReadAllText((Join-Path $targetDirs[0] 'manifest.json'), [System.Text.Encoding]::UTF8)
+      $primaryDir = [string]$targetDirs[0]
+      $manifestRaw = [System.IO.File]::ReadAllText((Join-Path $primaryDir 'manifest.json'), [System.Text.Encoding]::UTF8)
       $newManifest = $manifestRaw | ConvertFrom-Json
       Send-NativeMessage @{
         ok = $true
         version = [string]$newManifest.version
-        updatedDirs = $targetDirs.Count
+        extensionDir = $primaryDir
+        updatedDirs = $targetDirs.Length
       }
     } finally {
       if (Test-Path -LiteralPath $zipPath) { Remove-Item -LiteralPath $zipPath -Force -ErrorAction SilentlyContinue | Out-Null }

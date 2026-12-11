@@ -6,7 +6,7 @@ if not "%~1"=="--inner" (
 
 setlocal
 echo ============================================================================
-echo   DonMatteo Eco System - VPN Blacklist (1-Click Auto-Updater Setup v5.3.1)
+echo   DonMatteo Eco System - VPN Blacklist (1-Click Auto-Updater Setup v5.5.1)
 echo ============================================================================
 echo.
 
@@ -93,7 +93,7 @@ echo [4/4] Running live Native Messaging PING self-test...
   "$txt = [System.Text.Encoding]::UTF8.GetString($rb);" ^
   "Write-Host ('[OK] Live PING passed: ' + $txt) -ForegroundColor Green;" ^
   "$obj = $txt | ConvertFrom-Json;" ^
-  "if (-not $obj.ok -or -not $obj.ready) { Write-Error ('PING not ready: ' + $txt); exit 1 }"
+  "if (-not $obj.ok -or -not $obj.ready -or ([string]$obj.extensionDir).Length -lt 4 -or -not (Test-Path -LiteralPath (Join-Path $obj.extensionDir 'manifest.json'))) { Write-Error ('PING returned invalid path: ' + $txt); exit 1 }"
 
 if errorlevel 1 (
   echo.
