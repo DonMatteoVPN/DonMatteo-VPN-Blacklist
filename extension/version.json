@@ -1,11 +1,11 @@
 {
-  "version": "5.6.0",
-  "releasedAt": "2026-12-11T15:10:00.000Z",
+  "version": "6.0.0",
+  "releasedAt": "2026-12-11T16:00:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Мгновенный бесшовный вход на портал из авторизованного расширения без всплытия и зависания окна авторизации (portal-auth.js на document_start + postMessage)",
-    "Полное визуальное обновление интерфейса по стандартам 2026 года: обновлённые меню, статусные pill-бейджи в шапке реестра, Bento KPI и единые тактильные кнопки"
+    "Полный редизайн портала и расширения в строгом enterprise-стиле (матовая тёмная палитра Zinc/Obsidian, монохромные SVG-иконки вместо эмодзи)",
+    "Полностью переписан CSS с нуля: ровные сетки настроек и кнопок, исправлена адаптация под все экраны (320px–2560px) и мобильная навигация"
   ]
 }

@@ -1,4 +1,4 @@
-# Руководство по установке и настройке «DonMatteo Eco System — VPN Blacklist» v5.6.0 (100% без сервера и без Cloudflare)
+# Руководство по установке и настройке «DonMatteo Eco System — VPN Blacklist» v6.0.0 (100% без сервера и без Cloudflare)
 
 Платформа работает **полностью на инфраструктуре GitHub** (GitHub Pages + GitHub Actions + GitHub Issues + расширение Chrome). Ни VPS, ни Cloudflare Worker **не требуются**.
 
@@ -14,7 +14,7 @@
 | **`GITHUB_CLIENT_SECRET`** | **Удалить (больше не нужна)** | Device Flow и PAT не используют `client_secret` |
 | **`IMGBB_API_KEY`** | **Удалить (больше не нужна)** | Доказательства загружаются напрямую в папку `evidence/` репозитория GitHub |
 
-> В настройках форума поле **`Cloudflare Worker URL`** (`oauthWorkerUrl` в `data/config.json`) оставьте **пустым** — начиная с v5.6.0 оно пустое по умолчанию.
+> В настройках форума поле **`Cloudflare Worker URL`** (`oauthWorkerUrl` в `data/config.json`) оставьте **пустым** — начиная с v6.0.0 оно пустое по умолчанию.
 
 ---
 

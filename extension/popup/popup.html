@@ -11,25 +11,25 @@
       <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="dm-logo" />
       <div class="dm-brand">
         <span class="dm-tag">DONMATTEO ECO SYSTEM</span>
-        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v5.6.0</span></h1>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.0.0</span></h1>
       </div>
       <button id="syncBtn" class="dm-sync-btn" type="button" title="Обновить базу и проверить обновления">↻</button>
     </header>
 
     <div id="updateBanner" class="dm-update-banner dm-hidden">
-      <div class="dm-upd-top"><strong>🚀 Доступно обновление <span id="newVerText"></span></strong></div>
+      <div class="dm-upd-top"><strong>Доступно обновление <span id="newVerText"></span></strong></div>
       <div id="updChangelog" class="dm-upd-desc"></div>
       <div class="dm-upd-actions">
-        <button id="installUpdBtn" class="dm-upd-btn" type="button">⚡ Обновить сейчас</button>
+        <button id="installUpdBtn" class="dm-upd-btn" type="button">Обновить сейчас</button>
         <button id="manualDownloadBtn" class="dm-upd-sec" type="button">ZIP ↗</button>
       </div>
       <div id="updStatusMsg" class="dm-upd-status dm-hidden"></div>
     </div>
 
     <div class="dm-tabs">
-      <button id="tabSearchBtn" class="dm-tab active" type="button">🔍 Поиск</button>
+      <button id="tabSearchBtn" class="dm-tab active" type="button">Поиск</button>
       <button id="tabAlertsBtn" class="dm-tab" type="button">
-        🔔 Уведомления <span id="unreadBadge" class="dm-unread-pill dm-hidden">0</span>
+        Уведомления <span id="unreadBadge" class="dm-unread-pill dm-hidden">0</span>
       </button>
     </div>
 
@@ -54,14 +54,14 @@
       <div class="dm-notif-card">
         <div class="dm-notif-row">
           <div id="extAuthLoggedOut">
-            <span class="dm-notif-lbl">🔐 Подтвердите свой GitHub (для роли и обязательных алертов):</span>
+            <span class="dm-notif-lbl">Авторизация GitHub (для роли и обязательных алертов):</span>
             <button id="extOauthLoginBtn" class="dm-oauth-btn" type="button">Войти через GitHub ↗</button>
             <div id="extDeviceCodeBox" class="dm-pat-box dm-hidden" style="text-align:center;padding:10px;border-radius:9px;background:#0a0c12;border:1px solid rgba(56,189,248,0.45);">
               <div style="font-size:10.5px;color:#98a2bb;margin-bottom:5px;">Ваш код подтверждения для GitHub:</div>
               <div id="extDeviceCodeVal" style="font-family:monospace;font-size:20px;font-weight:900;letter-spacing:3px;color:#7dd3fc;user-select:all;padding:4px 0;">XXXX-XXXX</div>
               <div id="extDeviceStatus" style="font-size:10.5px;color:#fde68a;margin:4px 0 8px;">Нажмите кнопку ниже, вставьте код (Ctrl+V) и подтвердите вход</div>
               <div style="display:flex;gap:6px;">
-                <button id="extDeviceOpenBtn" class="dm-oauth-btn" type="button" style="flex:1;">📋 Копировать и открыть GitHub ↗</button>
+                <button id="extDeviceOpenBtn" class="dm-oauth-btn" type="button" style="flex:1;">Копировать код и открыть GitHub ↗</button>
                 <button id="extDeviceCancelBtn" class="dm-logout-btn" type="button">✕</button>
               </div>
             </div>
@@ -93,14 +93,14 @@
           <span><strong>Подсветка Email и Telegram на сайтах</strong></span>
         </label>
         <div class="dm-ev-list">
-          <label class="dm-toggle-row"><input id="extEvReport" type="checkbox" checked /><span>🟡 Новые жалобы</span><span class="dm-lock-tag dm-hidden" data-lock="newReport">🔒 Обяз.</span></label>
-          <label class="dm-toggle-row"><input id="extEvProof" type="checkbox" checked /><span>📎 Новые пруфы / дубли жалоб</span><span class="dm-lock-tag dm-hidden" data-lock="newProof">🔒 Обяз.</span></label>
-          <label class="dm-toggle-row"><input id="extEvAppeal" type="checkbox" checked /><span>🟣 Новые апелляции</span><span class="dm-lock-tag dm-hidden" data-lock="newAppeal">🔒 Обяз.</span></label>
-          <label class="dm-toggle-row"><input id="extEvBan" type="checkbox" checked /><span>🔴 Вынесенные баны</span><span class="dm-lock-tag dm-hidden" data-lock="banDecided">🔒 Обяз.</span></label>
-          <label class="dm-toggle-row"><input id="extEvUnban" type="checkbox" /><span>🟢 Снятие бана</span><span class="dm-lock-tag dm-hidden" data-lock="unbanDecided">🔒 Обяз.</span></label>
+          <label class="dm-toggle-row"><input id="extEvReport" type="checkbox" checked /><span>Новые жалобы</span><span class="dm-lock-tag dm-hidden" data-lock="newReport">Обязат.</span></label>
+          <label class="dm-toggle-row"><input id="extEvProof" type="checkbox" checked /><span>Новые пруфы / дубли жалоб</span><span class="dm-lock-tag dm-hidden" data-lock="newProof">Обязат.</span></label>
+          <label class="dm-toggle-row"><input id="extEvAppeal" type="checkbox" checked /><span>Новые апелляции</span><span class="dm-lock-tag dm-hidden" data-lock="newAppeal">Обязат.</span></label>
+          <label class="dm-toggle-row"><input id="extEvBan" type="checkbox" checked /><span>Вынесенные баны</span><span class="dm-lock-tag dm-hidden" data-lock="banDecided">Обязат.</span></label>
+          <label class="dm-toggle-row"><input id="extEvUnban" type="checkbox" /><span>Снятие бана</span><span class="dm-lock-tag dm-hidden" data-lock="unbanDecided">Обязат.</span></label>
         </div>
         <div style="display:flex;gap:6px;margin-top:8px;">
-          <button id="testDesktopBtn" class="dm-mini-btn" type="button">🧪 Тест</button>
+          <button id="testDesktopBtn" class="dm-mini-btn" type="button">Тест</button>
           <button id="markReadBtn" class="dm-mini-btn" type="button">✓ Прочитано</button>
         </div>
       </div>

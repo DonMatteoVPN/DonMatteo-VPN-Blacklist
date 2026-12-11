@@ -152,7 +152,7 @@
     chrome.runtime.sendMessage({ type: 'BL_RUN_SELF_UPDATE', url: db.updateDownloadUrl || 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip' }, (res) => {
       if (chrome.runtime.lastError || !res || !res.ok) {
         btn.disabled = false;
-        btn.textContent = '⚡ Обновить сейчас';
+        btn.textContent = 'Обновить сейчас';
         const reason = res?.error || chrome.runtime.lastError?.message || 'Мост не отвечает';
         msg.textContent = `${BRIDGE_FAIL_GUIDE}\nПричина: ${reason}`;
         return;

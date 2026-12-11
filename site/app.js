@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.6.0
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.0.0
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -26,20 +26,20 @@
   ];
 
   const MANDATORY_EVENT_OPTIONS = [
-    { key: 'newReport', label: '🟡 Новые жалобы' },
-    { key: 'newProof', label: '📎 Новые пруфы / дубли' },
-    { key: 'newAppeal', label: '🟣 Новые апелляции' },
-    { key: 'banDecided', label: '🔴 Вынесение бана' },
-    { key: 'unbanDecided', label: '🟢 Снятие бана' },
-    { key: 'externalSync', label: '🌐 Обновление внешних баз' },
+    { key: 'newReport', label: 'Новые жалобы' },
+    { key: 'newProof', label: 'Новые пруфы / дубли' },
+    { key: 'newAppeal', label: 'Новые апелляции' },
+    { key: 'banDecided', label: 'Вынесение бана' },
+    { key: 'unbanDecided', label: 'Снятие бана' },
+    { key: 'externalSync', label: 'Обновление внешних баз' },
   ];
 
   const STATUS_META = {
-    BANNED: { label: 'В чёрном списке', badge: 'badge-red', icon: '🔴' },
-    PENDING: { label: 'На голосовании', badge: 'badge-amber', icon: '🟡' },
-    APPEALED: { label: 'На апелляции', badge: 'badge-purple', icon: '🟣' },
-    UNBANNED: { label: 'Разбанен', badge: 'badge-green', icon: '🟢' },
-    REJECTED: { label: 'Отклонена', badge: 'badge-gray', icon: '⚪' },
+    BANNED: { label: 'В чёрном списке', badge: 'badge-red', icon: '<span class="sdot sdot-red"></span>' },
+    PENDING: { label: 'На голосовании', badge: 'badge-amber', icon: '<span class="sdot sdot-amber"></span>' },
+    APPEALED: { label: 'На апелляции', badge: 'badge-purple', icon: '<span class="sdot sdot-purple"></span>' },
+    UNBANNED: { label: 'Разбанен', badge: 'badge-green', icon: '<span class="sdot sdot-green"></span>' },
+    REJECTED: { label: 'Отклонена', badge: 'badge-gray', icon: '<span class="sdot sdot-gray"></span>' },
   };
 
   const EVENT_LABELS = {
@@ -197,7 +197,7 @@
       <div class="reporters-row">
         <span class="avatar-stack">${avatars}</span>
         <span class="author-name">${label}</span>
-        ${list.length > 1 ? `<span class="${pillClass}">👥 Жалоб: ${list.length}</span>` : ''}
+        ${list.length > 1 ? `<span class="${pillClass}">Жалоб: ${list.length}</span>` : ''}
       </div>
     `;
   }
@@ -522,7 +522,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v5.6.0)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.0.0)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -837,7 +837,7 @@
     const canAccessHub = hasAnyManagementAccess();
     $('navRolesItem')?.classList.toggle('hidden', !canAccessHub);
     if (canAccessHub) {
-      $('navRolesLabel').textContent = state.canManageRoles ? '👑 Управление' : '🛡 Управление';
+      $('navRolesLabel').textContent = 'Управление';
       $('navRolesBadge').textContent = state.canManageRoles ? 'ADMIN' : 'STAFF';
     }
     mountTelegramLoginWidgets();
@@ -1021,7 +1021,7 @@
         const count = cases.filter((c) => c.category === cat.id).length;
         return `
           <a href="#/feed?cat=${encodeURIComponent(cat.id)}" data-nav="cat-${escapeHtml(cat.id)}" class="nav-item cat-nav-item">
-            <span class="nav-main"><span class="nav-ico">${escapeHtml(cat.icon || '📎')}</span><span class="nav-txt cat-nav-label">${escapeHtml(cat.label)}</span></span>
+            <span class="nav-main"><span class="nav-ico"><span class="sdot sdot-gray"></span></span><span class="nav-txt cat-nav-label">${escapeHtml(cat.label)}</span></span>
             <span class="nav-count">${count}</span>
           </a>
         `;
@@ -1095,7 +1095,7 @@
     if (!list.length) {
       listWrap.innerHTML = `
         <div class="empty-card">
-          <div style="font-size:28px;margin-bottom:8px;">🛡️</div>
+          
           <div style="font-weight:800;color:#fff;font-size:15px;margin-bottom:6px;">В этом разделе пока нет записей</div>
           <p class="muted" style="max-width:460px;margin:0 auto 14px;">Подайте первую жалобу с доказательствами — файлы сохранятся в папку пользователя в GitHub, а ниже доступны объединённые внешние базы.</p>
           <a href="#/create" class="btn btn-primary btn-sm">+ Подать первую жалобу</a>
@@ -1135,17 +1135,17 @@
                   </div>
                   <div class="thread-badges">
                     <span class="badge ${meta.badge}">${meta.icon} ${meta.label}</span>
-                    ${c.status === 'UNBANNED' && c.hadPastBan ? '<span class="badge badge-amber">📜 Ранее был в ЧС</span>' : ''}
-                    <span class="badge badge-gray">${escapeHtml(cat.icon || '📎')} ${escapeHtml(cat.label)}</span>
-                    ${(c.emails || []).length ? `<span class="badge badge-purple" title="${escapeHtml(c.emails.join(', '))}">📧 ${escapeHtml(c.emails[0])}${c.emails.length > 1 ? ` +${c.emails.length - 1}` : ''}</span>` : ''}
-                    ${(c.externalSources || []).length || c.inBedolagaUpstream ? '<span class="badge badge-blue">🌐 Внешняя база</span>' : ''}
+                    ${c.status === 'UNBANNED' && c.hadPastBan ? '<span class="badge badge-amber">Ранее в ЧС</span>' : ''}
+                    <span class="badge badge-gray">${escapeHtml(cat.label)}</span>
+                    ${(c.emails || []).length ? `<span class="badge badge-purple" title="${escapeHtml(c.emails.join(', '))}">Email: ${escapeHtml(c.emails[0])}${c.emails.length > 1 ? ` +${c.emails.length - 1}` : ''}</span>` : ''}
+                    ${(c.externalSources || []).length || c.inBedolagaUpstream ? '<span class="badge badge-blue">Внешняя база</span>' : ''}
                   </div>
                 </div>
                 <h3 class="thread-title">Telegram ID <span class="mono-id">${escapeHtml(c.telegramId)}</span>${escapeHtml(userLabel)}</h3>
                 <p class="thread-excerpt">${escapeHtml(c.summary || 'Откройте карточку для просмотра доказательств и истории.')}</p>
                 ${c.lastVerdict ? `
                   <div class="verdict-history-banner ${c.status === 'BANNED' ? 'banned' : ''}">
-                    ⚖️ <strong>${escapeHtml(EVENT_LABELS[c.lastVerdict.type] || c.lastVerdict.type)}</strong> · @${escapeHtml(c.lastVerdict.actor || 'system')} · ${formatDate(c.lastVerdict.at)}${c.lastVerdict.note ? ` — «${escapeHtml(c.lastVerdict.note)}»` : ''}
+                    <strong>Вердикт: ${escapeHtml(EVENT_LABELS[c.lastVerdict.type] || c.lastVerdict.type)}</strong> · @${escapeHtml(c.lastVerdict.actor || 'system')} · ${formatDate(c.lastVerdict.at)}${c.lastVerdict.note ? ` — «${escapeHtml(c.lastVerdict.note)}»` : ''}
                   </div>
                 ` : ''}
                 ${thumbs.length ? `
@@ -1158,10 +1158,10 @@
                   ? `<div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>` : ''}
                 <div class="thread-footer">
                   <div class="thread-stats">
-                    <span>👥 Заявителей: <strong>${reporters.length}</strong></span>
-                    <span>📎 Пруфов: <strong>${c.evidenceCount || 0}</strong></span>
-                    <span>💬 Комментариев: <strong>${c.commentCount || 0}</strong></span>
-                    <span>🕒 Событий: <strong>${c.timelineCount || 0}</strong></span>
+                    <span>Заявителей: <strong>${reporters.length}</strong></span>
+                    <span>Пруфов: <strong>${c.evidenceCount || 0}</strong></span>
+                    <span>Комментариев: <strong>${c.commentCount || 0}</strong></span>
+                    <span>Событий: <strong>${c.timelineCount || 0}</strong></span>
                   </div>
                   <span class="thread-open-cta">Открыть досье →</span>
                 </div>
@@ -1222,7 +1222,7 @@
         return;
       }
 
-      const srcListHtml = (extInfo.sources || []).map((s) => `<span class="badge badge-blue">🌐 ${escapeHtml(s.name)}</span>`).join(' ');
+      const srcListHtml = (extInfo.sources || []).map((s) => `<span class="badge badge-blue">${escapeHtml(s.name)}</span>`).join(' ');
       wrap.innerHTML = `
         <div class="panel-card">
           <div class="op-header">
@@ -1236,7 +1236,7 @@
             <div class="op-actions">
               <button class="btn btn-secondary btn-sm" id="copyIdBtn" type="button">Копировать ID</button>
               <a href="#/create?id=${escapeHtml(tgId)}" class="btn btn-primary btn-sm">+ Подать жалобу / Пруфы</a>
-              <a href="#/create?mode=appeal&id=${escapeHtml(tgId)}" class="btn btn-purple btn-sm">🟣 Подать апелляцию</a>
+              <a href="#/create?mode=appeal&id=${escapeHtml(tgId)}" class="btn btn-purple btn-sm">Подать апелляцию</a>
             </div>
           </div>
           <div class="alert">
@@ -1315,7 +1315,7 @@
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
                 <span class="badge ${meta.badge}">${meta.icon} ${meta.label}</span>
                 ${fullCase.status === 'UNBANNED' ? '<span class="badge badge-green">Исключён из активного ЧС · История сохранена</span>' : ''}
-                <span class="badge badge-gray">${escapeHtml(cat.icon || '📎')} ${escapeHtml(cat.label)}</span>
+                <span class="badge badge-gray">${escapeHtml(cat.label)}</span>
                 ${extInfo ? `<span class="badge badge-blue">🌐 ${(extInfo.sources || []).map((s) => escapeHtml(s.name)).join(' + ')}</span>` : ''}
               </div>
               <h1 class="op-title">Telegram ID: <code>${escapeHtml(fullCase.telegramId)}</code></h1>
@@ -1328,24 +1328,24 @@
 
             <div class="op-actions">
               <button class="btn btn-secondary btn-sm" id="copyIdBtn" type="button">Копировать ID</button>
-              <a href="${escapeHtml(githubFolderUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">📁 Папка в GitHub ↗</a>
+              <a href="${escapeHtml(githubFolderUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Папка в GitHub ↗</a>
               ${fullCase.status === 'BANNED'
-                ? `<a href="#/create?mode=appeal&id=${escapeHtml(fullCase.telegramId)}&user=${escapeHtml((fullCase.usernames || [])[0] || '')}" class="btn btn-purple btn-sm">🟣 Подать апелляцию</a>`
+                ? `<a href="#/create?mode=appeal&id=${escapeHtml(fullCase.telegramId)}&user=${escapeHtml((fullCase.usernames || [])[0] || '')}" class="btn btn-purple btn-sm">Подать апелляцию</a>`
                 : ''}
             </div>
           </div>
 
           <!-- All Complainants / Reporters Strip -->
           <div class="reporters-detail-box">
-            <span style="font-size:12px;font-weight:800;color:#ffd2a6;">👥 Пожаловались (${reporters.length}):</span>
+            <span style="font-size:12px;font-weight:800;color:#ffd2a6;">Заявители (${reporters.length}):</span>
             ${reportersChipsHtml}
           </div>
 
           <div class="op-body">${escapeHtml(fullCase.summary || '—')}</div>
-          ${extInfo ? `<div class="alert" style="margin-bottom:12px;">🌐 <strong>Запись во внешних базах:</strong> ${escapeHtml(extInfo.reason)}</div>` : ''}
+          ${extInfo ? `<div class="alert" style="margin-bottom:12px;"><strong>Запись во внешних базах:</strong> ${escapeHtml(extInfo.reason)}</div>` : ''}
 
           <div class="folder-bar">
-            <span>📁 Единая папка доказательств:</span>
+            <span>Папка доказательств:</span>
             <code>${escapeHtml(folderRel)}/</code>
           </div>
         </div>
@@ -1353,14 +1353,14 @@
         <!-- Proofs Gallery + Same-Folder / Same-Branch Proof Addition Panel -->
         <div class="panel-card">
           <div class="code-card-top">
-            <h3 class="card-h3">📎 Доказательства (${proofs.length})</h3>
+            <h3 class="card-h3">Доказательства (${proofs.length})</h3>
             <span class="muted" style="font-size:12px;">Все файлы хранятся в <code>${escapeHtml(folderRel)}/</code></span>
           </div>
           ${proofsHtml ? `<div class="evidence-grid" style="margin-top:10px;">${proofsHtml}</div>` : '<span class="muted">Файлы доказательств ещё не приложены.</span>'}
 
           ${state.token ? `
           <div class="inline-proof-box">
-            <div class="inline-proof-title">➕ Добавить доказательства / присоединиться к жалобе (в ту же папку и ветку)</div>
+            <div class="inline-proof-title">Добавить доказательства / присоединиться к жалобе</div>
             <p class="muted" style="font-size:12px;margin-bottom:10px;">
               Новые файлы загрузятся прямо в <code>${escapeHtml(folderRel)}/</code> и прикрепятся к текущей ветке без создания дублей, а ваш аккаунт <strong>@${escapeHtml(state.user.login)}</strong> добавится в список пожаловавшихся.
             </p>
@@ -1369,7 +1369,7 @@
               <textarea id="inlineProofNote" class="input input-sm textarea" rows="2" placeholder="Опишите ваш эпизод нарушения или комментарий к новым пруфам..."></textarea>
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                 <input id="inlineProofInput" type="file" accept="image/*,.txt,.log,.pdf,.json" multiple hidden />
-                <button id="inlinePickFilesBtn" class="btn btn-secondary btn-sm" type="button">📎 Выбрать файлы</button>
+                <button id="inlinePickFilesBtn" class="btn btn-secondary btn-sm" type="button">Выбрать файлы</button>
                 <button id="inlineUploadProofBtn" class="btn btn-primary btn-sm" type="button">Загрузить в эту ветку</button>
               </div>
               <div id="inlineProofFilesList" class="attached-list"></div>
@@ -1385,7 +1385,7 @@
 
         ${isVoting ? `
         <div class="panel-card">
-          <h3 class="card-h3" style="margin-bottom:10px;">🗳 ${isAppeal ? 'Голосование по апелляции' : 'Голосование сообщества'}</h3>
+          <h3 class="card-h3" style="margin-bottom:10px;">${isAppeal ? 'Голосование по апелляции' : 'Голосование сообщества'}</h3>
           <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
             <span>ЗА: <strong>${scoreFor}</strong> / ${quorum} баллов</span>
             <span>ПРОТИВ: <strong>${scoreAgainst}</strong></span>
@@ -1393,8 +1393,8 @@
           </div>
           <div class="progress-track" style="height:8px;margin-bottom:12px;"><div class="progress-fill" style="width:${pct}%"></div></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-            <button class="btn btn-success btn-sm" id="voteForBtn" type="button">👍 ${isAppeal ? 'Разбанить' : 'Поддержать бан'}</button>
-            <button class="btn btn-danger btn-sm" id="voteAgainstBtn" type="button">👎 ${isAppeal ? 'Оставить бан' : 'Отклонить жалобу'}</button>
+            <button class="btn btn-success btn-sm" id="voteForBtn" type="button">За: ${isAppeal ? 'Разбанить' : 'Поддержать бан'}</button>
+            <button class="btn btn-danger btn-sm" id="voteAgainstBtn" type="button">Против: ${isAppeal ? 'Оставить бан' : 'Отклонить жалобу'}</button>
             <a class="btn btn-secondary btn-sm" href="${escapeHtml(fullCase.activeIssue.url)}" target="_blank" rel="noopener noreferrer">Открыть на GitHub ↗</a>
           </div>
           <div>${votersHtml}</div>
@@ -1409,10 +1409,10 @@
             <input id="adminReasonInput" class="input input-sm" type="text" placeholder="Причина решения (сохранится в истории кейса и поиске)..." />
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               ${fullCase.status === 'BANNED' || fullCase.status === 'APPEALED'
-                ? `<button class="btn btn-success btn-sm" data-admin-cmd="/unban" type="button">🔓 Снять бан (Разбанить)</button>
-                   <button class="btn btn-danger btn-sm" data-admin-cmd="/deny" type="button">🔴 Оставить в бане</button>`
-                : `<button class="btn btn-danger btn-sm" data-admin-cmd="/ban" type="button">🔨 Выдать бан</button>
-                   <button class="btn btn-secondary btn-sm" data-admin-cmd="/reject" type="button">⚪ Отклонить жалобу</button>`
+                ? `<button class="btn btn-success btn-sm" data-admin-cmd="/unban" type="button">Снять бан</button>
+                   <button class="btn btn-danger btn-sm" data-admin-cmd="/deny" type="button">Оставить в бане</button>`
+                : `<button class="btn btn-danger btn-sm" data-admin-cmd="/ban" type="button">Выдать бан</button>
+                   <button class="btn btn-secondary btn-sm" data-admin-cmd="/reject" type="button">Отклонить жалобу</button>`
               }
             </div>
           </div>
@@ -1421,7 +1421,7 @@
 
         <div class="panel-card">
           <div class="code-card-top">
-            <h3 class="card-h3">💬 Обсуждение ветки</h3>
+            <h3 class="card-h3">Обсуждение</h3>
             ${discussionIssueNum ? `<a class="link" style="font-size:12px;" href="https://github.com/${state.repoFull}/issues/${discussionIssueNum}" target="_blank" rel="noopener noreferrer">Issue #${discussionIssueNum} ↗</a>` : ''}
           </div>
           <div id="threadCommentsList" class="comments-list">
@@ -1434,14 +1434,14 @@
                     <div class="form-footer"><button id="postCommentBtn" class="btn btn-primary btn-sm" type="submit">Отправить комментарий</button></div>
                   </form>`
                 : `<div class="alert" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-                    <span>👁 Гостевой режим (только чтение). Войдите через GitHub, чтобы комментировать и голосовать.</span>
+                    <span>Гостевой режим (только чтение). Войдите через GitHub, чтобы комментировать и голосовать.</span>
                     <button class="btn btn-primary btn-xs" id="threadLoginBtn" type="button">Войти через GitHub</button>
                   </div>`)
             : ''}
         </div>
 
         <div class="panel-card">
-          <h3 class="card-h3" style="margin-bottom:12px;">🕒 Неизменяемая история кейса (${(fullCase.timeline || []).length})</h3>
+          <h3 class="card-h3" style="margin-bottom:12px;">Хронология кейса (${(fullCase.timeline || []).length})</h3>
           <div class="timeline">${timelineHtml || '<span class="muted">Нет событий.</span>'}</div>
         </div>
       </div>
@@ -1753,7 +1753,7 @@
                     <div class="bed-card" data-bed-id="${escapeHtml(id)}">
                       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                         <span class="bed-id">${escapeHtml(id)}</span>
-                        ${unbanned ? '<span class="badge badge-green">🟢 Разбанен</span>' : `<span class="badge badge-blue">📦 ${escapeHtml(src.id)}</span>`}
+                        ${unbanned ? '<span class="badge badge-green">Разбанен</span>' : `<span class="badge badge-blue">${escapeHtml(src.id)}</span>`}
                       </div>
                       <div class="muted" style="font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;" title="${escapeHtml(reason)}">${escapeHtml(reason)}</div>
                       <div style="font-size:12px;color:var(--accent);font-weight:700;margin-top:auto;">Открыть карточку →</div>
@@ -1776,7 +1776,7 @@
           <button class="ext-acc-head" data-toggle-acc="${escapeHtml(src.id)}" type="button" aria-expanded="${isOpen ? 'true' : 'false'}">
             <div class="ext-acc-left">
               <div class="ext-acc-title-row">
-                <span class="ext-acc-title">🌐 ${escapeHtml(src.name)}</span>
+                <span class="ext-acc-title">${escapeHtml(src.name)}</span>
                 <span class="badge badge-blue">${q ? `Найдено: ${ids.length}` : `${ids.length} ID`}</span>
                 ${src.status === 'error' ? '<span class="badge badge-red">Кэш (ошибка сети)</span>' : '<span class="badge badge-green">Активна</span>'}
               </div>
@@ -2347,8 +2347,8 @@
             <div class="req-item-body">${escapeHtml(p.reason || '')}</div>
             <div class="req-item-actions">
               ${canApprove
-                ? `<button class="btn btn-success btn-xs" data-approve-role-iss="${iss.number}" data-req-user="${escapeHtml(p.applicant)}" data-req-role="${escapeHtml(p.roleId)}" type="button">✅ Одобрить и выдать роль</button>
-                   <button class="btn btn-danger btn-xs" data-reject-role-iss="${iss.number}" type="button">❌ Отклонить</button>`
+                ? `<button class="btn btn-success btn-xs" data-approve-role-iss="${iss.number}" data-req-user="${escapeHtml(p.applicant)}" data-req-role="${escapeHtml(p.roleId)}" type="button">Одобрить и выдать</button>
+                   <button class="btn btn-danger btn-xs" data-reject-role-iss="${iss.number}" type="button">Отклонить</button>`
                 : '<span class="badge badge-gray">Нет прав выдавать эту роль</span>'}
             </div>
           </div>
@@ -2381,7 +2381,7 @@
             await loadPendingRoleRequests();
           } catch (err) {
             showToast(`Ошибка: ${err.message}`);
-            btn.disabled = false; btn.textContent = '✅ Одобрить и выдать роль';
+            btn.disabled = false; btn.textContent = 'Одобрить и выдать';
           }
         });
       });
@@ -2438,8 +2438,8 @@
             <div class="muted" style="font-size:11.5px;word-break:break-all;">URL: <a class="link" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.url)}</a></div>
             <div class="req-item-body">${escapeHtml(p.desc || '')}</div>
             <div class="req-item-actions">
-              <button class="btn btn-success btn-xs" data-approve-src-iss="${iss.number}" data-src-payload="${escapeHtml(JSON.stringify(p))}" type="button">✅ Подключить список</button>
-              <button class="btn btn-danger btn-xs" data-reject-src-iss="${iss.number}" type="button">❌ Отклонить</button>
+              <button class="btn btn-success btn-xs" data-approve-src-iss="${iss.number}" data-src-payload="${escapeHtml(JSON.stringify(p))}" type="button">Подключить</button>
+              <button class="btn btn-danger btn-xs" data-reject-src-iss="${iss.number}" type="button">Отклонить</button>
             </div>
           </div>
         `;
@@ -2471,7 +2471,7 @@
             await loadPendingSourceRequests();
           } catch (err) {
             showToast(`Ошибка: ${err.message}`);
-            btn.disabled = false; btn.textContent = '✅ Подключить список';
+            btn.disabled = false; btn.textContent = 'Подключить';
           }
         });
       });
@@ -2639,7 +2639,7 @@
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="btn btn-secondary btn-xs" data-edit-cat="${escapeHtml(cat.id)}" type="button">✏️ Изменить</button>
+          <button class="btn btn-secondary btn-xs" data-edit-cat="${escapeHtml(cat.id)}" type="button">Изменить</button>
           ${cats.length > 1 && cat.id !== 'other' ? `<button class="btn btn-danger btn-xs" data-delete-cat="${escapeHtml(cat.id)}" type="button">Удалить</button>` : ''}
         </div>
       </div>
@@ -2701,7 +2701,7 @@
         <div class="member-row">
           <div class="member-left" style="flex-direction:column;align-items:flex-start;gap:4px;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <strong style="color:#fff;">🌐 ${escapeHtml(src.name)}</strong>
+              <strong style="color:#fff;">${escapeHtml(src.name)}</strong>
               <code>${escapeHtml(src.id)}</code>
               ${statusBadge}
             </div>
@@ -2709,7 +2709,7 @@
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn btn-secondary btn-xs" data-toggle-src="${escapeHtml(src.id)}" type="button">${src.enabled === false ? 'Включить' : 'Пауза'}</button>
-            <button class="btn btn-secondary btn-xs" data-edit-src="${escapeHtml(src.id)}" type="button">✏️</button>
+            <button class="btn btn-secondary btn-xs" data-edit-src="${escapeHtml(src.id)}" type="button">Изменить</button>
             ${!src.system ? `<button class="btn btn-danger btn-xs" data-delete-src="${escapeHtml(src.id)}" type="button">Удалить</button>` : ''}
           </div>
         </div>
@@ -2827,8 +2827,8 @@
     denied.classList.add('hidden');
     content.classList.remove('hidden');
     $('rolesViewKicker').textContent = state.canManageRoles
-      ? '👑 Главный управляющий · Полный доступ'
-      : `🛡 ${state.userRoleObj?.name || 'Модерация'} · Делегированные права`;
+      ? 'Главный управляющий · Полный доступ'
+      : `${state.userRoleObj?.name || 'Модерация'} · Делегированные права`;
 
     $('rolesTabAssign').classList.toggle('hidden', !canAssignSome);
     $('rolesTabBuilder').classList.toggle('hidden', !state.canManageRoles);
@@ -2925,7 +2925,7 @@
               <span class="muted" style="font-size:12px;">${escapeHtml(bits.join(' · ') || 'Только вес голоса')}</span>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button class="btn btn-secondary btn-xs" data-edit-role="${escapeHtml(def.id)}" type="button">✏️ Настроить права</button>
+              <button class="btn btn-secondary btn-xs" data-edit-role="${escapeHtml(def.id)}" type="button">Настроить</button>
               ${!def.system ? `<button class="btn btn-danger btn-xs" data-delete-role="${escapeHtml(def.id)}" type="button">Удалить</button>` : ''}
             </div>
           </div>
@@ -3053,7 +3053,7 @@
       out.innerHTML = `
         <span class="badge ${meta.badge}" style="margin-bottom:6px;">${meta.icon} ${meta.label}</span>
         <div style="font-weight:800;margin-bottom:3px;">ID: ${escapeHtml(found.telegramId)} ${repCnt > 1 ? `· 👥 Жалоб: ${repCnt}` : ''}</div>
-        ${found.status === 'UNBANNED' && found.hadPastBan ? '<div class="muted" style="font-size:11.5px;margin-bottom:5px;">📜 Ранее был забанен — откройте историю.</div>' : ''}
+        ${found.status === 'UNBANNED' && found.hadPastBan ? '<div class="muted" style="font-size:11.5px;margin-bottom:5px;">Ранее был забанен — откройте историю.</div>' : ''}
         <a href="#/case/${escapeHtml(found.telegramId)}" class="btn btn-primary btn-sm btn-full">Открыть досье →</a>
       `;
     } else if (extInfo) {
@@ -3066,7 +3066,7 @@
       `;
     } else {
       out.innerHTML = `
-        <span class="badge badge-green" style="margin-bottom:6px;">✅ Чисто</span>
+        <span class="badge badge-green" style="margin-bottom:6px;">Чисто</span>
         <div class="muted" style="margin-bottom:6px;">«${escapeHtml(raw)}» не найден в чёрных списках.</div>
         <a href="#/create?${/^\d{5,15}$/.test(raw) ? `id=${encodeURIComponent(raw)}` : `user=${encodeURIComponent(raw)}`}" class="btn btn-secondary btn-sm btn-full">+ Подать жалобу</a>
       `;
@@ -3181,7 +3181,7 @@
     $('notifCategoriesBox').innerHTML = (state.config?.categories || []).map((c) => `
       <label class="delegation-pill">
         <input type="checkbox" class="notif-cat-cb" value="${escapeHtml(c.id)}" ${selectedCats.has(c.id) ? 'checked' : ''} />
-        <span>${escapeHtml(c.icon || '📎')} ${escapeHtml(c.label)}</span>
+        <span>${escapeHtml(c.label)}</span>
       </label>
     `).join('');
     $('notifCategoriesBox').querySelectorAll('.notif-cat-cb').forEach((cb) => cb.addEventListener('change', updateNotifLivePreview));
@@ -3285,7 +3285,7 @@
       msgBox.className = 'alert alert-err';
     } finally {
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Сохранить настройки';
+      saveBtn.textContent = 'Сохранить все настройки';
     }
   }
 
@@ -3356,7 +3356,7 @@
       msgBox.textContent = `Ошибка теста: ${err.message}`;
       msgBox.className = 'alert alert-err';
     } finally {
-      btn.disabled = false; btn.textContent = '🧪 Отправить тест';
+      btn.disabled = false; btn.textContent = 'Отправить тест';
     }
   }
 
@@ -3782,7 +3782,7 @@
         });
         showToast('Настройки, ссылка на бота и обязательные уведомления сохранены!');
       } catch (err) { showToast(`Ошибка: ${err.message}`); }
-      finally { btn.disabled = false; btn.textContent = 'Сохранить настройки'; }
+      finally { btn.disabled = false; btn.textContent = 'Сохранить все настройки'; }
     });
   }
 

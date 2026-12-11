@@ -33,7 +33,7 @@
       <div class="auth-gate-options">
         <div class="gate-option gate-option-primary">
           <div class="gate-opt-head">
-            <strong>🔐 Вход через GitHub</strong>
+            <strong>Авторизация через GitHub</strong>
             <span class="badge badge-green">Полный доступ</span>
           </div>
           <p class="muted" style="font-size:12.5px;margin-bottom:10px;">
@@ -42,14 +42,14 @@
 
           <div class="login-methods-box">
             <div class="login-method-item">
-              <div class="lm-title">🧩 Способ 1 — через расширение Chrome (ПК, без токенов)</div>
+              <div class="lm-title">Способ 1 — через расширение Chrome (ПК, без токенов)</div>
               <div class="lm-desc">
-                Установите расширение → вкладка <strong>«🔔 Уведомления»</strong> → <strong>«Войти через GitHub»</strong> → введите 8-значный код на <code>github.com/login/device</code>. Портал авторизуется автоматически!
+                Установите расширение → вкладка <strong>«Уведомления»</strong> → <strong>«Войти через GitHub»</strong> → введите 8-значный код на <code>github.com/login/device</code>. Портал авторизуется автоматически!
                 <a href="#/extension" id="gateExtGuideLink" class="link" style="display:inline-block;margin-top:3px;font-weight:700;">Скачать расширение Chrome ↗</a>
               </div>
             </div>
             <div class="login-method-item">
-              <div class="lm-title">🔑 Способ 2 — по GitHub Token (PAT) с любого устройства</div>
+              <div class="lm-title">Способ 2 — по GitHub Token (PAT) с любого устройства</div>
               <div class="lm-desc">
                 Запасной способ для телефона, планшета или ПК без установки расширения. Нажмите <strong>«Создать токен ↗»</strong>, подтвердите <code>public_repo</code> и вставьте токен ниже.
               </div>
@@ -57,7 +57,7 @@
           </div>
 
           <div id="gateTelegramAuthBox" class="tg-auth-box hidden">
-            <button id="gateTelegramMiniAppBtn" class="btn btn-tg btn-full hidden" type="button">✈️ Войти через Telegram (Mini App)</button>
+            <button id="gateTelegramMiniAppBtn" class="btn btn-tg btn-full hidden" type="button">Войти через Telegram (Mini App)</button>
             <div id="gateTelegramWidgetSlot" class="tg-widget-slot"></div>
           </div>
 
@@ -75,7 +75,7 @@
 
         <div class="gate-option">
           <div class="gate-opt-head">
-            <strong>👁 Войти как гость</strong>
+            <strong>Гостевой доступ</strong>
             <span class="badge badge-gray">Только просмотр и чтение</span>
           </div>
           <p class="muted" style="font-size:12.5px;margin-bottom:12px;">
@@ -102,7 +102,7 @@
           <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
           <div class="brand-meta">
             <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
-            <span class="brand-name">VPN Blacklist <span class="forum-pill">v5.6.0</span></span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.0.0</span></span>
           </div>
         </a>
       </div>
@@ -129,7 +129,7 @@
 
         <a href="#/create" class="btn btn-primary btn-sm desktop-create-btn">+ Подать жалобу</a>
 
-        <span id="guestPill" class="guest-pill hidden" title="Гостевой режим: только просмотр и чтение">👁 Гость</span>
+        <span id="guestPill" class="guest-pill hidden" title="Гостевой режим: только просмотр и чтение">Гость</span>
         <button id="authLoginBtn" class="btn btn-secondary btn-sm" type="button">
           <svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.475 2 2 6.588 2 12.253c0 4.53 2.863 8.374 6.838 9.73.5.095.687-.222.687-.494 0-.244-.012-1.053-.012-1.91-2.513.475-3.163-.628-3.363-1.203-.112-.294-.6-1.203-1.025-1.445-.35-.193-.85-.669-.012-.681.787-.013 1.35.744 1.537 1.052.9 1.55 2.338 1.115 2.913.846.087-.668.35-1.115.637-1.371-2.225-.257-4.55-1.142-4.55-5.067 0-1.115.388-2.037 1.025-2.755-.1-.256-.45-1.307.1-2.716 0 0 .837-.27 2.75 1.051A9.38 9.38 0 0 1 12 6.844c.85.004 1.705.118 2.504.346 1.909-1.334 2.746-1.051 2.746-1.051.55 1.409.2 2.46.1 2.716.637.718 1.025 1.627 1.025 2.755 0 3.938-2.337 4.81-4.562 5.067.362.32.675.936.675 1.896 0 1.372-.013 2.474-.013 2.82 0 .272.188.59.688.494C19.138 20.627 22 16.77 22 12.253 22 6.588 17.525 2 12 2Z"/>
@@ -161,12 +161,12 @@
 
       <div class="nav-group">
         <div class="nav-group-title">Разделы реестра</div>
-        <a href="#/feed" data-nav="feed-ALL" class="nav-item active"><span class="nav-main"><span class="nav-ico">🔥</span><span class="nav-txt">Лента жалоб</span></span><span id="cntAll" class="nav-count">0</span></a>
-        <a href="#/feed?status=PENDING" data-nav="feed-PENDING" class="nav-item"><span class="nav-main"><span class="nav-ico">🟡</span><span class="nav-txt">На голосовании</span></span><span id="cntPending" class="nav-count">0</span></a>
-        <a href="#/feed?status=BANNED" data-nav="feed-BANNED" class="nav-item"><span class="nav-main"><span class="nav-ico">🔴</span><span class="nav-txt">Чёрный список</span></span><span id="cntBanned" class="nav-count">0</span></a>
-        <a href="#/feed?status=APPEALED" data-nav="feed-APPEALED" class="nav-item"><span class="nav-main"><span class="nav-ico">🟣</span><span class="nav-txt">Апелляции</span></span><span id="cntAppealed" class="nav-count">0</span></a>
-        <a href="#/feed?status=ARCHIVE" data-nav="feed-ARCHIVE" class="nav-item"><span class="nav-main"><span class="nav-ico">🗂</span><span class="nav-txt">Архив и разбаны</span></span><span id="cntArchive" class="nav-count">0</span></a>
-        <a href="#/bedolaga" data-nav="bedolaga" class="nav-item"><span class="nav-main"><span class="nav-ico">🌐</span><span class="nav-txt">Внешние базы</span></span><span id="cntBedolaga" class="nav-count nav-count-blue">0</span></a>
+        <a href="#/feed" data-nav="feed-ALL" class="nav-item active"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span><span class="nav-txt">Лента жалоб</span></span><span id="cntAll" class="nav-count">0</span></a>
+        <a href="#/feed?status=PENDING" data-nav="feed-PENDING" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span><span class="nav-txt">На голосовании</span></span><span id="cntPending" class="nav-count">0</span></a>
+        <a href="#/feed?status=BANNED" data-nav="feed-BANNED" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="9.5" y1="9.5" x2="14.5" y2="14.5"/><line x1="14.5" y1="9.5" x2="9.5" y2="14.5"/></svg></span><span class="nav-txt">Чёрный список</span></span><span id="cntBanned" class="nav-count">0</span></a>
+        <a href="#/feed?status=APPEALED" data-nav="feed-APPEALED" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M3 14l2-7 2 7a2 2 0 0 1-4 0z"/><path d="M17 14l2-7 2 7a2 2 0 0 1-4 0z"/></svg></span><span class="nav-txt">Апелляции</span></span><span id="cntAppealed" class="nav-count">0</span></a>
+        <a href="#/feed?status=ARCHIVE" data-nav="feed-ARCHIVE" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg></span><span class="nav-txt">Архив и разбаны</span></span><span id="cntArchive" class="nav-count">0</span></a>
+        <a href="#/bedolaga" data-nav="bedolaga" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span><span class="nav-txt">Внешние базы</span></span><span id="cntBedolaga" class="nav-count nav-count-blue">0</span></a>
       </div>
 
       <div class="nav-group">
@@ -176,11 +176,11 @@
 
       <div class="nav-group">
         <div class="nav-group-title">Инструменты</div>
-        <a href="#/integrate" data-nav="integrate" class="nav-item"><span class="nav-main"><span class="nav-ico">🔌</span><span class="nav-txt">Подключение к боту</span></span></a>
-        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico">🧩</span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v5.6.0</span></a>
-        <a href="#/rules" data-nav="rules" class="nav-item"><span class="nav-main"><span class="nav-ico">⚖️</span><span class="nav-txt">Правила и роли</span></span></a>
+        <a href="#/integrate" data-nav="integrate" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg></span><span class="nav-txt">Подключение к боту</span></span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.0.0</span></a>
+        <a href="#/rules" data-nav="rules" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="nav-txt">Правила и роли</span></span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
-          <span id="navRolesLabel">👑 Управление</span>
+          <span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span><span id="navRolesLabel" class="nav-txt">Управление</span></span>
           <span id="navRolesBadge" class="nav-count nav-count-red">ADMIN</span>
         </a>
       </div>
@@ -197,7 +197,7 @@
                 <span id="heroKickerText">Открытый реестр сообщества с пруфами в Git</span>
               </span>
               <a href="#/bedolaga" class="hero-status-pill hero-status-ext" title="Открыть подключённые внешние базы">
-                <span class="hsp-ico">🌐</span>
+                <svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
                 <span>Внешних баз:</span>
                 <strong id="heroExtSourcesCount">1</strong>
                 <span class="hsp-arrow">↗</span>
@@ -207,8 +207,8 @@
             <p id="feedSubheading" class="hero-sub">Публичные кейсы с доказательствами в единых ветках, учёт всех пожаловавшихся, голосование ролей и внешние чёрные списки.</p>
           </div>
           <div class="hero-actions">
-            <button id="refreshFeedBtn" class="btn btn-secondary btn-sm" type="button">↻ Обновить</button>
-            <a href="#/create?mode=appeal" class="btn btn-purple btn-sm">🟣 Апелляция</a>
+            <button id="refreshFeedBtn" class="btn btn-secondary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>Обновить</span></button>
+            <a href="#/create?mode=appeal" class="btn btn-purple btn-sm">Апелляция</a>
             <a href="#/create" class="btn btn-primary btn-sm">+ Подать жалобу</a>
           </div>
         </div>
@@ -247,7 +247,7 @@
           <div class="bedolaga-hero-top">
             <div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
-                <span class="badge badge-blue">🌐 Агрегатор внешних списков</span>
+                <span class="badge badge-blue">Агрегатор внешних списков</span>
                 <span id="bedolagaSourceBadge" class="badge badge-green">Загружено</span>
               </div>
               <h1 class="view-title">Внешние чёрные списки сообщества</h1>
@@ -271,7 +271,7 @@
         <div id="sourceRequestCard" class="panel-card admin-role-card hidden" style="margin-bottom:14px;">
           <div class="code-card-top">
             <div>
-              <span class="badge badge-blue" style="margin-bottom:6px;">🌐 Предложить базу сообщества</span>
+              <span class="badge badge-blue" style="margin-bottom:6px;">Предложить базу сообщества</span>
               <h2 class="card-h2">Заявка на добавление стороннего списка банов</h2>
               <p class="card-desc" style="margin-bottom:0;">
                 Ведёте собственный чёрный список VPN-нарушителей на GitHub или сервере? Отправьте ссылку (<code>.txt</code>, <code>.csv</code>, <code>.json</code> или GitHub <code>blob/</code>) — после проверки администратором база автоматически объединится с общим списком.
@@ -322,7 +322,7 @@
         </div>
 
         <div id="createAuthGuard" class="panel-card auth-guard-card hidden">
-          <div style="font-size:34px;margin-bottom:8px;">🔒</div>
+          <div class="dropzone-ico" style="width:44px;height:44px;margin-bottom:10px;"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
           <h2 class="card-h2">Доступно только зарегистрированным пользователям</h2>
           <p class="muted" style="max-width:500px;margin:6px auto 18px;">
             В гостевом режиме доступен только просмотр и чтение. Чтобы подать жалобу на блокировку или открыть апелляцию с доказательствами, войдите через GitHub.
@@ -389,7 +389,7 @@
               </div>
 
               <div class="folder-bar" style="margin-top:12px;">
-                <span>📁 Единая папка доказательств:</span>
+                <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Единая папка доказательств:</span>
                 <code id="targetFolderPreview">evidence/sharing/123456789/</code>
               </div>
             </div>
@@ -418,7 +418,7 @@
 
               <div id="dropZone" class="dropzone dropzone-modern" tabindex="0">
                 <input id="evidenceFileInput" type="file" accept="image/*,.txt,.log,.pdf,.json" multiple hidden />
-                <div class="dropzone-ico">📎</div>
+                <div class="dropzone-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
                 <div class="dropzone-title">Перетащите файлы сюда, выберите с устройства или нажмите Ctrl + V</div>
                 <div class="dropzone-sub">Поддерживаются изображения, логи и PDF · До 10 МБ на файл</div>
                 <button id="selectFilesBtn" class="btn btn-secondary btn-sm" type="button" style="margin-top:10px;">Выбрать файлы с устройства</button>
@@ -522,7 +522,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Vivaldi · Яндекс</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v5.6.0</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.0.0</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">
@@ -543,7 +543,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
             <div class="howto-step-card">
               <span class="rule-idx">01 · PUSH-УВЕДОМЛЕНИЯ</span>
               <h3 class="card-h3">Обязательные алерты для модераторов</h3>
-              <p class="card-desc" style="margin-bottom:0;">Авторизуйтесь через свой GitHub во вкладке <strong>«🔔 Уведомления»</strong> — расширение определит вашу роль и каждые 5 мин будет присылать push-уведомления о новых жалобах, пруфах и апелляциях (обязательные события от админа включены всегда).</p>
+              <p class="card-desc" style="margin-bottom:0;">Авторизуйтесь через свой GitHub во вкладке <strong>«Уведомления»</strong> — расширение определит вашу роль и каждые 5 мин будет присылать push-уведомления о новых жалобах, пруфах и апелляциях (обязательные события от админа включены всегда).</p>
             </div>
             <div class="howto-step-card">
               <span class="rule-idx">02 · TELEGRAM WEB РАДАР</span>
@@ -570,7 +570,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
               <li>Скачайте ZIP и распакуйте в постоянную папку (<code>C:\DonMatteo-Extension</code> на ПК или <code>~/DonMatteo-Extension</code> на Mac).</li>
               <li>Откройте <code>chrome://extensions/</code>, включите <strong>Режим разработчика</strong> и загрузите распакованную папку.</li>
               <li>Запустите 1 раз <code>install-autoupdate.bat</code> (ПК) или <code>./install-autoupdate.command</code> (Mac) и нажмите <code>↻</code>.</li>
-              <li>Откройте вкладку <strong>🔔 Уведомления</strong> в расширении и нажмите <strong>«Войти через GitHub»</strong> (если вы уже вошли на портале, сессия подхватится автоматически).</li>
+              <li>Откройте вкладку <strong>Уведомления</strong> в расширении и нажмите <strong>«Войти через GitHub»</strong> (если вы уже вошли на портале, сессия подхватится автоматически).</li>
             </ol>
           </div>
           <div class="panel-card">
@@ -614,7 +614,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
 
         <!-- Guest Notice (hides team/roles roster from guests!) -->
         <div id="rulesGuestRolesNotice" class="panel-card auth-guard-card hidden" style="margin-top:16px;padding:24px;">
-          <div style="font-size:28px;margin-bottom:6px;">🔐</div>
+          <div class="dropzone-ico" style="width:42px;height:42px;margin-bottom:10px;"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
           <h3 class="card-h3" style="margin-bottom:4px;">Состав команды и подача заявок на роль</h3>
           <p class="muted" style="max-width:480px;margin:0 auto 14px;font-size:13px;">
             В целях безопасности список ролей команды скрыт от гостей. Войдите через GitHub, чтобы увидеть состав участников с ролями или подать заявку на получение роли.
@@ -627,7 +627,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <div class="panel-card admin-role-card" style="margin-bottom:16px;">
             <div class="code-card-top">
               <div>
-                <span class="badge badge-orange" style="margin-bottom:6px;">🙋 Заявка в команду</span>
+                <span class="badge badge-orange" style="margin-bottom:6px;">Заявка в команду</span>
                 <h2 class="card-h2">Подать заявку на получение роли</h2>
                 <p class="card-desc" style="margin-bottom:0;">
                   Управляете VPN-сервисом или хотите помогать с модерацией? Выберите желаемую роль и расскажите о себе — администратор рассмотрит заявку прямо в панели управления.
@@ -663,127 +663,133 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
         </div>
       </section>
 
-      <!-- VIEW 8: 5-TAB MANAGEMENT HUB -->
+      <!-- VIEW 8: 5-TAB MANAGEMENT HUB (ENTERPRISE LAYOUT) -->
       <section id="view-roles" class="view hidden">
         <div class="feed-header">
           <div>
-            <span id="rolesViewKicker" class="badge badge-red" style="margin-bottom:6px;">👑 Панель управления</span>
+            <span id="rolesViewKicker" class="badge badge-orange" style="margin-bottom:6px;">Панель управления</span>
             <h1 class="view-title">Управление ролями, базами и настройками</h1>
-            <p class="view-sub">Назначайте роли, настраивайте права, создавайте категории, подключайте сторонние чёрные списки и задавайте обязательные уведомления.</p>
+            <p class="view-sub">Назначение ролей, настройка весов голосования, категории доказательств, сторонние списки и параметры уведомлений.</p>
           </div>
         </div>
 
         <div id="rolesDeniedCard" class="empty-card hidden">
-          <div style="font-size:30px;margin-bottom:8px;">🔒</div>
-          <div style="font-weight:800;color:#fff;margin-bottom:6px;">Доступ ограничен</div>
+          <div class="dropzone-ico" style="width:44px;height:44px;margin-bottom:10px;"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+          <div style="font-weight:700;color:var(--text);margin-bottom:6px;">Доступ ограничен</div>
           <p class="muted">У вашей роли нет прав на управление ролями, категориями, внешними списками или настройками.</p>
         </div>
 
         <div id="rolesAdminContent" class="hidden">
-          <div class="mode-pills" style="margin-bottom:16px;">
-            <button id="rolesTabAssign" class="mode-pill hidden" type="button">👤 Выдача ролей</button>
-            <button id="rolesTabBuilder" class="mode-pill hidden" type="button">🛠 Конструктор ролей</button>
-            <button id="rolesTabCategories" class="mode-pill hidden" type="button">📁 Категории</button>
-            <button id="rolesTabSources" class="mode-pill hidden" type="button">🌐 Внешние списки</button>
-            <button id="rolesTabSettings" class="mode-pill hidden" type="button">⚙️ Настройки и уведомления</button>
+          <div class="mode-pills" role="tablist">
+            <button id="rolesTabAssign" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Выдача ролей</span></button>
+            <button id="rolesTabBuilder" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg><span>Конструктор ролей</span></button>
+            <button id="rolesTabCategories" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Категории</span></button>
+            <button id="rolesTabSources" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>Внешние списки</span></button>
+            <button id="rolesTabSettings" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg><span>Настройки</span></button>
           </div>
 
-          <div id="rolesAssignPanel" class="hidden">
-            <div class="panel-card admin-role-card" style="margin-bottom:16px;">
+          <!-- TAB 1: Assign Roles -->
+          <div id="rolesAssignPanel" class="hidden stack-cards">
+            <div class="panel-card admin-role-card">
               <h2 class="card-h2">Назначить роль пользователю GitHub</h2>
               <p id="assignScopeHint" class="card-desc" style="margin-bottom:14px;">Выберите роль из доступного списка.</p>
               <form id="grantRoleForm" class="form-stack">
                 <div class="form-grid-2">
-                  <label class="field"><span>GitHub логин пользователя *</span><input id="roleUsernameInput" class="input" type="text" placeholder="Например: username" autocomplete="off" required /></label>
-                  <label class="field"><span>Назначаемая роль *</span><select id="roleLevelSelect" class="input"></select></label>
+                  <label class="field"><span>GitHub логин пользователя <b class="req-star">*</b></span><input id="roleUsernameInput" class="input" type="text" placeholder="Например: username" autocomplete="off" required /></label>
+                  <label class="field"><span>Назначаемая роль <b class="req-star">*</b></span><select id="roleLevelSelect" class="input"></select></label>
                 </div>
                 <div id="roleUserPreview" class="role-preview hidden"></div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <div class="form-actions-left">
                   <button id="checkGhUserBtn" class="btn btn-secondary btn-sm" type="button">Проверить аккаунт GitHub</button>
                   <button id="grantRoleBtn" class="btn btn-primary btn-sm" type="submit">Выдать роль</button>
                 </div>
               </form>
             </div>
-                        <div id="pendingRoleRequestsCard" class="panel-card" style="margin-bottom:16px;">
+
+            <div id="pendingRoleRequestsCard" class="panel-card">
               <div class="code-card-top">
-                <h3 class="card-h3">📥 Входящие заявки на роли</h3>
-                <button id="refreshRoleReqsBtn" class="btn btn-secondary btn-xs" type="button">↻ Обновить</button>
+                <h3 class="card-h3">Входящие заявки на роли</h3>
+                <button id="refreshRoleReqsBtn" class="btn btn-secondary btn-xs" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>Обновить</span></button>
               </div>
               <div id="pendingRoleRequestsList" class="members-list" style="margin-top:10px;">
                 <div class="muted">Загрузка заявок...</div>
               </div>
             </div>
+
             <div id="roleAssignmentsGroups" class="stack-cards"></div>
           </div>
 
-          <div id="rolesBuilderPanel" class="hidden">
-            <div class="panel-card admin-role-card" style="margin-bottom:16px;">
+          <!-- TAB 2: Role Constructor -->
+          <div id="rolesBuilderPanel" class="hidden stack-cards">
+            <div class="panel-card admin-role-card">
               <h2 id="builderFormTitle" class="card-h2">Создать новую роль</h2>
               <p class="card-desc" style="margin-bottom:14px;">Задайте вес голоса (+N), полномочия и делегированную выдачу конкретных ролей.</p>
               <form id="createRoleDefForm" class="form-stack">
                 <input type="hidden" id="editRoleId" value="" />
                 <div class="form-grid-3">
-                  <label class="field"><span>Название роли *</span><input id="newRoleName" class="input" type="text" placeholder="Старший модератор" required /></label>
-                  <label class="field"><span>Иконка</span><input id="newRoleIcon" class="input" type="text" value="⚡" maxlength="4" /></label>
-                  <label class="field"><span>+ к голосу *</span><input id="newRoleWeight" class="input" type="number" min="0" max="50" value="2" required /></label>
+                  <label class="field"><span>Название роли <b class="req-star">*</b></span><input id="newRoleName" class="input" type="text" placeholder="Старший модератор" required /></label>
+                  <label class="field"><span>Метка / символ</span><input id="newRoleIcon" class="input" type="text" value="M" maxlength="4" /></label>
+                  <label class="field"><span>Вес голоса (+N) <b class="req-star">*</b></span><input id="newRoleWeight" class="input" type="number" min="0" max="50" value="2" required /></label>
                 </div>
-                <div class="form-grid-2">
+                <div class="form-grid-2" style="align-items:start;">
                   <label class="field">
                     <span>Цвет бейджа роли</span>
                     <div class="color-picker-row">
                       <input id="newRoleColor" type="color" value="#38bdf8" class="color-swatch" />
                       <div class="preset-colors">
                         <button type="button" class="preset-dot" data-color="#ef4444" style="background:#ef4444"></button>
-                        <button type="button" class="preset-dot" data-color="#f97316" style="background:#f97316"></button>
+                        <button type="button" class="preset-dot" data-color="#e86c1c" style="background:#e86c1c"></button>
                         <button type="button" class="preset-dot" data-color="#eab308" style="background:#eab308"></button>
                         <button type="button" class="preset-dot" data-color="#10b981" style="background:#10b981"></button>
                         <button type="button" class="preset-dot" data-color="#38bdf8" style="background:#38bdf8"></button>
-                        <button type="button" class="preset-dot" data-color="#a855f7" style="background:#a855f7"></button>
-                        <button type="button" class="preset-dot" data-color="#ec4899" style="background:#ec4899"></button>
+                        <button type="button" class="preset-dot" data-color="#a78bfa" style="background:#a78bfa"></button>
+                        <button type="button" class="preset-dot" data-color="#64748b" style="background:#64748b"></button>
                       </div>
                     </div>
                   </label>
                   <div class="field">
                     <span>Основные права роли</span>
                     <div class="check-stack">
-                      <label class="check-item"><input id="newRoleCanDecide" type="checkbox" /><span>🔨 Выдача и снятие банов / разбанов</span></label>
-                      <label class="check-item"><input id="newRoleCanManageCategories" type="checkbox" /><span>📁 Управление категориями (папками <code>evidence/</code>)</span></label>
-                      <label class="check-item"><input id="newRoleCanManageSources" type="checkbox" /><span>🌐 Подключение и управление внешними списками</span></label>
-                      <label class="check-item"><input id="newRoleCanManageSettings" type="checkbox" /><span>⚙️ Настройки форума и обязательных уведомлений</span></label>
-                      <label class="check-item"><input id="newRoleCanManage" type="checkbox" /><span>👑 Полное управление ролями и конструктором (Admin)</span></label>
+                      <label class="check-item"><input id="newRoleCanDecide" type="checkbox" /><span>Выдача и снятие банов / разбанов</span></label>
+                      <label class="check-item"><input id="newRoleCanManageCategories" type="checkbox" /><span>Управление категориями (<code>evidence/</code>)</span></label>
+                      <label class="check-item"><input id="newRoleCanManageSources" type="checkbox" /><span>Подключение и управление внешними списками</span></label>
+                      <label class="check-item"><input id="newRoleCanManageSettings" type="checkbox" /><span>Настройки форума и обязательных уведомлений</span></label>
+                      <label class="check-item"><input id="newRoleCanManage" type="checkbox" /><span>Полное управление ролями и конструктором (Admin)</span></label>
                     </div>
                   </div>
                 </div>
                 <div class="delegation-box">
-                  <div class="delegation-title">🎯 Какие конкретные роли может выдавать и снимать эта роль:</div>
+                  <div class="delegation-title">Делегирование: какие роли может выдавать и снимать эта роль</div>
                   <div id="assignableRolesCheckboxes" class="delegation-grid" style="margin-top:8px;"></div>
                 </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button id="saveRoleDefBtn" class="btn btn-primary btn-sm" type="submit">+ Сохранить роль</button>
+                <div class="form-actions-left">
+                  <button id="saveRoleDefBtn" class="btn btn-primary btn-sm" type="submit">Сохранить роль</button>
                   <button id="cancelEditRoleBtn" class="btn btn-secondary btn-sm hidden" type="button">Отмена редактирования</button>
                 </div>
               </form>
             </div>
+
             <div class="panel-card">
               <h3 class="card-h3" style="margin-bottom:12px;">Все роли и их права</h3>
               <div id="roleDefsList" class="members-list"></div>
             </div>
           </div>
 
-          <div id="rolesCategoriesPanel" class="hidden">
-            <div class="panel-card admin-role-card" style="margin-bottom:16px;">
-              <h2 id="catFormTitle" class="card-h2">Создать категорию нарушения (папку в репозитории)</h2>
-              <p class="card-desc" style="margin-bottom:14px;">Сразу появится в меню, в форме жалоб и создаст каталог <code>evidence/&lt;папка&gt;/</code>.</p>
+          <!-- TAB 3: Categories -->
+          <div id="rolesCategoriesPanel" class="hidden stack-cards">
+            <div class="panel-card admin-role-card">
+              <h2 id="catFormTitle" class="card-h2">Создать категорию нарушения</h2>
+              <p class="card-desc" style="margin-bottom:14px;">Появится в меню, форме жалоб и создаст каталог <code>evidence/&lt;папка&gt;/</code>.</p>
               <form id="categoryForm" class="form-stack">
                 <input type="hidden" id="editCatId" value="" />
                 <div class="form-grid-3">
-                  <label class="field"><span>Папка (латиница) *</span><input id="catSlugInput" class="input" type="text" pattern="[a-z0-9_-]{2,32}" placeholder="ddos_abuse" required /></label>
-                  <label class="field"><span>Иконка</span><input id="catIconInput" class="input" type="text" value="📁" maxlength="4" /></label>
-                  <label class="field"><span>Название категории *</span><input id="catLabelInput" class="input" type="text" placeholder="DDoS / Атака на ноды" required /></label>
+                  <label class="field"><span>Папка (латиница) <b class="req-star">*</b></span><input id="catSlugInput" class="input" type="text" pattern="[a-z0-9_-]{2,32}" placeholder="ddos_abuse" required /></label>
+                  <label class="field"><span>Метка (1–2 симв.)</span><input id="catIconInput" class="input" type="text" value="#" maxlength="4" /></label>
+                  <label class="field"><span>Название категории <b class="req-star">*</b></span><input id="catLabelInput" class="input" type="text" placeholder="DDoS / Атака на ноды" required /></label>
                 </div>
-                <div class="folder-bar"><span>📁 Папка:</span><code id="catFolderPreview">evidence/ddos_abuse/</code></div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button id="saveCatBtn" class="btn btn-primary btn-sm" type="submit">+ Добавить категорию</button>
+                <div class="folder-bar"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Каталог хранения:</span><code id="catFolderPreview">evidence/ddos_abuse/</code></div>
+                <div class="form-actions-left">
+                  <button id="saveCatBtn" class="btn btn-primary btn-sm" type="submit">Добавить категорию</button>
                   <button id="cancelEditCatBtn" class="btn btn-secondary btn-sm hidden" type="button">Отмена</button>
                 </div>
               </form>
@@ -794,117 +800,144 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
             </div>
           </div>
 
-          <div id="rolesSourcesPanel" class="hidden">
-            <div class="panel-card admin-role-card" style="margin-bottom:16px;">
+          <!-- TAB 4: External Sources -->
+          <div id="rolesSourcesPanel" class="hidden stack-cards">
+            <div class="panel-card admin-role-card">
               <div class="code-card-top">
                 <div>
                   <h2 id="sourceFormTitle" class="card-h2">Подключить сторонний чёрный список</h2>
                   <p class="card-desc" style="margin-bottom:0;">
-                    Поддерживаются любые GitHub-ссылки (<code>blob/</code> или <code>raw</code>), <code>.txt</code> / <code>.csv</code> и <code>.json</code> фиды. Все включённые источники объединяются с нашей базой в <code>feeds/blacklist-merged.txt</code> и <code>feeds/blacklist.json</code>.
+                    Поддерживаются GitHub-ссылки (<code>blob/</code> или <code>raw</code>), <code>.txt</code>, <code>.csv</code> и <code>.json</code>. Включённые источники автоматически объединяются в <code>feeds/blacklist-merged.txt</code> и <code>feeds/blacklist.json</code>.
                   </p>
                 </div>
-                <button id="triggerSyncSourcesBtn" class="btn btn-secondary btn-sm" type="button">🔄 Синхронизировать сейчас</button>
+                <button id="triggerSyncSourcesBtn" class="btn btn-secondary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>Синхронизировать</span></button>
               </div>
               <form id="externalSourceForm" class="form-stack" style="margin-top:14px;">
                 <input type="hidden" id="editSourceId" value="" />
                 <div class="form-grid-2">
-                  <label class="field"><span>Название источника *</span><input id="srcNameInput" class="input" type="text" placeholder="VPN Community Blacklist" required /></label>
-                  <label class="field"><span>Идентификатор (латиница) *</span><input id="srcIdInput" class="input" type="text" pattern="[a-z0-9_-]{2,32}" placeholder="vpn_community" required /></label>
+                  <label class="field"><span>Название источника <b class="req-star">*</b></span><input id="srcNameInput" class="input" type="text" placeholder="VPN Community Blacklist" required /></label>
+                  <label class="field"><span>Идентификатор (латиница) <b class="req-star">*</b></span><input id="srcIdInput" class="input" type="text" pattern="[a-z0-9_-]{2,32}" placeholder="vpn_community" required /></label>
                 </div>
                 <div class="form-grid-2">
-                  <label class="field"><span>URL файла списка (.txt / .json / GitHub blob) *</span><input id="srcUrlInput" class="input" type="url" placeholder="https://github.com/org/repo/blob/main/blacklist.txt" required /></label>
+                  <label class="field"><span>URL файла списка (.txt / .json / GitHub blob) <b class="req-star">*</b></span><input id="srcUrlInput" class="input" type="url" placeholder="https://github.com/org/repo/blob/main/blacklist.txt" required /></label>
                   <label class="field"><span>Ссылка на сайт / репозиторий (необязательно)</span><input id="srcRepoUrlInput" class="input" type="url" placeholder="https://github.com/org/repo" /></label>
                 </div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button id="saveSourceBtn" class="btn btn-primary btn-sm" type="submit">+ Добавить источник</button>
+                <div class="form-actions-left">
+                  <button id="saveSourceBtn" class="btn btn-primary btn-sm" type="submit">Добавить источник</button>
                   <button id="cancelEditSourceBtn" class="btn btn-secondary btn-sm hidden" type="button">Отмена</button>
                 </div>
               </form>
             </div>
-                        <div id="pendingSourceRequestsCard" class="panel-card" style="margin-bottom:16px;">
+
+            <div id="pendingSourceRequestsCard" class="panel-card">
               <div class="code-card-top">
-                <h3 class="card-h3">📥 Заявки на подключение сторонних списков</h3>
-                <button id="refreshSourceReqsBtn" class="btn btn-secondary btn-xs" type="button">↻ Обновить</button>
+                <h3 class="card-h3">Входящие заявки на подключение списков</h3>
+                <button id="refreshSourceReqsBtn" class="btn btn-secondary btn-xs" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>Обновить</span></button>
               </div>
               <div id="pendingSourceRequestsList" class="members-list" style="margin-top:10px;">
                 <div class="muted">Загрузка заявок...</div>
               </div>
             </div>
+
             <div class="panel-card">
               <h3 class="card-h3" style="margin-bottom:12px;">Подключённые внешние базы</h3>
               <div id="externalSourcesManageList" class="members-list"></div>
             </div>
           </div>
 
+          <!-- TAB 5: Enterprise Structured Settings -->
           <div id="rolesSettingsPanel" class="hidden">
-            <div class="panel-card">
-              <h2 class="card-h2">Настройки форума, бота и обязательных уведомлений</h2>
-              <p class="card-desc" style="margin-bottom:16px;">Сохраняются в <code>data/config.json</code> и сразу применяются на сайте, в Telegram-рассылке и в расширении Chrome.</p>
-              <form id="forumSettingsForm" class="form-stack">
-                <label class="field">
-                  <span>🤖 Ссылка на Telegram-бота уведомлений (показывается пользователям вверху окна колокольчика 🔔)</span>
-                  <input id="setNotifBotUrl" class="input" type="url" placeholder="https://t.me/YourBlacklistBot" />
-                </label>
-
-                <div class="form-grid-2">
-                  <label class="field">
-                    <span>🔑 GitHub OAuth Client ID (вход в расширении без сервера)</span>
-                    <input id="setGithubClientId" class="input" type="text" placeholder="Ov23li... (включите Device Flow в OAuth App)" />
-                  </label>
-                  <label class="field">
-                    <span>✈️ Telegram Auth / Mini App Backend URL (из <code>telegram-miniapp-server/</code>)</span>
-                    <input id="setTelegramAuthUrl" class="input" type="url" placeholder="https://bl-auth.yourdomain.ru (пусто = без сервера)" />
-                  </label>
+            <form id="forumSettingsForm" class="stack-cards">
+              <div class="panel-card">
+                <div class="form-section-head">
+                  <span class="form-step-badge">01</span>
+                  <div>
+                    <div class="form-section-title">Интеграции, Telegram-бот и авторизация</div>
+                    <div class="form-section-sub">Сохраняются в <code>data/config.json</code> и сразу применяются на портале, в рассылке и расширении Chrome</div>
+                  </div>
                 </div>
 
-                <div class="form-grid-2">
-                  <label class="field">
-                    <span>🤖 Username Telegram-бота (без @, для Telegram Login Widget)</span>
-                    <input id="setTelegramBotUsername" class="input" type="text" placeholder="DonMatteoBlacklistBot" />
-                  </label>
-                  <label class="field">
-                    <span>📱 Кнопки уведомлений в боте</span>
-                    <label class="check-item" style="padding-top:8px;">
-                      <input id="setTelegramMiniAppEnabled" type="checkbox" checked />
-                      <span><strong>Открывать кейсы из уведомлений прямо в Telegram Mini App</strong></span>
+                <div class="form-stack">
+                  <div class="form-grid-2">
+                    <label class="field">
+                      <span>Ссылка на Telegram-бота уведомлений</span>
+                      <input id="setNotifBotUrl" class="input" type="url" placeholder="https://t.me/YourBlacklistBot" />
                     </label>
-                  </label>
+                    <label class="field">
+                      <span>GitHub OAuth Client ID (Device Flow без сервера)</span>
+                      <input id="setGithubClientId" class="input" type="text" placeholder="Ov23li..." />
+                    </label>
+                  </div>
+
+                  <div class="form-grid-2">
+                    <label class="field">
+                      <span>Telegram Auth / Mini App Backend URL</span>
+                      <input id="setTelegramAuthUrl" class="input" type="url" placeholder="https://bl-auth.yourdomain.ru (пусто = без сервера)" />
+                    </label>
+                    <label class="field">
+                      <span>Username Telegram-бота (без @, для Login Widget)</span>
+                      <input id="setTelegramBotUsername" class="input" type="text" placeholder="DonMatteoBlacklistBot" />
+                    </label>
+                  </div>
+
+                  <div class="form-grid-2">
+                    <label class="field">
+                      <span>Cloudflare Worker URL (опционально)</span>
+                      <input id="setOauthWorkerUrl" class="input" type="url" placeholder="Пусто = режим 100% GitHub Serverless" />
+                    </label>
+                    <div class="field">
+                      <span>Кнопки уведомлений в боте</span>
+                      <label class="check-item" style="min-height:40px;padding:0 12px;border-radius:8px;background:var(--bg-elevated);border:1px solid var(--border);">
+                        <input id="setTelegramMiniAppEnabled" type="checkbox" checked />
+                        <span>Открывать кейсы в Telegram Mini App</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="panel-card">
+                <div class="form-section-head">
+                  <span class="form-step-badge">02</span>
+                  <div>
+                    <div class="form-section-title">Обязательные уведомления по ролям</div>
+                    <div class="form-section-sub">Отмеченные события доставляются выбранным ролям в Telegram и расширение Chrome без возможности отключения</div>
+                  </div>
+                </div>
+                <div id="mandatoryNotifMatrix" class="mandatory-matrix"></div>
+              </div>
+
+              <div class="panel-card">
+                <div class="form-section-head">
+                  <span class="form-step-badge">03</span>
+                  <div>
+                    <div class="form-section-title">Регламент голосования и кворум</div>
+                    <div class="form-section-sub">Параметры защиты от накрутки, порогов блокировки и сроков рассмотрения заявок</div>
+                  </div>
                 </div>
 
-                <div class="form-grid-2" style="display:none;">
-                  <label class="field">
-                    <span>☁️ Cloudflare Worker URL (пусто = 100% без Cloudflare)</span>
-                    <input id="setOauthWorkerUrl" class="input" type="url" placeholder="Пусто = 100% GitHub Serverless" />
-                  </label>
+                <div class="form-stack">
+                  <div class="form-grid-2">
+                    <label class="field"><span>Мин. возраст аккаунта GitHub (дней)</span><input id="setMinAgeDays" class="input" type="number" min="0" max="3650" required /></label>
+                    <label class="field"><span>Вес голоса обычного участника (+N)</span><input id="setMemberWeight" class="input" type="number" min="0" max="20" required /></label>
+                  </div>
+                  <div class="form-grid-3">
+                    <label class="field"><span>Кворум бана (баллов)</span><input id="setBanQuorum" class="input" type="number" min="1" max="500" required /></label>
+                    <label class="field"><span>Порог одобрения бана (%)</span><input id="setBanRatio" class="input" type="number" min="50" max="100" required /></label>
+                    <label class="field"><span>Окно голосования бана (ч)</span><input id="setBanHours" class="input" type="number" min="1" max="720" required /></label>
+                  </div>
+                  <div class="form-grid-3">
+                    <label class="field"><span>Кворум апелляции (баллов)</span><input id="setAppealQuorum" class="input" type="number" min="1" max="500" required /></label>
+                    <label class="field"><span>Порог апелляции (%)</span><input id="setAppealRatio" class="input" type="number" min="50" max="100" required /></label>
+                    <label class="field"><span>Окно апелляции (ч)</span><input id="setAppealHours" class="input" type="number" min="1" max="720" required /></label>
+                  </div>
                 </div>
+              </div>
 
-                <div class="delegation-box">
-                  <div class="delegation-title">🔒 Обязательные уведомления по ролям (Telegram + Расширение Chrome)</div>
-                  <p class="muted" style="font-size:12px;margin-bottom:10px;">
-                    Отмеченные события участники этих ролей (например, Модераторы) будут получать <strong>всегда и без возможности отключить</strong>.
-                  </p>
-                  <div id="mandatoryNotifMatrix" class="mandatory-matrix"></div>
-                </div>
-
-                <div class="form-grid-2">
-                  <label class="field"><span>Мин. возраст GitHub-аккаунта (дней)</span><input id="setMinAgeDays" class="input" type="number" min="0" max="3650" required /></label>
-                  <label class="field"><span>Вес голоса обычного участника (+N)</span><input id="setMemberWeight" class="input" type="number" min="0" max="20" required /></label>
-                </div>
-                <div class="form-grid-3">
-                  <label class="field"><span>Кворум бана (баллов)</span><input id="setBanQuorum" class="input" type="number" min="1" max="500" required /></label>
-                  <label class="field"><span>Порог одобрения бана (%)</span><input id="setBanRatio" class="input" type="number" min="50" max="100" required /></label>
-                  <label class="field"><span>Окно голосования бана (часов)</span><input id="setBanHours" class="input" type="number" min="1" max="720" required /></label>
-                </div>
-                <div class="form-grid-3">
-                  <label class="field"><span>Кворум апелляции (баллов)</span><input id="setAppealQuorum" class="input" type="number" min="1" max="500" required /></label>
-                  <label class="field"><span>Порог одобрения апелляции (%)</span><input id="setAppealRatio" class="input" type="number" min="50" max="100" required /></label>
-                  <label class="field"><span>Окно апелляции (часов)</span><input id="setAppealHours" class="input" type="number" min="1" max="720" required /></label>
-                </div>
-                <div class="form-footer" style="justify-content:flex-start;">
-                  <button id="saveSettingsBtn" class="btn btn-primary btn-sm" type="submit">Сохранить настройки</button>
-                </div>
-              </form>
-            </div>
+              <div class="form-footer">
+                <button id="saveSettingsBtn" class="btn btn-primary btn-lg" type="submit">Сохранить все настройки</button>
+              </div>
+            </form>
           </div>
         </div>
       </section>
@@ -912,7 +945,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
 
     <aside class="sidebar-right">
       <div class="widget-card">
-        <div class="widget-title">⚡ Быстрая проверка ID</div>
+        <div class="widget-title"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>Быстрая проверка</span></div>
         <div class="quick-form">
           <input id="quickCheckInput" class="input input-sm" type="text" placeholder="ID, @username или Email..." autocomplete="off" />
           <button id="quickCheckBtn" class="btn btn-primary btn-sm" type="button">Пробить</button>
@@ -921,7 +954,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
       </div>
 
       <div class="widget-card">
-        <div class="widget-title">📊 Статистика реестра</div>
+        <div class="widget-title"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Статистика реестра</span></div>
         <div class="kpi-mini-grid">
           <a href="#/feed?status=BANNED" class="kpi-mini kpi-red"><strong id="statBanned">0</strong><span>В ЧС</span></a>
           <a href="#/feed?status=PENDING" class="kpi-mini kpi-amber"><strong id="statPending">0</strong><span>Голосования</span></a>
@@ -948,11 +981,11 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
   </div>
 
   <nav class="mobile-bottom-nav" aria-label="Мобильная навигация">
-    <a href="#/feed" data-mnav="feed" class="mnav-item active"><span class="mnav-ico">🔥</span><span>Лента</span></a>
-    <a href="#/bedolaga" data-mnav="bedolaga" class="mnav-item"><span class="mnav-ico">🌐</span><span>Базы</span></a>
-    <a href="#/create" data-mnav="create" class="mnav-item mnav-create"><span class="mnav-plus">+</span><span>Жалоба</span></a>
-    <a href="#/rules" data-mnav="rules" class="mnav-item"><span class="mnav-ico">⚖️</span><span>Правила</span></a>
-    <button id="bottomMenuBtn" class="mnav-item" type="button"><span class="mnav-ico">☰</span><span>Меню</span></button>
+    <a href="#/feed" data-mnav="feed" class="mnav-item active"><span class="mnav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span><span>Лента</span></a>
+    <a href="#/bedolaga" data-mnav="bedolaga" class="mnav-item"><span class="mnav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span><span>Базы</span></a>
+    <a href="#/create" data-mnav="create" class="mnav-item mnav-create"><span class="mnav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span><span>Жалоба</span></a>
+    <a href="#/rules" data-mnav="rules" class="mnav-item"><span class="mnav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span>Правила</span></a>
+    <button id="bottomMenuBtn" class="mnav-item" type="button"><span class="mnav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></span><span>Меню</span></button>
   </nav>
 
   <div id="lightboxModal" class="modal hidden" role="dialog" aria-modal="true">
@@ -977,21 +1010,21 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
       <div class="modal-body">
         <div class="login-methods-box" style="margin-bottom:14px;">
           <div class="login-method-item">
-            <div class="lm-title">🧩 Способ 1 — через расширение Chrome (Device Flow на ПК)</div>
+            <div class="lm-title">Способ 1 — через расширение Chrome (Device Flow на ПК)</div>
             <div class="lm-desc">
-              Откройте расширение Chrome → вкладка <strong>«🔔 Уведомления»</strong> → нажмите <strong>«Войти через GitHub»</strong> и введите 8-значный код на <code>github.com/login/device</code> — эта страница авторизуется автоматически!
+              Откройте расширение Chrome → вкладка <strong>«Уведомления»</strong> → нажмите <strong>«Войти через GitHub»</strong> и введите 8-значный код на <code>github.com/login/device</code> — эта страница авторизуется автоматически!
               <a href="#/extension" id="modalExtGuideLink" class="link" style="display:inline-block;margin-top:3px;font-weight:700;">Скачать и установить расширение ↗</a>
             </div>
           </div>
           <div class="login-method-item">
-            <div class="lm-title">🔑 Способ 2 — запасной вход по GitHub Token (PAT)</div>
+            <div class="lm-title">Способ 2 — запасной вход по GitHub Token (PAT)</div>
             <div class="lm-desc">
               Если не хотите ставить расширение или заходите с телефона/планшета: нажмите <strong>«Создать токен ↗»</strong>, прокрутите вниз, нажмите <em>Generate token</em> (право <code>public_repo</code>) и вставьте его в поле ниже.
             </div>
           </div>
         </div>
         <div id="modalTelegramAuthBox" class="tg-auth-box hidden" style="margin-bottom:12px;">
-          <button id="modalTelegramMiniAppBtn" class="btn btn-tg btn-full hidden" type="button">✈️ Войти через Telegram (Mini App)</button>
+          <button id="modalTelegramMiniAppBtn" class="btn btn-tg btn-full hidden" type="button">Войти через Telegram (Mini App)</button>
           <div id="modalTelegramWidgetSlot" class="tg-widget-slot"></div>
         </div>
         <button id="oauthStartBtn" class="btn btn-primary btn-full" type="button">Войти в 1 клик через GitHub OAuth</button>
@@ -1015,12 +1048,12 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
     <div class="modal-backdrop" data-close-modal="notifModal"></div>
     <div class="modal-card modal-card-wide">
       <div class="modal-head">
-        <div><div class="modal-kicker">ПЕРСОНАЛЬНЫЕ УВЕДОМЛЕНИЯ</div><h3 class="modal-title">🔔 Настройка уведомлений в Telegram</h3></div>
+        <div><div class="modal-kicker">ПЕРСОНАЛЬНЫЕ УВЕДОМЛЕНИЯ</div><h3 class="modal-title">Уведомления в Telegram</h3></div>
         <button class="icon-btn icon-btn-sm" data-close-modal="notifModal" type="button">✕</button>
       </div>
       <div class="modal-body modal-body-scroll">
         <div class="bot-start-banner">
-          <div class="bot-start-title">🤖 Шаг 1 — Запустите Telegram-бота (нажмите /start)</div>
+          <div class="bot-start-title">Шаг 1 — Запустите Telegram-бота (команда /start)</div>
           <p class="muted" style="font-size:12px;margin-bottom:8px;">Без запуска бота Telegram не позволит доставлять вам сообщения. Узнать свой числовой Chat ID можно через <code>@userinfobot</code>.</p>
           <div class="bot-start-row">
             <a id="notifBotLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-xs">Запустить бота ↗</a>
@@ -1042,12 +1075,12 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <div class="field">
             <span>Какие события присылать:</span>
             <div class="notif-checks-grid">
-              <label class="check-item"><input id="evNewReport" type="checkbox" checked /><span>🟡 Новые жалобы</span><span class="mand-pill hidden" data-mand-pill="newReport">🔒 Обязательно</span></label>
-              <label class="check-item"><input id="evNewProof" type="checkbox" checked /><span>📎 Новые пруфы в ветках</span><span class="mand-pill hidden" data-mand-pill="newProof">🔒 Обязательно</span></label>
-              <label class="check-item"><input id="evBanDecided" type="checkbox" checked /><span>🔴 Вынесен бан (ЧС)</span><span class="mand-pill hidden" data-mand-pill="banDecided">🔒 Обязательно</span></label>
-              <label class="check-item"><input id="evNewAppeal" type="checkbox" checked /><span>🟣 Новые апелляции</span><span class="mand-pill hidden" data-mand-pill="newAppeal">🔒 Обязательно</span></label>
-              <label class="check-item"><input id="evUnbanDecided" type="checkbox" checked /><span>🟢 Снятие бана</span><span class="mand-pill hidden" data-mand-pill="unbanDecided">🔒 Обязательно</span></label>
-              <label class="check-item"><input id="evExternalSync" type="checkbox" /><span>🌐 Обновления внешних баз</span><span class="mand-pill hidden" data-mand-pill="externalSync">🔒 Обязательно</span></label>
+              <label class="check-item"><input id="evNewReport" type="checkbox" checked /><span>Новые жалобы</span><span class="mand-pill hidden" data-mand-pill="newReport">Обязательно</span></label>
+              <label class="check-item"><input id="evNewProof" type="checkbox" checked /><span>Новые пруфы в ветках</span><span class="mand-pill hidden" data-mand-pill="newProof">Обязательно</span></label>
+              <label class="check-item"><input id="evBanDecided" type="checkbox" checked /><span>Вынесен бан (в ЧС)</span><span class="mand-pill hidden" data-mand-pill="banDecided">Обязательно</span></label>
+              <label class="check-item"><input id="evNewAppeal" type="checkbox" checked /><span>Новые апелляции</span><span class="mand-pill hidden" data-mand-pill="newAppeal">Обязательно</span></label>
+              <label class="check-item"><input id="evUnbanDecided" type="checkbox" checked /><span>Снятие бана</span><span class="mand-pill hidden" data-mand-pill="unbanDecided">Обязательно</span></label>
+              <label class="check-item"><input id="evExternalSync" type="checkbox" /><span>Обновления внешних баз</span><span class="mand-pill hidden" data-mand-pill="externalSync">Обязательно</span></label>
             </div>
           </div>
 
@@ -1070,7 +1103,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <div id="notifSaveMsg" class="alert hidden"></div>
 
           <div class="form-footer" style="justify-content:space-between;">
-            <button id="notifTestBtn" class="btn btn-secondary btn-sm" type="button">🧪 Отправить тест</button>
+            <button id="notifTestBtn" class="btn btn-secondary btn-sm" type="button">Отправить тест</button>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button id="notifResetBtn" class="btn btn-secondary btn-sm" type="button">Сбросить</button>
               <button id="notifSaveBtn" class="btn btn-primary btn-sm" type="submit">Сохранить настройки</button>
