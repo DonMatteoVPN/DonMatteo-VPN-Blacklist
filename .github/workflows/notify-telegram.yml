@@ -29,7 +29,7 @@ concurrency:
 jobs:
   notify-users:
     runs-on: ubuntu-latest
-    if: github.event_name != 'issues' || contains(github.event.issue.labels.*.name, 'notify-prefs')
+    if: github.event_name != 'issues' || contains(github.event.issue.labels.*.name, 'notify-prefs') || contains(github.event.issue.labels.*.name, 'role-request') || contains(github.event.issue.labels.*.name, 'source-request')
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6

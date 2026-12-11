@@ -255,6 +255,51 @@ function markCaseNotifiedKey(tgId, key) {
   }
 }
 
+
+async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pagesUrl) {
+  if (!GITHUB_TOKEN || !BOT_TOKEN) return false;
+  let dirty = false;
+  const subs = Object.entries(notifStore.subscribers || {});
+  const appDirty = await dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pagesUrl);
+  if (!subs.length) return false;
+
+  const adminSubs = subs.filter(([login, sub]) => {
+    const rId = resolveUserRoleId(rolesJson, login);
+    return (rId === 'admin' || rId === 'moderator') && sub?.chatId && /^-?\d{5,20}$/.test(String(sub.chatId).trim());
+  });
+  if (!adminSubs.length) return false;
+
+  for (const label of ['role-request', 'source-request']) {
+    try {
+      const issues = await ghApi(`/repos/${REPOSITORY}/issues?state=open&labels=${label}&per_page=20`);
+      for (const iss of (Array.isArray(issues) ? issues : [])) {
+        if (!iss || iss.pull_request) continue;
+        const key = `${label}:${iss.number}`;
+        if (sentSet.has(key)) continue;
+        const isRole = label === 'role-request';
+        const title = isRole ? '🙋 Новая заявка на роль' : '🌐 Заявка на добавление стороннего списка';
+        const text = [
+          `<b>${title}</b>`,
+          `━━━━━━━━━━━━━━━━━━━━`,
+          `👤 <b>От:</b> @${escapeHtml(iss.user?.login || 'user')}`,
+          `📝 <b>Тема:</b> ${escapeHtml(iss.title || '')}`,
+          `🔒 <i>Рассмотрите заявку в панели управления</i>`,
+        ].join('\n');
+        for (const [, sub] of adminSubs) {
+          await sendTelegramRich(sub.chatId, {
+            text,
+            eventUrl: `${pagesUrl}/#/roles`,
+            buttonText: 'Открыть панель управления ↗',
+          });
+        }
+        sentSet.add(key);
+        dirty = true;
+      }
+    } catch {}
+  }
+  return dirty;
+}
+
 async function run() {
   const notifStore = readJson(NOTIF_PATH, { subscribers: {} });
   const index = readJson(INDEX_PATH, { cases: [], stats: {} });
@@ -282,6 +327,7 @@ async function run() {
   }
 
   const subs = Object.entries(notifStore.subscribers || {});
+  const appDirty = await dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pagesUrl);
   const nowMs = Date.now();
   const COLD_START_WINDOW_MS = 20 * 60 * 1000;
   let stateDirty = false;
@@ -357,7 +403,7 @@ async function run() {
     console.log(`No new Telegram events to send (queued=${events.length}, subscribers=${subs.length}).`);
   }
 
-  if (stateDirty || !fs.existsSync(SENT_STATE_PATH)) {
+  if (stateDirty || appDirty || !fs.existsSync(SENT_STATE_PATH)) {
     writeJson(SENT_STATE_PATH, { updatedAt: new Date().toISOString(), sentKeys: Array.from(sentSet).slice(-1000) });
   }
 }

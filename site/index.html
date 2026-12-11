@@ -35,13 +35,30 @@
             <strong>🔐 Вход через GitHub</strong>
             <span class="badge badge-green">Полный доступ</span>
           </div>
-          <p class="muted" style="font-size:12.5px;margin-bottom:12px;">
-            Подача жалоб и апелляций, добавление пруфов в существующие ветки, голосование, комментарии и персональные Telegram-уведомления.
+          <p class="muted" style="font-size:12.5px;margin-bottom:10px;">
+            Подача жалоб и апелляций, заявки на роль и добавление своих баз, голосование, комментарии и уведомления.
           </p>
-          <button id="gateOauthBtn" class="btn btn-primary btn-full" type="button">Войти в 1 клик через GitHub</button>
+
+          <div class="login-methods-box">
+            <div class="login-method-item">
+              <div class="lm-title">🧩 Способ 1 — через расширение Chrome (ПК, без токенов)</div>
+              <div class="lm-desc">
+                Установите расширение → вкладка <strong>«🔔 Уведомления»</strong> → <strong>«Войти через GitHub»</strong> → введите 8-значный код на <code>github.com/login/device</code>. Портал авторизуется автоматически!
+                <a href="#/extension" id="gateExtGuideLink" class="link" style="display:inline-block;margin-top:3px;font-weight:700;">Скачать расширение Chrome ↗</a>
+              </div>
+            </div>
+            <div class="login-method-item">
+              <div class="lm-title">🔑 Способ 2 — по GitHub Token (PAT) с любого устройства</div>
+              <div class="lm-desc">
+                Запасной способ для телефона, планшета или ПК без установки расширения. Нажмите <strong>«Создать токен ↗»</strong>, подтвердите <code>public_repo</code> и вставьте токен ниже.
+              </div>
+            </div>
+          </div>
+
+          <button id="gateOauthBtn" class="btn btn-primary btn-full" type="button" style="margin-top:8px;">Войти в 1 клик через GitHub</button>
           <button id="gatePatToggleBtn" class="gate-text-link" type="button">или войти по GitHub Token (PAT)</button>
           <div id="gatePatBox" class="gate-pat-box hidden">
-            <input id="gatePatInput" class="input input-sm" type="password" placeholder="ghp_... или github_pat_..." />
+            <input id="gatePatInput" class="input input-sm" type="password" placeholder="Вставьте GitHub токен: ghp_... или github_pat_..." />
             <div id="gatePatError" class="alert alert-err hidden" style="margin-top:6px;"></div>
             <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:8px;">
               <a href="https://github.com/settings/tokens/new?scopes=public_repo&description=DonMatteo%20VPN%20Blacklist" target="_blank" rel="noopener noreferrer" class="link" style="font-size:12px;">Создать токен ↗</a>
@@ -79,7 +96,7 @@
           <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
           <div class="brand-meta">
             <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
-            <span class="brand-name">VPN Blacklist <span class="forum-pill">v5.3.3</span></span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">v5.4.0</span></span>
           </div>
         </a>
       </div>
@@ -154,7 +171,7 @@
       <div class="nav-group">
         <div class="nav-group-title">Инструменты</div>
         <a href="#/integrate" data-nav="integrate" class="nav-item"><span>🔌 Подключение к боту</span></a>
-        <a href="#/extension" data-nav="extension" class="nav-item"><span>🧩 Расширение Chrome</span><span id="extVerSidebar" class="nav-count nav-count-green">v5.3.3</span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item"><span>🧩 Расширение Chrome</span><span id="extVerSidebar" class="nav-count nav-count-green">v5.4.0</span></a>
         <a href="#/rules" data-nav="rules" class="nav-item"><span>⚖️ Правила и роли</span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
           <span id="navRolesLabel">👑 Управление</span>
@@ -230,9 +247,54 @@
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button id="expandAllSourcesBtn" class="btn btn-secondary btn-xs" type="button">Развернуть все ▾</button>
                 <button id="collapseAllSourcesBtn" class="btn btn-secondary btn-xs" type="button">Свернуть все ▴</button>
+                <button id="openSourceRequestBtn" class="btn btn-primary btn-xs" type="button">+ Предложить список банов</button>
               </div>
             </div>
           </div>
+        </div>
+
+                <!-- Submit External Blacklist Source Request Card -->
+        <div id="sourceRequestCard" class="panel-card admin-role-card hidden" style="margin-bottom:14px;">
+          <div class="code-card-top">
+            <div>
+              <span class="badge badge-blue" style="margin-bottom:6px;">🌐 Предложить базу сообщества</span>
+              <h2 class="card-h2">Заявка на добавление стороннего списка банов</h2>
+              <p class="card-desc" style="margin-bottom:0;">
+                Ведёте собственный чёрный список VPN-нарушителей на GitHub или сервере? Отправьте ссылку (<code>.txt</code>, <code>.csv</code>, <code>.json</code> или GitHub <code>blob/</code>) — после проверки администратором база автоматически объединится с общим списком.
+              </p>
+            </div>
+            <button id="closeSourceReqCardBtn" class="icon-btn icon-btn-sm" type="button">✕</button>
+          </div>
+
+          <form id="sourceRequestForm" class="form-stack" style="margin-top:14px;">
+            <div class="create-grid-2">
+              <label class="field-modern">
+                <span class="field-label">Название списка / проекта <b class="req-star">*</b></span>
+                <input id="reqSrcName" class="input input-modern" type="text" placeholder="Например: MyVPN Blacklist" required />
+              </label>
+              <label class="field-modern">
+                <span class="field-label">Прямая ссылка на файл списка <b class="req-star">*</b></span>
+                <input id="reqSrcUrl" class="input input-modern" type="url" placeholder="https://github.com/org/repo/blob/main/blacklist.txt" required />
+              </label>
+              <label class="field-modern">
+                <span class="field-label">Ссылка на репозиторий / сайт (необязательно)</span>
+                <input id="reqSrcRepo" class="input input-modern" type="url" placeholder="https://github.com/org/repo" />
+              </label>
+              <label class="field-modern">
+                <span class="field-label">Контакт автора (Telegram)</span>
+                <input id="reqSrcContact" class="input input-modern" type="text" placeholder="@admin_username" />
+              </label>
+            </div>
+            <label class="field-modern">
+              <span class="field-label">Описание базы и формат записей <b class="req-star">*</b></span>
+              <textarea id="reqSrcDesc" class="input input-modern textarea" rows="2" placeholder="Кто ведёт список, как проверяются нарушения, примерно сколько записей..." required></textarea>
+            </label>
+            <div id="sourceReqMsg" class="alert hidden"></div>
+            <div class="form-footer">
+              <button id="cancelSourceReqBtn" class="btn btn-secondary btn-sm" type="button">Отмена</button>
+              <button id="submitSourceReqBtn" class="btn btn-primary btn-sm" type="submit">Отправить заявку на добавление</button>
+            </div>
+          </form>
         </div>
 
         <div id="externalAccordionsList" class="ext-accordions-list"></div>
@@ -446,7 +508,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Vivaldi · Яндекс</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v5.3.3</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v5.4.0</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">
@@ -536,7 +598,55 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           </div>
         </div>
 
-        <div id="publicRolesRoster" class="stack-cards" style="margin-top:16px;"></div>
+        <!-- Guest Notice (hides team/roles roster from guests!) -->
+        <div id="rulesGuestRolesNotice" class="panel-card auth-guard-card hidden" style="margin-top:16px;padding:24px;">
+          <div style="font-size:28px;margin-bottom:6px;">🔐</div>
+          <h3 class="card-h3" style="margin-bottom:4px;">Состав команды и подача заявок на роль</h3>
+          <p class="muted" style="max-width:480px;margin:0 auto 14px;font-size:13px;">
+            В целях безопасности список ролей команды скрыт от гостей. Войдите через GitHub, чтобы увидеть состав участников с ролями или подать заявку на получение роли.
+          </p>
+          <button id="rulesGuestLoginBtn" class="btn btn-primary btn-sm" type="button">Войти через GitHub</button>
+        </div>
+
+        <!-- Authenticated Only: Apply for a Role + Team Roster -->
+        <div id="rulesAuthedSection" class="hidden" style="margin-top:16px;">
+          <div class="panel-card admin-role-card" style="margin-bottom:16px;">
+            <div class="code-card-top">
+              <div>
+                <span class="badge badge-orange" style="margin-bottom:6px;">🙋 Заявка в команду</span>
+                <h2 class="card-h2">Подать заявку на получение роли</h2>
+                <p class="card-desc" style="margin-bottom:0;">
+                  Управляете VPN-сервисом или хотите помогать с модерацией? Выберите желаемую роль и расскажите о себе — администратор рассмотрит заявку прямо в панели управления.
+                </p>
+              </div>
+              <button id="toggleRoleReqFormBtn" class="btn btn-primary btn-sm" type="button">+ Подать заявку на роль</button>
+            </div>
+
+            <form id="roleRequestForm" class="form-stack hidden" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
+              <div class="create-grid-2">
+                <label class="field-modern">
+                  <span class="field-label">Желаемая роль <b class="req-star">*</b></span>
+                  <select id="reqRoleSelect" class="input input-modern" required></select>
+                </label>
+                <label class="field-modern">
+                  <span class="field-label">Ваш Telegram для связи <b class="req-star">*</b></span>
+                  <input id="reqRoleTelegram" class="input input-modern" type="text" placeholder="@username или t.me/..." required />
+                </label>
+              </div>
+              <label class="field-modern">
+                <span class="field-label">Ваш VPN-проект / опыт / почему вам нужна эта роль <b class="req-star">*</b></span>
+                <textarea id="reqRoleReason" class="input input-modern textarea" rows="3" placeholder="Опишите ваш VPN-сервис (ссылка на бота/канал), количество пользователей или опыт модерации..." required></textarea>
+              </label>
+              <div id="roleReqMsg" class="alert hidden"></div>
+              <div class="form-footer">
+                <button id="cancelRoleReqBtn" class="btn btn-secondary btn-sm" type="button">Скрыть</button>
+                <button id="submitRoleReqBtn" class="btn btn-primary btn-sm" type="submit">Отправить заявку на роль</button>
+              </div>
+            </form>
+          </div>
+
+          <div id="publicRolesRoster" class="stack-cards"></div>
+        </div>
       </section>
 
       <!-- VIEW 8: 5-TAB MANAGEMENT HUB -->
@@ -579,6 +689,15 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
                   <button id="grantRoleBtn" class="btn btn-primary btn-sm" type="submit">Выдать роль</button>
                 </div>
               </form>
+            </div>
+                        <div id="pendingRoleRequestsCard" class="panel-card" style="margin-bottom:16px;">
+              <div class="code-card-top">
+                <h3 class="card-h3">📥 Входящие заявки на роли</h3>
+                <button id="refreshRoleReqsBtn" class="btn btn-secondary btn-xs" type="button">↻ Обновить</button>
+              </div>
+              <div id="pendingRoleRequestsList" class="members-list" style="margin-top:10px;">
+                <div class="muted">Загрузка заявок...</div>
+              </div>
             </div>
             <div id="roleAssignmentsGroups" class="stack-cards"></div>
           </div>
@@ -687,6 +806,15 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
                   <button id="cancelEditSourceBtn" class="btn btn-secondary btn-sm hidden" type="button">Отмена</button>
                 </div>
               </form>
+            </div>
+                        <div id="pendingSourceRequestsCard" class="panel-card" style="margin-bottom:16px;">
+              <div class="code-card-top">
+                <h3 class="card-h3">📥 Заявки на подключение сторонних списков</h3>
+                <button id="refreshSourceReqsBtn" class="btn btn-secondary btn-xs" type="button">↻ Обновить</button>
+              </div>
+              <div id="pendingSourceRequestsList" class="members-list" style="margin-top:10px;">
+                <div class="muted">Загрузка заявок...</div>
+              </div>
             </div>
             <div class="panel-card">
               <h3 class="card-h3" style="margin-bottom:12px;">Подключённые внешние базы</h3>
@@ -812,16 +940,34 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
         <button class="icon-btn" data-close-modal="authModal" type="button">✕</button>
       </div>
       <div class="modal-body">
-        <p class="muted" style="margin-bottom:14px;">Авторизуйтесь через GitHub, чтобы подавать жалобы, добавлять доказательства в ветки, голосовать, комментировать и получать уведомления.</p>
+        <div class="login-methods-box" style="margin-bottom:14px;">
+          <div class="login-method-item">
+            <div class="lm-title">🧩 Способ 1 — через расширение Chrome (Device Flow на ПК)</div>
+            <div class="lm-desc">
+              Откройте расширение Chrome → вкладка <strong>«🔔 Уведомления»</strong> → нажмите <strong>«Войти через GitHub»</strong> и введите 8-значный код на <code>github.com/login/device</code> — эта страница авторизуется автоматически!
+              <a href="#/extension" id="modalExtGuideLink" class="link" style="display:inline-block;margin-top:3px;font-weight:700;">Скачать и установить расширение ↗</a>
+            </div>
+          </div>
+          <div class="login-method-item">
+            <div class="lm-title">🔑 Способ 2 — запасной вход по GitHub Token (PAT)</div>
+            <div class="lm-desc">
+              Если не хотите ставить расширение или заходите с телефона/планшета: нажмите <strong>«Создать токен ↗»</strong>, прокрутите вниз, нажмите <em>Generate token</em> (право <code>public_repo</code>) и вставьте его в поле ниже.
+            </div>
+          </div>
+        </div>
         <button id="oauthStartBtn" class="btn btn-primary btn-full" type="button">Войти в 1 клик через GitHub OAuth</button>
-        <div id="oauthMissingHint" class="alert hidden" style="margin-top:0;margin-bottom:12px;">⚡ <strong>Режим 100% на GitHub (без сервера):</strong> войдите по GitHub Token (PAT) ниже — либо авторизуйтесь в расширении Chrome через <strong>Device Flow</strong>, и портал войдёт автоматически.</div>
-        <div id="oauthDivider" class="divider"><span>вход по токену GitHub (PAT)</span></div>
-        <label class="field"><span>GitHub Personal Access Token (права: <code>public_repo</code>)</span><input id="patInput" class="input" type="password" placeholder="ghp_... или github_pat_..." /></label>
+        <div id="oauthMissingHint" class="hidden"></div>
+        <div id="oauthDivider" class="divider"><span>или вход по токену GitHub (PAT)</span></div>
+        <label class="field">
+          <span>GitHub Personal Access Token (права: <code>public_repo</code>)</span>
+          <input id="patInput" class="input" type="password" placeholder="ghp_... или github_pat_..." />
+        </label>
         <div id="authError" class="alert alert-err hidden" style="margin-top:10px;"></div>
         <div class="form-footer" style="margin-top:14px;">
           <a href="https://github.com/settings/tokens/new?scopes=public_repo&description=DonMatteo%20VPN%20Blacklist" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Создать токен ↗</a>
-          <button id="patLoginBtn" class="btn btn-primary btn-sm" type="button">Войти</button>
+          <button id="patLoginBtn" class="btn btn-primary btn-sm" type="button">Войти по токену</button>
         </div>
+      </div>
       </div>
     </div>
   </div>

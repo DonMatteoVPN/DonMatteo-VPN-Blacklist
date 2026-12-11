@@ -1,12 +1,12 @@
 {
-  "version": "5.3.3",
-  "releasedAt": "2026-12-11T12:00:00.000Z",
+  "version": "5.4.0",
+  "releasedAt": "2026-12-11T12:45:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Режим 100% без Cloudflare и без сервера включён по умолчанию (oauthWorkerUrl очищен)",
-    "Двусторонняя синхронизация авторизации: вход через GitHub Device Flow в расширении автоматически авторизовывает вас на портале",
-    "Полностью обновлённые SETUP.md и README.md под актуальную версию v5.3.3"
+    "Состав ролей скрыт от гостей в разделе «⚖️ Правила и роли»",
+    "Добавлена подача заявок на роль и заявок на подключение сторонних списков банов с одобрением в 1 клик в панели управления",
+    "Обновлены подсказки входа (через расширение Chrome Device Flow + запасной вход по PAT с любого устройства)"
   ]
 }

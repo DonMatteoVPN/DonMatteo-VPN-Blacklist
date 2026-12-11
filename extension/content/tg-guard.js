@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Portal Auth Bridge v5.3.3
+ * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Portal Auth Bridge v5.4.0
  * - Zero intrusive popups: rich card appears ONLY when hovering a highlighted violator!
  * - Highlights banned Emails, @usernames, mailto: links & Telegram Web chat headers
  * - Automatically syncs verified GitHub OAuth session from our portal into the extension

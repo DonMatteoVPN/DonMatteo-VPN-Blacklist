@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.3.3
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.4.0
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -662,6 +662,7 @@
     }
     updateBellDot();
     syncAuthGateAndGuards();
+    renderPublicRulesRoster();
   }
 
   // ---------------------------------------------------------------------------
@@ -1946,10 +1947,30 @@
   }
 
   function renderPublicRulesRoster() {
+    const guestNotice = $('rulesGuestRolesNotice');
+    const authedSec = $('rulesAuthedSection');
     const wrap = $('publicRolesRoster');
     if (!wrap) return;
+
+    const isAuthed = Boolean(state.user && state.token);
+    guestNotice?.classList.toggle('hidden', isAuthed);
+    authedSec?.classList.toggle('hidden', !isAuthed);
+    if (!isAuthed) {
+      wrap.innerHTML = '';
+      return;
+    }
+
     const defs = state.roles.roleDefinitions || [];
     const assignments = state.roles.assignments || {};
+
+    // Populate Role Application selector (exclude system admin role)
+    const reqSel = $('reqRoleSelect');
+    if (reqSel) {
+      const requestable = defs.filter((d) => d.id !== 'admin');
+      reqSel.innerHTML = requestable.map((d) =>
+        `<option value="${escapeHtml(d.id)}">${escapeHtml(d.icon)} ${escapeHtml(d.name)} (+${d.voteWeight} к голосу${d.canDecideBans ? ', модерация' : ''})</option>`
+      ).join('');
+    }
 
     wrap.innerHTML = defs.map((def) => {
       const members = Object.entries(assignments).filter(([, rId]) => rId === def.id).map(([u]) => u);
@@ -1985,6 +2006,324 @@
         </div>
       `;
     }).join('');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Community Applications: Role Requests & External Blacklist Source Requests
+  // ---------------------------------------------------------------------------
+  async function handleRoleRequestSubmit(ev) {
+    ev.preventDefault();
+    if (!state.token || !state.user) { openModal('authModal'); return; }
+
+    const roleId = $('reqRoleSelect')?.value || '';
+    const tgContact = $('reqRoleTelegram')?.value.trim() || '';
+    const reason = $('reqRoleReason')?.value.trim() || '';
+    const msgBox = $('roleReqMsg');
+    if (!roleId || !tgContact || !reason) return;
+
+    const roleDef = getRoleDefById(roleId);
+    const btn = $('submitRoleReqBtn');
+    btn.disabled = true; btn.textContent = 'Отправка...';
+
+    try {
+      const payload = {
+        applicant: state.user.login,
+        roleId,
+        roleName: roleDef?.name || roleId,
+        telegram: tgContact,
+        reason,
+        createdAt: new Date().toISOString(),
+      };
+      const body = [
+        `### 🙋 Заявка на роль: ${roleDef ? `${roleDef.icon} ${roleDef.name}` : roleId}`,
+        '',
+        `- **Кандидат (GitHub):** @${state.user.login}`,
+        `- **Telegram для связи:** ${tgContact}`,
+        `- **Желаемая роль:** \`${roleId}\``,
+        '',
+        '### Описание / Опыт',
+        reason,
+        '',
+        `<!-- DM_ROLE_REQUEST ${JSON.stringify(payload)} -->`,
+      ].join('\n');
+
+      const created = await ghApi(`/repos/${state.repoFull}/issues`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: `[ROLE] Заявка на роль «${roleDef?.name || roleId}» от @${state.user.login}`,
+          body,
+          labels: ['role-request'],
+        }),
+      });
+
+      $('reqRoleTelegram').value = '';
+      $('reqRoleReason').value = '';
+      msgBox.textContent = `✅ Заявка #${created.number} отправлена! Администратор рассмотрит её в панели управления.`;
+      msgBox.className = 'alert';
+      showToast(`Заявка на роль #${created.number} отправлена!`);
+    } catch (err) {
+      msgBox.textContent = `Ошибка отправки: ${err.message}`;
+      msgBox.className = 'alert alert-err';
+    } finally {
+      btn.disabled = false; btn.textContent = 'Отправить заявку на роль';
+    }
+  }
+
+  async function handleSourceRequestSubmit(ev) {
+    ev.preventDefault();
+    if (!state.token || !state.user) { openModal('authModal'); return; }
+
+    const name = $('reqSrcName')?.value.trim() || '';
+    const url = $('reqSrcUrl')?.value.trim() || '';
+    const repoUrl = $('reqSrcRepo')?.value.trim() || '';
+    const contact = $('reqSrcContact')?.value.trim() || '';
+    const desc = $('reqSrcDesc')?.value.trim() || '';
+    const msgBox = $('sourceReqMsg');
+
+    if (!name || !/^https?:\/\//i.test(url) || !desc) {
+      msgBox.textContent = 'Укажите название, корректный URL (https://...) и описание списка.';
+      msgBox.className = 'alert alert-err';
+      return;
+    }
+
+    const btn = $('submitSourceReqBtn');
+    btn.disabled = true; btn.textContent = 'Отправка...';
+
+    try {
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 28) || `ext_${Date.now().toString(36)}`;
+      const payload = {
+        applicant: state.user.login,
+        id: slug,
+        name,
+        url,
+        repoUrl,
+        contact,
+        desc,
+        createdAt: new Date().toISOString(),
+      };
+      const body = [
+        `### 🌐 Заявка на подключение стороннего чёрного списка`,
+        '',
+        `- **Название:** ${name}`,
+        `- **URL файла:** ${url}`,
+        repoUrl ? `- **Репозиторий / сайт:** ${repoUrl}` : null,
+        contact ? `- **Контакт автора:** ${contact}` : null,
+        `- **Заявитель (GitHub):** @${state.user.login}`,
+        '',
+        '### Описание',
+        desc,
+        '',
+        `<!-- DM_SOURCE_REQUEST ${JSON.stringify(payload)} -->`,
+      ].filter((x) => x !== null).join('\n');
+
+      const created = await ghApi(`/repos/${state.repoFull}/issues`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: `[SOURCE] Добавить внешний список «${name}» от @${state.user.login}`,
+          body,
+          labels: ['source-request'],
+        }),
+      });
+
+      $('reqSrcName').value = ''; $('reqSrcUrl').value = '';
+      $('reqSrcRepo').value = ''; $('reqSrcContact').value = ''; $('reqSrcDesc').value = '';
+      msgBox.textContent = `✅ Заявка #${created.number} отправлена! После одобрения администратором ваш список автоматически подключится к общей базе.`;
+      msgBox.className = 'alert';
+      showToast(`Заявка на добавление списка #${created.number} отправлена!`);
+    } catch (err) {
+      msgBox.textContent = `Ошибка отправки: ${err.message}`;
+      msgBox.className = 'alert alert-err';
+    } finally {
+      btn.disabled = false; btn.textContent = 'Отправить заявку на добавление';
+    }
+  }
+
+  async function loadPendingRoleRequests() {
+    const listEl = $('pendingRoleRequestsList');
+    if (!listEl) return;
+    listEl.innerHTML = '<div class="muted">Загрузка заявок...</div>';
+    try {
+      const issues = await ghApi(`/repos/${state.repoFull}/issues?state=open&labels=role-request&per_page=50`);
+      const items = (Array.isArray(issues) ? issues : []).filter((i) => !i.pull_request);
+      if (!items.length) {
+        listEl.innerHTML = '<div class="muted">Открытых заявок на роли сейчас нет.</div>';
+        return;
+      }
+
+      const allowedSet = new Set(state.canManageRoles ? (state.roles.roleDefinitions || []).map((d) => d.id) : state.assignableRoles);
+
+      listEl.innerHTML = items.map((iss) => {
+        const m = String(iss.body || '').match(/<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/);
+        let p = { applicant: iss.user?.login || 'user', roleId: 'trusted', telegram: '', reason: iss.body || '' };
+        if (m) { try { p = { ...p, ...JSON.parse(m[1]) }; } catch {} }
+        const def = getRoleDefById(p.roleId);
+        const canApprove = allowedSet.has(String(p.roleId).toLowerCase());
+        return `
+          <div class="req-item-card">
+            <div class="req-item-top">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <img class="mini-avatar" src="https://github.com/${encodeURIComponent(p.applicant)}.png?size=48" alt="" />
+                <strong>@${escapeHtml(p.applicant)}</strong>
+                <span class="muted">→</span>
+                ${def ? renderRoleBadgeHtml(def, true) : `<span class="badge badge-gray">${escapeHtml(p.roleId)}</span>`}
+                ${p.telegram ? `<span class="badge badge-blue">TG: ${escapeHtml(p.telegram)}</span>` : ''}
+              </div>
+              <a class="link" style="font-size:11.5px;" href="${escapeHtml(iss.html_url)}" target="_blank" rel="noopener noreferrer">Issue #${iss.number} ↗</a>
+            </div>
+            <div class="req-item-body">${escapeHtml(p.reason || '')}</div>
+            <div class="req-item-actions">
+              ${canApprove
+                ? `<button class="btn btn-success btn-xs" data-approve-role-iss="${iss.number}" data-req-user="${escapeHtml(p.applicant)}" data-req-role="${escapeHtml(p.roleId)}" type="button">✅ Одобрить и выдать роль</button>
+                   <button class="btn btn-danger btn-xs" data-reject-role-iss="${iss.number}" type="button">❌ Отклонить</button>`
+                : '<span class="badge badge-gray">Нет прав выдавать эту роль</span>'}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('[data-approve-role-iss]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const issNum = btn.getAttribute('data-approve-role-iss');
+          const user = btn.getAttribute('data-req-user');
+          const rId = btn.getAttribute('data-req-role');
+          btn.disabled = true; btn.textContent = 'Выдача...';
+          try {
+            const nextAssignments = { ...state.roles.assignments };
+            for (const k of Object.keys(nextAssignments)) { if (k.toLowerCase() === user.toLowerCase()) delete nextAssignments[k]; }
+            nextAssignments[user] = rId;
+            await saveRolesChange({
+              op: 'assign', targetLogin: user, roleId: rId,
+              nextRolesObj: { ...state.roles, assignments: nextAssignments },
+              commitMsg: `chore(roles): approve role ${rId} for @${user} (issue #${issNum}) by @${state.user.login}`,
+            });
+            await ghApi(`/repos/${state.repoFull}/issues/${issNum}/comments`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ body: `✅ **Заявка одобрена** (@${state.user.login}): пользователю @${user} выдана роль \`${rId}\`.` }),
+            }).catch(() => {});
+            await ghApi(`/repos/${state.repoFull}/issues/${issNum}`, {
+              method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
+            }).catch(() => {});
+            showToast(`Роль выдана @${user}, заявка #${issNum} закрыта!`);
+            await loadPendingRoleRequests();
+          } catch (err) {
+            showToast(`Ошибка: ${err.message}`);
+            btn.disabled = false; btn.textContent = '✅ Одобрить и выдать роль';
+          }
+        });
+      });
+
+      listEl.querySelectorAll('[data-reject-role-iss]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const issNum = btn.getAttribute('data-reject-role-iss');
+          btn.disabled = true; btn.textContent = '...';
+          try {
+            await ghApi(`/repos/${state.repoFull}/issues/${issNum}/comments`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ body: `❌ **Заявка на роль отклонена** (@${state.user.login}).` }),
+            }).catch(() => {});
+            await ghApi(`/repos/${state.repoFull}/issues/${issNum}`, {
+              method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
+            });
+            showToast(`Заявка #${issNum} отклонена`);
+            await loadPendingRoleRequests();
+          } catch (err) { showToast(`Ошибка: ${err.message}`); }
+        });
+      });
+    } catch {
+      listEl.innerHTML = '<div class="muted">Не удалось загрузить заявки на роли.</div>';
+    }
+  }
+
+  async function loadPendingSourceRequests() {
+    const listEl = $('pendingSourceRequestsList');
+    if (!listEl) return;
+    listEl.innerHTML = '<div class="muted">Загрузка заявок...</div>';
+    try {
+      const issues = await ghApi(`/repos/${state.repoFull}/issues?state=open&labels=source-request&per_page=50`);
+      const items = (Array.isArray(issues) ? issues : []).filter((i) => !i.pull_request);
+      if (!items.length) {
+        listEl.innerHTML = '<div class="muted">Открытых заявок на подключение списков сейчас нет.</div>';
+        return;
+      }
+
+      listEl.innerHTML = items.map((iss) => {
+        const m = String(iss.body || '').match(/<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/);
+        let p = { applicant: iss.user?.login || 'user', id: `ext_${iss.number}`, name: iss.title, url: '', repoUrl: '', contact: '', desc: '' };
+        if (m) { try { p = { ...p, ...JSON.parse(m[1]) }; } catch {} }
+        return `
+          <div class="req-item-card">
+            <div class="req-item-top">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong>🌐 ${escapeHtml(p.name)}</strong>
+                <code>${escapeHtml(p.id)}</code>
+                <span class="muted">от @${escapeHtml(p.applicant)}</span>
+                ${p.contact ? `<span class="badge badge-blue">TG: ${escapeHtml(p.contact)}</span>` : ''}
+              </div>
+              <a class="link" style="font-size:11.5px;" href="${escapeHtml(iss.html_url)}" target="_blank" rel="noopener noreferrer">Issue #${iss.number} ↗</a>
+            </div>
+            <div class="muted" style="font-size:11.5px;word-break:break-all;">URL: <a class="link" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.url)}</a></div>
+            <div class="req-item-body">${escapeHtml(p.desc || '')}</div>
+            <div class="req-item-actions">
+              <button class="btn btn-success btn-xs" data-approve-src-iss="${iss.number}" data-src-payload="${escapeHtml(JSON.stringify(p))}" type="button">✅ Подключить список</button>
+              <button class="btn btn-danger btn-xs" data-reject-src-iss="${iss.number}" type="button">❌ Отклонить</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('[data-approve-src-iss]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const issNum = btn.getAttribute('data-approve-src-iss');
+          const p = JSON.parse(btn.getAttribute('data-src-payload'));
+          btn.disabled = true; btn.textContent = 'Подключение...';
+          try {
+            const cur = Array.isArray(state.config?.externalSources) ? state.config.externalSources.map((s) => ({ ...s })) : [];
+            let slug = String(p.id || 'ext').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 28) || `ext_${issNum}`;
+            if (cur.some((s) => s.id === slug)) slug = `${slug}_${issNum}`;
+            cur.push({ id: slug, name: p.name, url: p.url, repoUrl: p.repoUrl || '', format: 'auto', enabled: true, system: false });
+
+            await saveConfigChange({
+              externalSources: cur,
+              commitMsg: `chore(sources): approve external list "${p.name}" (issue #${issNum}) by @${state.user.login}`,
+            });
+            await ghApi(`/repos/${state.repoFull}/issues/${issNum}/comments`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ body: `✅ **Список подключён** (@${state.user.login}) под ID \`${slug}\`! Синхронизация и объединение запустятся автоматически.` }),
+            }).catch(() => {});
+            await ghApi(`/repos/${state.repoFull}/issues/${issNum}`, {
+              method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
+            }).catch(() => {});
+            showToast(`Список «${p.name}» подключён и начнёт синхронизацию!`);
+            await loadPendingSourceRequests();
+          } catch (err) {
+            showToast(`Ошибка: ${err.message}`);
+            btn.disabled = false; btn.textContent = '✅ Подключить список';
+          }
+        });
+      });
+
+      listEl.querySelectorAll('[data-reject-src-iss]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const issNum = btn.getAttribute('data-reject-src-iss');
+          btn.disabled = true; btn.textContent = '...';
+          try {
+            await ghApi(`/repos/${state.repoFull}/issues/${issNum}/comments`, {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ body: `❌ **Заявка на подключение списка отклонена** (@${state.user.login}).` }),
+            }).catch(() => {});
+            await ghApi(`/repos/${state.repoFull}/issues/${issNum}`, {
+              method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
+            });
+            showToast(`Заявка #${issNum} отклонена`);
+            await loadPendingSourceRequests();
+          } catch (err) { showToast(`Ошибка: ${err.message}`); }
+        });
+      });
+    } catch {
+      listEl.innerHTML = '<div class="muted">Не удалось загрузить заявки на списки.</div>';
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -2453,7 +2792,8 @@
     }
 
     if (state.canManageCategories) renderCategoriesManager();
-    if (state.canManageSources) renderExternalSourcesManager();
+    if (canAssignSome) loadPendingRoleRequests();
+    if (state.canManageSources) { renderExternalSourcesManager(); loadPendingSourceRequests(); }
     if (state.canManageSettings) renderSettingsForm();
   }
 
@@ -3011,6 +3351,35 @@
         }
       });
     });
+
+    // Guest -> Extension guide & Rules login
+    $('gateExtGuideLink')?.addEventListener('click', () => { sessionStorage.setItem(GUEST_KEY, '1'); syncAuthGateAndGuards(); });
+    $('modalExtGuideLink')?.addEventListener('click', () => closeModal('authModal'));
+    $('rulesGuestLoginBtn')?.addEventListener('click', () => openModal('authModal'));
+
+    // Role Application Form
+    $('toggleRoleReqFormBtn')?.addEventListener('click', () => {
+      $('roleRequestForm')?.classList.toggle('hidden');
+      $('roleReqMsg')?.classList.add('hidden');
+    });
+    $('cancelRoleReqBtn')?.addEventListener('click', () => $('roleRequestForm')?.classList.add('hidden'));
+    $('roleRequestForm')?.addEventListener('submit', handleRoleRequestSubmit);
+    $('refreshRoleReqsBtn')?.addEventListener('click', loadPendingRoleRequests);
+
+    // External Source Application Form
+    $('openSourceRequestBtn')?.addEventListener('click', () => {
+      if (!state.token || !state.user) {
+        openModal('authModal');
+        showToast('Войдите через GitHub, чтобы предложить сторонний список банов');
+        return;
+      }
+      $('sourceRequestCard')?.classList.toggle('hidden');
+      $('sourceReqMsg')?.classList.add('hidden');
+    });
+    $('closeSourceReqCardBtn')?.addEventListener('click', () => $('sourceRequestCard')?.classList.add('hidden'));
+    $('cancelSourceReqBtn')?.addEventListener('click', () => $('sourceRequestCard')?.classList.add('hidden'));
+    $('sourceRequestForm')?.addEventListener('submit', handleSourceRequestSubmit);
+    $('refreshSourceReqsBtn')?.addEventListener('click', loadPendingSourceRequests);
 
     // 5-Tab Management Hub Controls
     $('rolesTabAssign')?.addEventListener('click', () => switchManageTab('assign'));
