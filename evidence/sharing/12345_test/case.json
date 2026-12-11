@@ -3,7 +3,7 @@
   "usernames": [
     "test"
   ],
-  "status": "PENDING",
+  "status": "REJECTED",
   "category": "sharing",
   "author": "DonMatteoVPN",
   "authorAvatar": "https://avatars.githubusercontent.com/u/203658654?v=4",
@@ -16,23 +16,15 @@
   "inBedolagaUpstream": false,
   "bedolagaReason": "",
   "latestIssueNumber": 1,
-  "activeIssue": {
-    "number": 1,
-    "type": "report",
-    "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/1",
-    "author": "DonMatteoVPN",
-    "authorEligible": true,
-    "createdAt": "2026-12-10T18:10:43Z",
-    "expiresAt": "2026-12-11T18:10:43.000Z"
-  },
-  "commentCount": 2,
+  "activeIssue": null,
+  "commentCount": 3,
   "votes": {
     "scoreFor": 0,
     "scoreAgainst": 0,
     "voters": []
   },
   "createdAt": "2026-12-10T18:10:43Z",
-  "updatedAt": "2026-12-11T12:44:28.178Z",
+  "updatedAt": "2026-12-11T12:53:34.961Z",
   "timeline": [
     {
       "eventKey": "report-open-1",
@@ -59,6 +51,24 @@
       "evidence": [
         "evidence/sharing/12345_test/20261210184022_1_3.jpg"
       ]
+    },
+    {
+      "eventKey": "direct-1796993604590",
+      "type": "ADMIN_REJECTED",
+      "at": "2026-12-11T12:53:24.590Z",
+      "actor": "DonMatteoVPN",
+      "note": "Решение вынесено через панель форума"
+    },
+    {
+      "eventKey": "verdict-1-ADMIN_REJECTED",
+      "type": "ADMIN_REJECTED",
+      "at": "2026-12-11T12:53:32.490Z",
+      "actor": "DonMatteoVPN",
+      "issueNumber": 1,
+      "issueUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/1",
+      "scoreFor": 0,
+      "scoreAgainst": 0,
+      "note": ""
     }
   ],
   "reporters": [
