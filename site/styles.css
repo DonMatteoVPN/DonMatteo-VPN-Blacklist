@@ -1,5 +1,5 @@
 /* ============================================================================
-   DonMatteo Eco System — VPN Blacklist — Enterprise Security Console CSS v6.4.5
+   DonMatteo Eco System — VPN Blacklist — Enterprise Security Console CSS v6.5.1
    Clean Zinc/Obsidian Design System · Zero Legacy Conflicts · Full Responsive
    ============================================================================ */
 *, *::before, *::after {
@@ -2413,7 +2413,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.4.5 ENTERPRISE FEEDS EXPORT WIDGET & IN-PORTAL FEED VIEWER MODAL
+   v6.5.1 ENTERPRISE FEEDS EXPORT WIDGET & IN-PORTAL FEED VIEWER MODAL
    ============================================================================ */
 .feeds-export-head {
   display: flex;
@@ -2544,7 +2544,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.4.5 ACCOUNT PROFILE & GITHUB <-> TELEGRAM LINKING MODAL
+   v6.5.1 ACCOUNT PROFILE & GITHUB <-> TELEGRAM LINKING MODAL
    ============================================================================ */
 .user-chip-main {
   display: flex;
@@ -2599,7 +2599,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 .acc-provider-title { font-size: 13.5px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
 
 /* ============================================================================
-   v6.4.5 ADMIN TELEGRAM OIDC SETUP & FREE HOSTING GUIDE BLOCK
+   v6.5.1 ADMIN TELEGRAM OIDC SETUP & FREE HOSTING GUIDE BLOCK
    ============================================================================ */
 .botfather-copy-grid {
   display: grid;
@@ -2705,7 +2705,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
   }
 }
 
-/* v6.4.5 Dual-segment FOR vs AGAINST Vote Percentage Bar */
+/* v6.5.1 Dual-segment FOR vs AGAINST Vote Percentage Bar */
 .progress-split {
   display: flex;
   gap: 2px;
@@ -2725,3 +2725,55 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 .vote-score-for { color: #6ee7b7 !important; }
 .vote-score-against { color: #fca5a5 !important; }
+
+/* v6.5.1 Read-Only Closed Case Verdict Banner */
+.verdict-closed-card {
+  padding: 13px 15px;
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--muted);
+  margin-bottom: 12px;
+}
+.verdict-closed-card.verdict-banned {
+  background: rgba(239, 68, 68, 0.06);
+  border-color: var(--red-border);
+  border-left-color: var(--red);
+}
+.verdict-closed-card.verdict-unbanned {
+  background: rgba(16, 185, 129, 0.06);
+  border-color: var(--green-border);
+  border-left-color: var(--green);
+}
+.verdict-closed-card.verdict-rejected {
+  background: rgba(148, 163, 184, 0.06);
+  border-color: var(--border-strong);
+  border-left-color: #64748b;
+}
+.verdict-closed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.verdict-closed-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+}
+.verdict-closed-meta {
+  font-size: 13px;
+  color: var(--text);
+}
+.verdict-closed-note {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}

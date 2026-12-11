@@ -28,6 +28,7 @@ const EXTERNAL_JSON_PATH = path.join(FEEDS_DIR, 'external-sources.json');
 const EXTERNAL_MERGED_TXT_PATH = path.join(FEEDS_DIR, 'external-merged.txt');
 
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
+const EVENT_ISSUE_NUMBER = Number(process.env.EVENT_ISSUE_NUMBER || 0);
 const REPOSITORY = process.env.GITHUB_REPOSITORY || 'DonMatteoVPN/DonMatteo-VPN-Blacklist';
 const [REPO_OWNER, REPO_NAME] = REPOSITORY.split('/');
 
@@ -103,6 +104,70 @@ function addReporter(caseObj, login) {
   }
 }
 
+
+
+function normalizeTelegramIdsList(raw) {
+  const arr = Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/);
+  const out = [];
+  const seen = new Set();
+  for (const item of arr) {
+    const clean = String(item || '').replace(/\D/g, '');
+    if (/^\d{5,15}$/.test(clean) && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+function normalizeUsernamesList(raw) {
+  const arr = Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/);
+  const out = [];
+  const seen = new Set();
+  for (const item of arr) {
+    const clean = sanitizeUsername(item);
+    const low = clean.toLowerCase();
+    if (clean.length >= 3 && !seen.has(low)) {
+      seen.add(low);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+function getCaseAllTelegramIds(caseObj) {
+  if (!caseObj) return [];
+  return normalizeTelegramIdsList([caseObj.telegramId, ...(Array.isArray(caseObj.telegramIds) ? caseObj.telegramIds : [])]);
+}
+
+function findExistingCaseByAnyId(idList) {
+  const wanted = new Set(normalizeTelegramIdsList(idList));
+  if (!wanted.size) return null;
+  for (const id of wanted) {
+    const direct = loadCase(id);
+    if (direct) return direct;
+  }
+  for (const f of fs.readdirSync(CASES_DIR).filter((x) => x.endsWith('.json'))) {
+    const c = readJson(path.join(CASES_DIR, f), null);
+    if (!c || !c.telegramId) continue;
+    const cIds = getCaseAllTelegramIds(c);
+    if (cIds.some((id) => wanted.has(id))) return c;
+  }
+  return null;
+}
+
+function eraseCaseCompletelyFromDisk(tgId, caseObj) {
+  const primaryId = String(caseObj?.telegramId || tgId || '').replace(/\D/g, '');
+  if (primaryId) {
+    const p = path.join(CASES_DIR, `${primaryId}.json`);
+    if (fs.existsSync(p)) fs.rmSync(p, { force: true });
+  }
+  const folderRel = String(caseObj?.evidenceFolder || '').trim();
+  if (folderRel && folderRel.startsWith('evidence/') && !folderRel.includes('..')) {
+    const abs = path.join(ROOT, folderRel);
+    if (fs.existsSync(abs)) fs.rmSync(abs, { recursive: true, force: true });
+  }
+}
 
 function normalizeEmailList(raw) {
   const arr = Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/);
@@ -311,11 +376,15 @@ function parseIssuePayload(issue) {
   if (markerMatch) {
     try {
       const parsed = JSON.parse(markerMatch[1]);
-      if (parsed && parsed.telegramId) {
+      const allIds = normalizeTelegramIdsList([parsed?.telegramId, ...(Array.isArray(parsed?.telegramIds) ? parsed.telegramIds : [])]);
+      const allUsers = normalizeUsernamesList([parsed?.username, ...(Array.isArray(parsed?.usernames) ? parsed.usernames : [])]);
+      if (parsed && allIds.length) {
         return {
           type: parsed.type === 'appeal' ? 'appeal' : 'report',
-          telegramId: String(parsed.telegramId).replace(/\D/g, ''),
-          username: sanitizeUsername(parsed.username || ''),
+          telegramId: allIds[0],
+          telegramIds: allIds,
+          username: allUsers[0] || '',
+          usernames: allUsers,
           emails: normalizeEmailList(parsed.emails || parsed.email || []),
           category: sanitizeCategory(parsed.category || 'other'),
           reason: String(parsed.reason || '').trim(),
@@ -517,17 +586,31 @@ async function inspectIssueComments(issueNumber) {
 
     const staffRole = getStaffRole(login);
     if (staffRole && staffRole.canDecideBans) {
-      const m = text.match(/(?:^|\n)\s*\/(ban|approve|reject|unban|deny)\b(?:\s+([^\n]+))?/i);
-      if (m) {
-        override = {
-          command: m[1].toLowerCase(),
-          note: (m[2] || '').trim(),
-          actor: login,
-          actorRole: staffRole.canManageRoles ? 'admin' : 'moderator',
-          actorRoleName: staffRole.name,
-          at: c.created_at,
-          commentId: c.id,
-        };
+      const m = text.match(/(?:^|\n)\s*\/(ban|approve|reject|unban|deny|delete|reopen)\b(?:\s+([^\n]+))?/i);
+      if (m && (m[1].toLowerCase() !== 'delete' || staffRole.canManageRoles)) {
+        const cmdLow = m[1].toLowerCase();
+        if (cmdLow === 'reopen') {
+          // A /reopen clears any earlier decision commands on this thread!
+          override = {
+            command: 'reopen',
+            note: (m[2] || '').trim(),
+            actor: login,
+            actorRole: staffRole.canManageRoles ? 'admin' : 'moderator',
+            actorRoleName: staffRole.name,
+            at: c.created_at,
+            commentId: c.id,
+          };
+        } else {
+          override = {
+            command: cmdLow,
+            note: (m[2] || '').trim(),
+            actor: login,
+            actorRole: staffRole.canManageRoles ? 'admin' : 'moderator',
+            actorRoleName: staffRole.name,
+            at: c.created_at,
+            commentId: c.id,
+          };
+        }
       }
     }
 
@@ -546,6 +629,8 @@ async function inspectIssueComments(issueNumber) {
           note: String(parsed.note || '').trim(),
           isComplaint: parsed.isComplaint !== false,
           emails: normalizeEmailList(parsed.emails || parsed.email || []),
+          telegramIds: normalizeTelegramIdsList(parsed.telegramIds || []),
+          usernames: normalizeUsernamesList(parsed.usernames || []),
           urls,
         });
       } catch {}
@@ -577,7 +662,59 @@ async function finalizeIssue(issueNumber, verdictLabel, commentText) {
   }
 }
 
+
+async function handleClosedIssueReopenIfRequested() {
+  if (!GITHUB_TOKEN || !EVENT_ISSUE_NUMBER) return;
+  try {
+    const iss = await ghApi(`/repos/${REPOSITORY}/issues/${EVENT_ISSUE_NUMBER}`);
+    if (!iss || iss.pull_request || iss.state === 'open') return;
+    const { override } = await inspectIssueComments(EVENT_ISSUE_NUMBER);
+    if (!override || override.command !== 'reopen') return;
+
+    const parsed = parseIssuePayload(iss);
+    const tgId = parsed.telegramId;
+    if (!/^\d{5,15}$/.test(tgId)) return;
+
+    // Reopen the GitHub issue so processOpenIssues() tracks it live
+    await ghApi(`/repos/${REPOSITORY}/issues/${EVENT_ISSUE_NUMBER}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ state: 'open' }),
+    });
+    const caseObj = findExistingCaseByAnyId(parsed.telegramIds && parsed.telegramIds.length ? parsed.telegramIds : [tgId]);
+    if (caseObj) {
+      const wasBanned = caseObj.status === 'BANNED';
+      const nextStatus = wasBanned ? 'APPEALED' : 'PENDING';
+      const prefix = override.actorRole === 'admin' ? 'ADMIN' : 'MOD';
+      const winMs = wasBanned ? APPEAL_WINDOW_MS : BAN_WINDOW_MS;
+      caseObj.status = nextStatus;
+      caseObj.activeIssue = {
+        number: iss.number,
+        type: wasBanned ? 'appeal' : 'report',
+        url: iss.html_url,
+        author: iss.user?.login || caseObj.author,
+        createdAt: override.at || new Date().toISOString(),
+        expiresAt: new Date(Date.now() + winMs).toISOString(),
+      };
+      appendTimeline(caseObj, {
+        eventKey: `reopen-comment-${override.commentId}`,
+        type: `${prefix}_REOPENED`,
+        at: override.at || new Date().toISOString(),
+        actor: override.actor,
+        issueNumber: iss.number,
+        issueUrl: iss.html_url,
+        note: override.note || 'Обращение переоткрыто для повторного рассмотрения',
+      });
+      caseObj.updatedAt = new Date().toISOString();
+      saveCase(caseObj);
+    }
+    console.log(`Reopened Issue #${EVENT_ISSUE_NUMBER} by @${override.actor}`);
+  } catch (err) {
+    console.warn(`Reopen handler warning on #${EVENT_ISSUE_NUMBER}:`, err.message);
+  }
+}
+
 async function processOpenIssues() {
+  await handleClosedIssueReopenIfRequested();
   if (!GITHUB_TOKEN) { console.log('GITHUB_TOKEN not set; skipping remote issue fetch.'); return; }
 
   const { entriesMap: externalMap } = loadExternalRegistry();
@@ -588,6 +725,7 @@ async function processOpenIssues() {
   for (const issue of openIssues) {
     if (issue.pull_request) continue;
     const labels = (issue.labels || []).map((l) => String(l.name || '').toLowerCase());
+    if (labels.includes('status:deleted')) continue;
     if (!labels.includes('report') && !labels.includes('appeal')) continue;
 
     const parsed = parseIssuePayload(issue);
@@ -603,13 +741,14 @@ async function processOpenIssues() {
     const extInfo = externalMap.get(tgId) || null;
     const inBedolaga = Boolean(extInfo && extInfo.sources.some((s) => s.id === 'bedolaga'));
 
-    let caseObj = loadCase(tgId);
+    let caseObj = findExistingCaseByAnyId(parsed.telegramIds && parsed.telegramIds.length ? parsed.telegramIds : [tgId]);
     const beforeCaseSnapshot = caseObj ? JSON.stringify({ ...caseObj, updatedAt: '' }) : '';
     if (!caseObj) {
       const initCat = parsed.type === 'appeal' ? 'appeals' : parsed.category;
       caseObj = {
         telegramId: tgId,
-        usernames: parsed.username ? [parsed.username] : [],
+        telegramIds: normalizeTelegramIdsList([tgId, ...(parsed.telegramIds || [])]),
+        usernames: normalizeUsernamesList([parsed.username, ...(parsed.usernames || [])]),
         emails: normalizeEmailList(parsed.emails || []),
         status: parsed.type === 'appeal' && extInfo ? 'APPEALED' : 'PENDING',
         category: initCat,
@@ -635,7 +774,8 @@ async function processOpenIssues() {
     caseObj.inBedolagaUpstream = inBedolaga;
     caseObj.externalSources = extInfo ? extInfo.sources : [];
     if (extInfo) caseObj.bedolagaReason = extInfo.reason;
-    if (parsed.username && !caseObj.usernames.includes(parsed.username)) caseObj.usernames.push(parsed.username);
+    caseObj.telegramIds = normalizeTelegramIdsList([caseObj.telegramId, ...(caseObj.telegramIds || []), ...(parsed.telegramIds || [])]);
+    caseObj.usernames = normalizeUsernamesList([...(caseObj.usernames || []), parsed.username, ...(parsed.usernames || [])]);
     caseObj.emails = normalizeEmailList([...(caseObj.emails || []), ...(parsed.emails || [])]);
     if (!caseObj.evidenceFolder) {
       caseObj.evidenceFolder = getUserFolderRel(caseObj.category, tgId, (caseObj.usernames || [])[0] || parsed.username);
@@ -689,10 +829,13 @@ async function processOpenIssues() {
         eventKey: `report-open-${issue.number}`, type: 'REPORT_OPENED', at: issue.created_at, actor: reporter,
         issueNumber: issue.number, issueUrl: issue.html_url, category: parsed.category, note: parsed.reason, evidence: mirroredProofs,
       });
-      const hasNewerDirectVerdict = (caseObj.timeline || []).some((ev) =>
-        ev && /^((ADMIN|MOD)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED))$/.test(ev.type || '') &&
-        (Date.parse(ev.at || '') || 0) >= createdMs
-      );
+      const latestVerdictMs = Math.max(0, ...(caseObj.timeline || [])
+        .filter((ev) => ev && /^((ADMIN|MOD)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED))$/.test(ev.type || ''))
+        .map((ev) => Date.parse(ev.at || '') || 0));
+      const latestReopenMs = Math.max(0, ...(caseObj.timeline || [])
+        .filter((ev) => ev && /^((ADMIN|MOD)_REOPENED)$/.test(ev.type || ''))
+        .map((ev) => Date.parse(ev.at || '') || 0));
+      const hasNewerDirectVerdict = latestVerdictMs >= createdMs && latestVerdictMs > latestReopenMs;
       if (hasNewerDirectVerdict && ['BANNED', 'REJECTED', 'UNBANNED'].includes(caseObj.status)) {
         const lblMap = { BANNED: 'status:banned', REJECTED: 'status:rejected', UNBANNED: 'status:unbanned' };
         caseObj.activeIssue = null;
@@ -717,6 +860,8 @@ async function processOpenIssues() {
     for (const pa of proofAdditions) {
       if (pa.isComplaint) addReporter(caseObj, pa.actor);
       if (pa.emails && pa.emails.length) caseObj.emails = normalizeEmailList([...(caseObj.emails || []), ...pa.emails]);
+      if (pa.telegramIds && pa.telegramIds.length) caseObj.telegramIds = normalizeTelegramIdsList([...getCaseAllTelegramIds(caseObj), ...pa.telegramIds]);
+      if (pa.usernames && pa.usernames.length) caseObj.usernames = normalizeUsernamesList([...(caseObj.usernames || []), ...pa.usernames]);
       const mirroredCommentProofs = pa.urls.length ? await mirrorProofsIntoRepoFolder(caseObj, pa.urls) : [];
       for (const ev of mirroredCommentProofs) {
         if (!caseObj.evidence.includes(ev)) caseObj.evidence.push(ev);
@@ -735,7 +880,9 @@ async function processOpenIssues() {
     }
 
     const windowMs = parsed.type === 'appeal' ? APPEAL_WINDOW_MS : BAN_WINDOW_MS;
-    const expiresAt = new Date(createdMs + windowMs).toISOString();
+    const latestReopenAtMs = Math.max(0, ...(caseObj.timeline || []).filter((e) => e && /_REOPENED$/.test(e.type || '')).map((e) => Date.parse(e.at || '') || 0));
+    const effectiveStartMs = Math.max(createdMs, latestReopenAtMs);
+    const expiresAt = new Date(effectiveStartMs + windowMs).toISOString();
 
     caseObj.activeIssue = {
       number: issue.number, type: parsed.type, url: issue.html_url, author: reporter,
@@ -747,10 +894,30 @@ async function processOpenIssues() {
     const totalScore = tally.scoreFor + tally.scoreAgainst;
     const ratioFor = totalScore > 0 ? tally.scoreFor / totalScore : 0;
     const ratioAgainst = totalScore > 0 ? tally.scoreAgainst / totalScore : 0;
-    const expired = now >= createdMs + windowMs;
+    const expired = now >= effectiveStartMs + windowMs;
 
     let decision = null;
-    if (override) {
+    if (override && override.command === 'delete') {
+      eraseCaseCompletelyFromDisk(caseObj.telegramId || tgId, caseObj);
+      await finalizeIssue(issue.number, 'status:deleted', `🗑 **Обращение полностью удалено главным администратором (@${override.actor}).**${override.note ? `\n\nПричина: ${override.note}` : ''}`);
+      continue;
+    }
+
+    if (override && override.command === 'reopen') {
+      const prefix = override.actorRole === 'admin' ? 'ADMIN' : 'MOD';
+      appendTimeline(caseObj, {
+        eventKey: `reopen-comment-${override.commentId}`,
+        type: `${prefix}_REOPENED`,
+        at: override.at || new Date().toISOString(),
+        actor: override.actor,
+        issueNumber: issue.number,
+        issueUrl: issue.html_url,
+        note: override.note || 'Обращение переоткрыто для повторного рассмотрения',
+      });
+      const reopenMs = Date.parse(override.at || '') || now;
+      caseObj.activeIssue.createdAt = override.at || new Date().toISOString();
+      caseObj.activeIssue.expiresAt = new Date(reopenMs + windowMs).toISOString();
+    } else if (override) {
       const prefix = override.actorRole === 'admin' ? 'ADMIN' : 'MOD';
       const who = `${override.actorRoleName} (@${override.actor})`;
       if (override.command === 'unban') {
@@ -836,6 +1003,11 @@ async function processOpenIssues() {
       let actor = override?.actor || closedIss.closed_by?.login || 'DonMatteo Blacklist Judge';
       let note = override?.note || 'Issue закрыт';
 
+      if (issLabels.includes('status:deleted') || (override && override.command === 'delete')) {
+        eraseCaseCompletelyFromDisk(c.telegramId, c);
+        console.log(`Erased deleted Issue #${issNum} for ID ${c.telegramId}`);
+        continue;
+      }
       if (override) {
         const prefix = override.actorRole === 'admin' ? 'ADMIN' : 'MOD';
         if (override.command === 'unban' || (override.command === 'approve' && isAppeal)) {
@@ -922,8 +1094,16 @@ function rebuildFeedsAndIndex() {
   allCases.sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
 
   const activeBanned = allCases.filter((c) => c.status === 'BANNED' || c.status === 'APPEALED');
-  const activeBannedMap = new Map(activeBanned.map((c) => [String(c.telegramId), c]));
-  const unbannedIds = new Set(allCases.filter((c) => c.status === 'UNBANNED').map((c) => String(c.telegramId)));
+  const activeBannedMap = new Map();
+  for (const c of activeBanned) {
+    for (const oneId of getCaseAllTelegramIds(c)) {
+      if (!activeBannedMap.has(oneId)) activeBannedMap.set(oneId, c);
+    }
+  }
+  const unbannedIds = new Set();
+  for (const c of allCases.filter((x) => x.status === 'UNBANNED')) {
+    for (const oneId of getCaseAllTelegramIds(c)) unbannedIds.add(oneId);
+  }
   const nowIso = new Date().toISOString();
   const pagesUrl = config.pagesUrl || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
 
@@ -933,7 +1113,7 @@ function rebuildFeedsAndIndex() {
     `# Портал и доказательства: ${pagesUrl}`,
     `# Активных банов: ${verifiedSorted.length} | Обновлено (UTC): ${nowIso}`,
     '# Формат: <telegram_id> # <причина бана>',
-    ...verifiedSorted.map((id) => `${id} # ${buildCaseReasonLine(activeBannedMap.get(id))}`),
+    ...verifiedSorted.map((id) => { const c = activeBannedMap.get(id); const altNote = String(c.telegramId) !== String(id) ? ` (доп. аккаунт ID ${c.telegramId})` : ''; return `${id} # ${buildCaseReasonLine(c)}${altNote}`; }),
     '',
   ].join('\n'), 'utf8');
 
@@ -960,7 +1140,7 @@ function rebuildFeedsAndIndex() {
   ].join('\n'), 'utf8');
 
   const mergedMap = new Map();
-  for (const id of verifiedSorted) mergedMap.set(id, `[DonMatteo] ${buildCaseReasonLine(activeBannedMap.get(id))}`);
+  for (const id of verifiedSorted) { const c = activeBannedMap.get(id); const altNote = String(c.telegramId) !== String(id) ? ` (доп. аккаунт ID ${c.telegramId})` : ''; mergedMap.set(id, `[DonMatteo] ${buildCaseReasonLine(c)}${altNote}`); }
 
   const externalOnlyIds = [];
   for (const id of externalIds) {
@@ -1026,7 +1206,7 @@ function rebuildFeedsAndIndex() {
         externalReason: extInfo ? extInfo.reason : null,
         evidenceCount: (dmCase.evidence || []).length,
         evidenceFolder: dmCase.evidenceFolder || null,
-        caseUrl: `${pagesUrl}/#/case/${id}`,
+        caseUrl: `${pagesUrl}/#/case/${dmCase.telegramId}`,
         updatedAt: dmCase.updatedAt || nowIso,
       });
     } else {
@@ -1106,6 +1286,7 @@ function rebuildFeedsAndIndex() {
         : [c.author || (c.timeline && c.timeline[0]?.actor) || 'DonMatteoVPN'];
       return {
         telegramId: c.telegramId,
+        telegramIds: getCaseAllTelegramIds(c),
         usernames: c.usernames || [],
         emails: normalizeEmailList(c.emails || []),
         status: c.status,

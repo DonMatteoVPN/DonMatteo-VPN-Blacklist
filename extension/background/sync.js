@@ -6,6 +6,7 @@ const BL_SYNC = Object.freeze({
   rolesUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/roles.json',
   linksUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/links.json',
   externalUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/external-sources.json',
+  externalTxtUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/external-merged.txt',
   bedolagaUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/bedolaga-upstream.json',
   versionUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/extension/version.json',
   manifestUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/extension/manifest.json',
@@ -505,16 +506,20 @@ function mergeLiveIssuesIntoExtCases(baseCases, liveIssues) {
   for (const iss of (Array.isArray(liveIssues) ? liveIssues : [])) {
     if (!iss || iss.pull_request) continue;
     const labels = (iss.labels || []).map((l) => String(l.name || '').toLowerCase());
+    if (labels.includes('status:deleted')) continue;
     if (!labels.includes('report') && !labels.includes('appeal')) continue;
 
     const body = String(iss.body || '');
-    let tgId = ''; let username = ''; let emails = []; let category = labels.includes('appeal') ? 'appeals' : 'other'; let reason = '';
+    let tgId = ''; let telegramIds = []; let usernames = []; let emails = []; let category = labels.includes('appeal') ? 'appeals' : 'other'; let reason = '';
     const mData = body.match(/<!--\s*DM_BLACKLIST_DATA\s*([\s\S]*?)\s*-->/);
     if (mData) {
       try {
         const p = JSON.parse(mData[1]);
-        tgId = String(p.telegramId || '').replace(/\D/g, '');
-        username = String(p.username || '').replace(/^@+/, '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 64);
+        const rawIds = [p.telegramId, ...(Array.isArray(p.telegramIds) ? p.telegramIds : [])];
+        telegramIds = Array.from(new Set(rawIds.map((x) => String(x || '').replace(/\D/g, '')).filter((x) => /^\d{5,15}$/.test(x))));
+        tgId = telegramIds[0] || '';
+        const rawUsers = [p.username, ...(Array.isArray(p.usernames) ? p.usernames : [])];
+        usernames = Array.from(new Set(rawUsers.map((u) => String(u || '').replace(/^@+/, '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 64)).filter((u) => u.length >= 3)));
         emails = Array.isArray(p.emails) ? p.emails.map((e) => String(e).trim().toLowerCase()).filter((e) => e.includes('@')) : [];
         if (p.category) category = String(p.category);
         reason = String(p.reason || '').trim();
@@ -532,7 +537,8 @@ function mergeLiveIssuesIntoExtCases(baseCases, liveIssues) {
     if (!cur) {
       byId.set(tgId, {
         telegramId: tgId,
-        usernames: username ? [username] : [],
+        telegramIds: telegramIds.length ? telegramIds : [tgId],
+        usernames,
         emails,
         status: isAppeal ? 'APPEALED' : 'PENDING',
         category,
@@ -592,8 +598,8 @@ async function fetchDatabaseAndCheckUpdate() {
       fetchRepoJsonFresh('data/config.json', BL_SYNC.configUrl, ts, ghTok),
       fetchRepoJsonFresh('data/roles.json', BL_SYNC.rolesUrl, ts, ghTok),
       fetchRepoJsonFresh('data/links.json', BL_SYNC.linksUrl, ts, ghTok),
-      fetch(`${BL_SYNC.externalUrl}?t=${ts}`, { cache: 'no-store' }),
-      fetch(`${BL_SYNC.bedolagaUrl}?t=${ts}`, { cache: 'no-store' }),
+      fetchRepoJsonFresh('feeds/external-sources.json', BL_SYNC.externalUrl, ts, ghTok),
+      fetchRepoJsonFresh('feeds/bedolaga-upstream.json', BL_SYNC.bedolagaUrl, ts, ghTok),
       fetchLatestRemoteVersion(ts, localVersion),
       sendNative({ action: 'ping' }),
       getPrefs(),
@@ -605,8 +611,31 @@ async function fetchDatabaseAndCheckUpdate() {
     const config = configData || {};
     const rolesJson = rolesData || {};
     const linksJson = linksData || { byGithub: {}, byTelegram: {} };
-    const extJson = extRes.ok ? await extRes.json() : null;
-    const bedRaw = bedRes.ok ? await bedRes.json() : {};
+    let extJson = extRes || null;
+    const bedRaw = bedRes || {};
+    if (!extJson || !extJson.entries || !Object.keys(extJson.entries).length) {
+      try {
+        const txtRes = await fetch(`${BL_SYNC.externalTxtUrl}?t=${ts}`, { cache: 'no-store' });
+        if (txtRes.ok) {
+          const parsedEntries = {};
+          for (const line of (await txtRes.text()).split(/\r?\n/)) {
+            const tr = line.trim();
+            if (!tr || tr.startsWith('#')) continue;
+            const m = tr.match(/^(\d{5,15})(?:\s*#\s*(.*))?$/);
+            if (!m) continue;
+            const id = m[1];
+            const rest = String(m[2] || '').trim();
+            const sm = rest.match(/^\[([^\]]+)\]\s*(.*)$/);
+            const srcName = sm ? sm[1].trim() : 'Внешняя база';
+            const reason = (sm ? sm[2] : rest).trim() || `Бан из ${srcName}`;
+            parsedEntries[id] = { reason, sources: [{ id: 'external', name: srcName, reason }] };
+          }
+          if (Object.keys(parsedEntries).length) {
+            extJson = { totalUnique: Object.keys(parsedEntries).length, sources: [{ id: 'external', name: 'Внешние базы', enabled: true, count: Object.keys(parsedEntries).length }], entries: parsedEntries };
+          }
+        }
+      } catch (_) {}
+    }
 
     const { externalMap, externalSources } = normalizeExternalData(extJson, bedRaw);
     const bedolagaMap = {};

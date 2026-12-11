@@ -34,7 +34,9 @@ jobs:
         startsWith(github.event.comment.body, '/unban') ||
         startsWith(github.event.comment.body, '/reject') ||
         startsWith(github.event.comment.body, '/approve') ||
-        startsWith(github.event.comment.body, '/deny')
+        startsWith(github.event.comment.body, '/deny') ||
+        startsWith(github.event.comment.body, '/reopen') ||
+        startsWith(github.event.comment.body, '/delete')
       ))
     steps:
       - name: Checkout repository
@@ -49,6 +51,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          EVENT_ISSUE_NUMBER: ${{ github.event.issue.number || '' }}
         run: node scripts/judge.mjs
 
       - name: Dispatch Telegram Alerts (with Mandatory Role Rules)

@@ -173,7 +173,7 @@
     const box = $('resultBox');
     if (!raw) { box.classList.add('dm-hidden'); return; }
     const lower = raw.toLowerCase();
-    const found = (db.cases || []).find((c) => String(c.telegramId) === raw || (c.usernames || []).some((u) => u.toLowerCase() === lower) || (c.emails || []).some((em) => em.toLowerCase() === lower));
+    const found = (db.cases || []).find((c) => String(c.telegramId) === raw || (c.telegramIds || []).some((id) => String(id) === raw) || (c.usernames || []).some((u) => u.toLowerCase() === lower) || (c.emails || []).some((em) => em.toLowerCase() === lower));
     const extEntry = db.externalMap?.[raw] || (db.bedolagaMap?.[raw] ? { reason: db.bedolagaMap[raw], sources: [{ name: 'Внешняя база' }] } : null);
 
     box.classList.remove('dm-hidden');

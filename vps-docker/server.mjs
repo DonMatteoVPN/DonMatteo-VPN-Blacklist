@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.4.5
+ *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.5.1
  *  Zero external npm dependencies! Pure Node.js 24 (`node:sqlite`, `node:http`, `node:crypto`).
  *
  *  Provides:
@@ -40,7 +40,7 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-const APP_VERSION = '6.4.5';
+const APP_VERSION = '6.5.1';
 const APP_ROOT = process.cwd();
 const SITE_DIR = path.join(APP_ROOT, 'site');
 const ASSETS_DIR = path.join(APP_ROOT, 'assets');
@@ -100,6 +100,7 @@ db.exec(`
     author TEXT NOT NULL DEFAULT '',
     summary TEXT NOT NULL DEFAULT '',
     evidence_folder TEXT NOT NULL DEFAULT '',
+    telegram_ids_json TEXT NOT NULL DEFAULT '[]',
     usernames_json TEXT NOT NULL DEFAULT '[]',
     emails_json TEXT NOT NULL DEFAULT '[]',
     reporters_json TEXT NOT NULL DEFAULT '[]',
@@ -151,6 +152,8 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_requests_kind_status ON requests(kind, status);
 `);
+
+try { db.exec("ALTER TABLE cases ADD COLUMN telegram_ids_json TEXT NOT NULL DEFAULT '[]'"); } catch {}
 
 function kvGet(key, fallback = null) {
   const row = db.prepare('SELECT v FROM kv WHERE k = ?').get(key);
@@ -258,7 +261,7 @@ async function verifyGithubTokenCached(rawToken) {
   if (cached && Date.now() < cached.expiresAt) return cached.user;
   try {
     const res = await fetch('https://api.github.com/user', {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.4.5' },
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.5.1' },
     });
     if (!res.ok) return null;
     const u = await res.json();
@@ -407,6 +410,24 @@ function escapeHtml(s) {
 function sanitizeSlug(raw, fallback = 'other') {
   return String(raw || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32) || fallback;
 }
+function normalizeTelegramIds(raw) {
+  const arr = Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/);
+  const out = []; const seen = new Set();
+  for (const x of arr) {
+    const c = String(x || '').replace(/\D/g, '');
+    if (/^\d{5,15}$/.test(c) && !seen.has(c)) { seen.add(c); out.push(c); }
+  }
+  return out;
+}
+function normalizeUsernames(raw) {
+  const arr = Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/);
+  const out = []; const seen = new Set();
+  for (const x of arr) {
+    const c = sanitizeUsername(x);
+    if (c.length >= 3 && !seen.has(c.toLowerCase())) { seen.add(c.toLowerCase()); out.push(c); }
+  }
+  return out;
+}
 function sanitizeUsername(raw) {
   return String(raw || '').replace(/^@+/, '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 64);
 }
@@ -516,6 +537,7 @@ function rowToCase(r) {
   const commentCount = Number(db.prepare('SELECT COUNT(*) AS c FROM comments WHERE telegram_id = ?').get(String(r.telegram_id))?.c || 0);
   return {
     telegramId: String(r.telegram_id),
+    telegramIds: normalizeTelegramIds([r.telegram_id, ...(JSON.parse(r.telegram_ids_json || '[]'))]),
     status: r.status,
     category: r.category,
     author: r.author,
@@ -550,16 +572,17 @@ function upsertCase(c) {
   db.prepare(`
     INSERT INTO cases (
       telegram_id, status, category, author, summary, evidence_folder,
-      usernames_json, emails_json, reporters_json, evidence_json, timeline_json,
+      telegram_ids_json, usernames_json, emails_json, reporters_json, evidence_json, timeline_json,
       votes_json, active_issue_json, latest_issue_number, had_past_ban,
       last_verdict_json, last_proof_at, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(telegram_id) DO UPDATE SET
       status = excluded.status,
       category = excluded.category,
       author = excluded.author,
       summary = excluded.summary,
       evidence_folder = excluded.evidence_folder,
+      telegram_ids_json = excluded.telegram_ids_json,
       usernames_json = excluded.usernames_json,
       emails_json = excluded.emails_json,
       reporters_json = excluded.reporters_json,
@@ -579,7 +602,8 @@ function upsertCase(c) {
     String(c.author || reps[0] || 'DonMatteoVPN'),
     String(c.summary || ''),
     String(c.evidenceFolder || getFolderRel(c.category, c.telegramId, (c.usernames || [])[0] || '')),
-    JSON.stringify(Array.from(new Set(c.usernames || []))),
+    JSON.stringify(normalizeTelegramIds([c.telegramId, ...(c.telegramIds || [])])),
+    JSON.stringify(normalizeUsernames(c.usernames || [])),
     JSON.stringify(normalizeEmails(c.emails || [])),
     JSON.stringify(reps),
     JSON.stringify(Array.from(new Set(c.evidence || []))),
@@ -600,7 +624,12 @@ function getAllCases() {
 }
 
 function getCaseById(tgId) {
-  return rowToCase(db.prepare('SELECT * FROM cases WHERE telegram_id = ?').get(String(tgId)));
+  const clean = String(tgId || '').replace(/\D/g, '');
+  if (!clean) return null;
+  const direct = db.prepare('SELECT * FROM cases WHERE telegram_id = ?').get(clean);
+  if (direct) return rowToCase(direct);
+  const alt = db.prepare('SELECT * FROM cases WHERE telegram_ids_json LIKE ?').all(`%"${clean}"%`).map(rowToCase);
+  return alt.find((c) => (c?.telegramIds || []).includes(clean)) || null;
 }
 
 function computeVotesForIssue(issueNumber) {
@@ -637,6 +666,7 @@ function buildIndexJson() {
     },
     cases: all.map((c) => ({
       telegramId: c.telegramId,
+      telegramIds: c.telegramIds || [c.telegramId],
       usernames: c.usernames,
       emails: c.emails,
       status: c.status,
@@ -680,8 +710,16 @@ function rebuildAllFeedsFiles() {
   const nowIso = new Date().toISOString();
 
   const activeBanned = all.filter((c) => c.status === 'BANNED' || c.status === 'APPEALED');
-  const activeMap = new Map(activeBanned.map((c) => [c.telegramId, c]));
-  const unbannedSet = new Set(all.filter((c) => c.status === 'UNBANNED').map((c) => c.telegramId));
+  const activeMap = new Map();
+  for (const c of activeBanned) {
+    for (const oneId of normalizeTelegramIds([c.telegramId, ...(c.telegramIds || [])])) {
+      if (!activeMap.has(oneId)) activeMap.set(oneId, c);
+    }
+  }
+  const unbannedSet = new Set();
+  for (const c of all.filter((x) => x.status === 'UNBANNED')) {
+    for (const oneId of normalizeTelegramIds([c.telegramId, ...(c.telegramIds || [])])) unbannedSet.add(oneId);
+  }
   const verifiedSorted = Array.from(activeMap.keys()).sort((a, b) => Number(a) - Number(b));
 
   const reasonFor = (c) => {
@@ -958,7 +996,7 @@ async function syncExternalSourcesNow() {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 25000);
-      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.4.5' } });
+      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.5.1' } });
       clearTimeout(t);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const map = parsePayload(await res.text(), name);
@@ -1012,7 +1050,7 @@ function scheduleGitHubMirrorSync() {
       for (const [repoPath, content] of files) {
         let sha = null;
         const getRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.4.5' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.5.1' },
         });
         if (getRes.ok) {
           const prev = await getRes.json();
@@ -1022,7 +1060,7 @@ function scheduleGitHubMirrorSync() {
         }
         await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
           method: 'PUT',
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.4.5' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.5.1' },
           body: JSON.stringify({
             message: `chore(vps-mirror): sync ${repoPath}`,
             content: Buffer.from(content, 'utf8').toString('base64'),
@@ -1093,7 +1131,7 @@ async function importFromSeedAndGitHub(forceGitHub = false) {
     try {
       const ghHeaders = {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'DonMatteo-VPS-Importer/6.4.5',
+        'User-Agent': 'DonMatteo-VPS-Importer/6.5.1',
         ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
       };
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues?state=open&per_page=100`, { headers: ghHeaders });
@@ -1560,20 +1598,23 @@ const server = http.createServer(async (req, res) => {
         const mData = rawBody.match(/<!--\s*DM_BLACKLIST_DATA\s*([\s\S]*?)\s*-->/);
         let parsed = {};
         if (mData) { try { parsed = JSON.parse(mData[1]); } catch {} }
-        const tgId = String(parsed.telegramId || (title.match(/\b(\d{5,15})\b/) || [])[1] || '').replace(/\D/g, '');
+        const allIds = normalizeTelegramIds([parsed.telegramId, ...(Array.isArray(parsed.telegramIds) ? parsed.telegramIds : []), (title.match(/\b(\d{5,15})\b/) || [])[1]]);
+        const tgId = allIds[0] || '';
         if (!/^\d{5,15}$/.test(tgId)) return json(400, { ok: false, error: 'Некорректный Telegram ID' });
 
         const isAppeal = labels.includes('appeal') || parsed.type === 'appeal';
         const cat = isAppeal ? 'appeals' : sanitizeSlug(parsed.category, 'other');
-        const uname = sanitizeUsername(parsed.username || '');
+        const allUsernames = normalizeUsernames([parsed.username, ...(Array.isArray(parsed.usernames) ? parsed.usernames : [])]);
+        const uname = allUsernames[0] || '';
         const emails = normalizeEmails(parsed.emails || []);
         const proofs = Array.from(new Set([...(parsed.repoFiles || []), ...(parsed.evidence || [])].filter(Boolean)));
         const reason = String(parsed.reason || rawBody).trim();
 
-        let existing = getCaseById(tgId);
+        let existing = allIds.map((id) => getCaseById(id)).find(Boolean) || null;
         if (existing && !isAppeal && existing.activeIssue?.type === 'report') {
           // Merge seamlessly into existing case & branch!
-          if (uname && !existing.usernames.includes(uname)) existing.usernames.push(uname);
+          existing.telegramIds = normalizeTelegramIds([...(existing.telegramIds || [existing.telegramId]), ...allIds]);
+          existing.usernames = normalizeUsernames([...(existing.usernames || []), ...allUsernames]);
           existing.emails = normalizeEmails([...existing.emails, ...emails]);
           if (!existing.reporters.some((r) => r.toLowerCase() === actorName.toLowerCase())) existing.reporters.push(actorName);
           existing.evidence = Array.from(new Set([...existing.evidence, ...proofs]));
@@ -1596,7 +1637,8 @@ const server = http.createServer(async (req, res) => {
           summary: reason, evidence: [], votes: { scoreFor: 0, scoreAgainst: 0, voters: [] },
           createdAt: nowIso, updatedAt: nowIso, timeline: [],
         };
-        if (uname && !caseObj.usernames.includes(uname)) caseObj.usernames.push(uname);
+        caseObj.telegramIds = normalizeTelegramIds([caseObj.telegramId, ...(caseObj.telegramIds || []), ...allIds]);
+        caseObj.usernames = normalizeUsernames([...(caseObj.usernames || []), ...allUsernames]);
         caseObj.emails = normalizeEmails([...caseObj.emails, ...emails]);
         if (!isAppeal && !caseObj.reporters.some((r) => r.toLowerCase() === actorName.toLowerCase())) caseObj.reporters.push(actorName);
         caseObj.evidence = Array.from(new Set([...caseObj.evidence, ...proofs]));
@@ -1657,6 +1699,10 @@ const server = http.createServer(async (req, res) => {
             const addedEmails = normalizeEmails(parsed.emails || []);
             if (addedProofs.length) caseObj.evidence = Array.from(new Set([...caseObj.evidence, ...addedProofs]));
             if (addedEmails.length) caseObj.emails = normalizeEmails([...caseObj.emails, ...addedEmails]);
+            const addedIds = normalizeTelegramIds(parsed.telegramIds || []);
+            const addedUsers = normalizeUsernames(parsed.usernames || []);
+            if (addedIds.length) caseObj.telegramIds = normalizeTelegramIds([...(caseObj.telegramIds || [caseObj.telegramId]), ...addedIds]);
+            if (addedUsers.length) caseObj.usernames = normalizeUsernames([...(caseObj.usernames || []), ...addedUsers]);
             if (parsed.isComplaint !== false && !caseObj.reporters.some((r) => r.toLowerCase() === actorName.toLowerCase())) {
               caseObj.reporters.push(actorName);
             }
@@ -1710,10 +1756,37 @@ const server = http.createServer(async (req, res) => {
         const caseObj = getCaseById(tgId);
         if (!caseObj) return json(404, { ok: false, error: 'Кейс не найден' });
 
-        const nextStatus = (cmd === '/unban' || cmd === '/approve') ? 'UNBANNED' : (cmd === '/ban' ? 'BANNED' : (cmd === '/reject' ? 'REJECTED' : caseObj.status));
-        const prefix = perms.canManageRoles ? 'ADMIN' : 'MOD';
-        const evType = nextStatus === 'UNBANNED' ? `${prefix}_UNBANNED` : (nextStatus === 'BANNED' ? `${prefix}_BANNED` : `${prefix}_REJECTED`);
         const nowIso = new Date().toISOString();
+        const prefix = perms.canManageRoles ? 'ADMIN' : 'MOD';
+        if (cmd === '/reopen') {
+          const wasBanned = caseObj.status === 'BANNED';
+          const reopenStatus = wasBanned ? 'APPEALED' : 'PENDING';
+          const gov = getConfig().governance || {};
+          const winMs = Number(wasBanned ? (gov.appealVotingWindowHours ?? 48) : (gov.banVotingWindowHours ?? 24)) * 3600_000;
+          const issNum = Number(caseObj.latestIssueNumber || nextIssueNumber());
+          caseObj.status = reopenStatus;
+          caseObj.latestIssueNumber = issNum;
+          caseObj.activeIssue = {
+            number: issNum,
+            type: wasBanned ? 'appeal' : 'report',
+            url: `${PUBLIC_BASE_URL}/#/case/${tgId}`,
+            author: caseObj.author || actorName,
+            createdAt: nowIso,
+            expiresAt: new Date(Date.now() + winMs).toISOString(),
+          };
+          caseObj.updatedAt = nowIso;
+          caseObj.timeline.push({ eventKey: `reopen-${Date.now()}`, type: `${prefix}_REOPENED`, at: nowIso, actor: actorName, issueNumber: issNum, note: note || 'Обращение переоткрыто для повторного рассмотрения' });
+          upsertCase(caseObj);
+          rebuildAllFeedsFiles();
+          broadcastSse({ type: 'case_updated', telegramId: tgId, status: reopenStatus });
+          return json(200, { ok: true, status: reopenStatus });
+        }
+
+        const wasAppeal = caseObj.status === 'APPEALED' || caseObj.activeIssue?.type === 'appeal';
+        const nextStatus = (cmd === '/unban' || (cmd === '/approve' && wasAppeal))
+          ? 'UNBANNED'
+          : ((cmd === '/ban' || (cmd === '/approve' && !wasAppeal) || (cmd === '/deny' && wasAppeal)) ? 'BANNED' : 'REJECTED');
+        const evType = nextStatus === 'UNBANNED' ? `${prefix}_UNBANNED` : (cmd === '/deny' && wasAppeal ? `${prefix}_APPEAL_DENIED` : (nextStatus === 'BANNED' ? `${prefix}_BANNED` : `${prefix}_REJECTED`));
 
         caseObj.status = nextStatus;
         caseObj.activeIssue = null;
@@ -1731,6 +1804,32 @@ const server = http.createServer(async (req, res) => {
           });
         }
         return json(200, { ok: true, status: nextStatus });
+      }
+
+
+      // 5b. Main Admin Complete Case Erasure (deletes DB rows + comments + reactions + evidence folder!)
+      if ((p === '/api/vps/admin/delete-case' || p === '/api/admin/delete-case') && req.method === 'POST') {
+        if (!perms.canManageRoles) return json(403, { ok: false, error: 'Полное удаление обращений доступно только главному администратору.' });
+        const body = await readJsonBody(req, 32 * 1024);
+        const tgId = String(body?.telegramId || '').replace(/\D/g, '');
+        const caseObj = getCaseById(tgId);
+        if (!caseObj) return json(404, { ok: false, error: 'Обращение не найдено' });
+
+        const primaryId = String(caseObj.telegramId);
+        const issNum = Number(caseObj.activeIssue?.number || caseObj.latestIssueNumber || 0);
+        db.prepare('DELETE FROM cases WHERE telegram_id = ?').run(primaryId);
+        db.prepare('DELETE FROM comments WHERE telegram_id = ?').run(primaryId);
+        if (issNum > 0) {
+          db.prepare('DELETE FROM comments WHERE issue_number = ?').run(issNum);
+          db.prepare('DELETE FROM reactions WHERE issue_number = ?').run(issNum);
+        }
+        if (caseObj.evidenceFolder && caseObj.evidenceFolder.startsWith('evidence/') && !caseObj.evidenceFolder.includes('..')) {
+          const absDir = path.join(STORAGE_DIR, caseObj.evidenceFolder);
+          if (fs.existsSync(absDir)) fs.rmSync(absDir, { recursive: true, force: true });
+        }
+        rebuildAllFeedsFiles();
+        broadcastSse({ type: 'case_deleted', telegramId: primaryId });
+        return json(200, { ok: true, deletedId: primaryId });
       }
 
       // 6. Pending Role & Source Applications (Strictly Permission-Gated!)

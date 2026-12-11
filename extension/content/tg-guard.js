@@ -1,10 +1,10 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.4.5
+ * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.5.1
  * - Exact Obsidian/Zinc Enterprise Security Console design matching the main portal
  * - Zero intrusive popups: structured dossier card appears ONLY on hover over highlighted hits
  * - Accurate GitHub Device Flow autofill (filters hidden/readonly/hyphen separator inputs + self-verifies)
  */
-(function initDonMatteoHoverRadarV645() {
+(function initDonMatteoHoverRadarV651() {
   'use strict';
 
   const STORAGE_KEY = 'dm_vpn_blacklist_db_v3';
@@ -275,6 +275,10 @@
   let emailMap = new Map();
   let userMap = new Map();
   let idCaseMap = new Map();
+  let unbannedIdSet = new Set();
+  let extIdMap = new Map();
+  let extUserMap = new Map();
+  let extEmailMap = new Map();
   let scanTimer = null;
 
   let hostEl = null;
@@ -292,13 +296,26 @@
     emailMap = new Map();
     userMap = new Map();
     idCaseMap = new Map();
+    unbannedIdSet = new Set();
+    extIdMap = new Map();
+    extUserMap = new Map();
+    extEmailMap = new Map();
+
     const cases = Array.isArray(db?.cases) ? db.cases : [];
     for (const c of cases) {
       if (!c || !c.telegramId) continue;
-      if (!['BANNED', 'PENDING', 'APPEALED', 'UNBANNED'].includes(c.status)) continue;
-      if (c.status === 'UNBANNED' && !c.hadPastBan) continue;
+      const allIds = Array.from(new Set([
+        String(c.telegramId),
+        ...(Array.isArray(c.telegramIds) ? c.telegramIds.map((x) => String(x || '').replace(/\D/g, '')) : []),
+      ].filter((x) => /^\d{5,15}$/.test(x))));
 
-      idCaseMap.set(String(c.telegramId), c);
+      if (c.status === 'UNBANNED') {
+        for (const oneId of allIds) unbannedIdSet.add(oneId);
+        if (!c.hadPastBan) continue;
+      }
+      if (!['BANNED', 'PENDING', 'APPEALED', 'UNBANNED'].includes(c.status)) continue;
+
+      for (const oneId of allIds) idCaseMap.set(oneId, c);
       for (const u of (c.usernames || [])) {
         const cleanU = String(u || '').replace(/^@+/, '').trim().toLowerCase();
         if (cleanU.length >= 3) userMap.set(cleanU, c);
@@ -307,6 +324,40 @@
         const cleanE = String(em || '').trim().toLowerCase();
         if (cleanE.includes('@')) emailMap.set(cleanE, c);
       }
+    }
+
+    // Index ALL connected external blacklist sources (externalMap + bedolagaMap fallback)
+    const addExtEntry = (rawId, entryObj) => {
+      const cleanId = String(rawId || '').replace(/\D/g, '');
+      if (!/^\d{5,15}$/.test(cleanId)) return;
+      if (unbannedIdSet.has(cleanId)) return; // Respect appeal unbans!
+      if (!extIdMap.has(cleanId)) {
+        extIdMap.set(cleanId, entryObj);
+      }
+      const reasonStr = String(entryObj?.reason || '');
+      if (reasonStr.includes('@')) {
+        const emHits = reasonStr.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || [];
+        for (const em of emHits) {
+          const low = em.toLowerCase();
+          if (!extEmailMap.has(low)) extEmailMap.set(low, { tgId: cleanId, entry: entryObj });
+        }
+        const uHits = reasonStr.match(/(?<![A-Za-z0-9_])@([a-zA-Z][a-zA-Z0-9_]{2,31})(?![A-Za-z0-9_])/g) || [];
+        for (const u of uHits) {
+          const low = u.slice(1).toLowerCase();
+          if (!extUserMap.has(low)) extUserMap.set(low, { tgId: cleanId, entry: entryObj });
+        }
+      }
+    };
+
+    for (const [k, info] of Object.entries(db?.externalMap || {})) {
+      if (!info) continue;
+      const entry = typeof info === 'string'
+        ? { reason: info, sources: [{ name: 'Внешняя база' }] }
+        : { reason: String(info.reason || 'Внешний чёрный список'), sources: Array.isArray(info.sources) && info.sources.length ? info.sources : [{ name: 'Внешняя база' }] };
+      addExtEntry(k, entry);
+    }
+    for (const [k, reason] of Object.entries(db?.bedolagaMap || {})) {
+      addExtEntry(k, { reason: String(reason || 'Внешний чёрный список'), sources: [{ name: 'BEDOLAGA-DEV/VPN-BLACKLIST' }] });
     }
   }
 
@@ -346,6 +397,7 @@
       headerTag,
       statusLabel,
       telegramId: String(c.telegramId),
+      telegramIds: Array.from(new Set([String(c.telegramId), ...(Array.isArray(c.telegramIds) ? c.telegramIds.map((x) => String(x || '').replace(/\D/g, '')) : [])].filter((x) => /^\d{5,15}$/.test(x)))),
       usernames: Array.isArray(c.usernames) ? c.usernames : [],
       emails: Array.isArray(c.emails) ? c.emails : [],
       categoryLabel: getCategoryText(c.category),
@@ -372,6 +424,7 @@
       headerTag: 'Внешний ЧС',
       statusLabel: 'Внешний чёрный список',
       telegramId: String(tgId),
+      telegramIds: [String(tgId)],
       usernames: [],
       emails: [],
       categoryLabel: srcNames,
@@ -843,7 +896,8 @@
       const vEl = document.createElement('span'); vEl.className = `dm-pop-v ${cls}`; vEl.textContent = v;
       row.appendChild(kEl); row.appendChild(vEl); grid.appendChild(row);
     };
-    addRow('Telegram ID', payload.telegramId, 'dm-pop-mono');
+    const idsText = (Array.isArray(payload.telegramIds) && payload.telegramIds.length > 1) ? payload.telegramIds.join(', ') : payload.telegramId;
+    addRow(Array.isArray(payload.telegramIds) && payload.telegramIds.length > 1 ? 'Telegram IDs' : 'Telegram ID', idsText, 'dm-pop-mono');
     if (payload.usernames.length) addRow('Username', payload.usernames.map((u) => `@${u}`).join(', '));
     if (payload.emails.length) addRow('Email', payload.emails.join(', '), 'dm-pop-email');
     addRow('Категория / База', payload.categoryLabel);
@@ -944,6 +998,7 @@
     '.profile-members-list', '.search-super-content-members',
     '.LeftColumn', '#column-left', '.MiddleHeader', '.chat-info', '.ChatInfo',
     '.dialog-title', '.user-title', '.peer-title', '.row-title', '.fullName',
+    '.MessageMeta', '.message-time', '.time', '.Reactions', '.reactions-container',
     '[data-dm-tg-badge="1"]'
   ].join(', ');
 
@@ -962,17 +1017,51 @@
     return false;
   }
 
-  const TOKEN_REGEX = /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}|@[a-zA-Z][a-zA-Z0-9_]{2,31})/g;
+  // Exact-match scanner: Emails, @usernames, and standalone numeric Telegram IDs (5-15 digits)
+  // Strict lookaround ensures we NEVER match inside UUIDs, usernames, dates, or longer numbers!
+  const TOKEN_REGEX = /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}|(?<![A-Za-z0-9_])@[a-zA-Z][a-zA-Z0-9_]{2,31}(?![A-Za-z0-9_])|(?<![0-9A-Za-z_.-])\d{5,15}(?![0-9A-Za-z_.-]))/g;
+  const HAS_CANDIDATE_REGEX = /@|\d{5}/;
+
+  function resolveExactTextTokenPayload(tok) {
+    if (!tok) return null;
+    if (tok.startsWith('@')) {
+      const low = tok.slice(1).toLowerCase();
+      const hit = userMap.get(low);
+      if (hit) return buildPayloadFromCase(hit, tok);
+      const extHit = extUserMap.get(low);
+      if (extHit) return buildPayloadFromExternal(extHit.tgId, extHit.entry);
+      return null;
+    }
+    if (tok.includes('@')) {
+      const low = tok.toLowerCase();
+      const hit = emailMap.get(low);
+      if (hit) return buildPayloadFromCase(hit, tok);
+      const extHit = extEmailMap.get(low);
+      if (extHit) return buildPayloadFromExternal(extHit.tgId, extHit.entry);
+      return null;
+    }
+    if (/^\d{5,15}$/.test(tok)) {
+      const hit = idCaseMap.get(tok);
+      if (hit) return buildPayloadFromCase(hit, tok);
+      const extEntry = extIdMap.get(tok);
+      if (extEntry) return buildPayloadFromExternal(tok, extEntry);
+    }
+    return null;
+  }
 
   function scanPageForBannedEntities() {
     if (!pageRadarEnabled || !document.body) return;
-    if (!emailMap.size && !userMap.size) return;
+    const hasExt = Boolean(
+      (cachedDb.externalMap && Object.keys(cachedDb.externalMap).length) ||
+      (cachedDb.bedolagaMap && Object.keys(cachedDb.bedolagaMap).length)
+    );
+    if (!emailMap.size && !userMap.size && !idCaseMap.size && !extIdMap.size && !extUserMap.size && !extEmailMap.size && !hasExt) return;
 
     const nodesToProcess = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         const val = node.nodeValue;
-        if (!val || val.length < 4 || !val.includes('@')) return NodeFilter.FILTER_REJECT;
+        if (!val || val.length < 4 || !HAS_CANDIDATE_REGEX.test(val)) return NodeFilter.FILTER_REJECT;
         if (isEditableOrIgnored(node.parentElement)) return NodeFilter.FILTER_REJECT;
         return NodeFilter.FILTER_ACCEPT;
       },
@@ -980,16 +1069,14 @@
 
     let cur;
     let guard = 0;
-    while ((cur = walker.nextNode()) && guard < 2500) {
+    while ((cur = walker.nextNode()) && guard < 4000) {
       guard += 1;
       const val = cur.nodeValue;
       TOKEN_REGEX.lastIndex = 0;
       let m;
       let hasHit = false;
       while ((m = TOKEN_REGEX.exec(val)) !== null) {
-        const tok = m[0];
-        const lower = tok.toLowerCase();
-        if (tok.startsWith('@') ? userMap.has(lower.slice(1)) : emailMap.has(lower)) {
+        if (resolveExactTextTokenPayload(m[0])) {
           hasHit = true; break;
         }
       }
@@ -1009,13 +1096,11 @@
       let m;
       while ((m = TOKEN_REGEX.exec(val)) !== null) {
         const tok = m[0];
-        const lower = tok.toLowerCase();
-        const hitCase = tok.startsWith('@') ? userMap.get(lower.slice(1)) : emailMap.get(lower);
-        if (!hitCase) continue;
+        const payload = resolveExactTextTokenPayload(tok);
+        if (!payload) continue;
 
         if (m.index > lastIdx) frag.appendChild(document.createTextNode(val.slice(lastIdx, m.index)));
 
-        const payload = buildPayloadFromCase(hitCase, tok);
         const mark = document.createElement('mark');
         mark.className = payload.markClass;
         mark.setAttribute('data-dm-bl-mark', '1');
@@ -1042,10 +1127,13 @@
     if (foundCase) {
       return buildPayloadFromCase(foundCase, cleanId ? `ID ${cleanId}` : `@${cleanUser}`);
     }
-    if (cleanId) {
-      const extEntry = cachedDb.externalMap?.[cleanId]
-        || (cachedDb.bedolagaMap?.[cleanId] ? { reason: cachedDb.bedolagaMap[cleanId], sources: [{ name: 'Внешняя база' }] } : null);
+    if (cleanId && !unbannedIdSet.has(cleanId)) {
+      const extEntry = extIdMap.get(cleanId);
       if (extEntry) return buildPayloadFromExternal(cleanId, extEntry);
+    }
+    if (cleanUser) {
+      const extHit = extUserMap.get(cleanUser);
+      if (extHit && !unbannedIdSet.has(extHit.tgId)) return buildPayloadFromExternal(extHit.tgId, extHit.entry);
     }
     return null;
   }
@@ -1099,7 +1187,7 @@
   }
 
   function extractUsernameFromRow(rowEl) {
-    if (!rowEl || !userMap.size) return '';
+    if (!rowEl || (!userMap.size && !extUserMap.size)) return '';
     const sub = rowEl.querySelector('.subtitle, .status, .user-handle, .last-message, .row-subtitle');
     const txt = (sub ? sub.textContent : rowEl.textContent) || '';
     const m = txt.match(/@([A-Za-z][A-Za-z0-9_]{2,31})\b/);
@@ -1169,7 +1257,7 @@
 
   function decorateTelegramListsAndGroups() {
     if (!IS_TELEGRAM_WEB || !pageRadarEnabled) return;
-    if (!idCaseMap.size && !userMap.size && !Object.keys(cachedDb.externalMap || {}).length) return;
+    if (!idCaseMap.size && !userMap.size && !extIdMap.size && !extUserMap.size) return;
 
     const rowCandidates = new Set();
     // Web K chatlist & group member rows

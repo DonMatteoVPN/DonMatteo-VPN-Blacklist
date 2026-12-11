@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.4.5
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.5.1
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
  *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
@@ -262,7 +262,7 @@ async function ghApiWithToken(endpoint, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.4.5',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.5.1',
       ...(options.headers || {}),
     },
   });
@@ -480,9 +480,9 @@ async function configureBotMenuButton() {
   if (!BOT_TOKEN || !AUTO_SET_MENU_BUTTON) return;
   try {
     await tgBotApi('setChatMenuButton', {
-      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.4.5` } },
+      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.5.1` } },
     });
-    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.4.5`);
+    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.5.1`);
   } catch (err) { console.warn('[BOT] setChatMenuButton warning:', err.message); }
 }
 
@@ -511,7 +511,7 @@ async function startBotPollingLoop() {
               `Откройте портал прямо внутри Telegram:`,
             ].join('\n'),
             reply_markup: {
-              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.4.5` } }]],
+              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.5.1` } }]],
             },
           });
         }
@@ -548,7 +548,7 @@ export async function handleRequest(req, res) {
       return send(200, {
         ok: true,
         service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
-        version: '6.4.5',
+        version: '6.5.1',
         runtime: IS_SERVERLESS ? 'serverless' : 'server',
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
@@ -569,7 +569,7 @@ export async function handleRequest(req, res) {
           chat_id: cid,
           parse_mode: 'HTML',
           text: `<b>DonMatteo Eco System — VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Ваш Telegram Chat ID:</b> <code>${cid}</code>\nОткройте портал прямо внутри Telegram:`,
-          reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.4.5` } }]] },
+          reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.5.1` } }]] },
         }).catch(() => {});
       }
       return send(200, { ok: true });
@@ -772,7 +772,7 @@ export async function handleRequest(req, res) {
       const cmd = String(body?.command || '').trim().toLowerCase();
       const note = String(body?.note || '').trim();
       const issueNumber = Number(body?.issueNumber || 0);
-      if (!/^\d{5,15}$/.test(tgId) || !['/ban', '/unban', '/reject', '/deny', '/approve'].includes(cmd)) {
+      if (!/^\d{5,15}$/.test(tgId) || !['/ban', '/unban', '/reject', '/deny', '/approve', '/reopen'].includes(cmd)) {
         return send(400, { ok: false, error: 'Некорректная команда решения' });
       }
 
@@ -780,10 +780,33 @@ export async function handleRequest(req, res) {
       const { data: latestCase, sha } = await readRepoJsonFile(casePath, null);
       if (!latestCase || !sha) return send(404, { ok: false, error: 'Кейс не найден' });
 
+      const prefix = perms.canManageRoles ? 'ADMIN' : 'MOD';
+      const nowIso = new Date().toISOString();
+      if (cmd === '/reopen') {
+        const wasBanned = latestCase.status === 'BANNED';
+        const reopenStatus = wasBanned ? 'APPEALED' : 'PENDING';
+        latestCase.status = reopenStatus;
+        latestCase.activeIssue = issueNumber > 0 ? {
+          number: issueNumber,
+          type: wasBanned ? 'appeal' : 'report',
+          url: `https://github.com/${GITHUB_REPO}/issues/${issueNumber}`,
+          author: latestCase.author || tgUser.linkedGithub,
+          createdAt: nowIso,
+          expiresAt: new Date(Date.now() + (wasBanned ? 48 : 24) * 3600_000).toISOString(),
+        } : latestCase.activeIssue;
+        latestCase.updatedAt = nowIso;
+        latestCase.timeline = Array.isArray(latestCase.timeline) ? latestCase.timeline : [];
+        latestCase.timeline.push({ eventKey: `tg-reopen-${Date.now()}`, type: `${prefix}_REOPENED`, at: nowIso, actor: tgUser.linkedGithub, issueNumber: issueNumber || undefined, note: note || 'Обращение переоткрыто через Telegram' });
+        await writeRepoJsonFile(casePath, latestCase, sha, `chore(judge): /reopen ${tgId} by @${tgUser.linkedGithub} (via Telegram)`);
+        if (issueNumber > 0) {
+          await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'open' }) }).catch(() => {});
+          await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}/comments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: `/reopen ${note || 'Переоткрыто через Telegram'}` }) }).catch(() => {});
+        }
+        return send(200, { ok: true, status: reopenStatus });
+      }
       const nextStatus = (cmd === '/unban' || cmd === '/approve')
         ? 'UNBANNED'
-        : (cmd === '/ban' ? 'BANNED' : (cmd === '/reject' ? 'REJECTED' : latestCase.status));
-      const prefix = perms.canManageRoles ? 'ADMIN' : 'MOD';
+        : ((cmd === '/ban' || (cmd === '/deny' && latestCase.status === 'APPEALED')) ? 'BANNED' : 'REJECTED');
       const evType = nextStatus === 'UNBANNED' ? `${prefix}_UNBANNED` : (nextStatus === 'BANNED' ? `${prefix}_BANNED` : `${prefix}_REJECTED`);
 
       latestCase.status = nextStatus;
@@ -813,6 +836,63 @@ export async function handleRequest(req, res) {
       }).catch(() => {});
 
       return send(200, { ok: true, status: nextStatus });
+    }
+
+
+    // 10b. Main Admin Complete Case Erasure (strictly perms.canManageRoles!)
+    if (url.pathname === '/api/admin/delete-case' && req.method === 'POST') {
+      if (!tgUser.linkedGithub) return send(403, { ok: false, error: 'Привяжите аккаунт GitHub главного администратора.' });
+      const perms = await resolveGithubPermissions(tgUser.linkedGithub);
+      if (!perms.canManageRoles) return send(403, { ok: false, error: 'Полное удаление обращений доступно только главному администратору.' });
+      const body = await readJsonBody(req, 32 * 1024);
+      const tgId = String(body?.telegramId || '').replace(/\D/g, '');
+      const folderRel = String(body?.evidenceFolder || '').trim();
+      const issueNumber = Number(body?.issueNumber || 0);
+      if (!/^\d{5,15}$/.test(tgId)) return send(400, { ok: false, error: 'Некорректный Telegram ID' });
+
+      // 1. Delete data/cases/<tgId>.json
+      try {
+        const cf = await ghRepoApi(`/repos/${GITHUB_REPO}/contents/data/cases/${tgId}.json`);
+        if (cf?.sha) {
+          await ghRepoApi(`/repos/${GITHUB_REPO}/contents/data/cases/${tgId}.json`, {
+            method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: `chore(admin): delete case ${tgId} by @${tgUser.linkedGithub}`, sha: cf.sha, branch: 'main' }),
+          });
+        }
+      } catch {}
+
+      // 2. Delete evidence folder contents
+      if (folderRel && /^evidence\/[a-z0-9_-]{2,32}\/[0-9]{5,15}(?:_[A-Za-z0-9_]{1,64})?$/.test(folderRel)) {
+        try {
+          const items = await ghRepoApi(`/repos/${GITHUB_REPO}/contents/${folderRel}`);
+          for (const it of (Array.isArray(items) ? items : [])) {
+            if (it?.type === 'file' && it.path && it.sha) {
+              await ghRepoApi(`/repos/${GITHUB_REPO}/contents/${it.path}`, {
+                method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: `chore(admin): purge evidence ${it.name} for ${tgId}`, sha: it.sha, branch: 'main' }),
+              }).catch(() => {});
+            }
+          }
+        } catch {}
+      }
+
+      // 3. Close & label Issue as status:deleted
+      if (issueNumber > 0) {
+        await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}/comments`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ body: `/delete Удалено главным администратором @${tgUser.linkedGithub} через Telegram` }),
+        }).catch(() => {});
+        await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}`, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ state: 'closed', labels: ['status:deleted'] }),
+        }).catch(() => {});
+      }
+
+      await ghRepoApi(`/repos/${GITHUB_REPO}/actions/workflows/judge.yml/dispatches`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }),
+      }).catch(() => {});
+
+      return send(200, { ok: true, deletedId: tgId });
     }
 
     // 11. Linked Admin Roles & Config Endpoints (verified against linked GitHub role!)
@@ -917,7 +997,7 @@ export async function handleRequest(req, res) {
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.4.5#/feed` } }]
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.5.1#/feed` } }]
               : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
@@ -937,7 +1017,7 @@ export default handleRequest;
 if (!IS_SERVERLESS) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[DonMatteo TG OIDC + Mini App v6.4.5] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+    console.log(`[DonMatteo TG OIDC + Mini App v6.5.1] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
     configureBotMenuButton();
     startBotPollingLoop();
   });
