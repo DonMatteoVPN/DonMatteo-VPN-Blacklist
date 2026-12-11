@@ -88,6 +88,8 @@ jobs:
           cp -R evidence/. _site/evidence/
           cp extension/version.json _site/extension/version.json
           cp blacklist.txt _site/blacklist.txt
+          ASSET_VER="${GITHUB_SHA::8}"
+          sed -i -E "s/styles\.css(\?v=[^\"]*)?/styles.css?v=${ASSET_VER}/g; s/app\.js(\?v=[^\"]*)?/app.js?v=${ASSET_VER}/g" _site/index.html
           touch _site/.nojekyll
 
       - name: Upload Pages artifact

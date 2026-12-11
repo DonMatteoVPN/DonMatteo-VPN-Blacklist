@@ -1,9 +1,9 @@
 {
-  "name": "donmatteo-vpn-blacklist-tg-miniapp",
-  "version": "5.5.0",
+  "name": "donmatteo-vpn-blacklist-tg-oidc",
+  "version": "6.1.0",
   "private": true,
   "type": "module",
-  "description": "Zero-dependency Telegram Mini App & Telegram Login Auth server for DonMatteo VPN Blacklist",
+  "description": "Zero-dependency Telegram OIDC (Client ID/Secret + PKCE + JWKS), Mini App Auth & GitHub Account Linking server",
   "scripts": {
     "start": "node server.mjs"
   },

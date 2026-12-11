@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.0.0
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.1.0
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -87,6 +87,7 @@
       roleDefinitions: DEFAULT_ROLE_DEFS.map((r) => ({ ...r })),
       assignments: { 'DonMatteoVPN': 'admin' },
     },
+    links: { version: 1, byGithub: {}, byTelegram: {} },
     index: { stats: {}, cases: [] },
     externalMap: new Map(), // id -> { reason, sources: [{ id, name, reason }] }
     externalIds: [],
@@ -522,7 +523,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.0.0)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.1.0)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -544,6 +545,21 @@
     return data;
   }
 
+  function getLinkedGithubForTelegramId(tgId) {
+    const clean = String(tgId || '').replace(/\D/g, '');
+    if (!clean) return null;
+    return state.links?.byTelegram?.[clean] || null;
+  }
+
+  function getLinkedTelegramForGithub(ghLogin) {
+    const lower = String(ghLogin || '').toLowerCase();
+    if (!lower) return null;
+    for (const [gh, rec] of Object.entries(state.links?.byGithub || {})) {
+      if (gh.toLowerCase() === lower && rec?.telegramId) return rec;
+    }
+    return null;
+  }
+
   async function hydrateTelegramSession(jwtToken) {
     if (!jwtToken || !getTelegramBackendUrl()) return false;
     try {
@@ -551,16 +567,28 @@
       state.token = jwtToken;
       const res = await tgBackendApi('/auth/me', { method: 'GET' });
       const u = res.user;
+      const linkedGh = u.linkedGithub || getLinkedGithubForTelegramId(u.id) || null;
       state.user = {
-        login: u.login,
+        login: linkedGh || u.login,
+        rawTelegramLogin: u.login,
+        linkedGithub: linkedGh,
         displayName: u.displayName || u.login,
         username: u.username || '',
         telegramId: u.id,
-        avatar_url: u.avatar_url || 'assets/dm-blacklist-128.png',
+        avatar_url: u.avatar_url || (linkedGh ? `https://github.com/${encodeURIComponent(linkedGh)}.png?size=64` : 'assets/dm-blacklist-128.png'),
       };
       state.userAgeDays = 365;
       state.canPushDirectly = false;
-      applyResolvedPermissions(resolveCurrentUserPermissions(u.login, 365));
+      // Roles are strictly issued on GitHub accounts -> inherit role ONLY when GitHub is linked!
+      if (linkedGh) {
+        applyResolvedPermissions(resolveCurrentUserPermissions(linkedGh, 365));
+      } else {
+        applyResolvedPermissions({
+          roleObj: null, canDecideBans: false, canManageRoles: false,
+          canManageCategories: false, canManageSources: false, canManageSettings: false,
+          assignableRoles: [], label: 'Telegram · привяжите GitHub для роли',
+        });
+      }
       localStorage.setItem(TG_SESSION_KEY, jwtToken);
       sessionStorage.removeItem(GUEST_KEY);
       renderAuthUi();
@@ -599,49 +627,73 @@
 
   function mountTelegramLoginWidgets() {
     const base = getTelegramBackendUrl();
-    const botUser = String(state.config?.telegramBotUsername || '').trim().replace(/^@+/, '');
     const inMiniApp = Boolean(state.tgInitData);
-    const showBox = Boolean(base && (inMiniApp || botUser));
+    const showBox = Boolean(base);
 
     $('gateTelegramAuthBox')?.classList.toggle('hidden', !showBox);
     $('modalTelegramAuthBox')?.classList.toggle('hidden', !showBox);
     $('gateTelegramMiniAppBtn')?.classList.toggle('hidden', !(base && inMiniApp));
     $('modalTelegramMiniAppBtn')?.classList.toggle('hidden', !(base && inMiniApp));
+    $('gateTelegramOidcBtn')?.classList.toggle('hidden', !(base && !inMiniApp));
+    $('modalTelegramOidcBtn')?.classList.toggle('hidden', !(base && !inMiniApp));
+  }
 
-    if (!base || !botUser || inMiniApp) return;
+  function startTelegramOidcLogin() {
+    const base = getTelegramBackendUrl();
+    if (!base) { showToast('Укажите URL сервера Telegram OIDC в настройках форума'); return; }
+    window.location.href = `${base}/auth/telegram/start`;
+  }
 
-    window.onDonMatteoTelegramAuth = async (tgUserObj) => {
-      try {
-        const res = await fetch(`${base}/auth/widget`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ user: tgUserObj }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok || !data.sessionToken) throw new Error(data.error || `HTTP ${res.status}`);
-        await hydrateTelegramSession(data.sessionToken);
-        closeModal('authModal');
-        showToast(`✈️ Добро пожаловать, ${state.user?.displayName || state.user?.login}!`);
-      } catch (err) {
-        showToast(`Ошибка Telegram Login: ${err.message}`);
-      }
-    };
+  function openAccountModal() {
+    if (!state.user || !state.token) { openModal('authModal'); return; }
+    $('accLinkMsg')?.classList.add('hidden');
 
-    for (const slotId of ['gateTelegramWidgetSlot', 'modalTelegramWidgetSlot']) {
-      const slot = $(slotId);
-      if (!slot || slot.getAttribute('data-tg-mounted') === botUser) continue;
-      slot.innerHTML = '';
-      const s = document.createElement('script');
-      s.async = true;
-      s.src = 'https://telegram.org/js/telegram-widget.js?22';
-      s.setAttribute('data-telegram-login', botUser);
-      s.setAttribute('data-size', 'large');
-      s.setAttribute('data-radius', '10');
-      s.setAttribute('data-onauth', 'onDonMatteoTelegramAuth(user)');
-      s.setAttribute('data-request-access', 'write');
-      slot.appendChild(s);
-      slot.setAttribute('data-tg-mounted', botUser);
+    const isTgMode = state.authMode === 'telegram';
+    const ghLogin = isTgMode ? (state.user.linkedGithub || null) : state.user.login;
+    const tgRec = isTgMode
+      ? { telegramId: state.user.telegramId, username: state.user.username, displayName: state.user.displayName }
+      : getLinkedTelegramForGithub(state.user.login);
+    const hasBackend = Boolean(getTelegramBackendUrl());
+
+    $('accAvatar').src = state.user.avatar_url || 'assets/dm-blacklist-128.png';
+    $('accPrimaryName').textContent = isTgMode ? (state.user.displayName || state.user.rawTelegramLogin) : `@${state.user.login}`;
+    $('accRoleStatus').textContent = state.userRoleLabel ? `Роль: ${state.userRoleLabel}` : 'Роль: Участник';
+    $('accAuthMethodBadge').textContent = isTgMode ? 'Вход: Telegram' : 'Вход: GitHub';
+    $('accAuthMethodBadge').className = `badge ${isTgMode ? 'badge-blue' : 'badge-green'}`;
+
+    // GitHub Card
+    if (ghLogin) {
+      $('accGithubState').textContent = `@${ghLogin}${isTgMode ? ' (привязан — роль наследуется)' : ' (текущая сессия)'}`;
+      $('accGithubBadge').textContent = 'Подключён';
+      $('accGithubBadge').className = 'badge badge-green';
+      $('accLinkGithubFormWrap')?.classList.add('hidden');
+    } else {
+      $('accGithubState').textContent = 'Не привязан — привяжите для наследования роли админа/модератора';
+      $('accGithubBadge').textContent = 'Не привязан';
+      $('accGithubBadge').className = 'badge badge-gray';
+      $('accLinkGithubFormWrap')?.classList.toggle('hidden', !hasBackend);
     }
+
+    // Telegram Card
+    if (tgRec && tgRec.telegramId) {
+      $('accTelegramState').textContent = `ID ${tgRec.telegramId}${tgRec.username ? ` (@${tgRec.username})` : ''}${!isTgMode ? ' (привязан)' : ' (текущая сессия)'}`;
+      $('accTelegramBadge').textContent = 'Подключён';
+      $('accTelegramBadge').className = 'badge badge-blue';
+      $('accLinkTelegramActions')?.classList.add('hidden');
+      $('accLinkTgNoServerHint')?.classList.add('hidden');
+    } else {
+      $('accTelegramState').textContent = 'Не привязан — привяжите, чтобы входить через Telegram и сохранять свою роль GitHub';
+      $('accTelegramBadge').textContent = 'Не привязан';
+      $('accTelegramBadge').className = 'badge badge-gray';
+      $('accLinkTelegramActions')?.classList.toggle('hidden', !hasBackend);
+      $('accLinkTgNoServerHint')?.classList.toggle('hidden', hasBackend);
+      $('accLinkTgMiniAppBtn')?.classList.toggle('hidden', !(hasBackend && state.tgInitData));
+      $('accLinkTgOidcBtn')?.classList.toggle('hidden', !(hasBackend && !state.tgInitData));
+    }
+
+    const isLinked = Boolean(ghLogin && tgRec && tgRec.telegramId);
+    $('accUnlinkBtn')?.classList.toggle('hidden', !(isLinked && hasBackend));
+    openModal('accountModal');
   }
 
   function initTelegramMiniAppEnvironment() {
@@ -653,8 +705,8 @@
     try {
       tg.ready();
       tg.expand();
-      if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#090a10');
-      if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor('#07080d');
+      if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#09090b');
+      if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor('#09090b');
     } catch {}
     // Inside Mini App, default to seamless entry instead of blocking welcome modal if backend isn't deployed yet
     if (!getTelegramBackendUrl() && !localStorage.getItem(TOKEN_KEY)) {
@@ -692,6 +744,23 @@
 
   function captureOAuthHashToken() {
     const hash = window.location.hash || '';
+    const mErr = hash.match(/tg_error=([^&]+)/);
+    if (mErr) {
+      showToast(`Telegram OIDC: ${decodeURIComponent(mErr[1])}`, 5200);
+      history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/feed`);
+    }
+    const mLinked = hash.match(/tg_linked=([^&]+)/);
+    if (mLinked) {
+      showToast(`Telegram ID ${decodeURIComponent(mLinked[1])} успешно привязан к вашему GitHub!`, 4800);
+      history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/feed`);
+    }
+    const mTg = hash.match(/tg_token=([^&]+)/);
+    if (mTg) {
+      const tgJwt = decodeURIComponent(mTg[1]);
+      localStorage.setItem(TG_SESSION_KEY, tgJwt);
+      history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/feed`);
+      return null;
+    }
     const m = hash.match(/oauth_token=([^&]+)/);
     if (m) {
       const token = decodeURIComponent(m[1]);
@@ -821,7 +890,7 @@
       loginBtn.classList.add('hidden');
       chip.classList.remove('hidden');
       $('userAvatar').src = state.user.avatar_url;
-      $('userLogin').textContent = state.authMode === 'telegram' ? `✈️ ${state.user.displayName || state.user.login}` : `@${state.user.login}`;
+      $('userLogin').textContent = state.authMode === 'telegram' ? (state.user.linkedGithub ? `@${state.user.linkedGithub}` : (state.user.displayName || state.user.login)) : `@${state.user.login}`;
       $('userRoleBadge').textContent = state.userRoleLabel || '';
     } else {
       loginBtn.classList.remove('hidden');
@@ -850,9 +919,10 @@
   // Load All Portal Data (with Live Open GitHub Issues Merge)
   // ---------------------------------------------------------------------------
   async function loadAllData() {
-    const [cfg, rawRoles, idx, extVer] = await Promise.all([
+    const [cfg, rawRoles, rawLinks, idx, extVer] = await Promise.all([
       fetchJsonSafe('data/config.json', 'data/config.json'),
       fetchJsonSafe('data/roles.json', 'data/roles.json'),
+      fetchJsonSafe('data/links.json', 'data/links.json'),
       fetchJsonSafe('data/index.json', 'data/index.json'),
       fetchJsonSafe('extension/version.json', 'extension/version.json'),
     ]);
@@ -862,6 +932,13 @@
       if (cfg.repoOwner && cfg.repoName) state.repoFull = `${cfg.repoOwner}/${cfg.repoName}`;
     }
     state.roles = normalizeRolesData(rawRoles);
+    if (rawLinks && typeof rawLinks === 'object') {
+      state.links = {
+        version: 1,
+        byGithub: rawLinks.byGithub && typeof rawLinks.byGithub === 'object' ? rawLinks.byGithub : {},
+        byTelegram: rawLinks.byTelegram && typeof rawLinks.byTelegram === 'object' ? rawLinks.byTelegram : {},
+      };
+    }
     if (idx) state.index = idx;
     if (extVer) state.extVersion = extVer;
 
@@ -1559,6 +1636,21 @@
         const cmd = btn.getAttribute('data-admin-cmd');
         const note = $('adminReasonInput')?.value.trim() || '';
         const targetIssueNum = fullCase.activeIssue?.number || discussionIssueNum || null;
+
+        if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
+          try {
+            await tgBackendApi('/api/staff/decision', {
+              method: 'POST',
+              body: JSON.stringify({ telegramId: fullCase.telegramId, command: cmd, note, issueNumber: targetIssueNum || 0 }),
+            });
+            showToast(`Решение ${cmd} применено от имени @${state.user.linkedGithub || state.user.login}!`);
+            await loadAllData();
+            await renderThreadPage(fullCase.telegramId, isExternalRoute);
+          } catch (err) {
+            showToast(`Ошибка: ${err.message}`);
+          }
+          return;
+        }
 
         if (targetIssueNum) await sendStaffDecision(targetIssueNum, cmd, note);
 
@@ -2522,7 +2614,13 @@
   }
 
   async function saveRolesChange({ op, targetLogin, roleId, nextRolesObj, commitMsg }) {
-    if (state.canPushDirectly) {
+    if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
+      const data = await tgBackendApi('/api/admin/update-roles', {
+        method: 'POST',
+        body: JSON.stringify({ op, targetLogin, roleId, rolesPayload: op === 'replace_full' ? buildSyncedRolesPayload(nextRolesObj) : undefined, commitMessage: commitMsg }),
+      });
+      state.roles = normalizeRolesData(data.roles);
+    } else if (state.canPushDirectly) {
       const payload = buildSyncedRolesPayload(nextRolesObj);
       const fileData = await ghApi(`/repos/${state.repoFull}/contents/data/roles.json`);
       await ghApi(`/repos/${state.repoFull}/contents/data/roles.json`, {
@@ -2561,7 +2659,13 @@
       ...(governance !== undefined ? { governance: { ...(state.config.governance || {}), ...governance } } : {}),
     };
 
-    if (state.canPushDirectly) {
+    if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
+      const data = await tgBackendApi('/api/admin/update-config', {
+        method: 'POST',
+        body: JSON.stringify({ categories, externalSources, governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, ensureFolderSlug, commitMessage: commitMsg }),
+      });
+      state.config = data.config || nextCfg;
+    } else if (state.canPushDirectly) {
       const cfgFile = await ghApi(`/repos/${state.repoFull}/contents/data/config.json`);
       await ghApi(`/repos/${state.repoFull}/contents/data/config.json`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -3360,6 +3464,38 @@
     }
   }
 
+
+  async function openFeedPreview(relPath, title, fmt) {
+    const rawUrl = `https://raw.githubusercontent.com/${state.repoFull}/main/${relPath}`;
+    const copyUrl = relPath.endsWith('.json')
+      ? rawUrl
+      : `https://github.com/${state.repoFull}/blob/main/${relPath}`;
+
+    $('feedPreviewTitle').textContent = `${title} (${fmt})`;
+    $('feedPreviewMeta').textContent = `Файл: ${relPath} · Загрузка...`;
+    $('feedPreviewContent').textContent = 'Загрузка содержимого...';
+    $('feedPreviewRawLink').href = rawUrl;
+    $('feedPreviewDownloadLink').href = rawUrl;
+    $('feedPreviewDownloadLink').setAttribute('download', relPath.split('/').pop() || 'feed.txt');
+    $('feedPreviewCopyUrlBtn').setAttribute('data-feed-copy-val', copyUrl);
+    openModal('feedPreviewModal');
+
+    const txt = await fetchTextSafe(relPath, relPath);
+    if (!txt) {
+      $('feedPreviewMeta').textContent = `Файл ${relPath} пока пуст или не синхронизирован.`;
+      $('feedPreviewContent').textContent = 'Нет данных. Запустите синхронизацию в панели управления.';
+      return;
+    }
+
+    const lines = txt.split(/\r?\n/);
+    const maxLines = 250;
+    const truncated = lines.length > maxLines;
+    $('feedPreviewMeta').textContent = `${relPath} · Строк: ${lines.length} · Размер: ${formatBytes(new Blob([txt]).size)}`;
+    $('feedPreviewContent').textContent = truncated
+      ? `${lines.slice(0, maxLines).join('\n')}\n\n... показаны первые ${maxLines} из ${lines.length} строк. Нажмите «Скачать» или «RAW ↗» для полного файла.`
+      : txt;
+  }
+
   function openModal(id) { $(id)?.classList.remove('hidden'); }
   function closeModal(id) { $(id)?.classList.add('hidden'); }
 
@@ -3381,7 +3517,7 @@
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        ['lightboxModal', 'authModal', 'notifModal'].forEach(closeModal);
+        ['lightboxModal', 'authModal', 'notifModal', 'feedPreviewModal', 'accountModal'].forEach(closeModal);
         $('globalSearchDropdown').classList.add('hidden');
         closeMobileDrawer();
       } else if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
@@ -3419,6 +3555,102 @@
 
     // Auth & Entry Gateway
     $('authLoginBtn').addEventListener('click', () => openModal('authModal'));
+    // Account Profile Modal & GitHub <-> Telegram Linking
+    $('accountProfileBtn')?.addEventListener('click', openAccountModal);
+    $('gateTelegramOidcBtn')?.addEventListener('click', startTelegramOidcLogin);
+    $('modalTelegramOidcBtn')?.addEventListener('click', startTelegramOidcLogin);
+
+    $('accLinkTgOidcBtn')?.addEventListener('click', async () => {
+      if (!state.token || state.authMode !== 'github') return;
+      const base = getTelegramBackendUrl();
+      if (!base) { showToast('Сервер Telegram OIDC не настроен'); return; }
+      const btn = $('accLinkTgOidcBtn'); btn.disabled = true;
+      try {
+        const res = await fetch(`${base}/auth/link/start-from-github`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ githubToken: state.token }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok || !data.authorizeUrl) throw new Error(data.error || `HTTP ${res.status}`);
+        window.location.href = data.authorizeUrl;
+      } catch (err) {
+        $('accLinkMsg').textContent = `Ошибка привязки Telegram: ${err.message}`;
+        $('accLinkMsg').className = 'alert alert-err';
+        btn.disabled = false;
+      }
+    });
+
+    $('accLinkTgMiniAppBtn')?.addEventListener('click', async () => {
+      if (!state.token || state.authMode !== 'github' || !state.tgInitData) return;
+      const base = getTelegramBackendUrl();
+      const btn = $('accLinkTgMiniAppBtn'); btn.disabled = true;
+      try {
+        const res = await fetch(`${base}/auth/link/webapp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ githubToken: state.token, initData: state.tgInitData }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        if (data.links) state.links = data.links;
+        $('accLinkMsg').textContent = 'Аккаунт Telegram успешно привязан к вашему GitHub!';
+        $('accLinkMsg').className = 'alert';
+        openAccountModal();
+      } catch (err) {
+        $('accLinkMsg').textContent = `Ошибка: ${err.message}`;
+        $('accLinkMsg').className = 'alert alert-err';
+      } finally { btn.disabled = false; }
+    });
+
+    $('accLinkGhSubmitBtn')?.addEventListener('click', async () => {
+      const ghTok = $('accLinkGhTokenInput')?.value.trim() || '';
+      if (!ghTok) { showToast('Вставьте ваш GitHub токен (read:user)'); return; }
+      const btn = $('accLinkGhSubmitBtn'); btn.disabled = true; btn.textContent = 'Проверка...';
+      try {
+        const data = await tgBackendApi('/auth/link/github', {
+          method: 'POST',
+          body: JSON.stringify({ githubToken: ghTok }),
+        });
+        if (data.links) state.links = data.links;
+        $('accLinkGhTokenInput').value = '';
+        if (data.sessionToken) await hydrateTelegramSession(data.sessionToken);
+        $('accLinkMsg').textContent = `GitHub @${data.user?.linkedGithub || ''} привязан! Все права и роли наследованы.`;
+        $('accLinkMsg').className = 'alert';
+        openAccountModal();
+      } catch (err) {
+        $('accLinkMsg').textContent = `Ошибка привязки GitHub: ${err.message}`;
+        $('accLinkMsg').className = 'alert alert-err';
+      } finally { btn.disabled = false; btn.textContent = 'Привязать GitHub'; }
+    });
+
+    $('accUnlinkBtn')?.addEventListener('click', async () => {
+      const base = getTelegramBackendUrl();
+      if (!base) return;
+      const btn = $('accUnlinkBtn'); btn.disabled = true;
+      try {
+        if (state.authMode === 'telegram') {
+          const data = await tgBackendApi('/auth/link/unlink', { method: 'POST', body: '{}' });
+          if (data.links) state.links = data.links;
+          if (data.sessionToken) await hydrateTelegramSession(data.sessionToken);
+        } else {
+          const res = await fetch(`${base}/auth/link/unlink-github`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ githubToken: state.token }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          if (data.links) state.links = data.links;
+        }
+        showToast('Привязка аккаунтов удалена');
+        openAccountModal();
+      } catch (err) {
+        $('accLinkMsg').textContent = `Ошибка: ${err.message}`;
+        $('accLinkMsg').className = 'alert alert-err';
+      } finally { btn.disabled = false; }
+    });
+
     $('gateTelegramMiniAppBtn')?.addEventListener('click', () => loginWithTelegramMiniApp(false));
     $('modalTelegramMiniAppBtn')?.addEventListener('click', () => loginWithTelegramMiniApp(false));
     $('createGuardLoginBtn')?.addEventListener('click', () => openModal('authModal'));
@@ -3564,6 +3796,27 @@
           setTimeout(() => { btn.textContent = prev; }, 1600);
         }
       });
+    });
+
+    // Enterprise Export Feeds Widget & Preview Modal
+    document.querySelectorAll('[data-preview-feed]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openFeedPreview(
+          btn.getAttribute('data-preview-feed'),
+          btn.getAttribute('data-feed-title') || 'Фид',
+          btn.getAttribute('data-feed-fmt') || 'TXT'
+        );
+      });
+    });
+    document.querySelectorAll('[data-copy-feed-url]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const u = btn.getAttribute('data-copy-feed-url');
+        if (u && await copyTextReliable(u)) showToast('Ссылка на фид скопирована в буфер');
+      });
+    });
+    $('feedPreviewCopyUrlBtn')?.addEventListener('click', async () => {
+      const u = $('feedPreviewCopyUrlBtn').getAttribute('data-feed-copy-val');
+      if (u && await copyTextReliable(u)) showToast('Ссылка скопирована в буфер');
     });
 
     // Guest -> Extension guide & Rules login
@@ -3794,7 +4047,12 @@
     let initialToken = captureOAuthHashToken();
     await loadAllData();
     if (!initialToken) initialToken = localStorage.getItem(TOKEN_KEY);
-    if (initialToken) {
+    if (localStorage.getItem(TG_SESSION_KEY) && !initialToken && getTelegramBackendUrl()) {
+      $('authGate')?.classList.add('hidden');
+      closeModal('authModal');
+      const ok = await hydrateTelegramSession(localStorage.getItem(TG_SESSION_KEY));
+      if (!ok) await hydrateAuth(null);
+    } else if (initialToken) {
       $('authGate')?.classList.add('hidden');
       closeModal('authModal');
       await hydrateAuth(initialToken);

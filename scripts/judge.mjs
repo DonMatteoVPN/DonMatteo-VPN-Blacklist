@@ -25,6 +25,7 @@ const FEEDS_EMAILS_PATH = path.join(FEEDS_DIR, 'emails-blacklist.txt');
 const BEDOLAGA_JSON_PATH = path.join(FEEDS_DIR, 'bedolaga-upstream.json');
 const BEDOLAGA_TXT_PATH = path.join(FEEDS_DIR, 'bedolaga-upstream.txt');
 const EXTERNAL_JSON_PATH = path.join(FEEDS_DIR, 'external-sources.json');
+const EXTERNAL_MERGED_TXT_PATH = path.join(FEEDS_DIR, 'external-merged.txt');
 
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
 const REPOSITORY = process.env.GITHUB_REPOSITORY || 'DonMatteoVPN/DonMatteo-VPN-Blacklist';
@@ -893,6 +894,19 @@ function rebuildFeedsAndIndex() {
       externalOnlyIds.push(id);
     }
   }
+
+
+  writeTextIfChanged(EXTERNAL_MERGED_TXT_PATH, [
+    '# DonMatteo Eco System — VPN Blacklist — Объединённый реестр всех внешних источников',
+    `# Подключено источников: ${sourcesList.filter((s) => s.enabled !== false).length} | Всего уникальных ID: ${externalIds.length} | Обновлено (UTC): ${nowIso}`,
+    '# Формат: <telegram_id> # [Источник] <причина бана>',
+    ...externalIds.map((id) => {
+      const extInfo = externalMap.get(id);
+      const srcTag = (extInfo?.sources || []).map((s) => s.name).join(' + ') || 'External';
+      return `${id} # [${srcTag}] ${extInfo?.reason || 'Внешний чёрный список'}`;
+    }),
+    '',
+  ].join('\n'));
 
   const mergedSorted = Array.from(mergedMap.keys()).sort((a, b) => Number(a) - Number(b));
   writeTextIfChanged(FEEDS_MERGED_PATH, [

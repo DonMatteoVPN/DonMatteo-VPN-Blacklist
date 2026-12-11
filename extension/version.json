@@ -1,11 +1,12 @@
 {
-  "version": "6.0.0",
-  "releasedAt": "2026-12-11T16:00:00.000Z",
+  "version": "6.1.0",
+  "releasedAt": "2026-12-11T17:00:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Полный редизайн портала и расширения в строгом enterprise-стиле (матовая тёмная палитра Zinc/Obsidian, монохромные SVG-иконки вместо эмодзи)",
-    "Полностью переписан CSS с нуля: ровные сетки настроек и кнопок, исправлена адаптация под все экраны (320px–2560px) и мобильная навигация"
+    "Дизайн расширения (popup, hover-карточка и подсказки) полностью синхронизирован со строгим стилем основного сайта (Obsidian/Zinc + SVG-иконки)",
+    "Добавлена поддержка нового Telegram OIDC Login (Client ID + Client Secret + PKCE + JWKS) и двусторонней привязки аккаунтов GitHub <-> Telegram",
+    "Автоматическое наследование ролей админов и модераторов строго по привязанному аккаунту GitHub"
   ]
 }

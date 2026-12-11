@@ -4,6 +4,7 @@ const BL_SYNC = Object.freeze({
   indexUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/index.json',
   configUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/config.json',
   rolesUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/roles.json',
+  linksUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/links.json',
   externalUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/external-sources.json',
   bedolagaUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/bedolaga-upstream.json',
   versionUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/extension/version.json',
@@ -463,10 +464,11 @@ async function fetchDatabaseAndCheckUpdate() {
   const localVersion = chrome.runtime.getManifest().version;
 
   try {
-    const [idxRes, cfgRes, rolesRes, extRes, bedRes, verInfo, pingRes, prefs, verifiedUser] = await Promise.all([
+    const [idxRes, cfgRes, rolesRes, linksRes, extRes, bedRes, verInfo, pingRes, prefs, verifiedUser] = await Promise.all([
       fetch(`${BL_SYNC.indexUrl}?t=${ts}`, { cache: 'no-store' }),
       fetch(`${BL_SYNC.configUrl}?t=${ts}`, { cache: 'no-store' }),
       fetch(`${BL_SYNC.rolesUrl}?t=${ts}`, { cache: 'no-store' }),
+      fetch(`${BL_SYNC.linksUrl}?t=${ts}`, { cache: 'no-store' }),
       fetch(`${BL_SYNC.externalUrl}?t=${ts}`, { cache: 'no-store' }),
       fetch(`${BL_SYNC.bedolagaUrl}?t=${ts}`, { cache: 'no-store' }),
       fetchLatestRemoteVersion(ts, localVersion),
@@ -478,6 +480,7 @@ async function fetchDatabaseAndCheckUpdate() {
     const index = idxRes.ok ? await idxRes.json() : { stats: {}, cases: [] };
     const config = cfgRes.ok ? await cfgRes.json() : {};
     const rolesJson = rolesRes.ok ? await rolesRes.json() : {};
+    const linksJson = linksRes.ok ? await linksRes.json() : { byGithub: {}, byTelegram: {} };
     const extJson = extRes.ok ? await extRes.json() : null;
     const bedRaw = bedRes.ok ? await bedRes.json() : {};
 
@@ -501,6 +504,7 @@ async function fetchDatabaseAndCheckUpdate() {
       stats: index.stats || {}, cases, externalMap, externalSources,
       externalCount: Object.keys(externalMap).length, bedolagaMap, bedolagaCount: Object.keys(externalMap).length,
       verifiedUser,
+      linkedTelegram: verifiedUser ? (Object.entries(linksJson?.byGithub || {}).find(([gh]) => gh.toLowerCase() === verifiedUser.login.toLowerCase())?.[1] || null) : null,
       roleObj: notifState.roleObj, mandatoryEvents: notifState.mandatoryEvents,
       unreadCount: notifState.unreadCount, notificationBotUrl: config?.notificationBotUrl || '',
     };

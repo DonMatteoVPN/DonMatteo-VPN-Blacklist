@@ -50,9 +50,10 @@
     if (user) {
       $('extAuthAvatar').src = user.avatar_url || `https://github.com/${encodeURIComponent(user.login)}.png?size=64`;
       $('extAuthLogin').textContent = `@${user.login} ✓`;
+      const tgPart = db?.linkedTelegram?.telegramId ? ` · TG ${db.linkedTelegram.telegramId}` : '';
       $('extRoleLine').textContent = roleObj
-        ? `${roleObj.icon || '🏷'} ${roleObj.name}${mandatory.length ? ` · Обязательных: ${mandatory.length}` : ''}`
-        : 'Подтверждённый участник';
+        ? `${roleObj.name}${mandatory.length ? ` · Обяз: ${mandatory.length}` : ''}${tgPart}`
+        : `Подтверждённый участник${tgPart}`;
     }
 
     $('extDesktopEnabled').checked = mandatory.length > 0 ? true : (prefs.desktopEnabled !== false);
@@ -83,7 +84,7 @@
     for (const a of alerts) {
       const row = document.createElement('div');
       row.className = `dm-alert-row${a.read ? '' : ' unread'}`;
-      const strong = document.createElement('strong'); strong.textContent = `${a.icon || '🔔'} ${a.title}${a.mandatory ? ' 🔒' : ''}`;
+      const strong = document.createElement('strong'); strong.textContent = `${a.title}${a.mandatory ? ' [Обяз.]' : ''}`;
       const desc = document.createElement('div'); desc.style.color = '#9ca5bc'; desc.textContent = a.body || '';
       row.appendChild(strong); row.appendChild(desc);
       row.addEventListener('click', () => openTab(a.url));
@@ -181,17 +182,17 @@
     if (found) {
       const repCnt = found.reporterCount || (found.reporters || []).length || 1;
       title.textContent = `Статус: ${found.status}${found.status === 'UNBANNED' && found.hadPastBan ? ' (ранее в ЧС)' : ''} · ID ${found.telegramId}${repCnt > 1 ? ` · Жалоб: ${repCnt}` : ''}`;
-      desc.textContent = [(found.emails || []).length ? `📧 ${found.emails.join(', ')}` : '', found.summary || 'Найдена карточка на форуме DonMatteo.'].filter(Boolean).join(' · ');
+      desc.textContent = [(found.emails || []).length ? `Email: ${found.emails.join(', ')}` : '', found.summary || 'Найдена карточка на форуме DonMatteo.'].filter(Boolean).join(' · ');
       link.textContent = 'Открыть карточку и историю ↗';
       link.addEventListener('click', (e) => { e.preventDefault(); openTab(`${PORTAL_URL}/#/case/${found.telegramId}`); });
     } else if (extEntry) {
       const srcLabel = (extEntry.sources || []).map((s) => s.name).join(' + ') || 'Внешняя база';
-      title.textContent = `🌐 Внешний ЧС: ${srcLabel} (ID ${raw})`;
+      title.textContent = `Внешний ЧС: ${srcLabel} (ID ${raw})`;
       desc.textContent = `Причина: ${extEntry.reason}`;
       link.textContent = 'Открыть карточку ↗';
       link.addEventListener('click', (e) => { e.preventDefault(); openTab(`${PORTAL_URL}/#/bedolaga/${encodeURIComponent(raw)}`); });
     } else {
-      title.textContent = `✅ Не найден в ЧС (${raw})`;
+      title.textContent = `Не найден в ЧС (${raw})`;
       desc.textContent = 'Совпадений в DonMatteo и подключённых внешних базах нет.';
       link.textContent = '+ Подать жалобу ↗';
       link.addEventListener('click', (e) => {

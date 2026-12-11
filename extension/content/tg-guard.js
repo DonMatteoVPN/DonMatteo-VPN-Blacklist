@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Portal Auth Bridge v6.0.0
+ * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Portal Auth Bridge v6.1.0
  * - Zero intrusive popups: rich card appears ONLY when hovering a highlighted violator!
  * - Highlights banned Emails, @usernames, mailto: links & Telegram Web chat headers
  * - Automatically syncs verified GitHub OAuth session from our portal into the extension
@@ -37,7 +37,7 @@
         position: 'fixed', top: '16px', right: '16px', zIndex: '2147483647',
         padding: '14px 16px', borderRadius: '14px', maxWidth: '330px',
         background: 'rgba(13, 15, 24, 0.96)', color: '#f3f5fa',
-        border: '1.5px solid rgba(56, 189, 248, 0.65)',
+        border: '1px solid #323747',
         boxShadow: '0 18px 44px rgba(0,0,0,0.65)',
         fontFamily: 'Inter, -apple-system, Segoe UI, sans-serif',
       });
@@ -55,8 +55,8 @@
 
       const fillBtn = document.createElement('button');
       fillBtn.type = 'button';
-      fillBtn.textContent = '⚡ Вставить код';
-      fillBtn.style.cssText = 'flex:1;padding:7px 10px;border-radius:8px;border:none;background:linear-gradient(135deg,#ff7a18,#ff9938);color:#fff;font-size:12px;font-weight:800;cursor:pointer;';
+      fillBtn.textContent = 'Вставить код';
+      fillBtn.style.cssText = 'flex:1;padding:7px 10px;border-radius:8px;border:none;background:#e86c1c;color:#fff;font-size:12px;font-weight:800;cursor:pointer;';
       fillBtn.addEventListener('click', () => {
         const clean = String(flow.userCode).replace(/[^A-Za-z0-9]/g, '');
         const charInputs = Array.from(document.querySelectorAll('input[id^="user-code-"], input[name="user_code[]"], input[maxlength="1"]'));
@@ -86,7 +86,7 @@
 
       const copyBtn = document.createElement('button');
       copyBtn.type = 'button';
-      copyBtn.textContent = '📋';
+      copyBtn.textContent = 'Копир.';
       copyBtn.title = 'Копировать код';
       copyBtn.style.cssText = 'padding:7px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.08);color:#fff;font-size:12px;cursor:pointer;';
       copyBtn.addEventListener('click', () => {
@@ -173,10 +173,10 @@
     const isVoting = c.status === 'PENDING' || c.status === 'APPEALED';
     const theme = isBanned ? 'red' : (isVoting ? 'amber' : 'green');
     const markClass = isBanned ? 'dm-bl-hit' : (isVoting ? 'dm-bl-hit dm-bl-warn' : 'dm-bl-hit dm-bl-past');
-    const badgePrefix = isBanned ? '🔴 В ЧС:' : (c.status === 'APPEALED' ? '🟣 Апелляция:' : (isVoting ? '🟡 Жалоба:' : '🟢 Ранее в ЧС:'));
+    const badgePrefix = isBanned ? 'ЧС:' : (c.status === 'APPEALED' ? 'Апелляция:' : (isVoting ? 'Жалоба:' : 'Ранее в ЧС:'));
     const statusLabel = isBanned
-      ? '🔴 В чёрном списке'
-      : (c.status === 'APPEALED' ? '🟣 На апелляции' : (c.status === 'PENDING' ? '🟡 На голосовании' : '🟢 Разбанен · ранее в ЧС'));
+      ? 'В чёрном списке'
+      : (c.status === 'APPEALED' ? 'На апелляции' : (c.status === 'PENDING' ? 'На голосовании' : 'Разбанен · ранее в ЧС'));
 
     return {
       theme,
@@ -205,12 +205,12 @@
     return {
       theme: 'blue',
       markClass: 'dm-bl-hit dm-bl-ext',
-      badgePrefix: '🌐 Внешний ЧС:',
-      statusLabel: '🌐 Внешний чёрный список',
+      badgePrefix: 'Внешний ЧС:',
+      statusLabel: 'Внешний чёрный список',
       telegramId: String(tgId),
       usernames: [],
       emails: [],
-      categoryLabel: `📦 ${srcNames}`,
+      categoryLabel: `${srcNames}`,
       reporterCount: 0,
       votesFor: 0,
       votesAgainst: 0,
@@ -296,13 +296,13 @@
         position: fixed;
         width: 356px;
         max-width: calc(100vw - 24px);
-        border-radius: 16px;
-        background: rgba(13, 15, 24, 0.97);
+        border-radius: 12px;
+        background: #111318;
         backdrop-filter: blur(18px);
         -webkit-backdrop-filter: blur(18px);
         color: #f3f5fa;
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        box-shadow: 0 22px 54px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+        border: 1px solid #323747;
+        box-shadow: 0 20px 52px rgba(0, 0, 0, 0.78);
         overflow: hidden;
         opacity: 0;
         transform: translateY(6px) scale(0.98);
@@ -314,14 +314,14 @@
         transform: translateY(0) scale(1);
         pointer-events: auto;
       }
-      .dm-pop-accent { height: 3.5px; width: 100%; background: linear-gradient(90deg, #ef4444, #ff7a18); }
-      .dm-pop.amber .dm-pop-accent { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
-      .dm-pop.blue  .dm-pop-accent { background: linear-gradient(90deg, #38bdf8, #818cf8); }
-      .dm-pop.green .dm-pop-accent { background: linear-gradient(90deg, #10b981, #34d399); }
+      .dm-pop-accent { height: 3.5px; width: 100%; background: #ef4444; }
+      .dm-pop.amber .dm-pop-accent { background: #f59e0b; }
+      .dm-pop.blue  .dm-pop-accent { background: #38bdf8; }
+      .dm-pop.green .dm-pop-accent { background: #10b981; }
 
       .dm-pop-inner { padding: 14px 15px; display: flex; flex-direction: column; gap: 10px; }
       .dm-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-      .dm-pop-brand { font-size: 9.5px; font-weight: 800; letter-spacing: 1.2px; color: #ff8a2b; text-transform: uppercase; }
+      .dm-pop-brand { font-size: 9.5px; font-weight: 800; letter-spacing: 1.2px; color: #7b8396; text-transform: uppercase; }
       .dm-pop-status {
         display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800;
         padding: 3px 9px; border-radius: 999px;
@@ -368,8 +368,8 @@
         flex: 1; display: inline-flex; align-items: center; justify-content: center;
         padding: 8px 12px; border-radius: 9px; font-size: 12px; font-weight: 800;
         text-decoration: none; color: #fff; cursor: pointer; border: none;
-        background: linear-gradient(135deg, #ff7a18 0%, #ff9938 100%);
-        box-shadow: 0 4px 14px rgba(255, 122, 24, 0.28);
+        background: #e86c1c;
+        box-shadow: none;
       }
       .dm-pop-btn:hover { filter: brightness(1.08); }
       .dm-pop-copy {
@@ -479,7 +479,7 @@
     if (payload.verdictNote) {
       const vn = document.createElement('div');
       vn.className = 'dm-pop-verdict';
-      vn.textContent = `⚖️ Решение: ${payload.verdictNote}`;
+      vn.textContent = `Решение: ${payload.verdictNote}`;
       descBox.appendChild(vn);
     }
     inner.appendChild(descBox);
@@ -489,12 +489,12 @@
       const stats = document.createElement('div');
       stats.className = 'dm-pop-stats';
       const leftSt = document.createElement('span');
-      leftSt.textContent = `👍 ${payload.votesFor} · 👎 ${payload.votesAgainst} · 📎 Пруфов: ${payload.evidenceCount}`;
+      leftSt.textContent = `За: ${payload.votesFor} · Против: ${payload.votesAgainst} · Пруфов: ${payload.evidenceCount}`;
       stats.appendChild(leftSt);
       if (payload.reporterCount > 0) {
         const rep = document.createElement('span');
         rep.className = 'dm-pop-rep-pill';
-        rep.textContent = `👥 Жалоб: ${payload.reporterCount}`;
+        rep.textContent = `Жалоб: ${payload.reporterCount}`;
         stats.appendChild(rep);
       }
       inner.appendChild(stats);

@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram Mini App & Auth Server v5.5.0
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.1.0
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
- *  Features:
- *   1. Cryptographic verification of Telegram Mini App `initData` (WebAppData HMAC-SHA256)
- *   2. Cryptographic verification of Telegram Login Widget (for desktop/mobile browsers)
- *   3. Stateless HMAC-SHA256 JWT sessions (`Authorization: Bearer <jwt>`)
- *   4. Built-in Menu Button setup + lightweight `/start` handler showing Chat ID & Mini App button
- *   5. Secure GitHub API proxy for Telegram users (reports, proofs, comments, notifications, requests)
+ *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
+ *   - Authorization Code Flow + PKCE (S256) + state + nonce
+ *   - Client ID & Client Secret (HTTP Basic Auth on https://oauth.telegram.org/token)
+ *   - Live JWKS (https://oauth.telegram.org/.well-known/jwks.json) RS256/ES256 id_token verification
+ *   - Telegram Mini App WebAppData HMAC-SHA256 verification
+ *   - Cryptographically verified Bidirectional GitHub <-> Telegram Account Linking (data/links.json)
+ *   - GitHub-Only Role Inheritance: Telegram users inherit roles strictly from their linked GitHub account!
  * ============================================================================
  */
 import http from 'node:http';
@@ -17,7 +18,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-// Minimal .env loader (when running directly via `node server.mjs` without Docker)
 const envPath = path.join(process.cwd(), '.env');
 if (fs.existsSync(envPath)) {
   for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
@@ -33,11 +33,20 @@ if (fs.existsSync(envPath)) {
 }
 
 const PORT = Number(process.env.PORT || 3080);
+const PUBLIC_BASE_URL = String(process.env.PUBLIC_BASE_URL || `http://127.0.0.1:${PORT}`).replace(/\/+$/, '');
+const OIDC_CLIENT_ID = String(process.env.TELEGRAM_OIDC_CLIENT_ID || '').trim();
+const OIDC_CLIENT_SECRET = String(process.env.TELEGRAM_OIDC_CLIENT_SECRET || '').trim();
+const OIDC_REDIRECT_URI = String(process.env.TELEGRAM_OIDC_REDIRECT_URI || `${PUBLIC_BASE_URL}/auth/telegram/callback`).trim();
+const OIDC_ISSUER = 'https://oauth.telegram.org';
+const OIDC_AUTH_URL = 'https://oauth.telegram.org/auth';
+const OIDC_TOKEN_URL = 'https://oauth.telegram.org/token';
+const OIDC_JWKS_URL = 'https://oauth.telegram.org/.well-known/jwks.json';
+
 const BOT_TOKEN = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
 const GITHUB_REPO_TOKEN = String(process.env.GITHUB_REPO_TOKEN || '').trim();
 const GITHUB_REPO = String(process.env.GITHUB_REPO || 'DonMatteoVPN/DonMatteo-VPN-Blacklist').trim();
 const PORTAL_URL = String(process.env.PORTAL_URL || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist').replace(/\/+$/, '');
-const JWT_SECRET = String(process.env.JWT_SECRET || '').trim() || crypto.createHash('sha256').update(BOT_TOKEN || 'dev-secret').digest('hex');
+const JWT_SECRET = String(process.env.JWT_SECRET || '').trim() || crypto.createHash('sha256').update(OIDC_CLIENT_SECRET || BOT_TOKEN || 'dev-secret').digest('hex');
 const SESSION_TTL_SEC = Math.max(3600, Number(process.env.SESSION_TTL_HOURS || 168) * 3600);
 const ENABLE_BOT_POLLING = String(process.env.ENABLE_BOT_POLLING || 'true').toLowerCase() === 'true';
 const AUTO_SET_MENU_BUTTON = String(process.env.AUTO_SET_MENU_BUTTON || 'true').toLowerCase() === 'true';
@@ -45,12 +54,105 @@ const AUTO_SET_MENU_BUTTON = String(process.env.AUTO_SET_MENU_BUTTON || 'true').
 let ALLOWED_CORS_ORIGIN = 'https://donmatteovpn.github.io';
 try { ALLOWED_CORS_ORIGIN = new URL(PORTAL_URL).origin; } catch {}
 
-if (!BOT_TOKEN) console.warn('[WARN] TELEGRAM_BOT_TOKEN is not set! Telegram verification & bot features will fail.');
-if (!GITHUB_REPO_TOKEN) console.warn('[WARN] GITHUB_REPO_TOKEN is not set! GitHub proxy writes will fail.');
+// In-memory short-lived PKCE/state store (10 min TTL)
+const pendingOidcStates = new Map();
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of pendingOidcStates.entries()) {
+    if (now > v.expiresAt) pendingOidcStates.delete(k);
+  }
+}, 60_000).unref();
 
-// ----------------------------------------------------------------------------
-// Crypto Helpers: Telegram WebApp initData, Telegram Login Widget & JWT
-// ----------------------------------------------------------------------------
+// JWKS cache with forced refresh on unknown `kid`
+let jwksCache = { keys: [], fetchedAt: 0 };
+
+function b64urlEncode(bufOrStr) {
+  const buf = Buffer.isBuffer(bufOrStr) ? bufOrStr : Buffer.from(String(bufOrStr), 'utf8');
+  return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function b64urlDecodeBuf(str) {
+  const s = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+  return Buffer.from(s + '==='.slice((s.length + 3) % 4), 'base64');
+}
+
+function b64urlDecodeStr(str) {
+  return b64urlDecodeBuf(str).toString('utf8');
+}
+
+async function fetchTelegramJwks(force = false) {
+  if (!force && jwksCache.keys.length && Date.now() - jwksCache.fetchedAt < 3600_000) {
+    return jwksCache.keys;
+  }
+  for (const url of [OIDC_JWKS_URL, 'https://oauth.telegram.org/jwks']) {
+    try {
+      const res = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (Array.isArray(data?.keys) && data.keys.length) {
+        jwksCache = { keys: data.keys, fetchedAt: Date.now() };
+        return jwksCache.keys;
+      }
+    } catch {}
+  }
+  throw new Error('Could not fetch Telegram OIDC JWKS');
+}
+
+async function verifyTelegramOidcIdToken(idToken, expectedNonce) {
+  const parts = String(idToken || '').split('.');
+  if (parts.length !== 3) throw new Error('Malformed id_token JWT');
+  const [headB64, payB64, sigB64] = parts;
+  const header = JSON.parse(b64urlDecodeStr(headB64));
+  const payload = JSON.parse(b64urlDecodeStr(payB64));
+
+  let keys = await fetchTelegramJwks(false);
+  let jwk = keys.find((k) => (!header.kid || k.kid === header.kid));
+  if (!jwk) {
+    keys = await fetchTelegramJwks(true);
+    jwk = keys.find((k) => (!header.kid || k.kid === header.kid)) || keys[0];
+  }
+  if (!jwk) throw new Error('Matching Telegram JWKS key not found');
+
+  const pubKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+  const signingInput = Buffer.from(`${headB64}.${payB64}`, 'utf8');
+  const signature = b64urlDecodeBuf(sigB64);
+
+  const alg = String(header.alg || 'RS256').toUpperCase();
+  let verified = false;
+  if (alg === 'RS256') {
+    verified = crypto.verify('sha256', signingInput, pubKey, signature);
+  } else if (alg === 'RS384') {
+    verified = crypto.verify('sha384', signingInput, pubKey, signature);
+  } else if (alg === 'RS512') {
+    verified = crypto.verify('sha512', signingInput, pubKey, signature);
+  } else if (alg === 'ES256' || alg === 'ES256K') {
+    verified = crypto.verify('sha256', signingInput, { key: pubKey, dsaEncoding: 'ieee-p1363' }, signature);
+  } else {
+    throw new Error(`Unsupported JWT alg: ${alg}`);
+  }
+  if (!verified) throw new Error('Telegram id_token signature verification failed');
+
+  const now = Math.floor(Date.now() / 1000);
+  if (payload.iss !== OIDC_ISSUER) throw new Error(`Unexpected issuer: ${payload.iss}`);
+  const audMatch = Array.isArray(payload.aud)
+    ? payload.aud.map(String).includes(String(OIDC_CLIENT_ID))
+    : String(payload.aud) === String(OIDC_CLIENT_ID);
+  if (!audMatch) throw new Error('Invalid id_token audience');
+  if (!payload.exp || Number(payload.exp) < now - 60) throw new Error('id_token expired');
+  if (expectedNonce && payload.nonce !== expectedNonce) throw new Error('Invalid OIDC nonce');
+
+  const tgId = String(payload.id || payload.sub || '').replace(/\D/g, '');
+  if (!tgId) throw new Error('Missing Telegram user ID in id_token');
+
+  return {
+    id: tgId,
+    login: `tg:${tgId}`,
+    username: String(payload.preferred_username || payload.username || '').replace(/^@+/, ''),
+    displayName: String(payload.name || [payload.first_name, payload.last_name].filter(Boolean).join(' ') || (payload.preferred_username ? `@${payload.preferred_username}` : `TG ${tgId}`)),
+    avatar_url: String(payload.picture || payload.photo_url || ''),
+  };
+}
+
 function verifyTelegramWebAppInitData(initDataRaw) {
   if (!BOT_TOKEN || !initDataRaw) return { ok: false, error: 'Missing initData or BOT_TOKEN' };
   const params = new URLSearchParams(String(initDataRaw));
@@ -62,10 +164,9 @@ function verifyTelegramWebAppInitData(initDataRaw) {
     if (k !== 'hash') pairs.push(`${k}=${v}`);
   }
   pairs.sort();
-  const dataCheckString = pairs.join('\n');
 
   const secretKey = crypto.createHmac('sha256', 'WebAppData').update(BOT_TOKEN).digest();
-  const computedHash = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
+  const computedHash = crypto.createHmac('sha256', secretKey).update(pairs.join('\n')).digest('hex');
 
   const a = Buffer.from(computedHash, 'hex');
   const b = Buffer.from(receivedHash, 'hex');
@@ -94,58 +195,11 @@ function verifyTelegramWebAppInitData(initDataRaw) {
   };
 }
 
-function verifyTelegramLoginWidget(payload) {
-  if (!BOT_TOKEN || !payload || typeof payload !== 'object') return { ok: false, error: 'Invalid widget payload' };
-  const receivedHash = String(payload.hash || '');
-  if (!receivedHash) return { ok: false, error: 'Missing hash' };
-
-  const keys = Object.keys(payload).filter((k) => k !== 'hash' && payload[k] !== undefined && payload[k] !== null && payload[k] !== '').sort();
-  const dataCheckString = keys.map((k) => `${k}=${payload[k]}`).join('\n');
-
-  const secretKey = crypto.createHash('sha256').update(BOT_TOKEN).digest();
-  const computedHash = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
-
-  const a = Buffer.from(computedHash, 'hex');
-  const b = Buffer.from(receivedHash, 'hex');
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-    return { ok: false, error: 'Invalid Telegram Login Widget signature' };
-  }
-
-  const authDate = Number(payload.auth_date || 0);
-  if (!authDate || Math.abs(Math.floor(Date.now() / 1000) - authDate) > 86400) {
-    return { ok: false, error: 'Telegram Login expired (>24h)' };
-  }
-
-  const id = String(payload.id || '').replace(/\D/g, '');
-  if (!id) return { ok: false, error: 'Missing Telegram user id' };
-
-  return {
-    ok: true,
-    user: {
-      id,
-      login: `tg:${id}`,
-      username: String(payload.username || '').replace(/^@+/, ''),
-      displayName: [payload.first_name, payload.last_name].filter(Boolean).join(' ') || (payload.username ? `@${payload.username}` : `TG ${id}`),
-      avatar_url: String(payload.photo_url || ''),
-    },
-  };
-}
-
-function b64urlEncode(str) {
-  return Buffer.from(str, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function b64urlDecode(str) {
-  const padded = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
-  return Buffer.from(padded, 'base64').toString('utf8');
-}
-
 function signSessionJwt(user) {
   const header = b64urlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const now = Math.floor(Date.now() / 1000);
   const payload = b64urlEncode(JSON.stringify({ ...user, iat: now, exp: now + SESSION_TTL_SEC }));
-  const sig = crypto.createHmac('sha256', JWT_SECRET).update(`${header}.${payload}`).digest('base64')
-    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const sig = b64urlEncode(crypto.createHmac('sha256', JWT_SECRET).update(`${header}.${payload}`).digest());
   return `${header}.${payload}.${sig}`;
 }
 
@@ -153,12 +207,11 @@ function verifySessionJwt(token) {
   try {
     const parts = String(token || '').split('.');
     if (parts.length !== 3) return null;
-    const expected = crypto.createHmac('sha256', JWT_SECRET).update(`${parts[0]}.${parts[1]}`).digest('base64')
-      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const expected = b64urlEncode(crypto.createHmac('sha256', JWT_SECRET).update(`${parts[0]}.${parts[1]}`).digest());
     const a = Buffer.from(expected);
     const b = Buffer.from(parts[2]);
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-    const payload = JSON.parse(b64urlDecode(parts[1]));
+    const payload = JSON.parse(b64urlDecodeStr(parts[1]));
     if (!payload || !payload.id || (payload.exp && payload.exp < Math.floor(Date.now() / 1000))) return null;
     return payload;
   } catch {
@@ -167,16 +220,15 @@ function verifySessionJwt(token) {
 }
 
 // ----------------------------------------------------------------------------
-// GitHub & Telegram API Helpers
+// GitHub API, Verified Identity, Account Links (`data/links.json`) & Roles
 // ----------------------------------------------------------------------------
-async function ghRepoApi(endpoint, options = {}) {
-  if (!GITHUB_REPO_TOKEN) throw new Error('GITHUB_REPO_TOKEN not configured on server');
+async function ghApiWithToken(endpoint, token, options = {}) {
   const res = await fetch(`https://api.github.com${endpoint}`, {
     ...options,
     headers: {
-      Authorization: `Bearer ${GITHUB_REPO_TOKEN}`,
+      Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-MiniApp-Server/5.5.0',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.1.0',
       ...(options.headers || {}),
     },
   });
@@ -185,6 +237,139 @@ async function ghRepoApi(endpoint, options = {}) {
   try { json = text ? JSON.parse(text) : null; } catch {}
   if (!res.ok) throw new Error(json?.message || `GitHub API HTTP ${res.status}`);
   return json;
+}
+
+async function ghRepoApi(endpoint, options = {}) {
+  if (!GITHUB_REPO_TOKEN) throw new Error('GITHUB_REPO_TOKEN not configured on server');
+  return ghApiWithToken(endpoint, GITHUB_REPO_TOKEN, options);
+}
+
+async function verifyCallerGithubToken(ghToken) {
+  const clean = String(ghToken || '').trim();
+  if (!clean) throw new Error('Не указан GitHub токен');
+  const u = await ghApiWithToken('/user', clean);
+  if (!u || !u.login) throw new Error('Неверный токен GitHub');
+  return { login: u.login, avatar_url: u.avatar_url || '' };
+}
+
+async function readRepoJsonFile(filePath, fallback) {
+  try {
+    const f = await ghRepoApi(`/repos/${GITHUB_REPO}/contents/${filePath}`);
+    const data = JSON.parse(Buffer.from(f.content, 'base64').toString('utf8').replace(/^\uFEFF/, ''));
+    return { data, sha: f.sha };
+  } catch {
+    return { data: fallback, sha: null };
+  }
+}
+
+async function writeRepoJsonFile(filePath, data, sha, message) {
+  return ghRepoApi(`/repos/${GITHUB_REPO}/contents/${filePath}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message,
+      content: Buffer.from(JSON.stringify(data, null, 2) + '\n', 'utf8').toString('base64'),
+      ...(sha ? { sha } : {}),
+      branch: 'main',
+    }),
+  });
+}
+
+async function readLinksStore() {
+  const { data, sha } = await readRepoJsonFile('data/links.json', { version: 1, byGithub: {}, byTelegram: {} });
+  return {
+    sha,
+    store: {
+      version: 1,
+      byGithub: data?.byGithub && typeof data.byGithub === 'object' ? data.byGithub : {},
+      byTelegram: data?.byTelegram && typeof data.byTelegram === 'object' ? data.byTelegram : {},
+    },
+  };
+}
+
+async function saveAccountLink(githubLogin, tgUser) {
+  const { store, sha } = await readLinksStore();
+  const cleanGh = String(githubLogin).trim();
+  const cleanTgId = String(tgUser.id).replace(/\D/g, '');
+  if (!cleanGh || !cleanTgId) throw new Error('Invalid link data');
+
+  // Remove stale mappings if either GitHub or Telegram was previously linked elsewhere
+  for (const [gh, rec] of Object.entries(store.byGithub)) {
+    if (gh.toLowerCase() === cleanGh.toLowerCase() || String(rec?.telegramId) === cleanTgId) {
+      if (rec?.telegramId) delete store.byTelegram[String(rec.telegramId)];
+      delete store.byGithub[gh];
+    }
+  }
+  delete store.byTelegram[cleanTgId];
+
+  store.byGithub[cleanGh] = {
+    telegramId: cleanTgId,
+    username: String(tgUser.username || '').replace(/^@+/, ''),
+    displayName: String(tgUser.displayName || ''),
+    linkedAt: new Date().toISOString(),
+  };
+  store.byTelegram[cleanTgId] = cleanGh;
+
+  await writeRepoJsonFile('data/links.json', store, sha, `chore(links): link @${cleanGh} <-> tg:${cleanTgId}`);
+  return store;
+}
+
+async function unlinkAccount({ githubLogin, telegramId }) {
+  const { store, sha } = await readLinksStore();
+  let changed = false;
+  if (githubLogin) {
+    for (const [gh, rec] of Object.entries(store.byGithub)) {
+      if (gh.toLowerCase() === String(githubLogin).toLowerCase()) {
+        if (rec?.telegramId) delete store.byTelegram[String(rec.telegramId)];
+        delete store.byGithub[gh];
+        changed = true;
+      }
+    }
+  }
+  if (telegramId) {
+    const tid = String(telegramId).replace(/\D/g, '');
+    const gh = store.byTelegram[tid];
+    if (gh) { delete store.byGithub[gh]; changed = true; }
+    if (store.byTelegram[tid]) { delete store.byTelegram[tid]; changed = true; }
+  }
+  if (changed) {
+    await writeRepoJsonFile('data/links.json', store, sha, `chore(links): unlink ${githubLogin || `tg:${telegramId}`}`);
+  }
+  return store;
+}
+
+async function resolveLinkedGithubForTelegram(tgId) {
+  const { store } = await readLinksStore();
+  return store.byTelegram[String(tgId).replace(/\D/g, '')] || null;
+}
+
+async function resolveGithubPermissions(githubLogin) {
+  const empty = { roleId: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: [] };
+  if (!githubLogin) return empty;
+  const { data: rolesJson } = await readRepoJsonFile('data/roles.json', {});
+  const lower = String(githubLogin).toLowerCase();
+  const owner = String(rolesJson?.owner || 'DonMatteoVPN').toLowerCase();
+  const defs = Array.isArray(rolesJson?.roleDefinitions) ? rolesJson.roleDefinitions : [];
+  const defMap = new Map(defs.map((d) => [String(d.id).toLowerCase(), d]));
+
+  if (lower === owner) {
+    return { roleId: 'admin', canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, assignableRoles: defs.map((d) => d.id) };
+  }
+  let assignedId = null;
+  for (const [u, rId] of Object.entries(rolesJson?.assignments || {})) {
+    if (u.toLowerCase() === lower) { assignedId = String(rId).toLowerCase(); break; }
+  }
+  const def = assignedId ? defMap.get(assignedId) : null;
+  if (!def) return empty;
+  return {
+    roleId: def.id,
+    canDecideBans: Boolean(def.canDecideBans),
+    canManageRoles: Boolean(def.canManageRoles),
+    canManageCategories: Boolean(def.canManageCategories || def.canManageRoles),
+    canManageSources: Boolean(def.canManageSources || def.canManageRoles),
+    canManageSettings: Boolean(def.canManageSettings || def.canManageRoles),
+    assignableRoles: Array.isArray(def.assignableRoles) ? def.assignableRoles.map((x) => String(x).toLowerCase()) : [],
+  };
 }
 
 async function tgBotApi(method, body) {
@@ -200,10 +385,8 @@ async function tgBotApi(method, body) {
 }
 
 function sanitizeSlug(raw, fallback = 'other') {
-  const c = String(raw || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32);
-  return c || fallback;
+  return String(raw || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32) || fallback;
 }
-
 function sanitizeFileName(rawName) {
   return String(rawName || 'proof.png').replace(/^.*[\\/]/, '').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 80) || 'proof.png';
 }
@@ -212,10 +395,10 @@ function readJsonBody(req, maxBytes = 15 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
-    req.on('data', (chunk) => {
-      total += chunk.length;
+    req.on('data', (c) => {
+      total += c.length;
       if (total > maxBytes) { reject(new Error('Payload too large')); req.destroy(); return; }
-      chunks.push(chunk);
+      chunks.push(c);
     });
     req.on('end', () => {
       try {
@@ -227,29 +410,49 @@ function readJsonBody(req, maxBytes = 15 * 1024 * 1024) {
   });
 }
 
-// ----------------------------------------------------------------------------
-// Optional Built-In Bot Menu Button & /start Responder (Mini App Launcher!)
-// ----------------------------------------------------------------------------
+function buildOidcAuthorizeUrl({ mode = 'login', linkGithubLogin = '' } = {}) {
+  if (!OIDC_CLIENT_ID || !OIDC_CLIENT_SECRET) {
+    throw new Error('TELEGRAM_OIDC_CLIENT_ID и TELEGRAM_OIDC_CLIENT_SECRET не настроены на сервере');
+  }
+  const state = b64urlEncode(crypto.randomBytes(24));
+  const nonce = b64urlEncode(crypto.randomBytes(24));
+  const codeVerifier = b64urlEncode(crypto.randomBytes(32));
+  const codeChallenge = b64urlEncode(crypto.createHash('sha256').update(codeVerifier).digest());
+
+  pendingOidcStates.set(state, {
+    mode,
+    linkGithubLogin,
+    nonce,
+    codeVerifier,
+    expiresAt: Date.now() + 10 * 60_000,
+  });
+
+  const authUrl = new URL(OIDC_AUTH_URL);
+  authUrl.searchParams.set('client_id', OIDC_CLIENT_ID);
+  authUrl.searchParams.set('redirect_uri', OIDC_REDIRECT_URI);
+  authUrl.searchParams.set('response_type', 'code');
+  authUrl.searchParams.set('scope', 'openid profile telegram:bot_access');
+  authUrl.searchParams.set('state', state);
+  authUrl.searchParams.set('nonce', nonce);
+  authUrl.searchParams.set('code_challenge', codeChallenge);
+  authUrl.searchParams.set('code_challenge_method', 'S256');
+  return authUrl.toString();
+}
+
 async function configureBotMenuButton() {
   if (!BOT_TOKEN || !AUTO_SET_MENU_BUTTON) return;
   try {
     await tgBotApi('setChatMenuButton', {
-      menu_button: {
-        type: 'web_app',
-        text: '🛡️ Blacklist',
-        web_app: { url: PORTAL_URL },
-      },
+      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.1.0` } },
     });
-    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}`);
-  } catch (err) {
-    console.warn('[BOT] setChatMenuButton warning:', err.message);
-  }
+    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.1.0`);
+  } catch (err) { console.warn('[BOT] setChatMenuButton warning:', err.message); }
 }
 
 async function startBotPollingLoop() {
   if (!BOT_TOKEN || !ENABLE_BOT_POLLING) return;
   let offset = 0;
-  console.log('[BOT] Polling /start commands enabled (shows Chat ID & Mini App launcher button).');
+  console.log('[BOT] Polling /start commands enabled.');
   while (true) {
     try {
       const updates = await tgBotApi('getUpdates', { offset, timeout: 25, allowed_updates: ['message'] });
@@ -257,32 +460,26 @@ async function startBotPollingLoop() {
         offset = upd.update_id + 1;
         const msg = upd.message;
         if (!msg || !msg.chat || !msg.text) continue;
-        const text = String(msg.text).trim();
-        if (/^\/(start|id|app)\b/i.test(text)) {
+        if (/^\/(start|id|app)\b/i.test(String(msg.text).trim())) {
           const cid = String(msg.chat.id);
-          const uname = msg.from?.username ? ` (@${msg.from.username})` : '';
           await tgBotApi('sendMessage', {
             chat_id: cid,
             parse_mode: 'HTML',
             text: [
-              `🛡️ <b>DonMatteo Eco System — VPN Blacklist</b>`,
+              `<b>DonMatteo Eco System — VPN Blacklist</b>`,
               `━━━━━━━━━━━━━━━━━━━━`,
-              `Привет${uname}! Этот бот присылает уведомления о жалобах, банах и апелляциях.`,
+              `Этот бот отправляет уведомления о жалобах, банах и апелляциях.`,
               ``,
-              `🆔 <b>Ваш Telegram Chat ID:</b> <code>${cid}</code>`,
-              `Нажмите кнопку ниже, чтобы открыть портал прямо внутри Telegram как Mini App:`,
+              `<b>Ваш Telegram Chat ID:</b> <code>${cid}</code>`,
+              `Откройте портал прямо внутри Telegram:`,
             ].join('\n'),
             reply_markup: {
-              inline_keyboard: [
-                [{ text: '📱 Открыть VPN Blacklist (Mini App)', web_app: { url: PORTAL_URL } }],
-                [{ text: '🔔 Открыть настройки уведомлений', web_app: { url: `${PORTAL_URL}/#/feed` } }],
-              ],
+              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.1.0` } }]],
             },
           });
         }
       }
     } catch (err) {
-      console.warn('[BOT] Polling pause:', err.message);
       await new Promise((r) => setTimeout(r, 4000));
     }
   }
@@ -302,10 +499,8 @@ const server = http.createServer(async (req, res) => {
     'Content-Type': 'application/json; charset=utf-8',
   };
 
-  const send = (status, obj) => {
-    res.writeHead(status, headers);
-    res.end(JSON.stringify(obj));
-  };
+  const send = (status, obj) => { res.writeHead(status, headers); res.end(JSON.stringify(obj)); };
+  const redirect = (location) => { res.writeHead(302, { Location: location }); res.end(); };
 
   if (req.method === 'OPTIONS') { res.writeHead(204, headers); res.end(); return; }
 
@@ -313,37 +508,144 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (url.pathname === '/health' || url.pathname === '/') {
-      return send(200, { ok: true, service: 'DonMatteo VPN Blacklist Telegram Mini App Auth', version: '5.5.0', portalUrl: PORTAL_URL });
+      return send(200, {
+        ok: true,
+        service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
+        version: '6.1.0',
+        oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
+        miniAppConfigured: Boolean(BOT_TOKEN),
+      });
     }
 
-    // 1. Authenticate via Telegram Mini App initData
+    // ------------------------------------------------------------------------
+    // 1. NEW Official Telegram OIDC Login Start (Browser Redirect + PKCE S256)
+    // ------------------------------------------------------------------------
+    if (url.pathname === '/auth/telegram/start' && req.method === 'GET') {
+      const authUrl = buildOidcAuthorizeUrl({ mode: 'login' });
+      return redirect(authUrl);
+    }
+
+    // 2. Start OIDC Linking Flow from an Authenticated GitHub User
+    if (url.pathname === '/auth/link/start-from-github' && req.method === 'POST') {
+      const body = await readJsonBody(req, 32 * 1024);
+      const ghUser = await verifyCallerGithubToken(body?.githubToken);
+      const authorizeUrl = buildOidcAuthorizeUrl({ mode: 'link', linkGithubLogin: ghUser.login });
+      return send(200, { ok: true, authorizeUrl });
+    }
+
+    // 3. Official Telegram OIDC Callback (Exchange Code -> Verify JWKS id_token -> Login or Link!)
+    if (url.pathname === '/auth/telegram/callback' && req.method === 'GET') {
+      const errParam = url.searchParams.get('error');
+      if (errParam) {
+        return redirect(`${PORTAL_URL}/#tg_error=${encodeURIComponent(url.searchParams.get('error_description') || errParam)}`);
+      }
+      const code = url.searchParams.get('code') || '';
+      const state = url.searchParams.get('state') || '';
+      const saved = pendingOidcStates.get(state);
+      pendingOidcStates.delete(state);
+      if (!code || !saved || Date.now() > saved.expiresAt) {
+        return redirect(`${PORTAL_URL}/#tg_error=${encodeURIComponent('Сессия входа истекла, попробуйте снова')}`);
+      }
+
+      const basicAuth = Buffer.from(`${OIDC_CLIENT_ID}:${OIDC_CLIENT_SECRET}`).toString('base64');
+      const tokenRes = await fetch(OIDC_TOKEN_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${basicAuth}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Accept: 'application/json',
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: OIDC_REDIRECT_URI,
+          client_id: OIDC_CLIENT_ID,
+          code_verifier: saved.codeVerifier,
+        }),
+      });
+      const tokenData = await tokenRes.json().catch(() => ({}));
+      if (!tokenRes.ok || !tokenData.id_token) {
+        return redirect(`${PORTAL_URL}/#tg_error=${encodeURIComponent(tokenData.error_description || tokenData.error || 'Не удалось обменять код Telegram OIDC')}`);
+      }
+
+      const tgUser = await verifyTelegramOidcIdToken(tokenData.id_token, saved.nonce);
+
+      if (saved.mode === 'link' && saved.linkGithubLogin) {
+        await saveAccountLink(saved.linkGithubLogin, tgUser);
+        return redirect(`${PORTAL_URL}/#tg_linked=${encodeURIComponent(tgUser.id)}`);
+      }
+
+      const linkedGithub = await resolveLinkedGithubForTelegram(tgUser.id);
+      const sessionToken = signSessionJwt({ ...tgUser, linkedGithub: linkedGithub || null });
+      return redirect(`${PORTAL_URL}/#tg_token=${encodeURIComponent(sessionToken)}`);
+    }
+
+    // 4. Telegram Mini App initData Auth
     if (url.pathname === '/auth/webapp' && req.method === 'POST') {
       const body = await readJsonBody(req, 64 * 1024);
       const v = verifyTelegramWebAppInitData(body?.initData);
       if (!v.ok) return send(401, { ok: false, error: v.error });
-      const sessionToken = signSessionJwt(v.user);
-      return send(200, { ok: true, sessionToken, user: v.user });
+      const linkedGithub = await resolveLinkedGithubForTelegram(v.user.id);
+      const fullUser = { ...v.user, linkedGithub: linkedGithub || null };
+      const sessionToken = signSessionJwt(fullUser);
+      return send(200, { ok: true, sessionToken, user: fullUser });
     }
 
-    // 2. Authenticate via Telegram Login Widget (regular browser)
-    if (url.pathname === '/auth/widget' && req.method === 'POST') {
+    // 5. Link Current Telegram Mini App to Verified GitHub Account (1-click inside Mini App!)
+    if (url.pathname === '/auth/link/webapp' && req.method === 'POST') {
       const body = await readJsonBody(req, 64 * 1024);
-      const v = verifyTelegramLoginWidget(body?.user || body);
+      const ghUser = await verifyCallerGithubToken(body?.githubToken);
+      const v = verifyTelegramWebAppInitData(body?.initData);
       if (!v.ok) return send(401, { ok: false, error: v.error });
-      const sessionToken = signSessionJwt(v.user);
-      return send(200, { ok: true, sessionToken, user: v.user });
+      const links = await saveAccountLink(ghUser.login, v.user);
+      return send(200, { ok: true, linkedGithub: ghUser.login, telegram: v.user, links });
     }
 
-    // All routes below require verified Telegram session JWT
+    // 6. Unlink from GitHub Session (verified via GitHub token)
+    if (url.pathname === '/auth/link/unlink-github' && req.method === 'POST') {
+      const body = await readJsonBody(req, 32 * 1024);
+      const ghUser = await verifyCallerGithubToken(body?.githubToken);
+      const links = await unlinkAccount({ githubLogin: ghUser.login });
+      return send(200, { ok: true, links });
+    }
+
+    // ---- Routes below require verified Telegram JWT Session ----
     const authHeader = String(req.headers.authorization || '');
-    const tgUser = authHeader.startsWith('Bearer ') ? verifySessionJwt(authHeader.slice(7).trim()) : null;
-    if (!tgUser) return send(401, { ok: false, error: 'Требуется авторизация через Telegram' });
+    const tgSession = authHeader.startsWith('Bearer ') ? verifySessionJwt(authHeader.slice(7).trim()) : null;
+    if (!tgSession) return send(401, { ok: false, error: 'Требуется авторизация через Telegram' });
+
+    // Always resolve fresh linkedGithub from data/links.json!
+    const linkedGithub = await resolveLinkedGithubForTelegram(tgSession.id);
+    const tgUser = { ...tgSession, linkedGithub: linkedGithub || null };
 
     if (url.pathname === '/auth/me' && req.method === 'GET') {
       return send(200, { ok: true, user: tgUser });
     }
 
-    // 3. Upload evidence directly into canonical evidence/ folder
+    // 7. Link GitHub Account from Active Telegram Session (verifies BOTH Telegram JWT & GitHub token!)
+    if (url.pathname === '/auth/link/github' && req.method === 'POST') {
+      const body = await readJsonBody(req, 32 * 1024);
+      const ghUser = await verifyCallerGithubToken(body?.githubToken);
+      const links = await saveAccountLink(ghUser.login, tgUser);
+      const updatedUser = { ...tgUser, linkedGithub: ghUser.login };
+      const sessionToken = signSessionJwt(updatedUser);
+      return send(200, { ok: true, sessionToken, user: updatedUser, links });
+    }
+
+    if (url.pathname === '/auth/link/unlink' && req.method === 'POST') {
+      const links = await unlinkAccount({ telegramId: tgUser.id });
+      const updatedUser = { ...tgUser, linkedGithub: null };
+      const sessionToken = signSessionJwt(updatedUser);
+      return send(200, { ok: true, sessionToken, user: updatedUser, links });
+    }
+
+    // Canonical display/actor label (uses linked GitHub login if linked!)
+    const actorLabel = tgUser.linkedGithub ? `@${tgUser.linkedGithub}` : `${tgUser.displayName} (\`${tgUser.login}\`)`;
+    const authorTag = tgUser.linkedGithub
+      ? `Telegram (${tgUser.displayName}, \`${tgUser.login}\`) · привязан к GitHub **@${tgUser.linkedGithub}**`
+      : `Telegram: ${tgUser.displayName} (\`${tgUser.login}\`${tgUser.username ? `, @${tgUser.username}` : ''})`;
+
+    // 8. Upload evidence directly into canonical evidence/ folder
     if (url.pathname === '/api/upload-evidence' && req.method === 'POST') {
       const body = await readJsonBody(req, 15 * 1024 * 1024);
       const tgId = String(body?.telegramId || '').replace(/\D/g, '');
@@ -367,20 +669,12 @@ const server = http.createServer(async (req, res) => {
       await ghRepoApi(`/repos/${GITHUB_REPO}/contents/${repoPath}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: `evidence: upload ${safeName} by ${tgUser.login}`,
-          content: b64,
-          branch: 'main',
-        }),
+        body: JSON.stringify({ message: `evidence: upload ${safeName} by ${tgUser.linkedGithub || tgUser.login}`, content: b64, branch: 'main' }),
       });
-      return send(200, {
-        ok: true,
-        path: repoPath,
-        rawUrl: `https://raw.githubusercontent.com/${GITHUB_REPO}/main/${repoPath}`,
-      });
+      return send(200, { ok: true, path: repoPath, rawUrl: `https://raw.githubusercontent.com/${GITHUB_REPO}/main/${repoPath}` });
     }
 
-    // 4. Create Issue (report, appeal, role-request, source-request) signed with Telegram author
+    // 9. Create Issue / Comment
     if (url.pathname === '/api/issues' && req.method === 'POST') {
       const body = await readJsonBody(req, 256 * 1024);
       const title = String(body?.title || '').trim().slice(0, 180);
@@ -389,7 +683,6 @@ const server = http.createServer(async (req, res) => {
       const labels = (Array.isArray(body?.labels) ? body.labels : []).filter((l) => allowedLabels.has(String(l)));
       if (!title || !rawBody || !labels.length) return send(400, { ok: false, error: 'Некорректные данные заявки' });
 
-      const authorTag = `✈️ **Отправлено через Telegram:** ${tgUser.displayName} (\`${tgUser.login}\`${tgUser.username ? `, @${tgUser.username}` : ''})`;
       const created = await ghRepoApi(`/repos/${GITHUB_REPO}/issues`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -398,15 +691,12 @@ const server = http.createServer(async (req, res) => {
       return send(200, { ok: true, number: created.number, html_url: created.html_url });
     }
 
-    // 5. Post comment / inline proof addition to existing Issue
     if (url.pathname === '/api/comments' && req.method === 'POST') {
       const body = await readJsonBody(req, 256 * 1024);
       const issueNumber = Number(body?.issueNumber || 0);
       const rawBody = String(body?.body || '').trim();
-      if (!Number.isInteger(issueNumber) || issueNumber <= 0 || !rawBody) {
-        return send(400, { ok: false, error: 'Некорректный комментарий' });
-      }
-      const authorTag = `✈️ **Telegram:** ${tgUser.displayName} (\`${tgUser.login}\`${tgUser.username ? `, @${tgUser.username}` : ''})`;
+      if (!Number.isInteger(issueNumber) || issueNumber <= 0 || !rawBody) return send(400, { ok: false, error: 'Некорректный комментарий' });
+
       const created = await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -415,23 +705,129 @@ const server = http.createServer(async (req, res) => {
       return send(200, { ok: true, id: created.id });
     }
 
-    // 6. Save Telegram User's Notification Preferences directly into data/notifications.json
+    // 10. Linked Staff Decision Endpoint (Ban / Unban / Reject — verified against linked GitHub role!)
+    if (url.pathname === '/api/staff/decision' && req.method === 'POST') {
+      if (!tgUser.linkedGithub) return send(403, { ok: false, error: 'Привяжите ваш аккаунт GitHub в профиле для использования прав модератора/админа.' });
+      const perms = await resolveGithubPermissions(tgUser.linkedGithub);
+      if (!perms.canDecideBans) return send(403, { ok: false, error: 'У привязанного аккаунта GitHub нет прав на выдачу/снятие банов.' });
+
+      const body = await readJsonBody(req, 64 * 1024);
+      const tgId = String(body?.telegramId || '').replace(/\D/g, '');
+      const cmd = String(body?.command || '').trim().toLowerCase();
+      const note = String(body?.note || '').trim();
+      const issueNumber = Number(body?.issueNumber || 0);
+      if (!/^\d{5,15}$/.test(tgId) || !['/ban', '/unban', '/reject', '/deny', '/approve'].includes(cmd)) {
+        return send(400, { ok: false, error: 'Некорректная команда решения' });
+      }
+
+      const casePath = `data/cases/${tgId}.json`;
+      const { data: latestCase, sha } = await readRepoJsonFile(casePath, null);
+      if (!latestCase || !sha) return send(404, { ok: false, error: 'Кейс не найден' });
+
+      const nextStatus = (cmd === '/unban' || cmd === '/approve')
+        ? 'UNBANNED'
+        : (cmd === '/ban' ? 'BANNED' : (cmd === '/reject' ? 'REJECTED' : latestCase.status));
+      const prefix = perms.canManageRoles ? 'ADMIN' : 'MOD';
+      const evType = nextStatus === 'UNBANNED' ? `${prefix}_UNBANNED` : (nextStatus === 'BANNED' ? `${prefix}_BANNED` : `${prefix}_REJECTED`);
+
+      latestCase.status = nextStatus;
+      latestCase.activeIssue = null;
+      latestCase.updatedAt = new Date().toISOString();
+      latestCase.timeline = Array.isArray(latestCase.timeline) ? latestCase.timeline : [];
+      latestCase.timeline.push({
+        eventKey: `tg-staff-${Date.now()}`,
+        type: evType,
+        at: latestCase.updatedAt,
+        actor: tgUser.linkedGithub,
+        note: note || (nextStatus === 'UNBANNED' ? 'Бан снят через Telegram-сессию' : 'Решение вынесено через Telegram-сессию'),
+      });
+
+      await writeRepoJsonFile(casePath, latestCase, sha, `chore(judge): ${cmd} ${tgId} by @${tgUser.linkedGithub} (via Telegram)`);
+      if (issueNumber > 0) {
+        await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}/comments`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ body: `${cmd} ${note ? `${note} ` : ''}(вынесено ${actorLabel} через Telegram)` }),
+        }).catch(() => {});
+        await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}`, {
+          method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
+        }).catch(() => {});
+      }
+      await ghRepoApi(`/repos/${GITHUB_REPO}/actions/workflows/judge.yml/dispatches`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }),
+      }).catch(() => {});
+
+      return send(200, { ok: true, status: nextStatus });
+    }
+
+    // 11. Linked Admin Roles & Config Endpoints (verified against linked GitHub role!)
+    if (url.pathname === '/api/admin/update-roles' && req.method === 'POST') {
+      if (!tgUser.linkedGithub) return send(403, { ok: false, error: 'Привяжите GitHub для управления ролями' });
+      const perms = await resolveGithubPermissions(tgUser.linkedGithub);
+      const body = await readJsonBody(req, 128 * 1024);
+      const { data: currentRoles, sha } = await readRepoJsonFile('data/roles.json', {});
+      const op = String(body?.op || '');
+      let nextRoles = { ...currentRoles };
+
+      if (op === 'replace_full') {
+        if (!perms.canManageRoles) return send(403, { ok: false, error: 'Нет прав на конструктор ролей' });
+        nextRoles = { ...body.rolesPayload, owner: currentRoles.owner || 'DonMatteoVPN' };
+      } else if (op === 'assign' || op === 'unassign') {
+        const target = String(body?.targetLogin || '').replace(/^@+/, '').trim();
+        const roleId = String(body?.roleId || '').toLowerCase();
+        if (!target || target.toLowerCase() === String(currentRoles.owner || 'DonMatteoVPN').toLowerCase()) {
+          return send(400, { ok: false, error: 'Недопустимый логин' });
+        }
+        if (op === 'assign' && !perms.canManageRoles && !perms.assignableRoles.includes(roleId)) {
+          return send(403, { ok: false, error: 'Нет прав выдавать эту роль' });
+        }
+        nextRoles.assignments = { ...(currentRoles.assignments || {}) };
+        for (const k of Object.keys(nextRoles.assignments)) { if (k.toLowerCase() === target.toLowerCase()) delete nextRoles.assignments[k]; }
+        if (op === 'assign') nextRoles.assignments[target] = roleId;
+      } else {
+        return send(400, { ok: false, error: 'Неизвестная операция' });
+      }
+
+      await writeRepoJsonFile('data/roles.json', nextRoles, sha, String(body?.commitMessage || `chore(roles): update by @${tgUser.linkedGithub} via Telegram`));
+      return send(200, { ok: true, roles: nextRoles });
+    }
+
+    if (url.pathname === '/api/admin/update-config' && req.method === 'POST') {
+      if (!tgUser.linkedGithub) return send(403, { ok: false, error: 'Привяжите GitHub для изменения настроек' });
+      const perms = await resolveGithubPermissions(tgUser.linkedGithub);
+      const body = await readJsonBody(req, 128 * 1024);
+      const { data: currentCfg, sha } = await readRepoJsonFile('data/config.json', {});
+      const nextCfg = { ...currentCfg };
+
+      if (body.categories !== undefined) {
+        if (!perms.canManageCategories) return send(403, { ok: false, error: 'Нет прав на категории' });
+        nextCfg.categories = body.categories;
+      }
+      if (body.externalSources !== undefined) {
+        if (!perms.canManageSources) return send(403, { ok: false, error: 'Нет прав на внешние списки' });
+        nextCfg.externalSources = body.externalSources;
+      }
+      if (body.governance !== undefined || body.notificationBotUrl !== undefined || body.mandatoryNotifications !== undefined || body.telegramAuthUrl !== undefined || body.githubClientId !== undefined) {
+        if (!perms.canManageSettings) return send(403, { ok: false, error: 'Нет прав на настройки' });
+        for (const k of ['governance', 'notificationBotUrl', 'mandatoryNotifications', 'githubClientId', 'oauthWorkerUrl', 'telegramAuthUrl', 'telegramBotUsername', 'telegramMiniAppEnabled']) {
+          if (body[k] !== undefined) nextCfg[k] = k === 'governance' ? { ...(currentCfg.governance || {}), ...body.governance } : body[k];
+        }
+      }
+
+      await writeRepoJsonFile('data/config.json', nextCfg, sha, String(body?.commitMessage || `chore(config): update by @${tgUser.linkedGithub} via Telegram`));
+      return send(200, { ok: true, config: nextCfg });
+    }
+
+    // 12. Save & Test Telegram Notifications
     if (url.pathname === '/api/notifications/save' && req.method === 'POST') {
       const body = await readJsonBody(req, 64 * 1024);
       const chatId = String(body?.chatId || tgUser.id).trim();
       if (!/^-?\d{5,20}$/.test(chatId)) return send(400, { ok: false, error: 'Некорректный Chat ID' });
 
-      let sha = null;
-      let store = { subscribers: {} };
-      try {
-        const nf = await ghRepoApi(`/repos/${GITHUB_REPO}/contents/data/notifications.json`);
-        sha = nf.sha;
-        store = JSON.parse(Buffer.from(nf.content, 'base64').toString('utf8').replace(/^\uFEFF/, '') || '{"subscribers":{}}');
-      } catch {}
-
+      const { data: store, sha } = await readRepoJsonFile('data/notifications.json', { subscribers: {} });
       store.subscribers = store.subscribers || {};
+      const key = tgUser.linkedGithub || tgUser.login;
       const entry = {
-        login: tgUser.login,
+        login: key,
         enabled: body?.enabled !== false,
         chatId,
         events: {
@@ -446,37 +842,25 @@ const server = http.createServer(async (req, res) => {
         watchedIds: Array.isArray(body?.watchedIds) ? body.watchedIds.map((x) => String(x).replace(/\D/g, '')).filter((x) => /^\d{5,15}$/.test(x)) : [],
         updatedAt: new Date().toISOString(),
       };
-      store.subscribers[tgUser.login] = entry;
-
-      await ghRepoApi(`/repos/${GITHUB_REPO}/contents/data/notifications.json`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: `chore(notify): save Telegram prefs for ${tgUser.login}`,
-          content: Buffer.from(JSON.stringify(store, null, 2) + '\n', 'utf8').toString('base64'),
-          ...(sha ? { sha } : {}),
-          branch: 'main',
-        }),
-      });
+      store.subscribers[key] = entry;
+      await writeRepoJsonFile('data/notifications.json', store, sha, `chore(notify): save Telegram prefs for ${key}`);
       return send(200, { ok: true, prefs: entry });
     }
 
-    // 7. Instant Telegram Test Message (opens directly inside Mini App!)
     if (url.pathname === '/api/notifications/test' && req.method === 'POST') {
       const body = await readJsonBody(req, 16 * 1024);
       const chatId = String(body?.chatId || tgUser.id).trim();
       if (!/^-?\d{5,20}$/.test(chatId)) return send(400, { ok: false, error: 'Некорректный Chat ID' });
-
       const isPrivate = /^\d+$/.test(chatId);
       await tgBotApi('sendMessage', {
         chat_id: chatId,
         parse_mode: 'HTML',
-        text: `✅ <b>Тест уведомлений — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n✈️ Пользователь: <b>${tgUser.displayName}</b> (<code>${tgUser.login}</code>)\n🔔 Mini App и уведомления работают!`,
+        text: `<b>Тест уведомлений — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\nПользователь: <b>${tgUser.displayName}</b>${tgUser.linkedGithub ? ` (GitHub: <code>@${tgUser.linkedGithub}</code>)` : ''}\nTelegram OIDC и Mini App работают корректно.`,
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: '📱 Открыть в Mini App', web_app: { url: `${PORTAL_URL}/#/feed` } }]
-              : [{ text: 'Открыть форум ↗', url: `${PORTAL_URL}/#/feed` }],
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.1.0#/feed` } }]
+              : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
       });
@@ -491,7 +875,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[DonMatteo TG Mini App Auth v5.5.0] Listening on :${PORT} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+  console.log(`[DonMatteo TG OIDC + Mini App v6.1.0] Listening on :${PORT} | Redirect: ${OIDC_REDIRECT_URI} | CORS: ${ALLOWED_CORS_ORIGIN}`);
   configureBotMenuButton();
   startBotPollingLoop();
 });

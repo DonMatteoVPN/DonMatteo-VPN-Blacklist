@@ -1,47 +1,35 @@
-# Интеграция Telegram Mini App и авторизации через Telegram в вашего бота уведомлений (v6.0.0)
+# Интеграция нового Telegram OIDC Login, Mini App и объединения аккаунтов с GitHub (v6.1.0)
 
-Вы можете открыть портал **DonMatteo Eco System — VPN Blacklist** прямо внутри вашего Telegram-бота уведомлений как нативный **Telegram Mini App** и включить **вход через Telegram** (как внутри Mini App без единого клика, так и в обычном браузере через Telegram Login Widget).
+Портал реализует **новый официальный стандарт Telegram OpenID Connect (OIDC)** (`https://core.telegram.org/bots/telegram-login`) с **Client ID + Client Secret + PKCE (S256) + проверкой подписи `id_token` через JWKS**, а также **Telegram Mini App** и **безопасное объединение аккаунтов GitHub ↔ Telegram**.
 
-Интеграция состоит из **двух уровней** — можно подключить только Уровень 1 (0 ₽, без сервера, за 1 минуту) или оба уровня сразу (полноценный вход через Telegram с подачей жалоб без аккаунта GitHub).
-
----
-
-## Уровень 1 — Запуск портала как Mini App в боте уведомлений (БЕЗ сервера, за 1 минуту)
-
-Работает прямо сейчас на чистом GitHub Pages без VPS:
-
-1. Откройте **`@BotFather`** в Telegram и отправьте команду `/mybots`.
-2. Выберите **вашего бота уведомлений** (того самого, токен которого добавлен в `TELEGRAM_BOT_TOKEN`).
-3. Перейдите в **Bot Settings → Menu Button → Configure menu button**:
-   * **URL:** `https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist`
-   * **Text (название кнопки):** `🛡️ Blacklist` (или `Открыть ЧС`)
-4. *(По желанию, для прямой короткой ссылки `t.me/ВашБот/app`)*: в `@BotFather` отправьте `/newapp`, выберите вашего бота, укажите название `VPN Blacklist`, загрузите иконку `assets/dm-blacklist-512.png`, вставьте **Web App URL:** `https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist` и короткое имя `app`.
-5. На портале откройте **👑 Управление → ⚙️ Настройки и уведомления** и убедитесь, что стоит галочка **☑ Открывать кейсы из уведомлений прямо в Telegram Mini App** (`telegramMiniAppEnabled: true` — включена по умолчанию).
-
-**Что сразу заработает на Уровне 1:**
-* В вашем боте появится синяя кнопка **`🛡️ Blacklist`**, открывающая портал прямо внутри Telegram в тёмной теме.
-* Все новые уведомления в личке с ботом будут приходить с кнопкой **`📱 Открыть в Mini App`** — нажатие откроет конкретную жалобу или кейс прямо внутри Telegram.
-* В окне колокольчика **`🔔`** ваш Telegram Chat ID будет подставляться автоматически.
+> **Важно про роли:** роли (`admin`, `moderator`, `trusted` и кастомные) всегда выдаются **только на аккаунты GitHub** (`data/roles.json`). Когда администратор или модератор объединяет свой GitHub и Telegram (`data/links.json`), он может входить через Telegram (в браузере по OIDC или в Mini App) и автоматически получает все свои права и роль GitHub.
 
 ---
 
-## Уровень 2 — Полная авторизация через Telegram (без аккаунта GitHub)
+## Уровень 1 — Запуск портала как Mini App в боте уведомлений (БЕЗ сервера, 1 мин)
 
-Чтобы пользователи могли **входить через Telegram** (автоматически в Mini App и через виджет в браузере), подавать жалобы, загружать пруфы, комментировать и сохранять уведомления **вообще без аккаунта GitHub**, разверните готовую заготовку из папки `telegram-miniapp-server/` на вашем VPS.
+1. Откройте **`@BotFather`** → `/mybots` → выберите **вашего бота уведомлений**.
+2. Откройте **Bot Settings → Menu Button → Configure menu button**:
+   * **URL:** `https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/?v=6`
+   * **Text:** `Blacklist`
+3. Уведомления из бота автоматически приходят с кнопкой **«Открыть в Mini App»**, а кэш сбрасывается автоматически при каждом деплое GitHub Pages.
 
-> Сервер написан на чистом Node.js 24 **без сторонних npm-зависимостей** (образ ~45 МБ), криптографически проверяет подпись `HMAC-SHA256` от Telegram (`WebAppData` и Login Widget) и проксирует записи в репозиторий через ваш серверный `GITHUB_REPO_TOKEN`.
+---
 
-### Шаг 1. Подготовьте домен и GitHub Token
+## Уровень 2 — Новый Telegram OIDC (Client ID + Client Secret) и объединение аккаунтов
 
-1. Создайте поддомен для бэкенда авторизации, например `bl-auth.yourdomain.ru`, и направьте A-запись на IP вашего VPS.
-2. В **`@BotFather`** привяжите домен для Telegram Login Widget (чтобы вход через Telegram работал и в обычном браузере):
-   * Отправьте `/setdomain` → выберите вашего бота → отправьте `donmatteovpn.github.io` *(именно домен портала, где показывается виджет)*.
-3. Создайте GitHub Personal Access Token (`https://github.com/settings/tokens/new`):
-   * Права: `repo` (или Fine-grained token для `DonMatteoVPN/DonMatteo-VPN-Blacklist` с правами **Contents: Read & Write** и **Issues: Read & Write**).
+### Шаг 1. Получите `Client ID` и `Client Secret` в `@BotFather`
+
+1. Откройте **`@BotFather`** (или мини-приложение `@BotFather`) → `/mybots` → выберите вашего бота уведомлений.
+2. Откройте **Bot Settings → Web Login** *(если бот был на старом виджете — нажмите **Switch to OpenID Connect Login**)*.
+3. Зарегистрируйте:
+   * **Allowed Origin:** `https://donmatteovpn.github.io`
+   * **Redirect URI:** `https://bl-auth.yourdomain.ru/auth/telegram/callback` *(подставьте домен вашего VPS)*
+4. Скопируйте выданные **`Client ID`** и **`Client Secret`**.
 
 ### Шаг 2. Запустите `telegram-miniapp-server` в Docker на VPS
 
-Скопируйте папку `telegram-miniapp-server/` на ваш сервер (например, в `/opt/donmatteo-tg-auth`) и выполните:
+Скопируйте папку `telegram-miniapp-server/` на ваш сервер (например, `/opt/donmatteo-tg-auth`):
 
 ```bash
 cd /opt/donmatteo-tg-auth
@@ -53,61 +41,42 @@ nano .env
 
 ```env
 PORT=3080
-TELEGRAM_BOT_TOKEN=<токен_вашего_бота_уведомлений_из_BotFather>
-GITHUB_REPO_TOKEN=<ваш_GitHub_PAT_с_правами_Contents_и_Issues>
+PUBLIC_BASE_URL=https://bl-auth.yourdomain.ru
+TELEGRAM_OIDC_CLIENT_ID=<Client_ID_из_BotFather_Web_Login>
+TELEGRAM_OIDC_CLIENT_SECRET=<Client_Secret_из_BotFather_Web_Login>
+TELEGRAM_BOT_TOKEN=<токен_вашего_бота_уведомлений>
+GITHUB_REPO_TOKEN=<GitHub_PAT_с_правами_Contents_и_Issues_Read_Write>
 GITHUB_REPO=DonMatteoVPN/DonMatteo-VPN-Blacklist
 PORTAL_URL=https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
-JWT_SECRET=<сгенерируйте командой: openssl rand -hex 32>
+JWT_SECRET=<сгенерируйте: openssl rand -hex 32>
 SESSION_TTL_HOURS=168
-
-# Поставьте true, если бот НЕ запущен в другом скрипте с getUpdates!
-# Если этим же токеном уже управляет другой бот, поставьте false.
 ENABLE_BOT_POLLING=true
 AUTO_SET_MENU_BUTTON=true
 ```
 
-Запустите контейнер:
+Запустите контейнер и настройте HTTPS по `nginx-example.conf`:
 
 ```bash
 docker compose up -d --build
 curl http://127.0.0.1:3080/health
 ```
 
-*Проверка:* `curl` вернёт `{"ok":true,"service":"DonMatteo VPN Blacklist Telegram Mini App Auth","version":"5.5.0",...}`.
+*Проверка:* `curl` вернёт `"oidcConfigured": true, "miniAppConfigured": true`.
 
-### Шаг 3. Настройте HTTPS (Nginx + Certbot)
+### Шаг 3. Включите Telegram OIDC на портале
 
-Telegram требует строгий **HTTPS** для запросов из Mini App. Скопируйте конфиг из `telegram-miniapp-server/nginx-example.conf` в `/etc/nginx/sites-available/bl-auth`, замените `bl-auth.yourdomain.ru` на ваш домен и выпустите сертификат:
-
-```bash
-sudo ln -s /etc/nginx/sites-available/bl-auth /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d bl-auth.yourdomain.ru
-```
-
-*Проверка:* откройте в браузере `https://bl-auth.yourdomain.ru/health` — должен открыться JSON `{"ok":true,...}` по HTTPS без ошибок сертификата.
-
-### Шаг 4. Включите Telegram-авторизацию на портале
-
-1. Откройте портал под аккаунтом администратора → **👑 Управление → ⚙️ Настройки и уведомления**:
+1. Откройте портал под администратором → **Управление → Настройки → блок 01**:
    * **Telegram Auth / Mini App Backend URL:** `https://bl-auth.yourdomain.ru`
-   * **Username Telegram-бота (без @):** например, `DonMatteoBlacklistBot`
-   * **Открывать кейсы из уведомлений прямо в Telegram Mini App:** `☑`
-2. Нажмите **«Сохранить настройки»**.
+   * **Открывать кейсы в Telegram Mini App:** `☑`
+2. Нажмите **«Сохранить все настройки»**.
+3. В окнах входа на портале сразу появится кнопка **«Войти через Telegram (OIDC)»** (работает в любых браузерах, включая Safari/Firefox/Brave со строгой защитой приватности).
 
-### Шаг 5. Выдача ролей пользователям, вошедшим через Telegram
+---
 
-Пользователи Telegram имеют идентификатор формата **`tg:<telegram_id>`** (например, `tg:123456789`). Вы можете выдавать им роли (`moderator`, `trusted` и др.) прямо в `data/roles.json` в блоке `"assignments"`:
+## Как работает объединение аккаунтов (GitHub ↔ Telegram)
 
-```json
-"assignments": {
-  "DonMatteoVPN": "admin",
-  "tg:123456789": "moderator"
-}
-```
+Нажмите на свой профиль в правом верхнем углу шапки портала — откроется окно **«Аккаунты GitHub и Telegram»**:
 
-### Проверка работы
-
-1. Откройте вашего бота в Telegram и отправьте `/start` → бот покажет ваш Chat ID и кнопку **`📱 Открыть VPN Blacklist (Mini App)`**.
-2. Нажмите на кнопку → портал откроется внутри Telegram, автоматически проверит криптографическую подпись `initData` и авторизует вас как **`✈️ Ваше Имя`**.
-3. Откройте портал в обычном браузере (вкладка Инкогнито) → в окне входа появится кнопка **Telegram Login Widget** для входа с любого ПК или телефона без GitHub.
+1. **Если вы вошли через GitHub:** нажмите **«Привязать Telegram (OIDC)»** (или **«Привязать текущий Telegram (Mini App)»** внутри Telegram) → подтвердите вход в Telegram → сервер проверит обе подписи и запишет связку в `data/links.json`.
+2. **Если вы вошли через Telegram:** вставьте ваш GitHub Personal Access Token (`read:user`) и нажмите **«Привязать GitHub»** → сервер проверит токен через `api.github.com/user`, запишет связку в `data/links.json`, и ваша Telegram-сессия **мгновенно получит роль и права** вашего GitHub-аккаунта (баны, разбаны, управление ролями, категориями и настройками).
+3. В любой момент привязку можно безопасно снять кнопкой **«Отвязать аккаунты»**.

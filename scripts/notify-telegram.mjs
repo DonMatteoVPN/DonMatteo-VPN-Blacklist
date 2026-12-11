@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v5.5.0
+ *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.1.0
  *  - 3-Layer Deduplication: NEVER re-sends old alerts after updates!
  *    1) State inside `data/cases/.tg-notified-state.json` (preserved across updates)
  *    2) Per-case `notifiedKeys[]` stored directly inside `data/cases/<id>.json`
@@ -17,6 +17,7 @@ const NOTIF_PATH = path.join(ROOT, 'data', 'notifications.json');
 const INDEX_PATH = path.join(ROOT, 'data', 'index.json');
 const CONFIG_PATH = path.join(ROOT, 'data', 'config.json');
 const ROLES_PATH = path.join(ROOT, 'data', 'roles.json');
+const LINKS_PATH = path.join(ROOT, 'data', 'links.json');
 const CASES_DIR = path.join(ROOT, 'data', 'cases');
 const SENT_STATE_PATH = path.join(CASES_DIR, '.tg-notified-state.json');
 const LEGACY_STATE_PATH = path.join(ROOT, 'data', '.tg-notified-state.json');
@@ -48,7 +49,7 @@ async function ghApi(endpoint, options = {}) {
     ...options,
     headers: {
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/5.5.0',
+      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.1.0',
       ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
       ...(options.headers || {}),
     },
@@ -78,13 +79,13 @@ function resolveCategoryLabel(config, catId) {
   return catId || '📎 Другое нарушение';
 }
 
-async function sendTelegramRich(chatId, payload, useMiniApp = false) {
+async function sendTelegramRich(chatId, payload, useMiniApp = false, cacheVer = '') {
   if (!BOT_TOKEN) return { ok: false, error: 'TELEGRAM_BOT_TOKEN not configured' };
   const cidStr = String(chatId).trim();
   const isPrivateChat = /^\d+$/.test(cidStr);
   const inlineRow = (useMiniApp && isPrivateChat && /^https:\/\//i.test(payload.eventUrl || ''))
     ? [
-        { text: '📱 Открыть в Mini App', web_app: { url: payload.eventUrl } },
+        { text: '📱 Открыть в Mini App', web_app: { url: (cacheVer && payload.eventUrl.includes('#') ? payload.eventUrl.replace('/#', `/?v=${encodeURIComponent(cacheVer)}#`) : (cacheVer ? `${payload.eventUrl}?v=${encodeURIComponent(cacheVer)}` : payload.eventUrl)) } },
         { text: '🌐 Браузер ↗', url: payload.eventUrl },
       ]
     : [{ text: payload.buttonText, url: payload.eventUrl }];
@@ -298,7 +299,7 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
             text,
             eventUrl: `${pagesUrl}/#/roles`,
             buttonText: 'Открыть панель управления ↗',
-          }, Boolean(config?.telegramMiniAppEnabled));
+          }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.1.0'));
         }
         sentSet.add(key);
         dirty = true;
@@ -313,6 +314,19 @@ async function run() {
   const index = readJson(INDEX_PATH, { cases: [], stats: {} });
   const config = readJson(CONFIG_PATH, {});
   const rolesJson = readJson(ROLES_PATH, {});
+  const linksJson = readJson(LINKS_PATH, { byGithub: {}, byTelegram: {} });
+  // Auto-ensure linked GitHub staff receive mandatory role alerts on their linked Telegram ID
+  for (const [ghLogin, rec] of Object.entries(linksJson?.byGithub || {})) {
+    const tid = String(rec?.telegramId || '').trim();
+    if (!/^-?\d{5,20}$/.test(tid)) continue;
+    notifStore.subscribers = notifStore.subscribers || {};
+    if (!notifStore.subscribers[ghLogin]) {
+      const rId = resolveUserRoleId(rolesJson, ghLogin);
+      if (rId && Array.isArray(config?.mandatoryNotifications?.[rId]) && config.mandatoryNotifications[rId].length) {
+        notifStore.subscribers[ghLogin] = { login: ghLogin, enabled: true, chatId: tid, events: {} };
+      }
+    }
+  }
   const pagesUrl = String(config.pagesUrl || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist').replace(/\/+$/, '');
 
   if (TEST_CHAT_ID && /^-?\d{5,20}$/.test(TEST_CHAT_ID) && BOT_TOKEN) {
@@ -320,7 +334,7 @@ async function run() {
       text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n${TEST_LOGIN ? `👤 Аккаунт: <code>@${escapeHtml(TEST_LOGIN)}</code>\n` : ''}🔔 Telegram-бот работает корректно!`,
       eventUrl: `${pagesUrl}/#/feed`,
       buttonText: 'Открыть форум ↗',
-    }, Boolean(config?.telegramMiniAppEnabled));
+    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.1.0'));
     console.log(`Sent direct workflow_dispatch test alert to ${TEST_CHAT_ID}`);
   }
 
@@ -398,7 +412,7 @@ async function run() {
         const decision = checkDeliveryForSubscriber(login, sub, ev, rolesJson, config);
         if (decision.send) {
           const rich = formatRichMessage(ev, config, pagesUrl, decision.mandatory);
-          await sendTelegramRich(sub.chatId, rich, Boolean(config?.telegramMiniAppEnabled));
+          await sendTelegramRich(sub.chatId, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.1.0'));
           sentCount += 1;
         }
       }
