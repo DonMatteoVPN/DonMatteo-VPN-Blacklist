@@ -1,49 +1,30 @@
 #!/bin/bash
 set -e
-
-on_err() {
-  echo ""
-  echo "[ОШИБКА] Не удалось настроить мост автообновления."
-  echo "Инструкция по настройке моста (ПК и Mac):"
-  echo "  1. Переместите папку расширения в постоянное место (например, ~/DonMatteo-Extension на Mac или C:\\DonMatteo-Extension на ПК)."
-  echo "  2. На Mac выполните: cd ~/DonMatteo-Extension && chmod +x install-autoupdate.command native-updater/*.sh && ./install-autoupdate.command"
-  echo "  3. На ПК (Windows) дважды кликните install-autoupdate.bat внутри постоянной папки расширения."
-  echo "  4. Нажмите ↻ на карточке расширения в браузере."
-  echo "  Проверка: внизу окна расширения загорится зелёный индикатор «1-клик автообновление активно»."
-  echo ""
-}
-trap on_err ERR
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 HOST_NAME="com.donmatteo.vpnblacklist.updater"
 EXT_ID="ijgdapkbdamnefboageaamjeejdpffhd"
-ZIP_URL="https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip"
 HOST_DIR="$HOME/Library/Application Support/DonMatteo-VPN-Blacklist-Updater"
 
 echo "============================================================================"
-echo "  DonMatteo Eco System — Подключение 1-клик автообновления (macOS)"
+echo "  DonMatteo Eco System — Подключение 1-клик автообновления (macOS v5.3.1)"
 echo "============================================================================"
 mkdir -p "$HOST_DIR"
 cp "$SCRIPT_DIR/native-updater/mac-host.sh" "$HOST_DIR/host.sh"
-cp "$SCRIPT_DIR/native-updater/mac-update.sh" "$HOST_DIR/update.sh"
+chmod +x "$HOST_DIR/host.sh"
 
-python3 - "$HOST_DIR/update.sh" "$SCRIPT_DIR" "$ZIP_URL" << 'PY'
-import sys
-p, ext_dir, zip_url = sys.argv[1], sys.argv[2], sys.argv[3]
-with open(p, "r", encoding="utf-8") as f:
-    s = f.read()
-s = s.replace("__EXT_DIR__", ext_dir).replace("https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip", zip_url)
-with open(p, "w", encoding="utf-8") as f:
-    f.write(s)
+python3 - "$HOST_DIR/config.json" "$SCRIPT_DIR" << 'PY'
+import sys, json
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump({"extensionDir": sys.argv[2]}, f, indent=2)
 PY
-
-chmod +x "$HOST_DIR/host.sh" "$HOST_DIR/update.sh"
 
 for BROWSER_DIR in \
   "$HOME/Library/Application Support/Google/Chrome" \
   "$HOME/Library/Application Support/BraveSoftware/Brave-Browser" \
   "$HOME/Library/Application Support/Microsoft Edge" \
   "$HOME/Library/Application Support/Chromium" \
-  "$HOME/Library/Application Support/Vivaldi"
+  "$HOME/Library/Application Support/Vivaldi" \
+  "$HOME/Library/Application Support/Yandex/YandexBrowser"
 do
   TARGET_NM="$BROWSER_DIR/NativeMessagingHosts"
   mkdir -p "$TARGET_NM"
@@ -60,10 +41,25 @@ do
 EOF
 done
 
+echo "[Test] Checking Native Messaging bridge..."
+python3 - "$HOST_DIR/host.sh" << 'PY'
+import sys, struct, subprocess, json
+p = subprocess.Popen([sys.argv[1]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+msg = b'{"action":"ping"}'
+p.stdin.write(struct.pack("<I", len(msg)) + msg)
+p.stdin.close()
+hdr = p.stdout.read(4)
+if len(hdr) != 4:
+    raise SystemExit("PING FAILED: " + p.stderr.read().decode("utf-8", "ignore"))
+resp = json.loads(p.stdout.read(struct.unpack("<I", hdr)[0]).decode("utf-8"))
+print("[OK] Live PING passed:", resp)
+if not resp.get("ok"):
+    raise SystemExit(1)
+PY
+
 echo ""
-echo "[OK] Мост 1-клик автообновления установлен для Mac!"
+echo "[OK] Мост автообновления установлен и проверен (работает из любой папки)!"
 echo "Папка расширения: $SCRIPT_DIR"
-echo "Проверка: 1) Нажмите ↻ на карточке расширения в браузере; 2) Внизу окна расширения должен гореть зелёный индикатор «1-клик автообновление активно»."
 echo ""
 read -n 1 -s -r -p "Нажмите любую клавишу для выхода..."
 echo ""

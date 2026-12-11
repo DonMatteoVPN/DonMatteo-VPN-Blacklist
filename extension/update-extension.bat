@@ -1,30 +1,35 @@
 @echo off
-chcp 65001 >nul
-title DonMatteo Eco System — Автообновление расширения Chrome
+if not "%~1"=="--inner" (
+  start "DonMatteo VPN Blacklist - Manual Extension Updater" cmd /c ""%~f0" --inner"
+  exit /b
+)
+setlocal
+set "RAW_EXT_DIR=%~dp0"
 echo ============================================================================
-echo   DonMatteo Eco System — VPN Blacklist — Автообновление расширения
+echo   DonMatteo Eco System - VPN Blacklist (Manual Extension Update)
 echo ============================================================================
 echo.
-echo [1/3] Скачивание последней версии с GitHub Releases...
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+echo [1/2] Downloading latest release from GitHub...
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference='Stop';" ^
-  "$dir = '%~dp0'.TrimEnd('\');" ^
+  "try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor 3072 } catch {};" ^
+  "$dir = $env:RAW_EXT_DIR.TrimEnd('\','/');" ^
   "$zip = Join-Path $env:TEMP 'dm-vpn-bl-ext-latest.zip';" ^
-  "Invoke-WebRequest -Uri 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip' -OutFile $zip -UseBasicParsing;" ^
-  "Expand-Archive -Path $zip -DestinationPath $dir -Force;" ^
-  "Remove-Item $zip -Force;" ^
-  "$ver = (Get-Content (Join-Path $dir 'manifest.json') -Raw | ConvertFrom-Json).version;" ^
-  "Write-Host ('[OK] Установлена актуальная версия: v' + $ver) -ForegroundColor Green;"
+  "Invoke-WebRequest -Uri 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip' -OutFile $zip -UseBasicParsing -TimeoutSec 45;" ^
+  "Expand-Archive -LiteralPath $zip -DestinationPath $dir -Force;" ^
+  "Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue;" ^
+  "$ver = ([System.IO.File]::ReadAllText((Join-Path $dir 'manifest.json'), [System.Text.Encoding]::UTF8) | ConvertFrom-Json).version;" ^
+  "Write-Host ('[OK] Updated to v' + $ver + ' in ' + $dir) -ForegroundColor Green;"
 
 if errorlevel 1 (
   echo.
-  echo [ОШИБКА] Не удалось скачать обновление. Проверьте подключение к интернету/VPN.
-  pause
-  exit /b 1
+  echo [ERROR] Update failed. Check your internet/VPN connection.
+) else (
+  echo.
+  echo [2/2] Done! Click Reload on the extension card in your browser extensions page.
 )
-
 echo.
-echo [2/3] Файлы расширения обновлены!
-echo [3/3] Откройте chrome://extensions/ и нажмите кнопку обновления (стрелка) на карточке расширения.
-echo.
-pause
+echo Press any key to close this window...
+pause >nul
+endlocal
+exit /b 0

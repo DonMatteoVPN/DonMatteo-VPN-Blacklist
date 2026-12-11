@@ -1,12 +1,12 @@
 {
-  "version": "5.3.0",
-  "releasedAt": "2026-12-11T08:44:28.859Z",
+  "version": "5.3.1",
+  "releasedAt": "2026-12-11T10:55:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Настоящая авторизация GitHub в расширении (через OAuth или проверенный токен — нельзя ввести чужой логин вручную)",
-    "Карточка нарушителя больше не всплывает сама по себе — появляется только при наведении мыши на подсвеченный элемент",
-    "Обновлённый стильный hover-тултип с полным описанием, ID, Email, статистикой голосов, числом жалоб и кнопками"
+    "Исправлена критическая ошибка PowerShell 5.1 в host.ps1 (перевод на чистый ASCII + CRLF — мост больше не падает на русской Windows)",
+    "Автопоиск реальной папки расширения из настроек браузера — автообновление работает из ЛЮБОЙ папки на ПК и Mac, даже после перемещения",
+    "Встроенный живой тест PING прямо в install-autoupdate.bat и install-autoupdate.command"
   ]
 }

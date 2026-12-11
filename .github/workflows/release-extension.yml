@@ -30,8 +30,13 @@ jobs:
           echo "tag=ext-v$VERSION" >> "$GITHUB_OUTPUT"
           node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('./extension/version.json','utf8'));p.version='$VERSION';p.releasedAt=new Date().toISOString();p.downloadUrl='https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip';fs.writeFileSync('./extension/version.json',JSON.stringify(p,null,2)+String.fromCharCode(10));"
 
-      - name: Package Chrome extension archive
+      - name: Package Chrome extension archive (preserve CRLF for Windows & +x for Mac)
         run: |
+          python3 -c "import glob,pathlib
+for p in glob.glob('extension/**/*.bat', recursive=True) + glob.glob('extension/**/*.ps1', recursive=True):
+  raw = pathlib.Path(p).read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
+  pathlib.Path(p).write_bytes(raw)"
+          chmod +x extension/install-autoupdate.command extension/native-updater/*.sh 2>/dev/null || true
           mkdir -p dist
           cd extension
           zip -r "../dist/DonMatteo-VPN-Blacklist-Chrome.zip" .

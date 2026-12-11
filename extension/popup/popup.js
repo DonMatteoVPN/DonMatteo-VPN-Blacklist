@@ -130,27 +130,29 @@
   }
 
   const BRIDGE_FAIL_GUIDE =
-    'Автообновление не выполнено. Инструкция:\n' +
-    '1. Скопируйте папку extension в постоянную папку (C:\\DonMatteo-Extension или ~/DonMatteo-Extension — не из ZIP).\n' +
-    '2. На ПК запустите install-autoupdate.bat; на Mac: cd ~/DonMatteo-Extension && chmod +x install-autoupdate.command native-updater/*.sh && ./install-autoupdate.command\n' +
-    '3. Нажмите ↻ на карточке расширения в браузере.';
+    'Автообновление не выполнено. Запустите 1 раз install-autoupdate.bat (Windows) или install-autoupdate.command (Mac) внутри папки расширения — работает из любой папки.';
 
   function triggerSelfUpdate() {
     const btn = $('installUpdBtn');
     const msg = $('updStatusMsg');
     msg.classList.remove('dm-hidden', 'ok');
     msg.style.whiteSpace = 'pre-line';
-    if (!nativeReady) { msg.textContent = BRIDGE_FAIL_GUIDE; return; }
-    btn.disabled = true; btn.textContent = '⏳ Установка...';
-    msg.textContent = 'Загрузка архива с GitHub и обновление файлов...';
+
+    btn.disabled = true;
+    btn.textContent = '⏳ Установка...';
+    msg.textContent = 'Подключение к локальному мосту и загрузка обновления...';
+
     chrome.runtime.sendMessage({ type: 'BL_RUN_SELF_UPDATE', url: db.updateDownloadUrl || 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip' }, (res) => {
       if (chrome.runtime.lastError || !res || !res.ok) {
-        btn.disabled = false; btn.textContent = '⚡ Обновить сейчас';
-        msg.textContent = `${BRIDGE_FAIL_GUIDE}${res?.error ? `\nПричина: ${res.error}` : ''}`;
+        btn.disabled = false;
+        btn.textContent = '⚡ Обновить сейчас';
+        const reason = res?.error || chrome.runtime.lastError?.message || 'Мост не отвечает';
+        msg.textContent = `${BRIDGE_FAIL_GUIDE}\nПричина: ${reason}`;
         return;
       }
+      renderUpdaterStatus(true, prefs);
       msg.classList.add('ok');
-      msg.textContent = `✅ Установлена v${res.version || db.latestVersion}! Перезапуск...`;
+      msg.textContent = `✅ Установлена v${res.version || db.latestVersion}! Перезапуск расширения...`;
       btn.textContent = '✅ Готово';
     });
   }

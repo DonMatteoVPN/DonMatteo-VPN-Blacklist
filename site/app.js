@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.3.0
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.3.1
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -2726,7 +2726,7 @@
         }
         msgBox.textContent = syncedRemote
           ? '✅ Подписка сохранена на сервере! Бот будет присылать выбранные уведомления в Telegram.'
-          : '⚠️ Сохранено в браузере (для серверной доставки обновите Cloudflare Worker до v5.3.0).';
+          : '⚠️ Сохранено в браузере (для серверной доставки обновите Cloudflare Worker до v5.3.1).';
         msgBox.className = syncedRemote ? 'alert' : 'alert alert-warn';
       } else {
         msgBox.textContent = '⚠️ Сохранено локально в браузере. Войдите через GitHub, чтобы бот мог отправлять вам уведомления в Telegram.';
@@ -2772,7 +2772,7 @@
       msgBox.className = 'alert';
     } catch (err) {
       const isNet = /failed to fetch|networkerror/i.test(String(err.message || ''));
-      msgBox.textContent = isNet ? 'Ошибка сети/CORS (Failed to fetch): обновите код Cloudflare Worker из файла cloudflare-worker/worker.js (v5.3.0) и нажмите Deploy.' : `Ошибка теста: ${err.message}`;
+      msgBox.textContent = isNet ? 'Ошибка сети/CORS (Failed to fetch): обновите код Cloudflare Worker из файла cloudflare-worker/worker.js (v5.3.1) и нажмите Deploy.' : `Ошибка теста: ${err.message}`;
       msgBox.className = 'alert alert-err';
     } finally {
       btn.disabled = false; btn.textContent = '🧪 Отправить тест';
