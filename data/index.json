@@ -8,7 +8,20 @@
     "unbanned": 0,
     "rejected": 0,
     "bedolagaCount": 1215,
-    "bedolagaSyncedAt": "2026-12-10T18:40:49.832Z"
+    "bedolagaSyncedAt": "2026-12-10T18:40:49.832Z",
+    "externalTotal": 1215,
+    "externalSources": [
+      {
+        "id": "bedolaga",
+        "name": "BEDOLAGA-DEV/VPN-BLACKLIST",
+        "url": "https://raw.githubusercontent.com/BEDOLAGA-DEV/VPN-BLACKLIST/main/blacklist.txt",
+        "repoUrl": "https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST",
+        "enabled": true,
+        "status": "ok",
+        "count": 1215,
+        "syncedAt": "2026-12-11T07:00:00.000Z"
+      }
+    ]
   },
   "cases": [
     {
@@ -47,7 +60,11 @@
         "voterCount": 0
       },
       "createdAt": "2026-12-10T18:10:43Z",
-      "updatedAt": "2026-12-10T18:40:56.899Z"
+      "updatedAt": "2026-12-10T18:40:56.899Z",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1
     }
   ]
 }

@@ -12,7 +12,7 @@
 ## 👉 [**donmatteovpn.github.io/DonMatteo-VPN-Blacklist ↗**](https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist)
 
 [![Открыть портал](https://img.shields.io/badge/ОТКРЫТЬ_ФОРУМ-DonMatteo_VPN_Blacklist-ff7a18?style=for-the-badge&logo=githubpages&logoColor=white)](https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist)
-[![Расширение Chrome](https://img.shields.io/badge/Расширение_Chrome-v4.3.0-10b981?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip)
+[![Расширение Chrome](https://img.shields.io/badge/Расширение_Chrome-v5.0.0-10b981?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip)
 [![Релизы](https://img.shields.io/badge/GitHub-Releases-38bdf8?style=for-the-badge&logo=github&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases)
 
 </div>
@@ -55,7 +55,7 @@ https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feed
 
 ---
 
-## Возможности портала v4.3.0
+## Возможности портала v5.0.0
 
 * **Вход через GitHub и гостевой режим:** при первом входе можно авторизоваться через GitHub (полный доступ: подача жалоб, апелляций, загрузка пруфов, голосование и комментарии) либо зайти как гость в режиме «только просмотр и чтение».
 * **Загрузка доказательств прямо в репозиторий:** скриншоты и логи сохраняются без сторонних фотохостингов в каталог `evidence/<категория>/<TelegramID>_<@username>/` с автоматической карточкой `README.md`.

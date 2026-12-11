@@ -1,21 +1,20 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — OAuth, Repo Evidence Upload & Delegated Role Governance Worker
- *  Version: 4.3.0
+ *  DonMatteo Eco System — VPN Blacklist — OAuth, Same-Folder Evidence, Notifications & Governance Worker v5.0.0
  *
  *  Environment Variables / Secrets:
  *    GITHUB_CLIENT_ID      — Client ID из GitHub OAuth App
  *    GITHUB_CLIENT_SECRET  — Client Secret из GitHub OAuth App (Secret)
  *    ALLOWED_ORIGIN        — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
  *    GITHUB_REPO_TOKEN     — PAT с правом Contents: Read & Write на DonMatteoVPN/DonMatteo-VPN-Blacklist
- *                            (нужен для загрузки пруфов и делегированных прав модераторов/ролей)
+ *    TELEGRAM_BOT_TOKEN    — (опционально) токен бота для кнопки «Тест в Telegram» прямо с сайта
  * ============================================================================
  */
 const REPO_FULL = 'DonMatteoVPN/DonMatteo-VPN-Blacklist';
 const DEFAULT_ROLE_DEFS = [
-  { id: 'admin', name: 'Главный управляющий', icon: '👑', color: '#ef4444', voteWeight: 3, canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSettings: true, assignableRoles: [], system: true },
-  { id: 'moderator', name: 'Модератор / Судья', icon: '🛡', color: '#f97316', voteWeight: 2, canDecideBans: true, canManageRoles: false, canManageCategories: false, canManageSettings: false, assignableRoles: ['trusted'], system: true },
-  { id: 'trusted', name: 'Верифицированный админ VPN', icon: '⭐', color: '#a855f7', voteWeight: 3, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSettings: false, assignableRoles: [], system: true },
+  { id: 'admin', name: 'Главный управляющий', icon: '👑', color: '#ef4444', voteWeight: 3, canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, assignableRoles: [], system: true },
+  { id: 'moderator', name: 'Модератор / Судья', icon: '🛡', color: '#f97316', voteWeight: 2, canDecideBans: true, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: ['trusted'], system: true },
+  { id: 'trusted', name: 'Верифицированный админ VPN', icon: '⭐', color: '#a855f7', voteWeight: 3, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: [], system: true },
 ];
 
 function sanitizeSegment(raw, fallback) {
@@ -53,7 +52,7 @@ async function ghRepoFetch(path, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-VPN-Blacklist-Worker/4.3.0',
+      'User-Agent': 'DonMatteo-VPN-Blacklist-Worker/5.0.0',
       ...(options.headers || {}),
     },
   });
@@ -73,11 +72,8 @@ function resolveCallerRole(rolesJson, login) {
 
   if (lower === owner.toLowerCase()) {
     return {
-      isOwner: true,
-      roleId: 'admin',
-      canManageRoles: true,
-      canManageCategories: true,
-      canManageSettings: true,
+      isOwner: true, roleId: 'admin',
+      canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true,
       assignableRoles: defs.map((d) => d.id),
     };
   }
@@ -94,7 +90,7 @@ function resolveCallerRole(rolesJson, login) {
 
   const def = assignedId ? defMap.get(assignedId) : null;
   if (!def) {
-    return { isOwner: false, roleId: null, canManageRoles: false, canManageCategories: false, canManageSettings: false, assignableRoles: [] };
+    return { isOwner: false, roleId: null, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: [] };
   }
 
   return {
@@ -102,6 +98,7 @@ function resolveCallerRole(rolesJson, login) {
     roleId: def.id,
     canManageRoles: Boolean(def.canManageRoles),
     canManageCategories: Boolean(def.canManageCategories || def.canManageRoles),
+    canManageSources: Boolean(def.canManageSources || def.canManageRoles),
     canManageSettings: Boolean(def.canManageSettings || def.canManageRoles),
     assignableRoles: Array.isArray(def.assignableRoles) ? def.assignableRoles.map((x) => String(x).toLowerCase()) : [],
   };
@@ -144,7 +141,6 @@ export default {
 
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders });
 
-    // 1. GitHub OAuth Login
     if (url.pathname === '/login') {
       const authUrl = new URL('https://github.com/login/oauth/authorize');
       authUrl.searchParams.set('client_id', env.GITHUB_CLIENT_ID);
@@ -154,63 +150,61 @@ export default {
       return Response.redirect(authUrl.toString(), 302);
     }
 
-    // 2. GitHub OAuth Callback
     if (url.pathname === '/callback') {
       const code = url.searchParams.get('code');
       if (!code) return new Response('Missing OAuth code', { status: 400 });
       const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
         method: 'POST',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          client_id: env.GITHUB_CLIENT_ID,
-          client_secret: env.GITHUB_CLIENT_SECRET,
-          code,
-        }),
+        body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code }),
       });
       const tokenData = await tokenRes.json();
-      if (!tokenData.access_token) {
-        return new Response('OAuth error: ' + (tokenData.error_description || 'unknown'), { status: 400 });
-      }
+      if (!tokenData.access_token) return new Response('OAuth error: ' + (tokenData.error_description || 'unknown'), { status: 400 });
       return Response.redirect(`${allowedOrigin}/#oauth_token=${encodeURIComponent(tokenData.access_token)}`, 302);
     }
 
-    // Helper for authenticated endpoints
-    async function verifyCaller() {
+    async function verifyCaller(requireRepoToken = true) {
       const authHeader = request.headers.get('Authorization') || '';
       if (!authHeader.startsWith('Bearer ')) return { error: 'Unauthorized', status: 401 };
       const uRes = await fetch('https://api.github.com/user', {
-        headers: { Authorization: authHeader, 'User-Agent': 'DonMatteo-VPN-Blacklist-Worker/4.3.0' },
+        headers: { Authorization: authHeader, 'User-Agent': 'DonMatteo-VPN-Blacklist-Worker/5.0.0' },
       });
       if (!uRes.ok) return { error: 'Invalid GitHub token', status: 401 };
       const user = await uRes.json();
-      if (!env.GITHUB_REPO_TOKEN) return { error: 'GITHUB_REPO_TOKEN не задан в Cloudflare Worker', status: 501 };
-      return { user, repoToken: env.GITHUB_REPO_TOKEN };
+      if (requireRepoToken && !env.GITHUB_REPO_TOKEN) return { error: 'GITHUB_REPO_TOKEN не задан в Cloudflare Worker', status: 501 };
+      return { user, repoToken: env.GITHUB_REPO_TOKEN || '' };
     }
 
-    // 3. Upload Evidence Directly to Repository
+    // 3. Upload Evidence Directly to Canonical Repo Folder
     if (url.pathname === '/upload-evidence' && request.method === 'POST') {
-      const auth = await verifyCaller();
+      const auth = await verifyCaller(true);
       if (auth.error) return jsonResp({ error: auth.error }, auth.status);
 
       const body = await request.json();
       const tgId = String(body?.telegramId || '').replace(/\D/g, '');
       if (!/^\d{5,15}$/.test(tgId)) return jsonResp({ error: 'Invalid telegramId' }, 400);
 
-      const category = sanitizeCategorySlug(body?.category || 'other');
-      const cleanUser = sanitizeSegment(String(body?.username || '').replace(/^@+/, ''), '');
-      const userFolder = cleanUser ? `${tgId}_${cleanUser}` : tgId;
       const rawB64 = String(body?.contentBase64 || '').replace(/^data:[^;]+;base64,/, '');
       if (!rawB64 || rawB64.length > 14 * 1024 * 1024) return jsonResp({ error: 'File empty or >10MB' }, 400);
 
+      let folderRel = '';
+      if (body?.targetFolder && /^evidence\/[a-z0-9_-]{2,32}\/[0-9]{5,15}(?:_[A-Za-z0-9_]{1,64})?$/.test(String(body.targetFolder))) {
+        folderRel = String(body.targetFolder);
+      } else {
+        const category = sanitizeCategorySlug(body?.category || 'other');
+        const cleanUser = sanitizeSegment(String(body?.username || '').replace(/^@+/, ''), '');
+        folderRel = `evidence/${category}/${cleanUser ? `${tgId}_${cleanUser}` : tgId}`;
+      }
+
       const stamp = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14);
       const safeName = sanitizeFileName(body?.fileName || 'proof.png');
-      const repoPath = `evidence/${category}/${userFolder}/${stamp}_${safeName}`;
+      const repoPath = `${folderRel}/${stamp}_${safeName}`;
 
       const put = await ghRepoFetch(`/repos/${REPO_FULL}/contents/${repoPath}`, auth.repoToken, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message: `evidence(${category}): add ${safeName} for ${userFolder} by @${auth.user.login}`,
+          message: `evidence: add ${safeName} to ${folderRel} by @${auth.user.login}`,
           content: rawB64,
           branch: 'main',
         }),
@@ -221,13 +215,109 @@ export default {
         ok: true,
         path: repoPath,
         rawUrl: `https://raw.githubusercontent.com/${REPO_FULL}/main/${repoPath}`,
-        folderUrl: `https://github.com/${REPO_FULL}/tree/main/evidence/${category}/${userFolder}`,
+        folderUrl: `https://github.com/${REPO_FULL}/tree/main/${folderRel}`,
       });
     }
 
-    // 4. Delegated Role Assignment & Role Constructor Endpoint
+    // 4. Per-User Telegram Notifications Save / Get / Test
+    if (url.pathname === '/notifications/me' && request.method === 'GET') {
+      const auth = await verifyCaller(true);
+      if (auth.error) return jsonResp({ error: auth.error }, auth.status);
+      const nf = await ghRepoFetch(`/repos/${REPO_FULL}/contents/data/notifications.json`, auth.repoToken);
+      if (!nf.ok) return jsonResp({ ok: true, prefs: null });
+      const store = JSON.parse(decodeBase64Utf8(nf.json.content).replace(/^\uFEFF/, '') || '{"subscribers":{}}');
+      return jsonResp({ ok: true, prefs: (store.subscribers || {})[auth.user.login] || null });
+    }
+
+    if (url.pathname === '/notifications/save' && request.method === 'POST') {
+      const auth = await verifyCaller(true);
+      if (auth.error) return jsonResp({ error: auth.error }, auth.status);
+
+      const body = await request.json();
+      const chatId = String(body?.chatId || '').trim();
+      const enabled = body?.enabled !== false;
+      if (enabled && !/^-?\d{5,20}$/.test(chatId)) return jsonResp({ error: 'Некорректный Telegram Chat ID' }, 400);
+
+      const [nf, rolesFile, cfgFile] = await Promise.all([
+        ghRepoFetch(`/repos/${REPO_FULL}/contents/data/notifications.json`, auth.repoToken),
+        ghRepoFetch(`/repos/${REPO_FULL}/contents/data/roles.json`, auth.repoToken),
+        ghRepoFetch(`/repos/${REPO_FULL}/contents/data/config.json`, auth.repoToken),
+      ]);
+
+      const store = nf.ok ? JSON.parse(decodeBase64Utf8(nf.json.content).replace(/^\uFEFF/, '') || '{"subscribers":{}}') : { subscribers: {} };
+      const rolesJson = rolesFile.ok ? JSON.parse(decodeBase64Utf8(rolesFile.json.content).replace(/^\uFEFF/, '')) : {};
+      const cfgJson = cfgFile.ok ? JSON.parse(decodeBase64Utf8(cfgFile.json.content).replace(/^\uFEFF/, '')) : {};
+      const caller = resolveCallerRole(rolesJson, auth.user.login);
+      const mandatory = caller.roleId && Array.isArray(cfgJson?.mandatoryNotifications?.[caller.roleId])
+        ? cfgJson.mandatoryNotifications[caller.roleId]
+        : [];
+
+      const events = {
+        newReport: body?.events?.newReport !== false,
+        newProof: body?.events?.newProof !== false,
+        banDecided: body?.events?.banDecided !== false,
+        newAppeal: body?.events?.newAppeal !== false,
+        unbanDecided: body?.events?.unbanDecided !== false,
+        externalSync: Boolean(body?.events?.externalSync || body?.events?.bedolagaSync),
+      };
+      for (const mKey of mandatory) events[mKey] = true;
+
+      store.subscribers = store.subscribers || {};
+      const entry = {
+        login: auth.user.login,
+        enabled: mandatory.length > 0 ? true : enabled,
+        chatId,
+        events,
+        categories: Array.isArray(body?.categories) ? body.categories.map((c) => sanitizeCategorySlug(c)) : [],
+        watchedIds: Array.isArray(body?.watchedIds) ? body.watchedIds.map((x) => String(x).replace(/\D/g, '')).filter((x) => /^\d{5,15}$/.test(x)) : [],
+        updatedAt: new Date().toISOString(),
+      };
+      store.subscribers[auth.user.login] = entry;
+
+      const put = await ghRepoFetch(`/repos/${REPO_FULL}/contents/data/notifications.json`, auth.repoToken, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: `chore(notify): save Telegram settings for @${auth.user.login}`,
+          content: encodeBase64Utf8(JSON.stringify(store, null, 2) + '\n'),
+          ...(nf.ok ? { sha: nf.json.sha } : {}),
+          branch: 'main',
+        }),
+      });
+      if (!put.ok) return jsonResp({ error: put.json?.message || `GitHub HTTP ${put.status}` }, 502);
+      return jsonResp({ ok: true, prefs: entry });
+    }
+
+    if (url.pathname === '/notifications/test' && request.method === 'POST') {
+      const auth = await verifyCaller(false);
+      if (auth.error) return jsonResp({ error: auth.error }, auth.status);
+      if (!env.TELEGRAM_BOT_TOKEN) {
+        return jsonResp({ error: 'Секрет TELEGRAM_BOT_TOKEN не добавлен в Cloudflare Worker (основная рассылка всё равно работает через GitHub Actions).' }, 501);
+      }
+      const body = await request.json();
+      const chatId = String(body?.chatId || '').trim();
+      if (!/^-?\d{5,20}$/.test(chatId)) return jsonResp({ error: 'Некорректный Chat ID' }, 400);
+
+      const tgRes = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          parse_mode: 'HTML',
+          text: `✅ <b>Тестовое уведомление — DonMatteo Eco System — VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n👤 Аккаунт: <code>@${auth.user.login}</code>\n🔔 Подписка на уведомления работает корректно!`,
+          reply_markup: { inline_keyboard: [[{ text: 'Открыть форум ↗', url: 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/feed' }]] },
+        }),
+      });
+      const tgJson = await tgRes.json().catch(() => ({}));
+      if (!tgRes.ok || !tgJson.ok) {
+        return jsonResp({ error: tgJson.description || 'Бот не смог отправить сообщение — убедитесь, что вы нажали /start в боте!' }, 400);
+      }
+      return jsonResp({ ok: true });
+    }
+
+    // 5. Delegated Role Management Endpoint
     if (url.pathname === '/admin/update-roles' && request.method === 'POST') {
-      const auth = await verifyCaller();
+      const auth = await verifyCaller(true);
       if (auth.error) return jsonResp({ error: auth.error }, auth.status);
 
       const rolesFile = await ghRepoFetch(`/repos/${REPO_FULL}/contents/data/roles.json`, auth.repoToken);
@@ -256,30 +346,20 @@ export default {
         }
 
         if (op === 'assign') {
-          if (!callerPerm.canManageRoles && !callerPerm.assignableRoles.includes(roleId)) {
-            return jsonResp({ error: 'У вашей роли нет права выдавать эту конкретную роль' }, 403);
-          }
-          if (!callerPerm.canManageRoles && existingRoleId && !callerPerm.assignableRoles.includes(existingRoleId)) {
-            return jsonResp({ error: 'Нельзя изменять пользователя с ролью выше ваших полномочий' }, 403);
-          }
+          if (!callerPerm.canManageRoles && !callerPerm.assignableRoles.includes(roleId)) return jsonResp({ error: 'У вашей роли нет права выдавать эту конкретную роль' }, 403);
+          if (!callerPerm.canManageRoles && existingRoleId && !callerPerm.assignableRoles.includes(existingRoleId)) return jsonResp({ error: 'Нельзя изменять пользователя с ролью выше ваших полномочий' }, 403);
           if (existingKey) delete nextAssignments[existingKey];
           nextAssignments[targetLogin] = roleId;
           commitMsg = `chore(roles): assign ${roleId} to @${targetLogin} by @${auth.user.login}`;
         } else {
-          if (!callerPerm.canManageRoles && (!existingRoleId || !callerPerm.assignableRoles.includes(existingRoleId))) {
-            return jsonResp({ error: 'У вашей роли нет права снимать эту роль' }, 403);
-          }
+          if (!callerPerm.canManageRoles && (!existingRoleId || !callerPerm.assignableRoles.includes(existingRoleId))) return jsonResp({ error: 'У вашей роли нет права снимать эту роль' }, 403);
           if (existingKey) delete nextAssignments[existingKey];
           commitMsg = `chore(roles): unassign @${targetLogin} by @${auth.user.login}`;
         }
         nextRoles.assignments = nextAssignments;
       } else if (op === 'replace_full') {
-        if (!callerPerm.canManageRoles) {
-          return jsonResp({ error: 'Только главный управляющий может изменять конструктор ролей' }, 403);
-        }
-        if (!body?.rolesPayload || !Array.isArray(body.rolesPayload.roleDefinitions)) {
-          return jsonResp({ error: 'Некорректная структура ролей' }, 400);
-        }
+        if (!callerPerm.canManageRoles) return jsonResp({ error: 'Только главный управляющий может изменять конструктор ролей' }, 403);
+        if (!body?.rolesPayload || !Array.isArray(body.rolesPayload.roleDefinitions)) return jsonResp({ error: 'Некорректная структура ролей' }, 400);
         nextRoles = body.rolesPayload;
         nextRoles.owner = currentRoles.owner || 'DonMatteoVPN';
         commitMsg = String(body?.commitMessage || `chore(roles): update roles by @${auth.user.login}`);
@@ -302,9 +382,9 @@ export default {
       return jsonResp({ ok: true, roles: finalPayload });
     }
 
-    // 5. Delegated Categories & Forum Settings Endpoint
+    // 6. Delegated Categories, External Sources & Forum Settings Endpoint
     if (url.pathname === '/admin/update-config' && request.method === 'POST') {
-      const auth = await verifyCaller();
+      const auth = await verifyCaller(true);
       if (auth.error) return jsonResp({ error: auth.error }, auth.status);
 
       const [rolesFile, cfgFile] = await Promise.all([
@@ -322,7 +402,7 @@ export default {
       const createdFolders = [];
 
       if (body.categories !== undefined) {
-        if (!callerPerm.canManageCategories) return jsonResp({ error: 'У вашей роли нет прав на управление категориями' }, 403);
+        if (!callerPerm.canManageCategories) return jsonResp({ error: 'Нет прав на управление категориями' }, 403);
         if (!Array.isArray(body.categories) || !body.categories.length) return jsonResp({ error: 'Список категорий не может быть пустым' }, 400);
         const sanitized = [];
         const seen = new Set();
@@ -330,21 +410,33 @@ export default {
           const id = sanitizeCategorySlug(c.id);
           if (seen.has(id)) continue;
           seen.add(id);
-          sanitized.push({
-            id,
-            icon: String(c.icon || '📎').trim().slice(0, 4) || '📎',
-            label: String(c.label || id).trim().slice(0, 80),
-          });
+          sanitized.push({ id, icon: String(c.icon || '📎').trim().slice(0, 4) || '📎', label: String(c.label || id).trim().slice(0, 80) });
         }
         nextCfg.categories = sanitized;
-        if (body.ensureFolderSlug) {
-          createdFolders.push(sanitizeCategorySlug(body.ensureFolderSlug));
-        }
+        if (body.ensureFolderSlug) createdFolders.push(sanitizeCategorySlug(body.ensureFolderSlug));
       }
 
-      if (body.governance !== undefined) {
-        if (!callerPerm.canManageSettings) return jsonResp({ error: 'У вашей роли нет прав на изменение настроек форума' }, 403);
-        nextCfg.governance = { ...(currentCfg.governance || {}), ...(body.governance || {}) };
+      if (body.externalSources !== undefined) {
+        if (!callerPerm.canManageSources) return jsonResp({ error: 'Нет прав на управление внешними списками' }, 403);
+        if (!Array.isArray(body.externalSources)) return jsonResp({ error: 'Некорректный список источников' }, 400);
+        nextCfg.externalSources = body.externalSources.map((s) => ({
+          id: sanitizeCategorySlug(s.id || 'source'),
+          name: String(s.name || s.id || 'External').trim().slice(0, 80),
+          url: String(s.url || '').trim(),
+          repoUrl: String(s.repoUrl || '').trim(),
+          format: 'auto',
+          enabled: s.enabled !== false,
+          system: Boolean(s.system),
+        })).filter((s) => /^https?:\/\//i.test(s.url));
+      }
+
+      if (body.governance !== undefined || body.notificationBotUrl !== undefined || body.mandatoryNotifications !== undefined) {
+        if (!callerPerm.canManageSettings) return jsonResp({ error: 'Нет прав на изменение настроек форума' }, 403);
+        if (body.governance !== undefined) nextCfg.governance = { ...(currentCfg.governance || {}), ...(body.governance || {}) };
+        if (body.notificationBotUrl !== undefined) nextCfg.notificationBotUrl = String(body.notificationBotUrl || '').trim();
+        if (body.mandatoryNotifications !== undefined && typeof body.mandatoryNotifications === 'object') {
+          nextCfg.mandatoryNotifications = body.mandatoryNotifications;
+        }
       }
 
       const commitMsg = String(body.commitMessage || `chore(config): update forum config by @${auth.user.login}`);
@@ -360,7 +452,6 @@ export default {
       });
       if (!put.ok) return jsonResp({ error: put.json?.message || `GitHub HTTP ${put.status}` }, 502);
 
-      // Create evidence/<slug>/.gitkeep in repo so folder immediately appears on GitHub!
       for (const slug of createdFolders) {
         const keepPath = `evidence/${slug}/.gitkeep`;
         const check = await ghRepoFetch(`/repos/${REPO_FULL}/contents/${keepPath}`, auth.repoToken);
@@ -368,11 +459,7 @@ export default {
           await ghRepoFetch(`/repos/${REPO_FULL}/contents/${keepPath}`, auth.repoToken, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              message: `chore(evidence): create category folder evidence/${slug}/ by @${auth.user.login}`,
-              content: '',
-              branch: 'main',
-            }),
+            body: JSON.stringify({ message: `chore(evidence): create folder evidence/${slug}/ by @${auth.user.login}`, content: '', branch: 'main' }),
           });
         }
       }
@@ -380,10 +467,6 @@ export default {
       return jsonResp({ ok: true, config: nextCfg });
     }
 
-    return jsonResp({
-      service: 'DonMatteo Eco System — VPN Blacklist OAuth, Evidence & Delegated Governance Worker',
-      version: '4.3.0',
-      status: 'ok',
-    });
+    return jsonResp({ service: 'DonMatteo Eco System — VPN Blacklist Worker', version: '5.0.0', status: 'ok' });
   },
 };

@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Dynamic-Role Judge, Evidence Organizer & Bedolaga Feed Builder
- *  Supports unlimited custom roles with configurable +voteWeight & permissions!
+ *  DonMatteo Eco System — VPN Blacklist — Automated Judge, Multi-Reporter Merger & Feed Builder v5.0.0
+ *  - Tracks ALL unique complainants in `reporters[]` & `reporterCount`
+ *  - Merges duplicate complaints & inline proof comments into ONE canonical folder & branch
+ *  - Deduplicates proof files automatically
+ *  - Builds blacklist.txt, feeds/blacklist-merged.txt & rich feeds/blacklist.json
  * ============================================================================
  */
 import fs from 'node:fs';
@@ -20,6 +23,7 @@ const FEEDS_JSON_PATH = path.join(FEEDS_DIR, 'blacklist.json');
 const FEEDS_MERGED_PATH = path.join(FEEDS_DIR, 'blacklist-merged.txt');
 const BEDOLAGA_JSON_PATH = path.join(FEEDS_DIR, 'bedolaga-upstream.json');
 const BEDOLAGA_TXT_PATH = path.join(FEEDS_DIR, 'bedolaga-upstream.txt');
+const EXTERNAL_JSON_PATH = path.join(FEEDS_DIR, 'external-sources.json');
 
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
 const REPOSITORY = process.env.GITHUB_REPOSITORY || 'DonMatteoVPN/DonMatteo-VPN-Blacklist';
@@ -45,6 +49,18 @@ function writeJson(filePath, data) {
 function cleanSingleLine(str, maxLen = 160) {
   const s = String(str || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
   return s.length > maxLen ? `${s.slice(0, maxLen - 1)}…` : s;
+}
+
+function addReporter(caseObj, login) {
+  const clean = String(login || '').replace(/^@+/, '').trim();
+  if (!clean || clean === 'unknown' || clean === 'system') return;
+  caseObj.reporters = Array.isArray(caseObj.reporters) ? caseObj.reporters : [];
+  if (caseObj.author && !caseObj.reporters.some((u) => u.toLowerCase() === caseObj.author.toLowerCase())) {
+    caseObj.reporters.unshift(caseObj.author);
+  }
+  if (!caseObj.reporters.some((u) => u.toLowerCase() === clean.toLowerCase())) {
+    caseObj.reporters.push(clean);
+  }
 }
 
 const DEFAULT_ROLE_DEFS = [
@@ -73,7 +89,6 @@ for (const def of (Array.isArray(rawRoles.roleDefinitions) && rawRoles.roleDefin
   }
 }
 
-// Build unified lowercase assignment map (merging assignments + legacy arrays)
 const userRoleMap = new Map();
 for (const u of (rawRoles.trusted || [])) userRoleMap.set(String(u).toLowerCase(), 'trusted');
 for (const u of (rawRoles.moderators || [])) userRoleMap.set(String(u).toLowerCase(), 'moderator');
@@ -88,8 +103,7 @@ function getStaffRole(login) {
   const lower = String(login || '').toLowerCase();
   if (!lower) return null;
   const rId = userRoleMap.get(lower);
-  if (!rId) return null;
-  return roleDefMap.get(rId) || null;
+  return rId ? (roleDefMap.get(rId) || null) : null;
 }
 
 const MIN_AGE_DAYS = Number(gov.minAccountAgeDays ?? 30);
@@ -106,23 +120,55 @@ const ALLOWED_CATEGORIES = new Set([
   ...(Array.isArray(config.categories) ? config.categories.map((c) => String(c.id || '').toLowerCase()) : []),
 ]);
 
-function loadBedolagaMap() {
-  const map = new Map();
-  const data = readJson(BEDOLAGA_JSON_PATH, null);
-  if (data && typeof data === 'object') {
-    if (Array.isArray(data.ids)) {
-      for (const id of data.ids) {
+function loadExternalRegistry() {
+  const extData = readJson(EXTERNAL_JSON_PATH, null);
+  const entriesMap = new Map();
+  let sourcesList = [];
+  let generatedAt = null;
+
+  if (extData && extData.entries && typeof extData.entries === 'object' && Object.keys(extData.entries).length > 0) {
+    generatedAt = extData.generatedAt || null;
+    sourcesList = Array.isArray(extData.sources) ? extData.sources : [];
+    for (const [id, info] of Object.entries(extData.entries)) {
+      const clean = String(id).replace(/\D/g, '');
+      if (!/^\d{5,15}$/.test(clean)) continue;
+      const srcs = Array.isArray(info.sources) ? info.sources : [{ id: 'external', name: 'External', reason: info.reason || '' }];
+      entriesMap.set(clean, {
+        reason: cleanSingleLine(info.reason || '') || `Бан из ${srcs[0]?.name || 'внешнего списка'}`,
+        sources: srcs,
+      });
+    }
+    return { entriesMap, sourcesList, generatedAt };
+  }
+
+  const bedData = readJson(BEDOLAGA_JSON_PATH, null);
+  if (bedData && typeof bedData === 'object') {
+    if (Array.isArray(bedData.ids)) {
+      for (const id of bedData.ids) {
         const clean = String(id).replace(/\D/g, '');
-        if (/^\d{5,15}$/.test(clean)) map.set(clean, 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST');
+        if (/^\d{5,15}$/.test(clean)) {
+          entriesMap.set(clean, { reason: 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST', sources: [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', reason: 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST' }] });
+        }
       }
     } else {
-      for (const [k, v] of Object.entries(data)) {
+      for (const [k, v] of Object.entries(bedData)) {
         const clean = String(k).replace(/\D/g, '');
-        if (/^\d{5,15}$/.test(clean)) map.set(clean, cleanSingleLine(v) || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST');
+        if (/^\d{5,15}$/.test(clean)) {
+          const r = cleanSingleLine(v) || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST';
+          entriesMap.set(clean, { reason: r, sources: [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', reason: r }] });
+        }
       }
     }
   }
-  return map;
+  let mtime = null;
+  try { if (fs.existsSync(BEDOLAGA_TXT_PATH)) mtime = fs.statSync(BEDOLAGA_TXT_PATH).mtime.toISOString(); } catch {}
+  sourcesList = [{
+    id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST',
+    url: config.upstreamBlacklistUrl || 'https://raw.githubusercontent.com/BEDOLAGA-DEV/VPN-BLACKLIST/main/blacklist.txt',
+    repoUrl: 'https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST',
+    enabled: true, status: 'ok', count: entriesMap.size, syncedAt: mtime,
+  }];
+  return { entriesMap, sourcesList, generatedAt: mtime };
 }
 
 function sanitizeCategory(rawCat) {
@@ -161,7 +207,7 @@ async function ghApi(endpoint, options = {}) {
   const url = endpoint.startsWith('https://') ? endpoint : `https://api.github.com${endpoint}`;
   const headers = {
     Accept: 'application/vnd.github+json',
-    'User-Agent': 'DonMatteo-VPN-Blacklist-Judge/4.0',
+    'User-Agent': 'DonMatteo-VPN-Blacklist-Judge/5.0.0',
     ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
     ...(options.headers || {}),
   };
@@ -228,7 +274,7 @@ function parseIssuePayload(issue) {
 
   const labels = (issue.labels || []).map((l) => String(l.name || '').toLowerCase());
   const isAppeal = labels.includes('appeal') || /апелляц|appeal/i.test(issue.title || '');
-  const idMatch = body.match(/(?:Telegram\s*ID|TG\s*ID)\s*\n+([0-9]{5,15})/i) || (issue.title || '').match(/\b([0-9]{6,15})\b/);
+  const idMatch = body.match(/(?:Telegram\s*ID|TG\s*ID)\s*\n+([0-9]{5,15})/i) || (issue.title || '').match(/\b([0-9]{5,15})\b/);
   const userMatch = body.match(/(?:Username|Юзернейм)\s*\n+@?([A-Za-z0-9_]{3,64})/i);
   const catMatch = body.match(/(?:Категория|Category)\s*\n+([^\n]+)/i);
   const reasonMatch = body.match(/(?:Описание|Причина|Reason|Контрдоказательства)\s*\n+([\s\S]*?)(?:\n### |\n<!--|$)/i);
@@ -252,23 +298,26 @@ async function mirrorProofsIntoRepoFolder(caseObj, urls) {
   const folderAbs = path.join(ROOT, folderRel);
   fs.mkdirSync(folderAbs, { recursive: true });
 
-  const normalizedUrls = [];
+  const normalizedSet = new Set();
+  const mainRawPrefix = `https://raw.githubusercontent.com/${REPOSITORY}/main/`;
   let idx = fs.readdirSync(folderAbs).filter((f) => f !== 'README.md' && f !== 'case.json').length + 1;
 
   for (const rawUrl of urls) {
-    const mainRawPrefix = `https://raw.githubusercontent.com/${REPOSITORY}/main/`;
-    if (rawUrl.startsWith(mainRawPrefix)) {
-      const relPath = rawUrl.slice(mainRawPrefix.length);
-      if (fs.existsSync(path.join(ROOT, relPath))) { normalizedUrls.push(relPath); continue; }
-    }
-    if (rawUrl.startsWith('evidence/')) { normalizedUrls.push(rawUrl); continue; }
+    const clean = String(rawUrl || '').trim();
+    if (!clean) continue;
 
-    const isGitHubHosted = /^https:\/\/(raw\.githubusercontent\.com|github\.com\/user-attachments\/assets|user-images\.githubusercontent\.com)\//i.test(rawUrl);
+    if (clean.startsWith(mainRawPrefix)) {
+      const relPath = clean.slice(mainRawPrefix.length);
+      if (fs.existsSync(path.join(ROOT, relPath))) { normalizedSet.add(relPath); continue; }
+    }
+    if (clean.startsWith('evidence/')) { normalizedSet.add(clean); continue; }
+
+    const isGitHubHosted = /^https:\/\/(raw\.githubusercontent\.com|github\.com\/user-attachments\/assets|user-images\.githubusercontent\.com)\//i.test(clean);
     if (isGitHubHosted) {
       try {
-        const res = await fetch(rawUrl, {
+        const res = await fetch(clean, {
           headers: {
-            'User-Agent': 'DonMatteo-VPN-Blacklist-Judge/4.0',
+            'User-Agent': 'DonMatteo-VPN-Blacklist-Judge/5.0.0',
             ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
           },
         });
@@ -277,26 +326,26 @@ async function mirrorProofsIntoRepoFolder(caseObj, urls) {
           if (buf.length > 0 && buf.length <= 15 * 1024 * 1024) {
             const ct = (res.headers.get('content-type') || '').toLowerCase();
             let ext = '.png';
-            if (ct.includes('jpeg') || ct.includes('jpg') || /\.jpe?g(\?|$)/i.test(rawUrl)) ext = '.jpg';
-            else if (ct.includes('webp') || /\.webp(\?|$)/i.test(rawUrl)) ext = '.webp';
-            else if (ct.includes('gif') || /\.gif(\?|$)/i.test(rawUrl)) ext = '.gif';
-            else if (ct.includes('pdf') || /\.pdf(\?|$)/i.test(rawUrl)) ext = '.pdf';
-            else if (ct.includes('text') || /\.(txt|log|json)(\?|$)/i.test(rawUrl)) ext = '.txt';
+            if (ct.includes('jpeg') || ct.includes('jpg') || /\.jpe?g(\?|$)/i.test(clean)) ext = '.jpg';
+            else if (ct.includes('webp') || /\.webp(\?|$)/i.test(clean)) ext = '.webp';
+            else if (ct.includes('gif') || /\.gif(\?|$)/i.test(clean)) ext = '.gif';
+            else if (ct.includes('pdf') || /\.pdf(\?|$)/i.test(clean)) ext = '.pdf';
+            else if (ct.includes('text') || /\.(txt|log|json)(\?|$)/i.test(clean)) ext = '.txt';
 
             const fileName = `proof-${String(idx).padStart(2, '0')}${ext}`;
             idx += 1;
             fs.writeFileSync(path.join(folderAbs, fileName), buf);
-            normalizedUrls.push(`${folderRel}/${fileName}`);
+            normalizedSet.add(`${folderRel}/${fileName}`);
             continue;
           }
         }
       } catch (err) {
-        console.warn(`Could not mirror proof ${rawUrl}:`, err.message);
+        console.warn(`Could not mirror proof ${clean}:`, err.message);
       }
     }
-    normalizedUrls.push(rawUrl);
+    normalizedSet.add(clean);
   }
-  return normalizedUrls;
+  return Array.from(normalizedSet);
 }
 
 function writeFolderDossier(caseObj) {
@@ -306,6 +355,10 @@ function writeFolderDossier(caseObj) {
   const folderAbs = path.join(ROOT, folderRel);
   fs.mkdirSync(folderAbs, { recursive: true });
 
+  const reporters = Array.isArray(caseObj.reporters) && caseObj.reporters.length
+    ? caseObj.reporters
+    : (caseObj.author ? [caseObj.author] : []);
+
   const localFiles = fs.readdirSync(folderAbs).filter((f) => f !== 'README.md' && f !== 'case.json').sort();
   const mdLines = [
     `# Досье нарушителя — Telegram ID \`${caseObj.telegramId}\``,
@@ -313,7 +366,8 @@ function writeFolderDossier(caseObj) {
     `- **Статус:** \`${caseObj.status}\``,
     `- **Категория:** ${getCategoryLabel(caseObj.category)} (\`${caseObj.category}\`)`,
     `- **Username:** ${(caseObj.usernames || []).length ? caseObj.usernames.map((u) => `@${u}`).join(', ') : 'не указан'}`,
-    `- **Тема на форуме:** https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/${caseObj.telegramId}`,
+    `- **Пожаловались (${reporters.length}):** ${reporters.length ? reporters.map((u) => `@${u}`).join(', ') : '—'}`,
+    `- **Карточка на форуме:** https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/${caseObj.telegramId}`,
     `- **Обновлено:** ${caseObj.updatedAt}`,
     '',
     '## Описание',
@@ -334,7 +388,11 @@ function loadCase(tgId) { return readJson(path.join(CASES_DIR, `${tgId}.json`), 
 function saveCase(caseObj) { writeJson(path.join(CASES_DIR, `${caseObj.telegramId}.json`), caseObj); writeFolderDossier(caseObj); }
 function appendTimeline(caseObj, event) {
   caseObj.timeline = Array.isArray(caseObj.timeline) ? caseObj.timeline : [];
-  if (!caseObj.timeline.some((i) => i.eventKey && event.eventKey && i.eventKey === event.eventKey)) caseObj.timeline.push(event);
+  if (!caseObj.timeline.some((i) => i.eventKey && event.eventKey && i.eventKey === event.eventKey)) {
+    caseObj.timeline.push(event);
+    return true;
+  }
+  return false;
 }
 
 async function tallyReactions(issueNumber) {
@@ -392,28 +450,63 @@ async function tallyReactions(issueNumber) {
   return { scoreFor, scoreAgainst, voters };
 }
 
-async function detectStaffOverride(issueNumber) {
+async function inspectIssueComments(issueNumber) {
   const comments = await ghPaginate(`/repos/${REPOSITORY}/issues/${issueNumber}/comments`);
   let override = null;
+  const proofAdditions = [];
+
   for (const c of comments) {
     const login = String(c.user?.login || '');
-    const staffRole = getStaffRole(login);
-    if (!staffRole || !staffRole.canDecideBans) continue;
     const text = String(c.body || '').trim();
-    const m = text.match(/^\/(ban|approve|reject|unban|deny)\b(?:\s+([\s\S]+))?/i);
-    if (m) {
-      override = {
-        command: m[1].toLowerCase(),
-        note: (m[2] || '').trim(),
-        actor: login,
-        actorRole: staffRole.canManageRoles ? 'admin' : 'moderator',
-        actorRoleName: staffRole.name,
-        at: c.created_at,
-        commentId: c.id,
-      };
+
+    const staffRole = getStaffRole(login);
+    if (staffRole && staffRole.canDecideBans) {
+      const m = text.match(/^\/(ban|approve|reject|unban|deny)\b(?:\s+([\s\S]+))?/i);
+      if (m) {
+        override = {
+          command: m[1].toLowerCase(),
+          note: (m[2] || '').trim(),
+          actor: login,
+          actorRole: staffRole.canManageRoles ? 'admin' : 'moderator',
+          actorRoleName: staffRole.name,
+          at: c.created_at,
+          commentId: c.id,
+        };
+      }
+    }
+
+    const pm = text.match(/<!--\s*DM_PROOF_ADDITION\s*([\s\S]*?)\s*-->/);
+    if (pm) {
+      try {
+        const parsed = JSON.parse(pm[1]);
+        const urls = Array.from(new Set([
+          ...(Array.isArray(parsed.repoFiles) ? parsed.repoFiles : []),
+          ...(Array.isArray(parsed.evidence) ? parsed.evidence : []),
+        ].filter(Boolean)));
+        proofAdditions.push({
+          commentId: c.id,
+          actor: login || parsed.actor || 'member',
+          at: c.created_at,
+          note: String(parsed.note || '').trim(),
+          isComplaint: parsed.isComplaint !== false,
+          urls,
+        });
+      } catch {}
+    } else if (/(github\.com\/user-attachments\/assets|user-images\.githubusercontent\.com)/i.test(text)) {
+      const urls = Array.from(new Set((text.match(/https?:\/\/[^\s)>"']+/g) || [])));
+      if (urls.length) {
+        proofAdditions.push({
+          commentId: c.id,
+          actor: login || 'member',
+          at: c.created_at,
+          note: text.replace(/!\[[^\]]*\]\([^)]+\)/g, '').trim().slice(0, 220),
+          isComplaint: true,
+          urls,
+        });
+      }
     }
   }
-  return { override, commentCount: comments.length };
+  return { override, proofAdditions, commentCount: comments.length };
 }
 
 async function finalizeIssue(issueNumber, verdictLabel, commentText) {
@@ -430,8 +523,9 @@ async function finalizeIssue(issueNumber, verdictLabel, commentText) {
 async function processOpenIssues() {
   if (!GITHUB_TOKEN) { console.log('GITHUB_TOKEN not set; skipping remote issue fetch.'); return; }
 
-  const bedolagaMap = loadBedolagaMap();
+  const { entriesMap: externalMap } = loadExternalRegistry();
   const openIssues = await ghPaginate(`/repos/${REPOSITORY}/issues?state=open`);
+  openIssues.sort((a, b) => a.number - b.number);
   const now = Date.now();
 
   for (const issue of openIssues) {
@@ -449,7 +543,8 @@ async function processOpenIssues() {
     const createdMs = Date.parse(issue.created_at || '') || now;
     const reporter = issue.user?.login || 'unknown';
     const reporterAge = await getUserAccountAgeDays(reporter);
-    const inBedolaga = bedolagaMap.has(tgId);
+    const extInfo = externalMap.get(tgId) || null;
+    const inBedolaga = Boolean(extInfo && extInfo.sources.some((s) => s.id === 'bedolaga'));
 
     let caseObj = loadCase(tgId);
     if (!caseObj) {
@@ -457,15 +552,17 @@ async function processOpenIssues() {
       caseObj = {
         telegramId: tgId,
         usernames: parsed.username ? [parsed.username] : [],
-        status: parsed.type === 'appeal' && inBedolaga ? 'APPEALED' : 'PENDING',
+        status: parsed.type === 'appeal' && extInfo ? 'APPEALED' : 'PENDING',
         category: initCat,
         author: reporter,
+        reporters: [reporter],
         authorAvatar: issue.user?.avatar_url || `https://github.com/${reporter}.png?size=64`,
         evidenceFolder: getUserFolderRel(initCat, tgId, parsed.username),
         summary: parsed.reason,
         evidence: [],
         inBedolagaUpstream: inBedolaga,
-        bedolagaReason: inBedolaga ? bedolagaMap.get(tgId) : '',
+        bedolagaReason: extInfo ? extInfo.reason : '',
+        externalSources: extInfo ? extInfo.sources : [],
         latestIssueNumber: issue.number,
         activeIssue: null,
         commentCount: issue.comments || 0,
@@ -477,17 +574,53 @@ async function processOpenIssues() {
     }
 
     caseObj.inBedolagaUpstream = inBedolaga;
-    if (inBedolaga) caseObj.bedolagaReason = bedolagaMap.get(tgId);
+    caseObj.externalSources = extInfo ? extInfo.sources : [];
+    if (extInfo) caseObj.bedolagaReason = extInfo.reason;
+    if (parsed.username && !caseObj.usernames.includes(parsed.username)) caseObj.usernames.push(parsed.username);
+    if (!caseObj.evidenceFolder) {
+      caseObj.evidenceFolder = getUserFolderRel(caseObj.category, tgId, (caseObj.usernames || [])[0] || parsed.username);
+    }
+
+    // Track every unique user who submits a complaint on this Telegram ID
+    if (parsed.type === 'report') addReporter(caseObj, reporter);
+
+    const isDuplicateReport = parsed.type === 'report' &&
+      caseObj.activeIssue &&
+      caseObj.activeIssue.type === 'report' &&
+      caseObj.activeIssue.number !== issue.number;
+
+    const mirroredProofs = await mirrorProofsIntoRepoFolder(caseObj, [...parsed.repoFiles, ...parsed.evidence]);
+    for (const ev of mirroredProofs) {
+      if (!caseObj.evidence.includes(ev)) caseObj.evidence.push(ev);
+    }
+
+    if (isDuplicateReport) {
+      appendTimeline(caseObj, {
+        eventKey: `report-merged-${issue.number}`,
+        type: 'REPORT_MERGED',
+        at: issue.created_at,
+        actor: reporter,
+        issueNumber: caseObj.activeIssue.number,
+        issueUrl: caseObj.activeIssue.url,
+        note: parsed.reason || `Дополнительная жалоба и пруфы объединены из Issue #${issue.number}`,
+        evidence: mirroredProofs,
+      });
+      caseObj.lastProofAt = new Date().toISOString();
+      caseObj.updatedAt = new Date().toISOString();
+      saveCase(caseObj);
+      await finalizeIssue(
+        issue.number,
+        'status:merged',
+        `📎 **Жалоба и доказательства от @${reporter} объединены с основной веткой #${caseObj.activeIssue.number}** и сохранены в единую папку \`${caseObj.evidenceFolder}/\`. Всего пожаловавшихся: **${(caseObj.reporters || []).length}**. Дубликат закрыт автоматически.`
+      );
+      continue;
+    }
+
     caseObj.latestIssueNumber = issue.number;
     if (!caseObj.author) {
       caseObj.author = reporter;
       caseObj.authorAvatar = issue.user?.avatar_url || `https://github.com/${reporter}.png?size=64`;
     }
-    if (parsed.username && !caseObj.usernames.includes(parsed.username)) caseObj.usernames.push(parsed.username);
-    if (!caseObj.evidenceFolder) caseObj.evidenceFolder = getUserFolderRel(caseObj.category, tgId, (caseObj.usernames || [])[0] || parsed.username);
-
-    const mirroredProofs = await mirrorProofsIntoRepoFolder(caseObj, [...parsed.repoFiles, ...parsed.evidence]);
-    for (const ev of mirroredProofs) { if (!caseObj.evidence.includes(ev)) caseObj.evidence.push(ev); }
 
     if (parsed.type === 'report') {
       if (!caseObj.category || caseObj.category === 'other') caseObj.category = parsed.category;
@@ -502,12 +635,32 @@ async function processOpenIssues() {
         eventKey: `appeal-open-${issue.number}`, type: 'APPEAL_OPENED', at: issue.created_at, actor: reporter,
         issueNumber: issue.number, issueUrl: issue.html_url, note: parsed.reason, evidence: mirroredProofs,
       });
-      if (caseObj.status === 'BANNED' || inBedolaga) caseObj.status = 'APPEALED';
+      if (caseObj.status === 'BANNED' || extInfo) caseObj.status = 'APPEALED';
     }
 
     const tally = await tallyReactions(issue.number);
-    const { override, commentCount } = await detectStaffOverride(issue.number);
+    const { override, proofAdditions, commentCount } = await inspectIssueComments(issue.number);
     caseObj.commentCount = commentCount;
+
+    // Merge all inline proof/complaint additions from comments into the SAME folder & add actor to reporters[]!
+    for (const pa of proofAdditions) {
+      if (pa.isComplaint) addReporter(caseObj, pa.actor);
+      const mirroredCommentProofs = pa.urls.length ? await mirrorProofsIntoRepoFolder(caseObj, pa.urls) : [];
+      for (const ev of mirroredCommentProofs) {
+        if (!caseObj.evidence.includes(ev)) caseObj.evidence.push(ev);
+      }
+      const added = appendTimeline(caseObj, {
+        eventKey: `proof-comment-${pa.commentId}`,
+        type: pa.isComplaint ? 'REPORT_MERGED' : 'PROOF_ADDED',
+        at: pa.at,
+        actor: pa.actor,
+        issueNumber: issue.number,
+        issueUrl: issue.html_url,
+        note: pa.note || 'Добавлены новые доказательства в ветку',
+        evidence: mirroredCommentProofs,
+      });
+      if (added) caseObj.lastProofAt = pa.at;
+    }
 
     const windowMs = parsed.type === 'appeal' ? APPEAL_WINDOW_MS : BAN_WINDOW_MS;
     const expiresAt = new Date(createdMs + windowMs).toISOString();
@@ -540,7 +693,7 @@ async function processOpenIssues() {
             message: `⚪ **Решение — ${who}:** заявка по \`${tgId}\` **ОТКЛОНЕНА** и сохранена в архиве.${override.note ? `\n\nКомментарий: ${override.note}` : ''}` };
         }
       } else {
-        if (override.command === 'unban' || override.command === 'approve') {
+        if (override.command === 'approve') {
           decision = { nextStatus: 'UNBANNED', label: 'status:unbanned', eventType: `${prefix}_UNBANNED`, actor: override.actor,
             message: `✅ **Решение — ${who}:** апелляция одобрена, \`${tgId}\` **РАЗБАНЕН** и исключён из активных списков.${override.note ? `\n\nКомментарий: ${override.note}` : ''}` };
         } else if (override.command === 'reject' || override.command === 'deny' || override.command === 'ban') {
@@ -583,8 +736,8 @@ async function processOpenIssues() {
 }
 
 function rebuildFeedsAndIndex() {
-  const bedolagaMap = loadBedolagaMap();
-  const bedolagaIds = Array.from(bedolagaMap.keys()).sort((a, b) => Number(a) - Number(b));
+  const { entriesMap: externalMap, sourcesList, generatedAt: externalSyncedAt } = loadExternalRegistry();
+  const externalIds = Array.from(externalMap.keys()).sort((a, b) => Number(a) - Number(b));
 
   const caseFiles = fs.readdirSync(CASES_DIR).filter((f) => f.endsWith('.json'));
   const allCases = [];
@@ -592,9 +745,24 @@ function rebuildFeedsAndIndex() {
   for (const file of caseFiles) {
     const c = readJson(path.join(CASES_DIR, file), null);
     if (c && c.telegramId) {
-      c.inBedolagaUpstream = bedolagaMap.has(String(c.telegramId));
-      if (c.inBedolagaUpstream) c.bedolagaReason = bedolagaMap.get(String(c.telegramId));
+      const extInfo = externalMap.get(String(c.telegramId)) || null;
+      c.inBedolagaUpstream = Boolean(extInfo && extInfo.sources.some((s) => s.id === 'bedolaga'));
+      c.externalSources = extInfo ? extInfo.sources : [];
+      if (extInfo) c.bedolagaReason = extInfo.reason;
       if (!c.evidenceFolder) c.evidenceFolder = getUserFolderRel(c.category, c.telegramId, (c.usernames || [])[0] || '');
+
+      // Rebuild deduplicated reporters[] from author + timeline REPORT_OPENED/REPORT_MERGED/PROOF_ADDED events
+      if (c.author) addReporter(c, c.author);
+      for (const ev of (c.timeline || [])) {
+        if (ev && ev.actor && ['REPORT_OPENED', 'REPORT_MERGED', 'PROOF_ADDED'].includes(ev.type)) {
+          addReporter(c, ev.actor);
+        }
+        if (ev && Array.isArray(ev.evidence)) {
+          ev.evidence = Array.from(new Set(ev.evidence));
+        }
+      }
+
+      c.evidence = Array.from(new Set(Array.isArray(c.evidence) ? c.evidence : []));
       const folderAbs = path.join(ROOT, c.evidenceFolder);
       if (fs.existsSync(folderAbs)) {
         const localFiles = fs.readdirSync(folderAbs).filter((f) => f !== 'README.md' && f !== 'case.json').sort();
@@ -628,92 +796,94 @@ function rebuildFeedsAndIndex() {
 
   const mergedMap = new Map();
   for (const id of verifiedSorted) mergedMap.set(id, `[DonMatteo] ${buildCaseReasonLine(activeBannedMap.get(id))}`);
-  const bedolagaOnlyIds = [];
-  for (const id of bedolagaIds) {
+
+  const externalOnlyIds = [];
+  for (const id of externalIds) {
     if (unbannedIds.has(id)) continue;
     if (!mergedMap.has(id)) {
-      mergedMap.set(id, bedolagaMap.get(id) || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST');
-      bedolagaOnlyIds.push(id);
+      const extInfo = externalMap.get(id);
+      const srcTag = (extInfo.sources || []).map((s) => s.name).join(' + ');
+      const r = extInfo.reason || `Бан из ${srcTag}`;
+      mergedMap.set(id, extInfo.sources.length === 1 && extInfo.sources[0].id === 'bedolaga' ? r : `[${srcTag}] ${r}`);
+      externalOnlyIds.push(id);
     }
   }
 
   const mergedSorted = Array.from(mergedMap.keys()).sort((a, b) => Number(a) - Number(b));
   fs.writeFileSync(FEEDS_MERGED_PATH, [
-    '# DonMatteo Eco System — VPN Blacklist — Объединённый чёрный список (DonMatteo + BEDOLAGA-DEV/VPN-BLACKLIST)',
+    '# DonMatteo Eco System — VPN Blacklist — Объединённый чёрный список (DonMatteo + все подключённые внешние списки)',
     `# Портал и доказательства: ${pagesUrl}`,
-    `# Всего записей: ${mergedSorted.length} (DonMatteo: ${verifiedSorted.length}, BEDOLAGA-DEV/VPN-BLACKLIST: ${bedolagaOnlyIds.length}) | Обновлено (UTC): ${nowIso}`,
+    `# Всего записей: ${mergedSorted.length} (DonMatteo: ${verifiedSorted.length}, Внешние базы: ${externalOnlyIds.length}) | Обновлено (UTC): ${nowIso}`,
     '# Формат: <telegram_id> # <причина бана>',
     ...mergedSorted.map((id) => `${id} # ${mergedMap.get(id)}`),
     '',
   ].join('\n'), 'utf8');
-
-  let bedolagaMtimeForApi = null;
-  try { if (fs.existsSync(BEDOLAGA_TXT_PATH)) bedolagaMtimeForApi = fs.statSync(BEDOLAGA_TXT_PATH).mtime.toISOString(); } catch {}
 
   const richEntries = [];
   let bothSourcesCount = 0;
 
   for (const id of mergedSorted) {
     const dmCase = activeBannedMap.get(id);
-    const inBed = bedolagaMap.has(id);
+    const extInfo = externalMap.get(id) || null;
+    const extSourceNames = extInfo ? extInfo.sources.map((s) => s.name) : [];
+    const inBed = Boolean(extInfo && extInfo.sources.some((s) => s.id === 'bedolaga'));
 
     if (dmCase) {
-      if (inBed) bothSourcesCount += 1;
-      const sourceKey = inBed ? 'donmatteo+bedolaga-dev/vpn-blacklist' : 'donmatteo';
-      const sourceLabel = inBed
-        ? 'DonMatteo Eco System (с доказательствами) + BEDOLAGA-DEV/VPN-BLACKLIST'
-        : 'DonMatteo Eco System (с доказательствами)';
+      if (extInfo) bothSourcesCount += 1;
+      const srcIds = ['donmatteo', ...(extInfo ? extInfo.sources.map((s) => s.id) : [])];
       richEntries.push({
         telegramId: id,
         usernames: dmCase.usernames || [],
         status: dmCase.status,
-        source: sourceKey,
-        sourceLabel,
+        reporters: dmCase.reporters || [dmCase.author || 'DonMatteoVPN'],
+        reporterCount: (dmCase.reporters || [dmCase.author || 'DonMatteoVPN']).length,
+        source: srcIds.join('+'),
+        sources: ['DonMatteo Eco System', ...extSourceNames],
         inDonMatteo: true,
         inBedolaga: inBed,
         category: dmCase.category || 'other',
         categoryLabel: getCategoryLabel(dmCase.category),
         reason: buildCaseReasonLine(dmCase),
-        bedolagaReason: inBed ? (bedolagaMap.get(id) || '') : null,
+        externalReason: extInfo ? extInfo.reason : null,
         evidenceCount: (dmCase.evidence || []).length,
         evidenceFolder: dmCase.evidenceFolder || null,
         caseUrl: `${pagesUrl}/#/case/${id}`,
         updatedAt: dmCase.updatedAt || nowIso,
       });
     } else {
-      const origReason = bedolagaMap.get(id) || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST';
       richEntries.push({
         telegramId: id,
         usernames: [],
-        status: 'BEDOLAGA_UPSTREAM',
-        source: 'bedolaga-dev/vpn-blacklist',
-        sourceLabel: 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST',
+        status: 'EXTERNAL_UPSTREAM',
+        source: (extInfo?.sources || []).map((s) => s.id).join('+') || 'external',
+        sources: extSourceNames,
         inDonMatteo: false,
-        inBedolaga: true,
+        inBedolaga: inBed,
         category: 'upstream',
-        categoryLabel: 'BEDOLAGA-DEV/VPN-BLACKLIST',
-        reason: origReason,
-        bedolagaReason: origReason,
+        categoryLabel: extSourceNames.join(' + ') || 'Внешний список',
+        reason: extInfo?.reason || 'Внешний чёрный список',
+        externalReason: extInfo?.reason || null,
         evidenceCount: 0,
         evidenceFolder: null,
         caseUrl: `${pagesUrl}/#/bedolaga/${id}`,
-        updatedAt: bedolagaMtimeForApi || nowIso,
+        updatedAt: externalSyncedAt || nowIso,
       });
     }
   }
 
   writeJson(FEEDS_JSON_PATH, {
-    schemaVersion: '4.1',
+    schemaVersion: '5.0',
     service: 'DonMatteo Eco System — VPN Blacklist',
     portalUrl: pagesUrl,
     repository: `https://github.com/${REPOSITORY}`,
     generatedAt: nowIso,
-    note: 'Структурированный JSON API с источниками и доказательствами для веб-панелей, CRM и аналитики. Для VPN-ботов используйте blacklist.txt или feeds/blacklist-merged.txt.',
+    note: 'Структурированный JSON API со всеми источниками и доказательствами. Для VPN-ботов используйте blacklist.txt или feeds/blacklist-merged.txt.',
     stats: {
       totalActive: richEntries.length,
       donmatteoVerified: verifiedSorted.length,
-      bedolagaUpstreamOnly: bedolagaOnlyIds.length,
+      externalUpstreamOnly: externalOnlyIds.length,
       bothSources: bothSourcesCount,
+      connectedSources: sourcesList.filter((s) => s.enabled !== false).length,
     },
     sources: {
       donmatteo: {
@@ -721,18 +891,12 @@ function rebuildFeedsAndIndex() {
         feedUrl: `https://github.com/${REPOSITORY}/blob/main/blacklist.txt`,
         portalUrl: pagesUrl,
       },
-      bedolaga: {
-        name: 'BEDOLAGA-DEV/VPN-BLACKLIST',
-        feedUrl: 'https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST/blob/main/blacklist.txt',
-        syncedAt: bedolagaMtimeForApi,
-      },
+      external: sourcesList,
     },
     entries: richEntries,
   });
 
-  let bedolagaMtime = null;
-  try { if (fs.existsSync(BEDOLAGA_TXT_PATH)) bedolagaMtime = fs.statSync(BEDOLAGA_TXT_PATH).mtime.toISOString(); } catch {}
-
+  const bedSource = sourcesList.find((s) => s.id === 'bedolaga');
   const stats = {
     totalCases: allCases.length,
     banned: allCases.filter((c) => c.status === 'BANNED').length,
@@ -740,8 +904,10 @@ function rebuildFeedsAndIndex() {
     appealed: allCases.filter((c) => c.status === 'APPEALED').length,
     unbanned: allCases.filter((c) => c.status === 'UNBANNED').length,
     rejected: allCases.filter((c) => c.status === 'REJECTED').length,
-    bedolagaCount: bedolagaIds.length,
-    bedolagaSyncedAt: bedolagaMtime,
+    bedolagaCount: bedSource ? bedSource.count : externalIds.length,
+    externalTotal: externalIds.length,
+    externalSources: sourcesList,
+    bedolagaSyncedAt: externalSyncedAt,
   };
 
   writeJson(INDEX_PATH, {
@@ -751,14 +917,25 @@ function rebuildFeedsAndIndex() {
       const lastVerdict = Array.isArray(c.timeline) && c.timeline.length
         ? (c.timeline.slice().reverse().find((ev) => ev && /^((ADMIN|MOD|AUTO)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED))$/.test(ev.type || '')) || null)
         : null;
+      const hadPastBan = Boolean(
+        c.status === 'BANNED' ||
+        (Array.isArray(c.timeline) && c.timeline.some((ev) => /_BANNED$/.test(ev?.type || '')))
+      );
+      const reps = Array.isArray(c.reporters) && c.reporters.length
+        ? c.reporters
+        : [c.author || (c.timeline && c.timeline[0]?.actor) || 'DonMatteoVPN'];
       return {
         telegramId: c.telegramId,
         usernames: c.usernames || [],
         status: c.status,
+        hadPastBan,
         inBedolagaUpstream: Boolean(c.inBedolagaUpstream),
+        externalSources: c.externalSources || [],
         bedolagaReason: c.bedolagaReason || '',
         category: c.category || 'other',
-        author: c.author || (c.timeline && c.timeline[0]?.actor) || 'DonMatteoVPN',
+        author: c.author || reps[0],
+        reporters: reps,
+        reporterCount: reps.length,
         evidenceFolder: c.evidenceFolder,
         summary: (c.summary || '').slice(0, 280),
         lastVerdict: lastVerdict ? {
@@ -768,6 +945,7 @@ function rebuildFeedsAndIndex() {
           note: lastVerdict.note || '',
         } : null,
         evidenceCount: (c.evidence || []).length,
+        lastProofAt: c.lastProofAt || null,
         previewImages: (c.evidence || []).filter(isImagePath).slice(0, 3),
         commentCount: c.commentCount || 0,
         latestIssueNumber: c.latestIssueNumber || c.activeIssue?.number || null,
@@ -784,7 +962,7 @@ function rebuildFeedsAndIndex() {
     }),
   });
 
-  console.log(`Rebuilt feeds: ${verifiedSorted.length} DonMatteo verified, ${bedolagaIds.length} BEDOLAGA-DEV, ${mergedSorted.length} merged total.`);
+  console.log(`Rebuilt feeds: ${verifiedSorted.length} DonMatteo verified, ${externalIds.length} external, ${mergedSorted.length} merged total.`);
 }
 
 (async () => {

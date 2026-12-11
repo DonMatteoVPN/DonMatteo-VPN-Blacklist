@@ -1,4 +1,4 @@
-name: Sync BEDOLAGA-DEV/VPN-BLACKLIST
+name: Sync External Blacklist Sources
 
 on:
   push:
@@ -7,19 +7,24 @@ on:
       - 'data/config.json'
       - 'scripts/sync-upstream.mjs'
   schedule:
-    - cron: '0 */6 * * *'
+    - cron: '0 */4 * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
+  actions: read
 
 concurrency:
   group: dm-repo-write
   cancel-in-progress: false
 
 jobs:
-  sync-bedolaga:
+  sync-external:
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -29,7 +34,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Fetch & validate BEDOLAGA-DEV/VPN-BLACKLIST
+      - name: Fetch & merge all enabled external blacklist sources
         run: node scripts/sync-upstream.mjs
 
       - name: Rebuild merged feed & searchable forum index
@@ -37,17 +42,30 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: node scripts/judge.mjs
 
-      - name: Commit upstream sync safely
+      - name: Dispatch external sync Telegram notifications
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: node scripts/notify-telegram.mjs
+
+      - name: Commit external sync safely
+        id: commit
         run: |
           git config user.name "DonMatteo VPN Blacklist Bot"
           git config user.email "bot@donmatteo.ecosystem"
-          git add blacklist.txt data/index.json feeds/
+          git add blacklist.txt data/index.json data/.tg-notified-state.json feeds/ 2>/dev/null || true
           if ! git diff --cached --quiet; then
-            git commit -m "chore(sync): refresh BEDOLAGA-DEV/VPN-BLACKLIST snapshot and merged feed"
+            git commit -m "chore(sync): refresh external blacklist sources and merged feeds"
             for i in 1 2 3; do
               git pull --rebase -X theirs origin main && git push origin main && break
               sleep 5
             done
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           else
-            echo "BEDOLAGA-DEV snapshot unchanged."
+            echo "External sources unchanged."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
+
+  deploy-pages:
+    needs: sync-external
+    if: needs.sync-external.outputs.changed == 'true'
+    uses: ./.github/workflows/pages.yml

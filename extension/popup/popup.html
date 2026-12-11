@@ -11,16 +11,13 @@
       <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="dm-logo" />
       <div class="dm-brand">
         <span class="dm-tag">DONMATTEO ECO SYSTEM</span>
-        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v4.2.0</span></h1>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v5.0.0</span></h1>
       </div>
-      <button id="syncBtn" class="dm-sync-btn" type="button" title="Проверить базу и обновления">↻</button>
+      <button id="syncBtn" class="dm-sync-btn" type="button" title="Обновить базу и проверить обновления">↻</button>
     </header>
 
-    <!-- 1-Click Self-Update Banner -->
     <div id="updateBanner" class="dm-update-banner dm-hidden">
-      <div class="dm-upd-top">
-        <strong>🚀 Доступно обновление <span id="newVerText"></span></strong>
-      </div>
+      <div class="dm-upd-top"><strong>🚀 Доступно обновление <span id="newVerText"></span></strong></div>
       <div id="updChangelog" class="dm-upd-desc"></div>
       <div class="dm-upd-actions">
         <button id="installUpdBtn" class="dm-upd-btn" type="button">⚡ Обновить сейчас</button>
@@ -29,27 +26,61 @@
       <div id="updStatusMsg" class="dm-upd-status dm-hidden"></div>
     </div>
 
-    <section class="dm-search-box">
-      <input id="checkInput" type="text" placeholder="Telegram ID или @username..." autocomplete="off" />
-      <button id="checkBtn" type="button">Пробить</button>
-    </section>
+    <div class="dm-tabs">
+      <button id="tabSearchBtn" class="dm-tab active" type="button">🔍 Поиск</button>
+      <button id="tabAlertsBtn" class="dm-tab" type="button">
+        🔔 Уведомления <span id="unreadBadge" class="dm-unread-pill dm-hidden">0</span>
+      </button>
+    </div>
 
-    <div id="resultBox" class="dm-result dm-hidden"></div>
+    <div id="panelSearch">
+      <section class="dm-search-box">
+        <input id="checkInput" type="text" placeholder="Telegram ID или @username..." autocomplete="off" />
+        <button id="checkBtn" type="button">Пробить</button>
+      </section>
+      <div id="resultBox" class="dm-result dm-hidden"></div>
+      <section class="dm-stats">
+        <div class="dm-chip"><span class="k">В ЧС</span><strong id="stBanned">0</strong></div>
+        <div class="dm-chip"><span class="k">Голосования</span><strong id="stPending">0</strong></div>
+        <div class="dm-chip"><span class="k">Внешние</span><strong id="stBedolaga">0</strong></div>
+      </section>
+      <div class="dm-btn-row">
+        <button class="dm-cta" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/feed" type="button">Открыть форум ↗</button>
+        <button class="dm-cta-sec" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/create" type="button">+ Жалоба</button>
+      </div>
+    </div>
 
-    <section class="dm-stats">
-      <div class="dm-chip"><span class="k">В ЧС</span><strong id="stBanned">0</strong></div>
-      <div class="dm-chip"><span class="k">Голосования</span><strong id="stPending">0</strong></div>
-      <div class="dm-chip"><span class="k">BEDOLAGA</span><strong id="stBedolaga">0</strong></div>
-    </section>
-
-    <div class="dm-btn-row">
-      <button class="dm-cta" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/feed" type="button">Открыть форум ↗</button>
-      <button class="dm-cta-sec" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/create" type="button">+ Жалоба</button>
+    <div id="panelAlerts" class="dm-hidden">
+      <div class="dm-notif-card">
+        <div class="dm-notif-row">
+          <span class="dm-notif-lbl">Ваш GitHub логин (для роли и обязательных алертов):</span>
+          <div class="dm-gh-bind">
+            <input id="extGhLogin" type="text" placeholder="@DonMatteoVPN" autocomplete="off" />
+            <button id="saveGhLoginBtn" type="button">ОК</button>
+          </div>
+          <div id="extRoleLine" class="dm-role-line">Роль не привязана</div>
+        </div>
+        <label class="dm-toggle-row">
+          <input id="extDesktopEnabled" type="checkbox" checked />
+          <span><strong>Push-уведомления в браузере</strong></span>
+        </label>
+        <div class="dm-ev-list">
+          <label class="dm-toggle-row"><input id="extEvReport" type="checkbox" checked /><span>🟡 Новые жалобы</span><span class="dm-lock-tag dm-hidden" data-lock="newReport">🔒 Обяз.</span></label>
+          <label class="dm-toggle-row"><input id="extEvProof" type="checkbox" checked /><span>📎 Новые пруфы / дубли жалоб</span><span class="dm-lock-tag dm-hidden" data-lock="newProof">🔒 Обяз.</span></label>
+          <label class="dm-toggle-row"><input id="extEvAppeal" type="checkbox" checked /><span>🟣 Новые апелляции</span><span class="dm-lock-tag dm-hidden" data-lock="newAppeal">🔒 Обяз.</span></label>
+          <label class="dm-toggle-row"><input id="extEvBan" type="checkbox" checked /><span>🔴 Вынесенные баны</span><span class="dm-lock-tag dm-hidden" data-lock="banDecided">🔒 Обяз.</span></label>
+          <label class="dm-toggle-row"><input id="extEvUnban" type="checkbox" /><span>🟢 Снятие бана</span><span class="dm-lock-tag dm-hidden" data-lock="unbanDecided">🔒 Обяз.</span></label>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:8px;">
+          <button id="testDesktopBtn" class="dm-mini-btn" type="button">🧪 Тест</button>
+          <button id="markReadBtn" class="dm-mini-btn" type="button">✓ Прочитано</button>
+        </div>
+      </div>
+      <div id="alertsFeedList" class="dm-alerts-list"><div class="dm-alerts-empty">Новых уведомлений пока нет.</div></div>
     </div>
 
     <div id="syncLine" class="dm-sync-line">Проверка базы и обновлений...</div>
 
-    <!-- Auto-Update Bridge Status & Silent Mode Toggle -->
     <div class="dm-updater-box">
       <div class="dm-updater-row">
         <span id="updaterStatusDot" class="dm-dot dm-dot-off"></span>
@@ -61,17 +92,8 @@
       </label>
     </div>
 
-    <details class="dm-howto">
-      <summary>ℹ️ Как работает расширение</summary>
-      <ul>
-        <li><strong>Автообновление в 1 клик:</strong> запустите 1 раз <code>install-autoupdate.bat</code> в папке расширения — после этого кнопка <b>«Обновить сейчас»</b> сама скачает и установит обновление и перезапустит расширение.</li>
-        <li><strong>Автобаза OTA:</strong> база форума и <code>BEDOLAGA-DEV</code> обновляется сама каждые 15 мин.</li>
-        <li><strong>Радар Telegram Web:</strong> автоматически подсвечивает нарушителей с причиной бана в <code>web.telegram.org</code>.</li>
-      </ul>
-    </details>
-
     <footer class="dm-eco-mini">
-      <span class="dm-eco-lbl">Экосистема DonMatteo:</span>
+      <span class="dm-eco-lbl">DonMatteo:</span>
       <div class="dm-eco-links">
         <a href="https://reshala-app-portal.ru/" data-url="https://reshala-app-portal.ru/" target="_blank" rel="noopener noreferrer">Shop ↗</a>
         <span>·</span>

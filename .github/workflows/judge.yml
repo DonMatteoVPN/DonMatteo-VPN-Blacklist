@@ -12,6 +12,9 @@ on:
 permissions:
   contents: write
   issues: write
+  pages: write
+  id-token: write
+  actions: read
 
 concurrency:
   group: dm-repo-write
@@ -20,6 +23,8 @@ concurrency:
 jobs:
   evaluate-cases:
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -35,17 +40,30 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: node scripts/judge.mjs
 
-      - name: Commit updated ledger, evidence & blacklist files safely
+      - name: Dispatch Telegram Alerts (with Mandatory Role Rules)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: node scripts/notify-telegram.mjs
+
+      - name: Commit updated ledger, evidence, feeds & alert state safely
+        id: commit
         run: |
           git config user.name "DonMatteo VPN Blacklist Bot"
           git config user.email "bot@donmatteo.ecosystem"
           git add blacklist.txt data/ feeds/ evidence/
           if ! git diff --cached --quiet; then
-            git commit -m "chore(judge): update forum index, evidence folders and blacklist feeds"
+            git commit -m "chore(judge): update forum index, reporters, evidence & notifications"
             for i in 1 2 3; do
               git pull --rebase -X theirs origin main && git push origin main && break
               sleep 5
             done
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "No ledger changes to commit."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
+
+  deploy-pages:
+    needs: evaluate-cases
+    if: needs.evaluate-cases.outputs.changed == 'true'
+    uses: ./.github/workflows/pages.yml

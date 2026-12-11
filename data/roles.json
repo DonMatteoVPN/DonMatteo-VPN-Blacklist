@@ -12,7 +12,8 @@
       "canManageCategories": true,
       "canManageSettings": true,
       "assignableRoles": [],
-      "system": true
+      "system": true,
+      "canManageSources": true
     },
     {
       "id": "moderator",
@@ -27,7 +28,8 @@
       "assignableRoles": [
         "trusted"
       ],
-      "system": true
+      "system": true,
+      "canManageSources": false
     },
     {
       "id": "trusted",
@@ -40,7 +42,8 @@
       "canManageCategories": false,
       "canManageSettings": false,
       "assignableRoles": [],
-      "system": true
+      "system": true,
+      "canManageSources": false
     }
   ],
   "assignments": {

@@ -2,42 +2,41 @@
 
 const BL_SYNC = Object.freeze({
   indexUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/index.json',
+  configUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/config.json',
+  rolesUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/roles.json',
+  externalUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/external-sources.json',
   bedolagaUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/bedolaga-upstream.json',
   versionUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/extension/version.json',
+  manifestUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/extension/manifest.json',
+  latestReleaseApiUrl: 'https://api.github.com/repos/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest',
+  portalUrl: 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist',
   storageKey: 'dm_vpn_blacklist_db_v3',
-  prefsKey: 'dm_vpn_blacklist_prefs_v42',
+  prefsKey: 'dm_vpn_blacklist_prefs_v50',
+  snapshotKey: 'dm_vpn_blacklist_seen_v50',
+  alertsKey: 'dm_vpn_blacklist_alerts_v50',
   nativeHost: 'com.donmatteo.vpnblacklist.updater',
   alarmName: 'dm_vpn_blacklist_sync_alarm',
-  intervalMinutes: 15,
+  intervalMinutes: 5,
 });
 
 let updateInProgress = false;
 
-function compareSemver(a, b) {
-  const pa = String(a || '0.0.0').split('.').map((n) => parseInt(n, 10) || 0);
-  const pb = String(b || '0.0.0').split('.').map((n) => parseInt(n, 10) || 0);
-  for (let i = 0; i < 3; i += 1) {
-    if (pa[i] > pb[i]) return 1;
-    if (pa[i] < pb[i]) return -1;
-  }
-  return 0;
+function extractVersionNumber(rawVer) {
+  const m = String(rawVer || '').match(/(\d+(?:\.\d+){1,3})/);
+  return m ? m[1] : '';
 }
 
-function normalizeBedolaga(raw) {
-  const map = {};
-  if (!raw || typeof raw !== 'object') return map;
-  if (Array.isArray(raw.ids)) {
-    for (const id of raw.ids) {
-      const clean = String(id).replace(/\D/g, '');
-      if (clean) map[clean] = 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST';
-    }
-  } else {
-    for (const [k, v] of Object.entries(raw)) {
-      const clean = String(k).replace(/\D/g, '');
-      if (/^\d{5,15}$/.test(clean)) map[clean] = String(v || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST');
-    }
+function compareSemver(a, b) {
+  const pa = (extractVersionNumber(a) || '0.0.0').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = (extractVersionNumber(b) || '0.0.0').split('.').map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i += 1) {
+    const va = pa[i] || 0;
+    const vb = pb[i] || 0;
+    if (va > vb) return 1;
+    if (va < vb) return -1;
   }
-  return map;
+  return 0;
 }
 
 function sendNative(payload) {
@@ -56,33 +55,233 @@ function sendNative(payload) {
   });
 }
 
-async function getPrefs() {
-  const r = await chrome.storage.local.get(BL_SYNC.prefsKey);
-  return { autoInstall: true, ...(r[BL_SYNC.prefsKey] || {}) };
+function defaultPrefs() {
+  return {
+    autoInstall: true,
+    githubLogin: '',
+    desktopEnabled: true,
+    events: { newReport: true, newProof: true, newAppeal: true, banDecided: true, unbanDecided: false },
+  };
 }
 
-async function updateBadge(hasUpdate) {
+async function getPrefs() {
+  const r = await chrome.storage.local.get(BL_SYNC.prefsKey);
+  const saved = r[BL_SYNC.prefsKey] || {};
+  const base = defaultPrefs();
+  return { ...base, ...saved, events: { ...base.events, ...(saved.events || {}) } };
+}
+
+function resolveUserRole(rolesJson, login) {
+  const clean = String(login || '').replace(/^@+/, '').trim().toLowerCase();
+  if (!clean || !rolesJson) return null;
+  const defs = Array.isArray(rolesJson.roleDefinitions) ? rolesJson.roleDefinitions : [];
+  const defMap = new Map(defs.map((d) => [String(d.id).toLowerCase(), d]));
+
+  if (clean === String(rolesJson.owner || 'DonMatteoVPN').toLowerCase()) {
+    return defMap.get('admin') || { id: 'admin', name: 'Главный управляющий', icon: '👑' };
+  }
+  for (const [u, rId] of Object.entries(rolesJson.assignments || {})) {
+    if (u.toLowerCase() === clean) return defMap.get(String(rId).toLowerCase()) || null;
+  }
+  if ((rolesJson.admins || []).some((u) => u.toLowerCase() === clean)) return defMap.get('admin') || null;
+  if ((rolesJson.moderators || []).some((u) => u.toLowerCase() === clean)) return defMap.get('moderator') || null;
+  if ((rolesJson.trusted || []).some((u) => u.toLowerCase() === clean)) return defMap.get('trusted') || null;
+  return null;
+}
+
+function getMandatoryEventsForRole(config, roleObj) {
+  if (!roleObj || !roleObj.id) return [];
+  const list = config?.mandatoryNotifications?.[String(roleObj.id).toLowerCase()];
+  return Array.isArray(list) ? list : [];
+}
+
+async function updateBadge(hasUpdate, unreadCount) {
   try {
-    await chrome.action.setBadgeText({ text: hasUpdate ? 'UPD' : '' });
-    if (hasUpdate) await chrome.action.setBadgeBackgroundColor({ color: '#ff7a18' });
+    if (hasUpdate) {
+      await chrome.action.setBadgeText({ text: 'UPD' });
+      await chrome.action.setBadgeBackgroundColor({ color: '#ff7a18' });
+    } else if (unreadCount > 0) {
+      await chrome.action.setBadgeText({ text: unreadCount > 99 ? '99+' : String(unreadCount) });
+      await chrome.action.setBadgeBackgroundColor({ color: '#ef4444' });
+    } else {
+      await chrome.action.setBadgeText({ text: '' });
+    }
   } catch (_) {}
+}
+
+async function fetchLatestRemoteVersion(ts, localVersion) {
+  let latestVersion = '';
+  let downloadUrl = 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip';
+  let changelog = [];
+
+  try {
+    const verRes = await fetch(`${BL_SYNC.versionUrl}?t=${ts}`, { cache: 'no-store' });
+    if (verRes.ok) {
+      const verJson = await verRes.json();
+      const v = extractVersionNumber(verJson?.version);
+      if (v) latestVersion = v;
+      if (verJson?.downloadUrl) downloadUrl = verJson.downloadUrl;
+      if (Array.isArray(verJson?.changelog)) changelog = verJson.changelog;
+    }
+  } catch (_) {}
+
+  try {
+    const manRes = await fetch(`${BL_SYNC.manifestUrl}?t=${ts}`, { cache: 'no-store' });
+    if (manRes.ok) {
+      const manJson = await manRes.json();
+      const mv = extractVersionNumber(manJson?.version);
+      if (mv && compareSemver(mv, latestVersion || localVersion) > 0) latestVersion = mv;
+    }
+  } catch (_) {}
+
+  try {
+    const relRes = await fetch(`${BL_SYNC.latestReleaseApiUrl}?t=${ts}`, {
+      cache: 'no-store',
+      headers: { Accept: 'application/vnd.github+json' },
+    });
+    if (relRes.ok) {
+      const relJson = await relRes.json();
+      const rv = extractVersionNumber(relJson?.tag_name || relJson?.name || '');
+      if (rv && compareSemver(rv, latestVersion || localVersion) > 0) latestVersion = rv;
+      const asset = Array.isArray(relJson?.assets)
+        ? relJson.assets.find((a) => String(a.name || '').toLowerCase().endsWith('.zip'))
+        : null;
+      if (asset?.browser_download_url) downloadUrl = asset.browser_download_url;
+    }
+  } catch (_) {}
+
+  const finalVer = latestVersion || localVersion;
+  const hasUpdate = Boolean(latestVersion && compareSemver(finalVer, localVersion) > 0);
+  return { latestVersion: finalVer, hasUpdate, downloadUrl, changelog };
+}
+
+function normalizeExternalData(extJson, bedRaw) {
+  const map = {};
+  let sources = [];
+  if (extJson && extJson.entries && typeof extJson.entries === 'object' && Object.keys(extJson.entries).length > 0) {
+    sources = Array.isArray(extJson.sources) ? extJson.sources : [];
+    for (const [id, info] of Object.entries(extJson.entries)) {
+      const clean = String(id).replace(/\D/g, '');
+      if (!/^\d{5,15}$/.test(clean)) continue;
+      map[clean] = {
+        reason: String(info.reason || 'Внешний чёрный список'),
+        sources: Array.isArray(info.sources) ? info.sources : [{ id: 'external', name: 'External', reason: info.reason || '' }],
+      };
+    }
+    return { externalMap: map, externalSources: sources };
+  }
+
+  if (bedRaw && typeof bedRaw === 'object') {
+    if (Array.isArray(bedRaw.ids)) {
+      for (const id of bedRaw.ids) {
+        const clean = String(id).replace(/\D/g, '');
+        if (clean) map[clean] = { reason: 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST', sources: [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', reason: 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST' }] };
+      }
+    } else {
+      for (const [k, v] of Object.entries(bedRaw)) {
+        const clean = String(k).replace(/\D/g, '');
+        if (/^\d{5,15}$/.test(clean)) {
+          const r = String(v || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST');
+          map[clean] = { reason: r, sources: [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', reason: r }] };
+        }
+      }
+    }
+  }
+  return {
+    externalMap: map,
+    externalSources: [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', enabled: true, count: Object.keys(map).length }],
+  };
+}
+
+async function processExtensionNotifications(cases, config, rolesJson, prefs) {
+  const roleObj = resolveUserRole(rolesJson, prefs.githubLogin);
+  const mandatoryEvents = getMandatoryEventsForRole(config, roleObj);
+  const snapStore = await chrome.storage.local.get([BL_SYNC.snapshotKey, BL_SYNC.alertsKey]);
+  const prevSnap = snapStore[BL_SYNC.snapshotKey] || null;
+  let alerts = Array.isArray(snapStore[BL_SYNC.alertsKey]) ? snapStore[BL_SYNC.alertsKey] : [];
+
+  const nextSnap = {};
+  for (const c of cases) {
+    nextSnap[String(c.telegramId)] = {
+      status: c.status,
+      evidenceCount: c.evidenceCount || 0,
+      reporterCount: c.reporterCount || (c.reporters || []).length || 1,
+      lastProofAt: c.lastProofAt || '',
+      updatedAt: c.updatedAt || '',
+    };
+  }
+
+  if (!prevSnap) {
+    await chrome.storage.local.set({ [BL_SYNC.snapshotKey]: nextSnap });
+    return { alerts, unreadCount: alerts.filter((a) => !a.read).length, roleObj, mandatoryEvents };
+  }
+
+  const triggered = [];
+  for (const c of cases) {
+    const id = String(c.telegramId);
+    const old = prevSnap[id];
+    const userTag = (c.usernames || []).length ? ` (@${c.usernames[0]})` : '';
+    const url = `${BL_SYNC.portalUrl}/#/case/${id}`;
+    const repCnt = c.reporterCount || (c.reporters || []).length || 1;
+
+    if (!old) {
+      if (c.status === 'PENDING') {
+        triggered.push({ kind: 'newReport', icon: '🟡', title: `Новая жалоба: ID ${id}${userTag}`, body: c.summary || 'Откройте для проверки и голосования', url, telegramId: id });
+      } else if (c.status === 'APPEALED') {
+        triggered.push({ kind: 'newAppeal', icon: '🟣', title: `Новая апелляция: ID ${id}${userTag}`, body: c.summary || 'Запрос на пересмотр блокировки', url, telegramId: id });
+      } else if (c.status === 'BANNED') {
+        triggered.push({ kind: 'banDecided', icon: '🔴', title: `Вынесен бан: ID ${id}${userTag}`, body: c.summary || 'Пользователь добавлен в ЧС', url, telegramId: id });
+      }
+    } else {
+      if (old.status !== c.status) {
+        if (c.status === 'APPEALED') triggered.push({ kind: 'newAppeal', icon: '🟣', title: `Подана апелляция: ID ${id}${userTag}`, body: c.summary || 'Откройте для рассмотрения', url, telegramId: id });
+        else if (c.status === 'BANNED') triggered.push({ kind: 'banDecided', icon: '🔴', title: `Вынесен бан: ID ${id}${userTag}`, body: c.lastVerdict?.note || c.summary || 'Добавлен в чёрный список', url, telegramId: id });
+        else if (c.status === 'UNBANNED') triggered.push({ kind: 'unbanDecided', icon: '🟢', title: `Бан снят: ID ${id}${userTag}`, body: c.lastVerdict?.note || 'Пользователь разбанен', url, telegramId: id });
+      }
+      if ((c.evidenceCount || 0) > (old.evidenceCount || 0) || repCnt > (old.reporterCount || 1) || (c.lastProofAt && c.lastProofAt !== old.lastProofAt)) {
+        triggered.push({ kind: 'newProof', icon: '📎', title: `Новые пруфы/жалоба: ID ${id}${userTag}`, body: `Заявителей: ${repCnt} · Файлов в папке: ${c.evidenceCount || 0}`, url, telegramId: id });
+      }
+    }
+  }
+
+  for (const ev of triggered) {
+    const isMandatory = mandatoryEvents.includes(ev.kind);
+    const wants = isMandatory || (prefs.desktopEnabled !== false && prefs.events?.[ev.kind] !== false);
+    if (!wants) continue;
+
+    const alertId = `dm_alert_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const record = {
+      id: alertId, kind: ev.kind, icon: ev.icon, title: ev.title,
+      body: String(ev.body || '').slice(0, 140), url: ev.url, mandatory: isMandatory, at: Date.now(), read: false,
+    };
+    alerts.unshift(record);
+
+    try {
+      chrome.notifications.create(alertId, {
+        type: 'basic',
+        iconUrl: chrome.runtime.getURL('assets/icons/dm-blacklist-128.png'),
+        title: `${ev.icon} ${ev.title}${isMandatory ? ' [Обязательно]' : ''}`,
+        message: record.body || 'Нажмите, чтобы открыть карточку на форуме',
+        priority: isMandatory ? 2 : 1,
+      });
+    } catch (_) {}
+  }
+
+  alerts = alerts.slice(0, 25);
+  await chrome.storage.local.set({ [BL_SYNC.snapshotKey]: nextSnap, [BL_SYNC.alertsKey]: alerts });
+  return { alerts, unreadCount: alerts.filter((a) => !a.read).length, roleObj, mandatoryEvents };
 }
 
 async function runSelfUpdate(explicitUrl) {
   if (updateInProgress) return { ok: false, error: 'Обновление уже выполняется...' };
   updateInProgress = true;
-
   try {
     const stored = (await chrome.storage.local.get(BL_SYNC.storageKey))[BL_SYNC.storageKey] || {};
     const url = explicitUrl || stored.updateDownloadUrl || 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip';
     const res = await sendNative({ action: 'update', url });
-
     if (res && res.ok) {
-      await updateBadge(false);
-      // Schedule clean self-reload so popup receives success confirmation first
-      setTimeout(() => {
-        try { chrome.runtime.reload(); } catch (_) {}
-      }, 450);
+      await updateBadge(false, 0);
+      setTimeout(() => { try { chrome.runtime.reload(); } catch (_) {} }, 450);
       return { ok: true, version: res.version || stored.latestVersion || '' };
     }
     return res || { ok: false, error: 'Ошибка службы обновления' };
@@ -96,49 +295,48 @@ async function fetchDatabaseAndCheckUpdate() {
   const localVersion = chrome.runtime.getManifest().version;
 
   try {
-    const [idxRes, bedRes, verRes, pingRes] = await Promise.all([
+    const [idxRes, cfgRes, rolesRes, extRes, bedRes, verInfo, pingRes, prefs] = await Promise.all([
       fetch(`${BL_SYNC.indexUrl}?t=${ts}`, { cache: 'no-store' }),
+      fetch(`${BL_SYNC.configUrl}?t=${ts}`, { cache: 'no-store' }),
+      fetch(`${BL_SYNC.rolesUrl}?t=${ts}`, { cache: 'no-store' }),
+      fetch(`${BL_SYNC.externalUrl}?t=${ts}`, { cache: 'no-store' }),
       fetch(`${BL_SYNC.bedolagaUrl}?t=${ts}`, { cache: 'no-store' }),
-      fetch(`${BL_SYNC.versionUrl}?t=${ts}`, { cache: 'no-store' }),
+      fetchLatestRemoteVersion(ts, localVersion),
       sendNative({ action: 'ping' }),
+      getPrefs(),
     ]);
 
     const index = idxRes.ok ? await idxRes.json() : { stats: {}, cases: [] };
+    const config = cfgRes.ok ? await cfgRes.json() : {};
+    const rolesJson = rolesRes.ok ? await rolesRes.json() : {};
+    const extJson = extRes.ok ? await extRes.json() : null;
     const bedRaw = bedRes.ok ? await bedRes.json() : {};
-    const remoteVer = verRes.ok ? await verRes.json() : null;
 
-    const bedolagaMap = normalizeBedolaga(bedRaw);
-    const latestVersion = remoteVer?.version || localVersion;
-    const hasUpdate = Boolean(remoteVer?.version && compareSemver(latestVersion, localVersion) > 0);
+    const { externalMap, externalSources } = normalizeExternalData(extJson, bedRaw);
+    const bedolagaMap = {};
+    for (const [id, info] of Object.entries(externalMap)) bedolagaMap[id] = info.reason;
+
     const nativeUpdaterReady = Boolean(pingRes && pingRes.ok && pingRes.ready);
+    const cases = Array.isArray(index.cases) ? index.cases : [];
+    const notifState = await processExtensionNotifications(cases, config, rolesJson, prefs);
 
-    await updateBadge(hasUpdate);
+    await updateBadge(verInfo.hasUpdate, notifState.unreadCount);
 
     const db = {
-      syncedAt: ts,
-      status: 'ok',
-      localVersion,
-      latestVersion,
-      hasUpdate,
-      nativeUpdaterReady,
-      updateDownloadUrl: remoteVer?.downloadUrl || 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip',
-      updateChangelog: Array.isArray(remoteVer?.changelog) ? remoteVer.changelog : [],
-      stats: index.stats || {},
-      cases: Array.isArray(index.cases) ? index.cases : [],
-      bedolagaMap,
-      bedolagaCount: Object.keys(bedolagaMap).length,
+      syncedAt: ts, status: 'ok', localVersion, latestVersion: verInfo.latestVersion,
+      hasUpdate: verInfo.hasUpdate, nativeUpdaterReady,
+      updateDownloadUrl: verInfo.downloadUrl, updateChangelog: verInfo.changelog,
+      stats: index.stats || {}, cases, externalMap, externalSources,
+      externalCount: Object.keys(externalMap).length, bedolagaMap, bedolagaCount: Object.keys(externalMap).length,
+      roleObj: notifState.roleObj, mandatoryEvents: notifState.mandatoryEvents,
+      unreadCount: notifState.unreadCount, notificationBotUrl: config?.notificationBotUrl || '',
     };
 
     await chrome.storage.local.set({ [BL_SYNC.storageKey]: db });
 
-    // If Native Updater is connected AND user enabled silent background updates -> install automatically!
-    if (hasUpdate && nativeUpdaterReady) {
-      const prefs = await getPrefs();
-      if (prefs.autoInstall) {
-        await runSelfUpdate(db.updateDownloadUrl);
-      }
+    if (verInfo.hasUpdate && nativeUpdaterReady && prefs.autoInstall) {
+      await runSelfUpdate(verInfo.downloadUrl);
     }
-
     return db;
   } catch (err) {
     const prev = (await chrome.storage.local.get(BL_SYNC.storageKey))[BL_SYNC.storageKey] || {};
@@ -149,11 +347,23 @@ async function fetchDatabaseAndCheckUpdate() {
 async function scheduleSync() {
   try {
     const existing = await chrome.alarms.get(BL_SYNC.alarmName);
-    if (!existing) {
-      chrome.alarms.create(BL_SYNC.alarmName, { delayInMinutes: 1, periodInMinutes: BL_SYNC.intervalMinutes });
-    }
+    if (!existing) chrome.alarms.create(BL_SYNC.alarmName, { delayInMinutes: 1, periodInMinutes: BL_SYNC.intervalMinutes });
   } catch (_) {}
 }
+
+chrome.notifications.onClicked.addListener(async (notifId) => {
+  const store = await chrome.storage.local.get(BL_SYNC.alertsKey);
+  const alerts = Array.isArray(store[BL_SYNC.alertsKey]) ? store[BL_SYNC.alertsKey] : [];
+  const hit = alerts.find((a) => a.id === notifId);
+  if (hit) {
+    hit.read = true;
+    await chrome.storage.local.set({ [BL_SYNC.alertsKey]: alerts });
+    chrome.tabs.create({ url: hit.url || `${BL_SYNC.portalUrl}/#/feed` });
+    const db = (await chrome.storage.local.get(BL_SYNC.storageKey))[BL_SYNC.storageKey];
+    await updateBadge(Boolean(db?.hasUpdate), alerts.filter((a) => !a.read).length);
+  }
+  try { chrome.notifications.clear(notifId); } catch (_) {}
+});
 
 chrome.runtime.onInstalled.addListener(() => { scheduleSync(); fetchDatabaseAndCheckUpdate(); });
 chrome.runtime.onStartup.addListener(() => { scheduleSync(); fetchDatabaseAndCheckUpdate(); });
@@ -161,41 +371,55 @@ chrome.alarms.onAlarm.addListener((alarm) => { if (alarm?.name === BL_SYNC.alarm
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg || typeof msg !== 'object') return false;
-
   if (msg.type === 'BL_GET_DB') {
-    Promise.all([
-      chrome.storage.local.get(BL_SYNC.storageKey),
-      getPrefs(),
-      sendNative({ action: 'ping' }),
-    ]).then(([r, prefs, pingRes]) => {
-      const db = r[BL_SYNC.storageKey] || null;
-      if (db) db.nativeUpdaterReady = Boolean(pingRes && pingRes.ok && pingRes.ready);
-      sendResponse({ ok: true, db, prefs, nativeUpdaterReady: Boolean(pingRes && pingRes.ok && pingRes.ready) });
-    });
+    Promise.all([chrome.storage.local.get([BL_SYNC.storageKey, BL_SYNC.alertsKey]), getPrefs(), sendNative({ action: 'ping' })])
+      .then(([r, prefs, pingRes]) => {
+        const db = r[BL_SYNC.storageKey] || null;
+        const alerts = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
+        if (db) db.nativeUpdaterReady = Boolean(pingRes && pingRes.ok && pingRes.ready);
+        sendResponse({ ok: true, db, alerts, prefs, nativeUpdaterReady: Boolean(pingRes && pingRes.ok && pingRes.ready) });
+      });
     return true;
   }
-
   if (msg.type === 'BL_SYNC_NOW') {
     fetchDatabaseAndCheckUpdate().then(async (db) => {
-      const prefs = await getPrefs();
-      sendResponse({ ok: db.status === 'ok', db, prefs, nativeUpdaterReady: Boolean(db.nativeUpdaterReady) });
+      const [prefs, al] = await Promise.all([getPrefs(), chrome.storage.local.get(BL_SYNC.alertsKey)]);
+      sendResponse({ ok: db.status === 'ok', db, alerts: Array.isArray(al[BL_SYNC.alertsKey]) ? al[BL_SYNC.alertsKey] : [], prefs, nativeUpdaterReady: Boolean(db.nativeUpdaterReady) });
     });
     return true;
   }
-
   if (msg.type === 'BL_RUN_SELF_UPDATE') {
     runSelfUpdate(msg.url).then((res) => sendResponse(res));
     return true;
   }
-
   if (msg.type === 'BL_SET_PREFS') {
     getPrefs().then(async (prev) => {
-      const next = { ...prev, ...(msg.prefs || {}) };
+      const next = { ...prev, ...(msg.prefs || {}), events: { ...prev.events, ...(msg.prefs?.events || {}) } };
       await chrome.storage.local.set({ [BL_SYNC.prefsKey]: next });
-      sendResponse({ ok: true, prefs: next });
+      const db = await fetchDatabaseAndCheckUpdate();
+      sendResponse({ ok: true, prefs: next, db });
     });
     return true;
   }
-
+  if (msg.type === 'BL_MARK_ALERTS_READ') {
+    chrome.storage.local.get([BL_SYNC.alertsKey, BL_SYNC.storageKey]).then(async (r) => {
+      const alerts = (Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : []).map((a) => ({ ...a, read: true }));
+      await chrome.storage.local.set({ [BL_SYNC.alertsKey]: alerts });
+      await updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), 0);
+      sendResponse({ ok: true, alerts });
+    });
+    return true;
+  }
+  if (msg.type === 'BL_TEST_DESKTOP_NOTIF') {
+    chrome.notifications.create(`dm_test_${Date.now()}`, {
+      type: 'basic',
+      iconUrl: chrome.runtime.getURL('assets/icons/dm-blacklist-128.png'),
+      title: '🔔 Тест уведомлений — DonMatteo VPN Blacklist',
+      message: 'Push-уведомления расширения работают! Нажмите, чтобы открыть портал.',
+      priority: 2,
+    });
+    sendResponse({ ok: true });
+    return true;
+  }
   return false;
 });

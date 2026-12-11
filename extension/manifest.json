@@ -2,17 +2,19 @@
   "manifest_version": 3,
   "name": "DonMatteo Eco System — VPN Blacklist",
   "short_name": "DM VPN Blacklist",
-  "version": "4.5.2",
-  "description": "Проверка Telegram ID по форуму DonMatteo Eco System — VPN Blacklist и базе BEDOLAGA-DEV/VPN-BLACKLIST, автообновление базы и радар в Telegram Web.",
+  "version": "5.0.0",
+  "description": "Проверка Telegram ID по DonMatteo VPN Blacklist и всем подключённым внешним базам, push-уведомления для модераторов, радар в Telegram Web и автообновление.",
   "homepage_url": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
   "permissions": [
     "storage",
     "alarms",
-    "nativeMessaging"
+    "nativeMessaging",
+    "notifications"
   ],
   "host_permissions": [
     "https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/*",
-    "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/*"
+    "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/*",
+    "https://api.github.com/repos/DonMatteoVPN/DonMatteo-VPN-Blacklist/*"
   ],
   "background": {
     "service_worker": "background/sync.js"

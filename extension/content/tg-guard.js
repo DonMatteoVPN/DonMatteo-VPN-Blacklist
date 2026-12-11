@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Telegram Web Live Radar v3.1.0 (with exact BEDOLAGA reasons)
+ * DonMatteo Eco System — VPN Blacklist — Telegram Web Live Radar v5.0.0 (Multi-Source + Unban History + Reporters)
  */
 (function initTelegramWebGuard() {
   'use strict';
@@ -7,7 +7,7 @@
   const STORAGE_KEY = 'dm_vpn_blacklist_db_v3';
   const PORTAL_URL = 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
 
-  let cachedDb = { cases: [], bedolagaMap: {} };
+  let cachedDb = { cases: [], externalMap: {}, bedolagaMap: {} };
   let lastCheckedKey = '';
   let hostEl = null;
   let shadow = null;
@@ -41,12 +41,12 @@
       :host { all: initial; position: fixed; right: 18px; bottom: 18px; z-index: 2147483647; font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; }
       .card {
         display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 14px;
-        background: #11131b; color: #f3f4f8;
-        border: 1.5px solid rgba(239, 68, 68, 0.72);
-        box-shadow: 0 14px 36px rgba(0,0,0,0.62); max-width: 360px;
+        background: #11131b; color: #f3f4f8; border: 1.5px solid rgba(239, 68, 68, 0.72);
+        box-shadow: 0 14px 36px rgba(0,0,0,0.62); max-width: 365px;
       }
       .card.warn { border-color: rgba(245, 158, 11, 0.75); }
       .card.info { border-color: rgba(56, 189, 248, 0.75); }
+      .card.ok   { border-color: rgba(16, 185, 129, 0.75); }
       .card.hidden { display: none; }
       .title { font-size: 13px; font-weight: 800; margin-bottom: 3px; }
       .desc { font-size: 11.5px; color: #aeb4c6; line-height: 1.38; }
@@ -58,106 +58,88 @@
     badgeEl = document.createElement('div');
     badgeEl.className = 'card hidden';
     shadow.appendChild(badgeEl);
-    document.body.appendChild(hostEl);
+    (document.body || document.documentElement).appendChild(hostEl);
   }
 
-  function renderAlert(kind, titleText, descText, linkUrl, linkLabel) {
+  function showBanner({ level, title, desc, url, btnText }) {
     ensureWidget();
+    badgeEl.className = `card ${level || ''}`;
     while (badgeEl.firstChild) badgeEl.removeChild(badgeEl.firstChild);
-    badgeEl.className = `card ${kind}`;
 
     const body = document.createElement('div');
     body.style.flex = '1';
-    const title = document.createElement('div');
-    title.className = 'title';
-    title.textContent = titleText;
-    const desc = document.createElement('div');
-    desc.className = 'desc';
-    desc.textContent = descText;
-
-    const actions = document.createElement('div');
-    actions.className = 'actions';
+    const t = document.createElement('div'); t.className = 'title'; t.textContent = title;
+    const d = document.createElement('div'); d.className = 'desc'; d.textContent = desc;
+    const actions = document.createElement('div'); actions.className = 'actions';
     const link = document.createElement('a');
-    link.className = 'btn';
-    link.href = linkUrl;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.textContent = linkLabel;
+    link.className = 'btn'; link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+    link.textContent = btnText || 'Открыть досье ↗';
     actions.appendChild(link);
+    body.appendChild(t); body.appendChild(d); body.appendChild(actions);
 
-    body.appendChild(title);
-    body.appendChild(desc);
-    body.appendChild(actions);
+    const close = document.createElement('button');
+    close.className = 'btn-close'; close.type = 'button'; close.textContent = '✕';
+    close.addEventListener('click', () => badgeEl.classList.add('hidden'));
 
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'btn-close';
-    closeBtn.textContent = '×';
-    closeBtn.addEventListener('click', () => badgeEl.classList.add('hidden'));
-
-    badgeEl.appendChild(body);
-    badgeEl.appendChild(closeBtn);
+    badgeEl.appendChild(body); badgeEl.appendChild(close);
   }
 
-  function hideAlert() { if (badgeEl) badgeEl.classList.add('hidden'); }
+  function hideBanner() { if (badgeEl) badgeEl.classList.add('hidden'); }
 
-  function extractTargetFromTelegram() {
-    const hash = (window.location.hash || '').replace(/^#/, '');
-    const idMatch = hash.match(/^(\d{5,15})$/);
-    const userHashMatch = hash.match(/^@([A-Za-z0-9_]{4,64})$/);
+  function extractTargetFromTelegramWeb() {
+    const hash = window.location.hash || '';
+    const idMatch = hash.match(/#(\d{5,15})\b/);
+    const userMatch = hash.match(/#@?([A-Za-z][A-Za-z0-9_]{3,63})\b/);
     let tgId = idMatch ? idMatch[1] : '';
-    let username = userHashMatch ? userHashMatch[1] : '';
+    let username = userMatch ? userMatch[1].toLowerCase() : '';
+    if (!tgId) {
+      const pid = document.querySelector('[data-peer-id].active, .chat-info [data-peer-id]')?.getAttribute('data-peer-id') || '';
+      if (/^\d{5,15}$/.test(pid)) tgId = pid;
+    }
     if (!username) {
-      const profileLinks = document.querySelectorAll('.chat-info .subtitle, .profile-info a, [class*="Username"]');
-      for (const node of profileLinks) {
-        const m = (node.textContent || '').match(/@([A-Za-z0-9_]{4,64})/);
-        if (m) { username = m[1]; break; }
-      }
+      const u2 = (document.querySelector('.Profile, .RightColumn, .chat-info')?.textContent || '').slice(0, 600).match(/@([A-Za-z][A-Za-z0-9_]{3,63})/);
+      if (u2) username = u2[1].toLowerCase();
     }
     return { tgId, username };
   }
 
   function scanCurrentChat() {
-    const { tgId, username } = extractTargetFromTelegram();
-    const key = `${tgId}|${username.toLowerCase()}`;
+    const { tgId, username } = extractTargetFromTelegramWeb();
+    const key = `${tgId}|${username}`;
+    if (!tgId && !username) { lastCheckedKey = ''; hideBanner(); return; }
     if (key === lastCheckedKey) return;
     lastCheckedKey = key;
 
-    if (!tgId && !username) { hideAlert(); return; }
+    const cases = Array.isArray(cachedDb.cases) ? cachedDb.cases : [];
+    const found = cases.find((c) => (tgId && String(c.telegramId) === tgId) || (username && (c.usernames || []).some((u) => u.toLowerCase() === username)));
 
-    const lowerUser = username.toLowerCase();
-    const matched = (cachedDb.cases || []).find(
-      (c) => (tgId && String(c.telegramId) === tgId) ||
-             (lowerUser && (c.usernames || []).some((u) => u.toLowerCase() === lowerUser))
-    );
-
-    if (matched) {
-      const url = `${PORTAL_URL}/#/case/${matched.telegramId}`;
-      if (matched.status === 'BANNED' || matched.status === 'APPEALED') {
-        renderAlert('', `🔴 DonMatteo Blacklist: пользователь в ЧС!`,
-          `ID ${matched.telegramId} — ${matched.summary || 'Подтверждённое нарушение'}`,
-          url, 'Открыть тему и пруфы ↗');
+    if (found) {
+      const repCnt = found.reporterCount || (found.reporters || []).length || 1;
+      const repInfo = repCnt > 1 ? ` · Жалоб: ${repCnt}` : '';
+      if (found.status === 'BANNED') {
+        showBanner({ level: '', title: `🔴 В чёрном списке (ID ${found.telegramId}${repInfo})`, desc: found.summary || 'Подтверждённое нарушение с доказательствами.', url: `${PORTAL_URL}/#/case/${found.telegramId}` });
         return;
       }
-      if (matched.status === 'PENDING') {
-        renderAlert('warn', `🟡 Идёт голосование за бан`,
-          `По ID ${matched.telegramId} открыта тема (ЗА: ${matched.votes?.scoreFor || 0})`,
-          url, 'Открыть тему ↗');
+      if (found.status === 'PENDING' || found.status === 'APPEALED') {
+        showBanner({ level: 'warn', title: `🟡 ${found.status === 'APPEALED' ? 'На апелляции' : 'На голосовании'} (ID ${found.telegramId}${repInfo})`, desc: found.summary || 'Идёт рассмотрение жалобы.', url: `${PORTAL_URL}/#/case/${found.telegramId}` });
+        return;
+      }
+      if (found.status === 'UNBANNED' && found.hadPastBan) {
+        showBanner({ level: 'ok', title: `🟢 Разбанен · Ранее в ЧС (ID ${found.telegramId})`, desc: found.lastVerdict?.note || found.summary || 'Откройте карточку для истории.', url: `${PORTAL_URL}/#/case/${found.telegramId}`, btnText: 'История кейса ↗' });
         return;
       }
     }
 
-    const bedReason = tgId && cachedDb.bedolagaMap ? cachedDb.bedolagaMap[tgId] : null;
-    if (bedReason) {
-      renderAlert('info', `📦 Бан из BEDOLAGA-DEV/VPN-BLACKLIST`,
-        `ID ${tgId} — ${bedReason}`,
-        `${PORTAL_URL}/#/bedolaga/${tgId}`, 'Открыть карточку ↗');
+    const extEntry = tgId ? (cachedDb.externalMap?.[tgId] || (cachedDb.bedolagaMap?.[tgId] ? { reason: cachedDb.bedolagaMap[tgId], sources: [{ name: 'BEDOLAGA-DEV/VPN-BLACKLIST' }] } : null)) : null;
+    if (extEntry) {
+      const srcNames = (extEntry.sources || []).map((s) => s.name).join(' + ') || 'BEDOLAGA-DEV/VPN-BLACKLIST';
+      showBanner({ level: 'info', title: `📦 Внешний ЧС: ${srcNames} (ID ${tgId})`, desc: `Причина: ${extEntry.reason}`, url: `${PORTAL_URL}/#/bedolaga/${tgId}` });
       return;
     }
-
-    hideAlert();
+    hideBanner();
   }
 
   loadInitialDb();
-  window.addEventListener('hashchange', scanCurrentChat);
-  setInterval(scanCurrentChat, 2500);
+  window.addEventListener('hashchange', () => setTimeout(scanCurrentChat, 250));
+  setInterval(scanCurrentChat, 1600);
 })();

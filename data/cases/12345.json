@@ -44,7 +44,6 @@
       "category": "sharing",
       "note": "Тестовый \nааа",
       "evidence": [
-        "evidence/sharing/12345_test/20261210181041_1_dm-blacklist-512.png",
         "evidence/sharing/12345_test/20261210181041_1_dm-blacklist-512.png"
       ]
     },
@@ -58,9 +57,11 @@
       "category": "sharing",
       "note": "Плюс Пруфы",
       "evidence": [
-        "evidence/sharing/12345_test/20261210184022_1_3.jpg",
         "evidence/sharing/12345_test/20261210184022_1_3.jpg"
       ]
     }
+  ],
+  "reporters": [
+    "DonMatteoVPN"
   ]
 }
