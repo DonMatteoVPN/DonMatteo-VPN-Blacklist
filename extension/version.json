@@ -1,12 +1,12 @@
 {
-  "version": "5.2.0",
-  "releasedAt": "2026-12-11T08:22:26.430Z",
+  "version": "5.3.0",
+  "releasedAt": "2026-12-11T10:15:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Полная миграция GitHub Actions на Node.js 24 (checkout@v6, setup-node@v6) и устранение отмен деплоя Pages",
-    "Внешние базы вынесены исключительно во вкладку «🌐 Внешние базы» в виде свёрнутых по умолчанию списков",
-    "Убрана лишняя кнопка поиска — единый адаптивный поиск работает и на ПК, и на мобильных"
+    "Настоящая авторизация GitHub в расширении (через OAuth или проверенный токен — нельзя ввести чужой логин вручную)",
+    "Карточка нарушителя больше не всплывает сама по себе — появляется только при наведении мыши на подсвеченный элемент",
+    "Обновлённый стильный hover-тултип с полным описанием, ID, Email, статистикой голосов, числом жалоб и кнопками"
   ]
 }

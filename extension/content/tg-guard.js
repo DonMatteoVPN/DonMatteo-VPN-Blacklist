@@ -1,32 +1,59 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Universal Real-Time Browser Radar v5.1.0
- * - Real-time inline highlighting of banned Emails & @usernames across ALL sites (mail, panels, web)
- * - Live chat radar in Telegram Web (ID, @username & Email)
- * - Floating Shadow DOM alert card with ban status, reason, reporter count & 1-click dossier link
+ * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Portal Auth Bridge v5.3.0
+ * - Zero intrusive popups: rich card appears ONLY when hovering a highlighted violator!
+ * - Highlights banned Emails, @usernames, mailto: links & Telegram Web chat headers
+ * - Automatically syncs verified GitHub OAuth session from our portal into the extension
  */
-(function initDonMatteoUniversalRadar() {
+(function initDonMatteoHoverRadarV53() {
   'use strict';
 
   const STORAGE_KEY = 'dm_vpn_blacklist_db_v3';
   const PREFS_KEY = 'dm_vpn_blacklist_prefs_v50';
+  const PORTAL_TOKEN_KEY = 'dm_vpn_blacklist_gh_token_v3';
   const PORTAL_URL = 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
-  const IS_TELEGRAM_WEB = /(^|\.)web\.telegram\.org$/i.test(window.location.hostname || '');
   const IS_OUR_PORTAL = (window.location.href || '').startsWith(PORTAL_URL);
+  const IS_TELEGRAM_WEB = /(^|\.)web\.telegram\.org$/i.test(window.location.hostname || '');
 
-  if (IS_OUR_PORTAL) return; // Don't highlight inside our own blacklist portal!
+  // ==========================================================================
+  // A) Portal -> Extension Verified GitHub OAuth Token Bridge
+  // ==========================================================================
+  if (IS_OUR_PORTAL) {
+    let lastSyncedToken = '';
+    function syncPortalTokenToExtension() {
+      try {
+        let tok = localStorage.getItem(PORTAL_TOKEN_KEY) || '';
+        if (!tok) {
+          const m = (window.location.hash || '').match(/oauth_token=([^&]+)/);
+          if (m) tok = decodeURIComponent(m[1]);
+        }
+        if (tok && tok !== lastSyncedToken) {
+          lastSyncedToken = tok;
+          chrome.runtime.sendMessage({ type: 'BL_VERIFY_TOKEN', token: tok }, () => {});
+        }
+      } catch (_) {}
+    }
+    syncPortalTokenToExtension();
+    window.addEventListener('hashchange', () => setTimeout(syncPortalTokenToExtension, 250));
+    window.addEventListener('storage', (e) => { if (e.key === PORTAL_TOKEN_KEY) syncPortalTokenToExtension(); });
+    setInterval(syncPortalTokenToExtension, 2500);
+    return; // Never run page highlighting inside our own portal!
+  }
 
-  let cachedDb = { cases: [], externalMap: {}, bedolagaMap: {} };
+  // ==========================================================================
+  // B) Universal Hover-Only Violator Highlighter & Rich Glassmorphic Popover
+  // ==========================================================================
+  let cachedDb = { cases: [], categories: [], externalMap: {}, bedolagaMap: {} };
   let pageRadarEnabled = true;
-  let emailMap = new Map();     // email -> caseObj
-  let userMap = new Map();      // username -> caseObj
-  let idCaseMap = new Map();    // tgId -> caseObj
-  let lastTgKey = '';
-  let dismissedForPage = false;
+  let emailMap = new Map();
+  let userMap = new Map();
+  let idCaseMap = new Map();
   let scanTimer = null;
 
   let hostEl = null;
   let shadow = null;
-  let badgeEl = null;
+  let popoverEl = null;
+  let hideTimer = null;
+  let activeAnchorEl = null;
 
   const SKIP_TAGS = new Set([
     'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'INPUT', 'SELECT', 'OPTION',
@@ -40,7 +67,6 @@
     const cases = Array.isArray(db?.cases) ? db.cases : [];
     for (const c of cases) {
       if (!c || !c.telegramId) continue;
-      // Only alert/highlight BANNED, PENDING, APPEALED, or UNBANNED with past ban
       if (!['BANNED', 'PENDING', 'APPEALED', 'UNBANNED'].includes(c.status)) continue;
       if (c.status === 'UNBANNED' && !c.hadPastBan) continue;
 
@@ -56,42 +82,128 @@
     }
   }
 
-  function injectMarkStylesOnce() {
+  function getCategoryText(catId) {
+    const cats = Array.isArray(cachedDb?.categories) ? cachedDb.categories : [];
+    const hit = cats.find((c) => c.id === catId);
+    if (hit) return `${hit.icon || '📎'} ${hit.label}`;
+    return catId ? `📎 ${catId}` : '📎 Нарушение';
+  }
+
+  function formatDateShort(iso) {
+    if (!iso) return '';
+    try {
+      return new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
+    } catch { return ''; }
+  }
+
+  function buildPayloadFromCase(c, matchedToken) {
+    const repCnt = c.reporterCount || (c.reporters || []).length || 1;
+    const isBanned = c.status === 'BANNED';
+    const isVoting = c.status === 'PENDING' || c.status === 'APPEALED';
+    const theme = isBanned ? 'red' : (isVoting ? 'amber' : 'green');
+    const markClass = isBanned ? 'dm-bl-hit' : (isVoting ? 'dm-bl-hit dm-bl-warn' : 'dm-bl-hit dm-bl-past');
+    const badgePrefix = isBanned ? '🔴 В ЧС:' : (c.status === 'APPEALED' ? '🟣 Апелляция:' : (isVoting ? '🟡 Жалоба:' : '🟢 Ранее в ЧС:'));
+    const statusLabel = isBanned
+      ? '🔴 В чёрном списке'
+      : (c.status === 'APPEALED' ? '🟣 На апелляции' : (c.status === 'PENDING' ? '🟡 На голосовании' : '🟢 Разбанен · ранее в ЧС'));
+
+    return {
+      theme,
+      markClass,
+      badgePrefix,
+      statusLabel,
+      telegramId: String(c.telegramId),
+      usernames: Array.isArray(c.usernames) ? c.usernames : [],
+      emails: Array.isArray(c.emails) ? c.emails : [],
+      categoryLabel: getCategoryText(c.category),
+      reporterCount: repCnt,
+      votesFor: c.votes?.scoreFor || 0,
+      votesAgainst: c.votes?.scoreAgainst || 0,
+      evidenceCount: c.evidenceCount || 0,
+      description: c.summary || 'Описание не указано — откройте досье для просмотра доказательств.',
+      verdictNote: c.lastVerdict?.note ? `${c.lastVerdict.note} (${formatDateShort(c.lastVerdict.at)})` : '',
+      updatedAt: formatDateShort(c.updatedAt),
+      matchedToken,
+      url: `${PORTAL_URL}/#/case/${c.telegramId}`,
+      btnText: isBanned ? 'Открыть досье и пруфы ↗' : 'Открыть карточку ↗',
+    };
+  }
+
+  function buildPayloadFromExternal(tgId, extEntry) {
+    const srcNames = (extEntry.sources || []).map((s) => s.name).join(' + ') || 'Внешняя база';
+    return {
+      theme: 'blue',
+      markClass: 'dm-bl-hit dm-bl-ext',
+      badgePrefix: '🌐 Внешний ЧС:',
+      statusLabel: '🌐 Внешний чёрный список',
+      telegramId: String(tgId),
+      usernames: [],
+      emails: [],
+      categoryLabel: `📦 ${srcNames}`,
+      reporterCount: 0,
+      votesFor: 0,
+      votesAgainst: 0,
+      evidenceCount: 0,
+      description: extEntry.reason || 'Пользователь найден в подключённом внешнем чёрном списке.',
+      verdictNote: '',
+      updatedAt: '',
+      matchedToken: `ID ${tgId}`,
+      url: `${PORTAL_URL}/#/bedolaga/${tgId}`,
+      btnText: 'Открыть карточку ↗',
+    };
+  }
+
+  function injectInlineMarkStyles() {
     if (document.getElementById('dm-bl-inline-style')) return;
     const style = document.createElement('style');
     style.id = 'dm-bl-inline-style';
     style.textContent = `
-      mark.dm-bl-hit {
+      mark.dm-bl-hit, span.dm-bl-hit {
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        padding: 1px 6px;
+        padding: 1px 7px;
         border-radius: 6px;
         font-weight: 700;
         cursor: pointer;
         text-decoration: none;
         line-height: 1.35;
-        background: rgba(239, 68, 68, 0.22);
-        color: #fecaca;
+        background: rgba(239, 68, 68, 0.2);
+        color: #fecaca !important;
         border: 1px solid rgba(239, 68, 68, 0.65);
-        box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.15);
+        box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.14);
+        transition: filter 0.14s ease, transform 0.14s ease;
+        vertical-align: baseline;
       }
-      mark.dm-bl-hit.dm-bl-warn {
+      mark.dm-bl-hit.dm-bl-warn, span.dm-bl-hit.dm-bl-warn {
         background: rgba(245, 158, 11, 0.22);
-        color: #fde68a;
+        color: #fde68a !important;
         border-color: rgba(245, 158, 11, 0.65);
       }
-      mark.dm-bl-hit.dm-bl-past {
-        background: rgba(16, 185, 129, 0.2);
-        color: #a7f3d0;
+      mark.dm-bl-hit.dm-bl-ext, span.dm-bl-hit.dm-bl-ext {
+        background: rgba(56, 189, 248, 0.2);
+        color: #bae6fd !important;
+        border-color: rgba(56, 189, 248, 0.65);
+      }
+      mark.dm-bl-hit.dm-bl-past, span.dm-bl-hit.dm-bl-past {
+        background: rgba(16, 185, 129, 0.18);
+        color: #a7f3d0 !important;
         border-color: rgba(16, 185, 129, 0.6);
       }
-      mark.dm-bl-hit:hover { filter: brightness(1.18); }
+      mark.dm-bl-hit:hover, span.dm-bl-hit:hover {
+        filter: brightness(1.18);
+      }
+      span.dm-bl-tg-pill {
+        margin-left: 8px;
+        font-size: 11.5px;
+        padding: 2px 8px;
+        border-radius: 999px;
+      }
     `;
     (document.head || document.documentElement).appendChild(style);
   }
 
-  function ensureWidget() {
+  function ensurePopoverHost() {
     if (hostEl && hostEl.isConnected) return;
     hostEl = document.createElement('div');
     hostEl.setAttribute('data-dm-vpn-blacklist', '1');
@@ -99,114 +211,272 @@
 
     const style = document.createElement('style');
     style.textContent = `
-      :host { all: initial; position: fixed; right: 18px; bottom: 18px; z-index: 2147483647; font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; }
-      .card {
-        display: flex; align-items: flex-start; gap: 10px; padding: 13px 15px; border-radius: 14px;
-        background: rgba(15, 17, 26, 0.96); color: #f3f4f8; backdrop-filter: blur(12px);
-        border: 1.5px solid rgba(239, 68, 68, 0.78);
-        box-shadow: 0 16px 40px rgba(0,0,0,0.68); max-width: 380px;
+      :host {
+        all: initial;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 0;
+        height: 0;
+        z-index: 2147483647;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       }
-      .card.warn { border-color: rgba(245, 158, 11, 0.8); }
-      .card.info { border-color: rgba(56, 189, 248, 0.8); }
-      .card.ok   { border-color: rgba(16, 185, 129, 0.78); }
-      .card.hidden { display: none; }
-      .title { font-size: 13px; font-weight: 800; margin-bottom: 4px; color: #fff; }
-      .meta  { font-size: 11px; font-weight: 700; color: #ffba7a; margin-bottom: 4px; word-break: break-word; }
-      .desc  { font-size: 11.5px; color: #b5bccf; line-height: 1.38; }
-      .actions { display: flex; gap: 6px; margin-top: 9px; flex-wrap: wrap; }
-      .btn { font-size: 11.5px; font-weight: 700; padding: 5px 11px; border-radius: 8px; text-decoration: none; color: #fff; background: linear-gradient(135deg, #ff7a18, #ff9938); border: none; cursor: pointer; }
-      .btn-close { background: rgba(255,255,255,0.08); color: #ccc; border: 1px solid rgba(255,255,255,0.14); width: 25px; height: 25px; border-radius: 7px; cursor: pointer; flex-shrink: 0; }
-      .btn-close:hover { background: rgba(255,255,255,0.18); color: #fff; }
+      .dm-pop {
+        position: fixed;
+        width: 356px;
+        max-width: calc(100vw - 24px);
+        border-radius: 16px;
+        background: rgba(13, 15, 24, 0.97);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        color: #f3f5fa;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: 0 22px 54px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+        overflow: hidden;
+        opacity: 0;
+        transform: translateY(6px) scale(0.98);
+        pointer-events: none;
+        transition: opacity 0.16s ease, transform 0.16s ease;
+      }
+      .dm-pop.visible {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        pointer-events: auto;
+      }
+      .dm-pop-accent { height: 3.5px; width: 100%; background: linear-gradient(90deg, #ef4444, #ff7a18); }
+      .dm-pop.amber .dm-pop-accent { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+      .dm-pop.blue  .dm-pop-accent { background: linear-gradient(90deg, #38bdf8, #818cf8); }
+      .dm-pop.green .dm-pop-accent { background: linear-gradient(90deg, #10b981, #34d399); }
+
+      .dm-pop-inner { padding: 14px 15px; display: flex; flex-direction: column; gap: 10px; }
+      .dm-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+      .dm-pop-brand { font-size: 9.5px; font-weight: 800; letter-spacing: 1.2px; color: #ff8a2b; text-transform: uppercase; }
+      .dm-pop-status {
+        display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800;
+        padding: 3px 9px; border-radius: 999px;
+        background: rgba(239, 68, 68, 0.18); color: #fecaca; border: 1px solid rgba(239, 68, 68, 0.42);
+      }
+      .dm-pop.amber .dm-pop-status { background: rgba(245, 158, 11, 0.18); color: #fde68a; border-color: rgba(245, 158, 11, 0.42); }
+      .dm-pop.blue  .dm-pop-status { background: rgba(56, 189, 248, 0.18); color: #bae6fd; border-color: rgba(56, 189, 248, 0.42); }
+      .dm-pop.green .dm-pop-status { background: rgba(16, 185, 129, 0.18); color: #a7f3d0; border-color: rgba(16, 185, 129, 0.42); }
+
+      .dm-pop-grid {
+        display: grid; grid-template-columns: 1fr; gap: 5px; padding: 9px 11px;
+        border-radius: 10px; background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.06);
+        font-size: 11.5px;
+      }
+      .dm-pop-kv { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+      .dm-pop-k { color: #8c96ae; font-weight: 600; flex-shrink: 0; }
+      .dm-pop-v { color: #f1f5f9; font-weight: 700; text-align: right; word-break: break-word; }
+      .dm-pop-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #ffba7a; }
+      .dm-pop-email { color: #d8b4fe; }
+
+      .dm-pop-desc-box {
+        padding: 10px 11px; border-radius: 10px;
+        background: rgba(8, 10, 16, 0.72); border: 1px solid rgba(255, 255, 255, 0.07);
+      }
+      .dm-pop-desc-lbl { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; color: #7e88a3; margin-bottom: 4px; }
+      .dm-pop-desc {
+        font-size: 12px; color: #dce1ef; line-height: 1.45;
+        display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+        white-space: pre-wrap; word-break: break-word;
+      }
+      .dm-pop-verdict { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.07); font-size: 11px; color: #a7f3d0; }
+
+      .dm-pop-stats {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+        font-size: 11px; color: #96a0b8;
+      }
+      .dm-pop-rep-pill {
+        padding: 2px 7px; border-radius: 999px; font-weight: 800; font-size: 10.5px;
+        background: rgba(255, 122, 24, 0.16); color: #ffc591; border: 1px solid rgba(255, 122, 24, 0.35);
+      }
+
+      .dm-pop-actions { display: flex; gap: 7px; align-items: center; }
+      .dm-pop-btn {
+        flex: 1; display: inline-flex; align-items: center; justify-content: center;
+        padding: 8px 12px; border-radius: 9px; font-size: 12px; font-weight: 800;
+        text-decoration: none; color: #fff; cursor: pointer; border: none;
+        background: linear-gradient(135deg, #ff7a18 0%, #ff9938 100%);
+        box-shadow: 0 4px 14px rgba(255, 122, 24, 0.28);
+      }
+      .dm-pop-btn:hover { filter: brightness(1.08); }
+      .dm-pop-copy {
+        padding: 8px 10px; border-radius: 9px; font-size: 11.5px; font-weight: 700;
+        background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14);
+        color: #e2e8f0; cursor: pointer;
+      }
+      .dm-pop-copy:hover { border-color: #ff7a18; color: #fff; }
     `;
     shadow.appendChild(style);
-    badgeEl = document.createElement('div');
-    badgeEl.className = 'card hidden';
-    shadow.appendChild(badgeEl);
+
+    popoverEl = document.createElement('div');
+    popoverEl.className = 'dm-pop';
+    popoverEl.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+    popoverEl.addEventListener('mouseleave', () => scheduleHidePopover());
+    shadow.appendChild(popoverEl);
+
     (document.body || document.documentElement).appendChild(hostEl);
   }
 
-  function showBanner({ level, title, meta, desc, url, btnText }) {
-    if (dismissedForPage) return;
-    ensureWidget();
-    badgeEl.className = `card ${level || ''}`;
-    while (badgeEl.firstChild) badgeEl.removeChild(badgeEl.firstChild);
-
-    const body = document.createElement('div');
-    body.style.flex = '1';
-    const t = document.createElement('div'); t.className = 'title'; t.textContent = title;
-    body.appendChild(t);
-    if (meta) {
-      const m = document.createElement('div'); m.className = 'meta'; m.textContent = meta;
-      body.appendChild(m);
-    }
-    const d = document.createElement('div'); d.className = 'desc'; d.textContent = desc;
-    body.appendChild(d);
-
-    const actions = document.createElement('div'); actions.className = 'actions';
-    const link = document.createElement('a');
-    link.className = 'btn'; link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-    link.textContent = btnText || 'Открыть досье ↗';
-    actions.appendChild(link);
-    body.appendChild(actions);
-
-    const close = document.createElement('button');
-    close.className = 'btn-close'; close.type = 'button'; close.textContent = '✕';
-    close.title = 'Скрыть на этой странице';
-    close.addEventListener('click', () => { dismissedForPage = true; badgeEl.classList.add('hidden'); });
-
-    badgeEl.appendChild(body); badgeEl.appendChild(close);
+  function scheduleHidePopover() {
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+      if (popoverEl) popoverEl.classList.remove('visible');
+      activeAnchorEl = null;
+    }, 220);
   }
 
-  function hideBanner() { if (badgeEl) badgeEl.classList.add('hidden'); }
+  function positionPopoverNear(anchorEl) {
+    if (!popoverEl || !anchorEl) return;
+    const rect = anchorEl.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const popW = Math.min(356, vw - 24);
+    const popH = popoverEl.offsetHeight || 260;
 
-  function buildCaseAlertProps(c, matchedLabel) {
-    const repCnt = c.reporterCount || (c.reporters || []).length || 1;
-    const repInfo = repCnt > 1 ? ` · Жалоб: ${repCnt}` : '';
-    const emailPart = (c.emails || []).length ? `📧 ${c.emails.join(', ')}` : '';
-    const meta = [matchedLabel ? `Совпадение: ${matchedLabel}` : '', emailPart].filter(Boolean).join(' · ');
+    let left = rect.left;
+    if (left + popW > vw - 12) left = vw - popW - 12;
+    if (left < 12) left = 12;
 
-    if (c.status === 'BANNED') {
-      return {
-        level: '',
-        markClass: 'dm-bl-hit',
-        badgePrefix: '🔴 В ЧС:',
-        title: `🔴 Нарушитель в чёрном списке (ID ${c.telegramId}${repInfo})`,
-        meta,
-        desc: c.summary || 'Подтверждённое нарушение с доказательствами.',
-        url: `${PORTAL_URL}/#/case/${c.telegramId}`,
-      };
+    let top = rect.bottom + 8;
+    if (top + popH > vh - 12 && rect.top - popH - 8 >= 12) {
+      top = rect.top - popH - 8;
+    } else if (top + popH > vh - 12) {
+      top = Math.max(12, vh - popH - 12);
     }
-    if (c.status === 'PENDING' || c.status === 'APPEALED') {
-      return {
-        level: 'warn',
-        markClass: 'dm-bl-hit dm-bl-warn',
-        badgePrefix: '🟡 В ЧС (голос.):',
-        title: `🟡 ${c.status === 'APPEALED' ? 'На апелляции' : 'На голосовании'} (ID ${c.telegramId}${repInfo})`,
-        meta,
-        desc: c.summary || 'Открытая жалоба на рассмотрении.',
-        url: `${PORTAL_URL}/#/case/${c.telegramId}`,
-      };
-    }
-    return {
-      level: 'ok',
-      markClass: 'dm-bl-hit dm-bl-past',
-      badgePrefix: '🟢 Ранее в ЧС:',
-      title: `🟢 Разбанен · Ранее был в ЧС (ID ${c.telegramId})`,
-      meta,
-      desc: c.lastVerdict?.note || c.summary || 'Откройте карточку для истории банов.',
-      url: `${PORTAL_URL}/#/case/${c.telegramId}`,
-      btnText: 'История кейса ↗',
+
+    popoverEl.style.left = `${Math.round(left)}px`;
+    popoverEl.style.top = `${Math.round(top)}px`;
+  }
+
+  function showHoverPopover(anchorEl, payload) {
+    clearTimeout(hideTimer);
+    ensurePopoverHost();
+    activeAnchorEl = anchorEl;
+
+    popoverEl.className = `dm-pop ${payload.theme || 'red'}`;
+    while (popoverEl.firstChild) popoverEl.removeChild(popoverEl.firstChild);
+
+    const accent = document.createElement('div');
+    accent.className = 'dm-pop-accent';
+    popoverEl.appendChild(accent);
+
+    const inner = document.createElement('div');
+    inner.className = 'dm-pop-inner';
+
+    // Header
+    const head = document.createElement('div');
+    head.className = 'dm-pop-head';
+    const brand = document.createElement('span');
+    brand.className = 'dm-pop-brand';
+    brand.textContent = 'DONMATTEO BLACKLIST';
+    const st = document.createElement('span');
+    st.className = 'dm-pop-status';
+    st.textContent = payload.statusLabel;
+    head.appendChild(brand);
+    head.appendChild(st);
+    inner.appendChild(head);
+
+    // Structured Metadata Grid
+    const grid = document.createElement('div');
+    grid.className = 'dm-pop-grid';
+    const addRow = (k, v, cls = '') => {
+      if (!v) return;
+      const row = document.createElement('div'); row.className = 'dm-pop-kv';
+      const kEl = document.createElement('span'); kEl.className = 'dm-pop-k'; kEl.textContent = k;
+      const vEl = document.createElement('span'); vEl.className = `dm-pop-v ${cls}`; vEl.textContent = v;
+      row.appendChild(kEl); row.appendChild(vEl); grid.appendChild(row);
     };
+    addRow('Telegram ID', payload.telegramId, 'dm-pop-mono');
+    if (payload.usernames.length) addRow('Username', payload.usernames.map((u) => `@${u}`).join(', '));
+    if (payload.emails.length) addRow('Email', payload.emails.join(', '), 'dm-pop-email');
+    addRow('Категория / База', payload.categoryLabel);
+    inner.appendChild(grid);
+
+    // Description Box
+    const descBox = document.createElement('div');
+    descBox.className = 'dm-pop-desc-box';
+    const descLbl = document.createElement('div');
+    descLbl.className = 'dm-pop-desc-lbl';
+    descLbl.textContent = 'Описание / причина';
+    const desc = document.createElement('div');
+    desc.className = 'dm-pop-desc';
+    desc.textContent = payload.description;
+    descBox.appendChild(descLbl);
+    descBox.appendChild(desc);
+    if (payload.verdictNote) {
+      const vn = document.createElement('div');
+      vn.className = 'dm-pop-verdict';
+      vn.textContent = `⚖️ Решение: ${payload.verdictNote}`;
+      descBox.appendChild(vn);
+    }
+    inner.appendChild(descBox);
+
+    // Stats Row (for DonMatteo cases)
+    if (payload.reporterCount > 0 || payload.evidenceCount > 0) {
+      const stats = document.createElement('div');
+      stats.className = 'dm-pop-stats';
+      const leftSt = document.createElement('span');
+      leftSt.textContent = `👍 ${payload.votesFor} · 👎 ${payload.votesAgainst} · 📎 Пруфов: ${payload.evidenceCount}`;
+      stats.appendChild(leftSt);
+      if (payload.reporterCount > 0) {
+        const rep = document.createElement('span');
+        rep.className = 'dm-pop-rep-pill';
+        rep.textContent = `👥 Жалоб: ${payload.reporterCount}`;
+        stats.appendChild(rep);
+      }
+      inner.appendChild(stats);
+    }
+
+    // Action Buttons
+    const actions = document.createElement('div');
+    actions.className = 'dm-pop-actions';
+    const openLink = document.createElement('a');
+    openLink.className = 'dm-pop-btn';
+    openLink.href = payload.url;
+    openLink.target = '_blank';
+    openLink.rel = 'noopener noreferrer';
+    openLink.textContent = payload.btnText;
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'dm-pop-copy';
+    copyBtn.type = 'button';
+    copyBtn.textContent = 'Копировать ID';
+    copyBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      navigator.clipboard?.writeText(payload.telegramId).then(() => {
+        copyBtn.textContent = '✓ Скопировано';
+        setTimeout(() => { copyBtn.textContent = 'Копировать ID'; }, 1400);
+      }).catch(() => {});
+    });
+    actions.appendChild(openLink);
+    actions.appendChild(copyBtn);
+    inner.appendChild(actions);
+
+    popoverEl.appendChild(inner);
+    positionPopoverNear(anchorEl);
+    requestAnimationFrame(() => {
+      positionPopoverNear(anchorEl);
+      popoverEl.classList.add('visible');
+    });
   }
 
-  // ---------------------------------------------------------------------------
-  // 1. Real-time inline scanner across page DOM (Emails + @usernames + mailto)
-  // ---------------------------------------------------------------------------
+  function attachHoverHandlers(el, payload) {
+    el.addEventListener('mouseenter', () => showHoverPopover(el, payload));
+    el.addEventListener('mouseleave', () => scheduleHidePopover());
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      window.open(payload.url, '_blank', 'noopener,noreferrer');
+    });
+  }
+
   function isEditableOrIgnored(el) {
     if (!el) return true;
     if (SKIP_TAGS.has(el.tagName)) return true;
     if (el.isContentEditable) return true;
-    if (el.closest && (el.closest('[contenteditable="true"]') || el.closest('[data-dm-vpn-blacklist]') || el.closest('mark.dm-bl-hit'))) {
+    if (el.closest && (el.closest('[contenteditable="true"]') || el.closest('[data-dm-vpn-blacklist]') || el.closest('.dm-bl-hit'))) {
       return true;
     }
     return false;
@@ -215,17 +485,14 @@
   const TOKEN_REGEX = /([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}|@[a-zA-Z][a-zA-Z0-9_]{2,31})/g;
 
   function scanPageForBannedEntities() {
-    if (!pageRadarEnabled) return;
+    if (!pageRadarEnabled || !document.body) return;
     if (!emailMap.size && !userMap.size) return;
-    if (!document.body) return;
 
-    let firstMatch = null;
     const nodesToProcess = [];
-
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         const val = node.nodeValue;
-        if (!val || val.length < 4 || (!val.includes('@'))) return NodeFilter.FILTER_REJECT;
+        if (!val || val.length < 4 || !val.includes('@')) return NodeFilter.FILTER_REJECT;
         if (isEditableOrIgnored(node.parentElement)) return NodeFilter.FILTER_REJECT;
         return NodeFilter.FILTER_ACCEPT;
       },
@@ -242,16 +509,14 @@
       while ((m = TOKEN_REGEX.exec(val)) !== null) {
         const tok = m[0];
         const lower = tok.toLowerCase();
-        if (tok.startsWith('@')) {
-          if (userMap.has(lower.slice(1))) { hasHit = true; break; }
-        } else if (emailMap.has(lower)) {
+        if (tok.startsWith('@') ? userMap.has(lower.slice(1)) : emailMap.has(lower)) {
           hasHit = true; break;
         }
       }
       if (hasHit) nodesToProcess.push(cur);
     }
 
-    if (nodesToProcess.length) injectMarkStylesOnce();
+    if (nodesToProcess.length) injectInlineMarkStyles();
 
     for (const textNode of nodesToProcess) {
       if (!textNode.parentNode || isEditableOrIgnored(textNode.parentElement)) continue;
@@ -270,20 +535,14 @@
 
         if (m.index > lastIdx) frag.appendChild(document.createTextNode(val.slice(lastIdx, m.index)));
 
-        const props = buildCaseAlertProps(hitCase, tok);
+        const payload = buildPayloadFromCase(hitCase, tok);
         const mark = document.createElement('mark');
-        mark.className = props.markClass;
+        mark.className = payload.markClass;
         mark.setAttribute('data-dm-bl-mark', '1');
-        mark.title = `${props.title}\n${props.desc}\nНажмите, чтобы открыть досье`;
-        mark.textContent = `${props.badgePrefix} ${tok}`;
-        mark.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          window.open(props.url, '_blank', 'noopener,noreferrer');
-        });
+        mark.textContent = `${payload.badgePrefix} ${tok}`;
+        attachHoverHandlers(mark, payload);
         frag.appendChild(mark);
 
-        if (!firstMatch) firstMatch = props;
         lastIdx = m.index + tok.length;
         replaced = true;
       }
@@ -293,32 +552,10 @@
         textNode.parentNode.replaceChild(frag, textNode);
       }
     }
-
-    // Also inspect mailto: links & input values (without modifying editable fields!)
-    if (!firstMatch) {
-      const mailLinks = document.querySelectorAll('a[href^="mailto:"]');
-      for (const a of mailLinks) {
-        const em = decodeURIComponent(String(a.getAttribute('href') || '').replace(/^mailto:/i, '').split('?')[0]).trim().toLowerCase();
-        if (emailMap.has(em)) { firstMatch = buildCaseAlertProps(emailMap.get(em), em); break; }
-      }
-    }
-    if (!firstMatch) {
-      const inputs = document.querySelectorAll('input[type="email"], input[type="text"], input[type="search"]');
-      for (const inp of inputs) {
-        const v = String(inp.value || '').trim().toLowerCase();
-        if (!v) continue;
-        if (emailMap.has(v)) { firstMatch = buildCaseAlertProps(emailMap.get(v), v); break; }
-        if (v.startsWith('@') && userMap.has(v.slice(1))) { firstMatch = buildCaseAlertProps(userMap.get(v.slice(1)), v); break; }
-      }
-    }
-
-    if (firstMatch) showBanner(firstMatch);
   }
 
-  // ---------------------------------------------------------------------------
-  // 2. Telegram Web Live Peer Radar (ID + @username + Email)
-  // ---------------------------------------------------------------------------
-  function extractTargetFromTelegramWeb() {
+  // Telegram Web: inject a clean hoverable pill badge into the chat header (NO auto-popup!)
+  function extractTelegramPeer() {
     const hash = window.location.hash || '';
     const idMatch = hash.match(/#(\d{5,15})\b/);
     const userMatch = hash.match(/#@?([A-Za-z][A-Za-z0-9_]{3,63})\b/);
@@ -335,41 +572,48 @@
     return { tgId, username };
   }
 
-  function scanTelegramChat() {
-    if (!IS_TELEGRAM_WEB) return;
-    const { tgId, username } = extractTargetFromTelegramWeb();
+  function decorateTelegramChatHeader() {
+    if (!IS_TELEGRAM_WEB || !pageRadarEnabled) return;
+    const { tgId, username } = extractTelegramPeer();
+    const existingPill = document.getElementById('dm-tg-header-pill');
     const key = `${tgId}|${username}`;
-    if (!tgId && !username) { lastTgKey = ''; hideBanner(); return; }
-    if (key === lastTgKey) return;
-    lastTgKey = key;
-    dismissedForPage = false;
 
-    const found = (tgId && idCaseMap.get(tgId)) || (username && userMap.get(username)) || null;
-    if (found) {
-      showBanner(buildCaseAlertProps(found, tgId ? `ID ${tgId}` : `@${username}`));
+    let payload = null;
+    const foundCase = (tgId && idCaseMap.get(tgId)) || (username && userMap.get(username)) || null;
+    if (foundCase) {
+      payload = buildPayloadFromCase(foundCase, tgId ? `ID ${tgId}` : `@${username}`);
+    } else if (tgId) {
+      const extEntry = cachedDb.externalMap?.[tgId] || (cachedDb.bedolagaMap?.[tgId] ? { reason: cachedDb.bedolagaMap[tgId], sources: [{ name: 'Внешняя база' }] } : null);
+      if (extEntry) payload = buildPayloadFromExternal(tgId, extEntry);
+    }
+
+    if (!payload) {
+      if (existingPill) existingPill.remove();
       return;
     }
 
-    const extEntry = tgId ? (cachedDb.externalMap?.[tgId] || (cachedDb.bedolagaMap?.[tgId] ? { reason: cachedDb.bedolagaMap[tgId], sources: [{ name: 'BEDOLAGA-DEV/VPN-BLACKLIST' }] } : null)) : null;
-    if (extEntry) {
-      const srcNames = (extEntry.sources || []).map((s) => s.name).join(' + ') || 'BEDOLAGA-DEV/VPN-BLACKLIST';
-      showBanner({
-        level: 'info',
-        title: `🌐 Внешний ЧС: ${srcNames} (ID ${tgId})`,
-        desc: `Причина: ${extEntry.reason}`,
-        url: `${PORTAL_URL}/#/bedolaga/${tgId}`,
-      });
-      return;
-    }
-    hideBanner();
+    if (existingPill && existingPill.getAttribute('data-dm-key') === key) return;
+    if (existingPill) existingPill.remove();
+
+    const headerTitle = document.querySelector('.ChatInfo .title, .chat-info .user-title, .top .peer-title, .MiddleHeader .fullName');
+    if (!headerTitle) return;
+
+    injectInlineMarkStyles();
+    const pill = document.createElement('span');
+    pill.id = 'dm-tg-header-pill';
+    pill.setAttribute('data-dm-key', key);
+    pill.className = `${payload.markClass} dm-bl-tg-pill`;
+    pill.textContent = payload.statusLabel;
+    attachHoverHandlers(pill, payload);
+    headerTitle.appendChild(pill);
   }
 
   function scheduleScan() {
     clearTimeout(scanTimer);
     scanTimer = setTimeout(() => {
-      if (IS_TELEGRAM_WEB) scanTelegramChat();
       scanPageForBannedEntities();
-    }, 400);
+      if (IS_TELEGRAM_WEB) decorateTelegramChatHeader();
+    }, 350);
   }
 
   function hydrate(db, prefs) {
@@ -393,14 +637,12 @@
     });
   } catch (_) {}
 
-  window.addEventListener('hashchange', () => { dismissedForPage = false; scheduleScan(); });
-  document.addEventListener('input', (e) => {
-    if (e.target && (e.target.tagName === 'INPUT')) scheduleScan();
-  }, true);
+  window.addEventListener('hashchange', scheduleScan);
+  window.addEventListener('scroll', () => { if (activeAnchorEl && popoverEl?.classList.contains('visible')) positionPopoverNear(activeAnchorEl); }, true);
 
   if (document.body) {
     const obs = new MutationObserver(() => scheduleScan());
     obs.observe(document.body, { childList: true, subtree: true });
   }
-  if (IS_TELEGRAM_WEB) setInterval(scanTelegramChat, 1600);
+  if (IS_TELEGRAM_WEB) setInterval(decorateTelegramChatHeader, 1400);
 })();

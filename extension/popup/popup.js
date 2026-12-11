@@ -1,9 +1,11 @@
-(function initExtPopupV5() {
+(function initExtPopupV53() {
   'use strict';
   const PORTAL_URL = 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
+  const OAUTH_WORKER = 'https://donmatteo-blacklist-oauth.donmatteogame.workers.dev';
   let db = { cases: [], externalMap: {}, bedolagaMap: {}, stats: {} };
   let alerts = [];
-  let prefs = { autoInstall: true, githubLogin: '', desktopEnabled: true, pageRadar: true, events: {} };
+  let verifiedUser = null;
+  let prefs = { autoInstall: true, desktopEnabled: true, pageRadar: true, events: {} };
   let nativeReady = false;
   const $ = (id) => document.getElementById(id);
 
@@ -32,12 +34,20 @@
   }
 
   function renderNotificationControls() {
-    $('extGhLogin').value = prefs.githubLogin || '';
+    const user = verifiedUser || db?.verifiedUser || null;
     const roleObj = db?.roleObj || null;
     const mandatory = Array.isArray(db?.mandatoryEvents) ? db.mandatoryEvents : [];
-    $('extRoleLine').textContent = roleObj
-      ? `${roleObj.icon || '🏷'} Роль: ${roleObj.name}${mandatory.length ? ` · Обязательных: ${mandatory.length}` : ''}`
-      : (prefs.githubLogin ? `Логин @${prefs.githubLogin} · Участник` : 'Привяжите GitHub логин для роли модератора');
+
+    $('extAuthLoggedOut').classList.toggle('dm-hidden', Boolean(user));
+    $('extAuthLoggedIn').classList.toggle('dm-hidden', !user);
+    if (user) {
+      $('extAuthAvatar').src = user.avatar_url || `https://github.com/${encodeURIComponent(user.login)}.png?size=64`;
+      $('extAuthLogin').textContent = `@${user.login} ✓`;
+      $('extRoleLine').textContent = roleObj
+        ? `${roleObj.icon || '🏷'} ${roleObj.name}${mandatory.length ? ` · Обязательных: ${mandatory.length}` : ''}`
+        : 'Подтверждённый участник';
+    }
+
     $('extDesktopEnabled').checked = mandatory.length > 0 ? true : (prefs.desktopEnabled !== false);
     $('extDesktopEnabled').disabled = mandatory.length > 0;
     if ($('extPageRadar')) $('extPageRadar').checked = prefs.pageRadar !== false;
@@ -74,12 +84,14 @@
     }
   }
 
-  function renderDb(nextDb, nextAlerts, nextPrefs, isReady) {
+  function renderDb(nextDb, nextAlerts, nextPrefs, isReady, nextVerified) {
     if (nextPrefs) prefs = nextPrefs;
     if (Array.isArray(nextAlerts)) alerts = nextAlerts;
+    if (nextVerified !== undefined) verifiedUser = nextVerified;
     if (typeof isReady === 'boolean') renderUpdaterStatus(isReady, prefs);
     if (nextDb) {
       db = nextDb;
+      if (db.verifiedUser !== undefined) verifiedUser = db.verifiedUser;
       if (typeof db.nativeUpdaterReady === 'boolean') renderUpdaterStatus(db.nativeUpdaterReady, prefs);
       $('stBanned').textContent = db.stats?.banned ?? 0;
       $('stPending').textContent = db.stats?.pending ?? 0;
@@ -97,7 +109,7 @@
         const mm = String(dt.getMinutes()).padStart(2, '0');
         $('syncLine').textContent = db.hasUpdate
           ? `Обновлено ${hh}:${mm} · Доступна v${db.latestVersion}`
-          : `База актуальна (${hh}:${mm}) · v${db.localVersion || '5.0.0'}`;
+          : `База актуальна (${hh}:${mm}) · v${db.localVersion || '5.3.0'}`;
       }
     }
     renderNotificationControls();
@@ -105,7 +117,6 @@
 
   function saveNotifToggles() {
     const nextPrefs = {
-      githubLogin: $('extGhLogin').value.replace(/^@+/, '').trim(),
       desktopEnabled: $('extDesktopEnabled').checked,
       pageRadar: $('extPageRadar') ? $('extPageRadar').checked : true,
       events: {
@@ -150,7 +161,7 @@
     if (!raw) { box.classList.add('dm-hidden'); return; }
     const lower = raw.toLowerCase();
     const found = (db.cases || []).find((c) => String(c.telegramId) === raw || (c.usernames || []).some((u) => u.toLowerCase() === lower) || (c.emails || []).some((em) => em.toLowerCase() === lower));
-    const extEntry = db.externalMap?.[raw] || (db.bedolagaMap?.[raw] ? { reason: db.bedolagaMap[raw], sources: [{ name: 'BEDOLAGA-DEV/VPN-BLACKLIST' }] } : null);
+    const extEntry = db.externalMap?.[raw] || (db.bedolagaMap?.[raw] ? { reason: db.bedolagaMap[raw], sources: [{ name: 'Внешняя база' }] } : null);
 
     box.classList.remove('dm-hidden');
     while (box.firstChild) box.removeChild(box.firstChild);
@@ -165,8 +176,8 @@
       link.textContent = 'Открыть карточку и историю ↗';
       link.addEventListener('click', (e) => { e.preventDefault(); openTab(`${PORTAL_URL}/#/case/${found.telegramId}`); });
     } else if (extEntry) {
-      const srcLabel = (extEntry.sources || []).map((s) => s.name).join(' + ') || 'BEDOLAGA-DEV/VPN-BLACKLIST';
-      title.textContent = `📦 Внешний ЧС: ${srcLabel} (ID ${raw})`;
+      const srcLabel = (extEntry.sources || []).map((s) => s.name).join(' + ') || 'Внешняя база';
+      title.textContent = `🌐 Внешний ЧС: ${srcLabel} (ID ${raw})`;
       desc.textContent = `Причина: ${extEntry.reason}`;
       link.textContent = 'Открыть карточку ↗';
       link.addEventListener('click', (e) => { e.preventDefault(); openTab(`${PORTAL_URL}/#/bedolaga/${encodeURIComponent(raw)}`); });
@@ -187,9 +198,42 @@
   $('installUpdBtn').addEventListener('click', triggerSelfUpdate);
   $('manualDownloadBtn').addEventListener('click', () => openTab(db.updateDownloadUrl || 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip'));
   $('autoInstallCheckbox').addEventListener('change', (e) => chrome.runtime.sendMessage({ type: 'BL_SET_PREFS', prefs: { autoInstall: e.target.checked } }));
-  $('saveGhLoginBtn').addEventListener('click', saveNotifToggles);
-  $('extGhLogin').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveNotifToggles(); });
-  for (const id of ['extDesktopEnabled', 'extPageRadar', 'extEvReport', 'extEvProof', 'extEvAppeal', 'extEvBan', 'extEvUnban']) $(id).addEventListener('change', saveNotifToggles);
+
+  // Verified GitHub Auth buttons (no free-text spoofing!)
+  $('extOauthLoginBtn').addEventListener('click', () => {
+    const worker = String(db?.oauthWorkerUrl || OAUTH_WORKER).replace(/\/$/, '');
+    openTab(`${worker}/login`);
+  });
+  $('extPatToggleBtn').addEventListener('click', () => $('extPatBox').classList.toggle('dm-hidden'));
+  $('extPatVerifyBtn').addEventListener('click', () => {
+    const tok = $('extPatInput').value.trim();
+    const err = $('extAuthErr');
+    if (!tok) { err.textContent = 'Вставьте GitHub токен (ghp_...)'; err.classList.remove('dm-hidden'); return; }
+    err.classList.add('dm-hidden');
+    $('extPatVerifyBtn').disabled = true;
+    $('extPatVerifyBtn').textContent = '...';
+    chrome.runtime.sendMessage({ type: 'BL_VERIFY_TOKEN', token: tok }, (res) => {
+      $('extPatVerifyBtn').disabled = false;
+      $('extPatVerifyBtn').textContent = 'Войти';
+      if (chrome.runtime.lastError || !res || !res.ok) {
+        err.textContent = res?.error || 'Не удалось проверить токен';
+        err.classList.remove('dm-hidden');
+        return;
+      }
+      $('extPatInput').value = '';
+      $('extPatBox').classList.add('dm-hidden');
+      renderDb(res.db || db, alerts, prefs, nativeReady, res.user);
+    });
+  });
+  $('extLogoutBtn').addEventListener('click', () => {
+    chrome.runtime.sendMessage({ type: 'BL_LOGOUT_GITHUB' }, (res) => {
+      if (!chrome.runtime.lastError && res?.ok) renderDb(res.db || db, alerts, prefs, nativeReady, null);
+    });
+  });
+
+  for (const id of ['extDesktopEnabled', 'extPageRadar', 'extEvReport', 'extEvProof', 'extEvAppeal', 'extEvBan', 'extEvUnban']) {
+    $(id).addEventListener('change', saveNotifToggles);
+  }
   $('testDesktopBtn').addEventListener('click', () => chrome.runtime.sendMessage({ type: 'BL_TEST_DESKTOP_NOTIF' }));
   $('markReadBtn').addEventListener('click', () => {
     chrome.runtime.sendMessage({ type: 'BL_MARK_ALERTS_READ' }, (res) => { if (!chrome.runtime.lastError && res?.alerts) { alerts = res.alerts; renderNotificationControls(); } });
@@ -199,11 +243,11 @@
   $('checkInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') checkQuery(); });
   $('syncBtn').addEventListener('click', () => {
     $('syncLine').textContent = 'Проверка базы, уведомлений и обновлений...';
-    chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (res) => { if (!chrome.runtime.lastError && res?.db) renderDb(res.db, res.alerts, res.prefs, res.nativeUpdaterReady); });
+    chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (res) => { if (!chrome.runtime.lastError && res?.db) renderDb(res.db, res.alerts, res.prefs, res.nativeUpdaterReady, res.verifiedUser); });
   });
 
   chrome.runtime.sendMessage({ type: 'BL_GET_DB' }, (res) => {
-    if (!chrome.runtime.lastError && res?.db) renderDb(res.db, res.alerts, res.prefs, res.nativeUpdaterReady);
-    else chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (r2) => { if (!chrome.runtime.lastError && r2?.db) renderDb(r2.db, r2.alerts, r2.prefs, r2.nativeUpdaterReady); });
+    if (!chrome.runtime.lastError && res?.db) renderDb(res.db, res.alerts, res.prefs, res.nativeUpdaterReady, res.verifiedUser);
+    else chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (r2) => { if (!chrome.runtime.lastError && r2?.db) renderDb(r2.db, r2.alerts, r2.prefs, r2.nativeUpdaterReady, r2.verifiedUser); });
   });
 })();

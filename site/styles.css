@@ -1508,3 +1508,193 @@ body.sidebar-collapsed .sidebar-left {
     padding: 12px;
   }
 }
+
+/* ============================================================================
+   v5.2.1 MODERN SYMMETRICAL COMPLAINT FORM & INPUT ALIGNMENT
+   ============================================================================ */
+.create-card-modern {
+  padding: 24px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: linear-gradient(180deg, rgba(20, 23, 35, 0.94), rgba(14, 16, 25, 0.96));
+}
+.create-head-bar {
+  margin-bottom: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+.create-mode-switch {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #0b0d14;
+  border: 1px solid var(--border-strong);
+  margin-bottom: 16px;
+}
+.create-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.create-mode-btn:hover { color: #fff; }
+.create-mode-btn.active {
+  background: linear-gradient(135deg, rgba(255, 122, 24, 0.2), rgba(168, 85, 247, 0.12));
+  border-color: rgba(255, 122, 24, 0.48);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+.cm-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.cm-dot-red { background: var(--red); box-shadow: 0 0 8px rgba(239, 68, 68, 0.7); }
+.cm-dot-purple { background: var(--purple); box-shadow: 0 0 8px rgba(168, 85, 247, 0.7); }
+
+.create-title {
+  font-size: clamp(20px, 2.4vw, 25px);
+  font-weight: 900;
+  color: #fff;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.create-subtitle {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 6px;
+  max-width: 720px;
+}
+
+.create-form-modern {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.form-section-card {
+  padding: 18px;
+  border-radius: 14px;
+  background: rgba(11, 13, 21, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.form-section-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin-bottom: 14px;
+}
+.form-step-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #ffba7a;
+  background: rgba(255, 122, 24, 0.14);
+  border: 1px solid rgba(255, 122, 24, 0.36);
+}
+.form-section-title { font-size: 14px; font-weight: 800; color: #fff; line-height: 1.25; }
+.form-section-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* Symmetrical 2x2 Input Grid with Uniform Heights & Bottom Alignment */
+.create-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  align-items: end;
+}
+.field-modern {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.field-modern.span-full {
+  grid-column: 1 / -1;
+}
+.field-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-2);
+  line-height: 1.3;
+}
+.req-star { color: var(--accent); font-weight: 800; }
+
+.input-modern {
+  height: 44px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #0d1019;
+  color: #fff;
+  font-size: 13.5px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+.input-modern:hover { border-color: rgba(255, 255, 255, 0.22); }
+.input-modern:focus {
+  border-color: var(--accent);
+  background: #0f1320;
+  box-shadow: 0 0 0 3px rgba(255, 122, 24, 0.14);
+}
+textarea.input-modern {
+  height: auto;
+  min-height: 88px;
+  padding: 11px 13px;
+  line-height: 1.5;
+}
+select.input-modern {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, #9aa3ba 50%), linear-gradient(135deg, #9aa3ba 50%, transparent 50%);
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 32px;
+  cursor: pointer;
+}
+
+.dropzone-modern {
+  padding: 24px 18px;
+  border-radius: 13px;
+  border: 1.5px dashed rgba(255, 122, 24, 0.42);
+  background: radial-gradient(circle at 50% 0%, rgba(255, 122, 24, 0.06), transparent 65%), #0c0f17;
+}
+.create-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 4px;
+  flex-wrap: wrap;
+}
+.btn-lg {
+  padding: 11px 22px;
+  font-size: 14px;
+  border-radius: 11px;
+}
+
+/* Fix alignment in ALL other form grids across admin panels too */
+.form-grid-2, .form-grid-3 {
+  align-items: end;
+}
+
+@media (max-width: 720px) {
+  .create-card-modern { padding: 16px 14px; }
+  .form-section-card { padding: 14px 12px; }
+  .create-grid-2 { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .create-mode-switch { display: grid; width: 100%; }
+  .create-form-actions { flex-direction: column-reverse; align-items: stretch; }
+  .create-form-actions .btn { width: 100%; min-height: 44px; }
+}

@@ -10,8 +10,10 @@ const BL_SYNC = Object.freeze({
   manifestUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/extension/manifest.json',
   latestReleaseApiUrl: 'https://api.github.com/repos/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest',
   portalUrl: 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist',
+  oauthWorkerUrl: 'https://donmatteo-blacklist-oauth.donmatteogame.workers.dev',
   storageKey: 'dm_vpn_blacklist_db_v3',
   prefsKey: 'dm_vpn_blacklist_prefs_v50',
+  authKey: 'dm_vpn_blacklist_verified_auth_v53',
   snapshotKey: 'dm_vpn_blacklist_seen_v50',
   alertsKey: 'dm_vpn_blacklist_alerts_v50',
   nativeHost: 'com.donmatteo.vpnblacklist.updater',
@@ -58,7 +60,6 @@ function sendNative(payload) {
 function defaultPrefs() {
   return {
     autoInstall: true,
-    githubLogin: '',
     desktopEnabled: true,
     pageRadar: true,
     events: { newReport: true, newProof: true, newAppeal: true, banDecided: true, unbanDecided: false },
@@ -70,6 +71,60 @@ async function getPrefs() {
   const saved = r[BL_SYNC.prefsKey] || {};
   const base = defaultPrefs();
   return { ...base, ...saved, events: { ...base.events, ...(saved.events || {}) } };
+}
+
+async function getStoredAuth() {
+  const r = await chrome.storage.local.get(BL_SYNC.authKey);
+  const a = r[BL_SYNC.authKey];
+  if (a && a.token && a.user && a.user.login) return a;
+  return null;
+}
+
+async function verifyAndSaveGitHubToken(rawToken) {
+  const token = String(rawToken || '').trim();
+  if (!token) return { ok: false, error: 'Токен не указан' };
+  try {
+    const res = await fetch('https://api.github.com/user', {
+      cache: 'no-store',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+      },
+    });
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        await chrome.storage.local.remove(BL_SYNC.authKey);
+      }
+      return { ok: false, error: `GitHub отклонил токен (HTTP ${res.status})` };
+    }
+    const u = await res.json();
+    if (!u || !u.login) return { ok: false, error: 'Не удалось получить логин GitHub' };
+
+    const authRecord = {
+      token,
+      verifiedAt: Date.now(),
+      user: {
+        id: u.id,
+        login: u.login,
+        avatar_url: u.avatar_url || `https://github.com/${encodeURIComponent(u.login)}.png?size=64`,
+      },
+    };
+    await chrome.storage.local.set({ [BL_SYNC.authKey]: authRecord });
+    return { ok: true, user: authRecord.user };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Ошибка сети при проверке GitHub' };
+  }
+}
+
+async function getVerifiedUser() {
+  const auth = await getStoredAuth();
+  if (!auth) return null;
+  // Re-validate token every 6 hours so revoked tokens cannot stay active
+  if (Date.now() - (auth.verifiedAt || 0) > 6 * 3600 * 1000) {
+    const check = await verifyAndSaveGitHubToken(auth.token);
+    return check.ok ? check.user : null;
+  }
+  return auth.user;
 }
 
 function resolveUserRole(rolesJson, login) {
@@ -166,7 +221,7 @@ function normalizeExternalData(extJson, bedRaw) {
       if (!/^\d{5,15}$/.test(clean)) continue;
       map[clean] = {
         reason: String(info.reason || 'Внешний чёрный список'),
-        sources: Array.isArray(info.sources) ? info.sources : [{ id: 'external', name: 'External', reason: info.reason || '' }],
+        sources: Array.isArray(info.sources) ? info.sources : [{ id: 'external', name: 'Внешняя база', reason: info.reason || '' }],
       };
     }
     return { externalMap: map, externalSources: sources };
@@ -176,26 +231,26 @@ function normalizeExternalData(extJson, bedRaw) {
     if (Array.isArray(bedRaw.ids)) {
       for (const id of bedRaw.ids) {
         const clean = String(id).replace(/\D/g, '');
-        if (clean) map[clean] = { reason: 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST', sources: [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', reason: 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST' }] };
+        if (clean) map[clean] = { reason: 'Внешний чёрный список', sources: [{ id: 'external', name: 'Внешняя база', reason: 'Внешний чёрный список' }] };
       }
     } else {
       for (const [k, v] of Object.entries(bedRaw)) {
         const clean = String(k).replace(/\D/g, '');
         if (/^\d{5,15}$/.test(clean)) {
-          const r = String(v || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST');
-          map[clean] = { reason: r, sources: [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', reason: r }] };
+          const r = String(v || 'Внешний чёрный список');
+          map[clean] = { reason: r, sources: [{ id: 'external', name: 'Внешняя база', reason: r }] };
         }
       }
     }
   }
   return {
     externalMap: map,
-    externalSources: [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', enabled: true, count: Object.keys(map).length }],
+    externalSources: [{ id: 'external', name: 'Внешняя база', enabled: true, count: Object.keys(map).length }],
   };
 }
 
-async function processExtensionNotifications(cases, config, rolesJson, prefs) {
-  const roleObj = resolveUserRole(rolesJson, prefs.githubLogin);
+async function processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser) {
+  const roleObj = verifiedUser ? resolveUserRole(rolesJson, verifiedUser.login) : null;
   const mandatoryEvents = getMandatoryEventsForRole(config, roleObj);
   const snapStore = await chrome.storage.local.get([BL_SYNC.snapshotKey, BL_SYNC.alertsKey]);
   const prevSnap = snapStore[BL_SYNC.snapshotKey] || null;
@@ -296,7 +351,7 @@ async function fetchDatabaseAndCheckUpdate() {
   const localVersion = chrome.runtime.getManifest().version;
 
   try {
-    const [idxRes, cfgRes, rolesRes, extRes, bedRes, verInfo, pingRes, prefs] = await Promise.all([
+    const [idxRes, cfgRes, rolesRes, extRes, bedRes, verInfo, pingRes, prefs, verifiedUser] = await Promise.all([
       fetch(`${BL_SYNC.indexUrl}?t=${ts}`, { cache: 'no-store' }),
       fetch(`${BL_SYNC.configUrl}?t=${ts}`, { cache: 'no-store' }),
       fetch(`${BL_SYNC.rolesUrl}?t=${ts}`, { cache: 'no-store' }),
@@ -305,6 +360,7 @@ async function fetchDatabaseAndCheckUpdate() {
       fetchLatestRemoteVersion(ts, localVersion),
       sendNative({ action: 'ping' }),
       getPrefs(),
+      getVerifiedUser(),
     ]);
 
     const index = idxRes.ok ? await idxRes.json() : { stats: {}, cases: [] };
@@ -319,7 +375,7 @@ async function fetchDatabaseAndCheckUpdate() {
 
     const nativeUpdaterReady = Boolean(pingRes && pingRes.ok && pingRes.ready);
     const cases = Array.isArray(index.cases) ? index.cases : [];
-    const notifState = await processExtensionNotifications(cases, config, rolesJson, prefs);
+    const notifState = await processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser);
 
     await updateBadge(verInfo.hasUpdate, notifState.unreadCount);
 
@@ -327,8 +383,11 @@ async function fetchDatabaseAndCheckUpdate() {
       syncedAt: ts, status: 'ok', localVersion, latestVersion: verInfo.latestVersion,
       hasUpdate: verInfo.hasUpdate, nativeUpdaterReady,
       updateDownloadUrl: verInfo.downloadUrl, updateChangelog: verInfo.changelog,
+      oauthWorkerUrl: config?.oauthWorkerUrl || BL_SYNC.oauthWorkerUrl,
+      categories: Array.isArray(config?.categories) ? config.categories : [],
       stats: index.stats || {}, cases, externalMap, externalSources,
       externalCount: Object.keys(externalMap).length, bedolagaMap, bedolagaCount: Object.keys(externalMap).length,
+      verifiedUser,
       roleObj: notifState.roleObj, mandatoryEvents: notifState.mandatoryEvents,
       unreadCount: notifState.unreadCount, notificationBotUrl: config?.notificationBotUrl || '',
     };
@@ -372,27 +431,60 @@ chrome.alarms.onAlarm.addListener((alarm) => { if (alarm?.name === BL_SYNC.alarm
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg || typeof msg !== 'object') return false;
+
   if (msg.type === 'BL_GET_DB') {
-    Promise.all([chrome.storage.local.get([BL_SYNC.storageKey, BL_SYNC.alertsKey]), getPrefs(), sendNative({ action: 'ping' })])
-      .then(([r, prefs, pingRes]) => {
-        const db = r[BL_SYNC.storageKey] || null;
-        const alerts = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
-        if (db) db.nativeUpdaterReady = Boolean(pingRes && pingRes.ok && pingRes.ready);
-        sendResponse({ ok: true, db, alerts, prefs, nativeUpdaterReady: Boolean(pingRes && pingRes.ok && pingRes.ready) });
-      });
-    return true;
-  }
-  if (msg.type === 'BL_SYNC_NOW') {
-    fetchDatabaseAndCheckUpdate().then(async (db) => {
-      const [prefs, al] = await Promise.all([getPrefs(), chrome.storage.local.get(BL_SYNC.alertsKey)]);
-      sendResponse({ ok: db.status === 'ok', db, alerts: Array.isArray(al[BL_SYNC.alertsKey]) ? al[BL_SYNC.alertsKey] : [], prefs, nativeUpdaterReady: Boolean(db.nativeUpdaterReady) });
+    Promise.all([
+      chrome.storage.local.get([BL_SYNC.storageKey, BL_SYNC.alertsKey]),
+      getPrefs(),
+      sendNative({ action: 'ping' }),
+      getVerifiedUser(),
+    ]).then(([r, prefs, pingRes, verifiedUser]) => {
+      const db = r[BL_SYNC.storageKey] || null;
+      const alerts = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
+      if (db) {
+        db.nativeUpdaterReady = Boolean(pingRes && pingRes.ok && pingRes.ready);
+        db.verifiedUser = verifiedUser;
+      }
+      sendResponse({ ok: true, db, alerts, prefs, verifiedUser, nativeUpdaterReady: Boolean(pingRes && pingRes.ok && pingRes.ready) });
     });
     return true;
   }
+
+  if (msg.type === 'BL_SYNC_NOW') {
+    fetchDatabaseAndCheckUpdate().then(async (db) => {
+      const [prefs, al] = await Promise.all([getPrefs(), chrome.storage.local.get(BL_SYNC.alertsKey)]);
+      sendResponse({
+        ok: db.status === 'ok', db,
+        alerts: Array.isArray(al[BL_SYNC.alertsKey]) ? al[BL_SYNC.alertsKey] : [],
+        prefs, verifiedUser: db.verifiedUser || null,
+        nativeUpdaterReady: Boolean(db.nativeUpdaterReady),
+      });
+    });
+    return true;
+  }
+
+  if (msg.type === 'BL_VERIFY_TOKEN') {
+    verifyAndSaveGitHubToken(msg.token).then(async (res) => {
+      if (!res.ok) { sendResponse(res); return; }
+      const db = await fetchDatabaseAndCheckUpdate();
+      sendResponse({ ok: true, user: res.user, db });
+    });
+    return true;
+  }
+
+  if (msg.type === 'BL_LOGOUT_GITHUB') {
+    chrome.storage.local.remove(BL_SYNC.authKey).then(async () => {
+      const db = await fetchDatabaseAndCheckUpdate();
+      sendResponse({ ok: true, db });
+    });
+    return true;
+  }
+
   if (msg.type === 'BL_RUN_SELF_UPDATE') {
     runSelfUpdate(msg.url).then((res) => sendResponse(res));
     return true;
   }
+
   if (msg.type === 'BL_SET_PREFS') {
     getPrefs().then(async (prev) => {
       const next = { ...prev, ...(msg.prefs || {}), events: { ...prev.events, ...(msg.prefs?.events || {}) } };
@@ -402,6 +494,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     });
     return true;
   }
+
   if (msg.type === 'BL_MARK_ALERTS_READ') {
     chrome.storage.local.get([BL_SYNC.alertsKey, BL_SYNC.storageKey]).then(async (r) => {
       const alerts = (Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : []).map((a) => ({ ...a, read: true }));
@@ -411,6 +504,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     });
     return true;
   }
+
   if (msg.type === 'BL_TEST_DESKTOP_NOTIF') {
     chrome.notifications.create(`dm_test_${Date.now()}`, {
       type: 'basic',
@@ -422,5 +516,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     sendResponse({ ok: true });
     return true;
   }
+
   return false;
 });

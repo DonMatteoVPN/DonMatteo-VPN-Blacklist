@@ -4,7 +4,7 @@
 
 # DonMatteo Eco System — VPN Blacklist
 
-**Централизованный публичный форум и глобальный чёрный список недобросовестных пользователей VPN с доказательствами в Git, голосованием сообщества, апелляциями и автосинхронизацией с `BEDOLAGA-DEV/VPN-BLACKLIST`.**
+**Централизованный публичный форум и глобальный чёрный список недобросовестных пользователей VPN с доказательствами в Git, голосованием сообщества, апелляциями и автоматическим объединением любых подключённых внешних чёрных списков.**
 
 <br />
 
@@ -12,7 +12,7 @@
 ## 👉 [**donmatteovpn.github.io/DonMatteo-VPN-Blacklist ↗**](https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist)
 
 [![Открыть портал](https://img.shields.io/badge/ОТКРЫТЬ_ФОРУМ-DonMatteo_VPN_Blacklist-ff7a18?style=for-the-badge&logo=githubpages&logoColor=white)](https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist)
-[![Расширение Chrome](https://img.shields.io/badge/Расширение_Chrome-v5.0.0-10b981?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip)
+[![Расширение Chrome](https://img.shields.io/badge/Расширение_Chrome-v5.2.1-10b981?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip)
 [![Релизы](https://img.shields.io/badge/GitHub-Releases-38bdf8?style=for-the-badge&logo=github&logoColor=white)](https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases)
 
 </div>
@@ -26,7 +26,7 @@
 | Режим защиты | Что внутри | Ссылка для бота / веб-кабинета |
 | --- | --- | --- |
 | **Только проверенные с доказательствами** | Основной список `blacklist.txt` — только подтверждённые кейсы DonMatteo с пруфами | `https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/blacklist.txt` |
-| **Максимальный охват** | Объединённый список `blacklist-merged.txt` — DonMatteo + `BEDOLAGA-DEV/VPN-BLACKLIST` с сохранением всех причин бана (минус разбаненные по апелляции) | `https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/feeds/blacklist-merged.txt` |
+| **Максимальный охват** | Объединённый список `blacklist-merged.txt` — DonMatteo + все подключённые внешние базы с сохранением всех причин бана (минус разбаненные по апелляции) | `https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/feeds/blacklist-merged.txt` |
 
 <details>
 <summary>Пример конфигурации <code>.env</code> для бота</summary>
@@ -36,7 +36,7 @@
 BLACKLIST_CHECK_ENABLED=true
 BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/blacklist.txt
 
-# Вариант 2 — максимальный охват (DonMatteo + BEDOLAGA-DEV)
+# Вариант 2 — максимальный охват (DonMatteo + все подключённые внешние базы)
 BLACKLIST_CHECK_ENABLED=true
 BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/feeds/blacklist-merged.txt
 ```
@@ -55,7 +55,7 @@ https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feed
 
 ---
 
-## Возможности портала v5.0.0
+## Возможности портала v5.2.1
 
 * **Вход через GitHub и гостевой режим:** при первом входе можно авторизоваться через GitHub (полный доступ: подача жалоб, апелляций, загрузка пруфов, голосование и комментарии) либо зайти как гость в режиме «только просмотр и чтение».
 * **Загрузка доказательств прямо в репозиторий:** скриншоты и логи сохраняются без сторонних фотохостингов в каталог `evidence/<категория>/<TelegramID>_<@username>/` с автоматической карточкой `README.md`.

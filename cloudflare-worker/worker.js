@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — OAuth, Same-Folder Evidence, Notifications & Governance Worker v5.0.0
+ *  DonMatteo Eco System — VPN Blacklist — OAuth, Same-Folder Evidence, Notifications & Governance Worker v5.2.1
  *
  *  Environment Variables / Secrets:
  *    GITHUB_CLIENT_ID      — Client ID из GitHub OAuth App
@@ -52,7 +52,7 @@ async function ghRepoFetch(path, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-VPN-Blacklist-Worker/5.0.0',
+      'User-Agent': 'DonMatteo-VPN-Blacklist-Worker/5.2.1',
       ...(options.headers || {}),
     },
   });
@@ -128,12 +128,21 @@ function syncLegacyRoleArrays(rolesObj) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const allowedOrigin = (env.ALLOWED_ORIGIN || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist').replace(/\/$/, '');
+    const portalBase = (env.ALLOWED_ORIGIN || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist').replace(/\/$/, '');
+    let corsOrigin = 'https://donmatteovpn.github.io';
+    try {
+      corsOrigin = new URL(portalBase).origin;
+    } catch {
+      corsOrigin = portalBase;
+    }
+    const reqOrigin = request.headers.get('Origin') || '';
+    const resolvedCorsOrigin = (reqOrigin && reqOrigin === corsOrigin) ? reqOrigin : corsOrigin;
 
     const corsHeaders = {
-      'Access-Control-Allow-Origin': allowedOrigin,
+      'Access-Control-Allow-Origin': resolvedCorsOrigin,
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Vary': 'Origin',
     };
 
     const jsonResp = (obj, status = 200) =>
@@ -160,14 +169,14 @@ export default {
       });
       const tokenData = await tokenRes.json();
       if (!tokenData.access_token) return new Response('OAuth error: ' + (tokenData.error_description || 'unknown'), { status: 400 });
-      return Response.redirect(`${allowedOrigin}/#oauth_token=${encodeURIComponent(tokenData.access_token)}`, 302);
+      return Response.redirect(`${portalBase}/#oauth_token=${encodeURIComponent(tokenData.access_token)}`, 302);
     }
 
     async function verifyCaller(requireRepoToken = true) {
       const authHeader = request.headers.get('Authorization') || '';
       if (!authHeader.startsWith('Bearer ')) return { error: 'Unauthorized', status: 401 };
       const uRes = await fetch('https://api.github.com/user', {
-        headers: { Authorization: authHeader, 'User-Agent': 'DonMatteo-VPN-Blacklist-Worker/5.0.0' },
+        headers: { Authorization: authHeader, 'User-Agent': 'DonMatteo-VPN-Blacklist-Worker/5.2.1' },
       });
       if (!uRes.ok) return { error: 'Invalid GitHub token', status: 401 };
       const user = await uRes.json();
@@ -467,6 +476,6 @@ export default {
       return jsonResp({ ok: true, config: nextCfg });
     }
 
-    return jsonResp({ service: 'DonMatteo Eco System — VPN Blacklist Worker', version: '5.0.0', status: 'ok' });
+    return jsonResp({ service: 'DonMatteo Eco System — VPN Blacklist Worker', version: '5.2.1', status: 'ok' });
   },
 };

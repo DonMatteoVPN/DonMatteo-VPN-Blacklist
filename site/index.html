@@ -79,7 +79,7 @@
           <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
           <div class="brand-meta">
             <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
-            <span class="brand-name">VPN Blacklist <span class="forum-pill">v5.2.0</span></span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">v5.3.0</span></span>
           </div>
         </a>
       </div>
@@ -154,7 +154,7 @@
       <div class="nav-group">
         <div class="nav-group-title">Инструменты</div>
         <a href="#/integrate" data-nav="integrate" class="nav-item"><span>🔌 Подключение к боту</span></a>
-        <a href="#/extension" data-nav="extension" class="nav-item"><span>🧩 Расширение Chrome</span><span id="extVerSidebar" class="nav-count nav-count-green">v5.2.0</span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item"><span>🧩 Расширение Chrome</span><span id="extVerSidebar" class="nav-count nav-count-green">v5.3.0</span></a>
         <a href="#/rules" data-nav="rules" class="nav-item"><span>⚖️ Правила и роли</span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
           <span id="navRolesLabel">👑 Управление</span>
@@ -238,11 +238,11 @@
         <div id="externalAccordionsList" class="ext-accordions-list"></div>
       </section>
 
-      <!-- VIEW 4: SUBMIT COMPLAINT / APPEAL -->
+      <!-- VIEW 4: SUBMIT COMPLAINT / APPEAL (MODERN SYMMETRICAL FORM) -->
       <section id="view-create" class="view hidden">
         <div class="thread-topbar">
           <a href="#/feed" class="btn btn-secondary btn-sm">← Назад к ленте</a>
-          <span class="muted">Подача жалобы или апелляции с доказательствами в Git</span>
+          <span class="muted">Подача жалобы или апелляции с сохранением доказательств в Git</span>
         </div>
 
         <div id="createAuthGuard" class="panel-card auth-guard-card hidden">
@@ -257,74 +257,109 @@
           </div>
         </div>
 
-        <div id="createFormCard" class="panel-card">
-          <div class="mode-pills">
-            <button id="modeReportBtn" class="mode-pill active" type="button">🔴 Подать жалобу на блокировку</button>
-            <button id="modeAppealBtn" class="mode-pill" type="button">🟣 Подать апелляцию на разбан</button>
+        <div id="createFormCard" class="panel-card create-card-modern">
+          <div class="create-head-bar">
+            <div class="create-mode-switch" role="tablist">
+              <button id="modeReportBtn" class="create-mode-btn active" type="button">
+                <span class="cm-dot cm-dot-red"></span>
+                <span>Подать жалобу</span>
+              </button>
+              <button id="modeAppealBtn" class="create-mode-btn" type="button">
+                <span class="cm-dot cm-dot-purple"></span>
+                <span>Подать апелляцию</span>
+              </button>
+            </div>
+            <h1 id="createTitle" class="create-title">Подать жалобу на нарушителя</h1>
+            <p id="createSubtitle" class="create-subtitle">
+              Скриншоты и логи сохраняются напрямую в единую папку пользователя в GitHub. Если по этому ID уже есть открытая жалоба, дубль не создастся — вы добавитесь в список заявителей, а пруфы попадут в ту же ветку.
+            </p>
           </div>
 
-          <h1 id="createTitle" class="view-title" style="margin-bottom:4px;">Подать жалобу на нарушителя</h1>
-          <p id="createSubtitle" class="view-sub" style="margin-bottom:16px;">
-            Скриншоты и логи сохраняются в единую папку пользователя в GitHub. Если по этому ID уже есть открытая жалоба, вы автоматически добавитесь в список пожаловавшихся, а ваши пруфы попадут в ту же папку и ветку без дублей.
-          </p>
+          <div id="existingCaseBanner" class="alert alert-warn hidden" style="margin-bottom:16px;"></div>
 
-          <div id="existingCaseBanner" class="alert alert-warn hidden" style="margin-bottom:14px;"></div>
-
-          <form id="createTopicForm" class="form-stack">
+          <form id="createTopicForm" class="create-form-modern">
             <input type="hidden" id="formType" value="report" />
 
-            <div class="form-grid-3">
-              <label class="field">
-                <span>Telegram ID нарушителя *</span>
-                <input id="formTgId" class="input" type="text" inputmode="numeric" pattern="[0-9]{5,15}" placeholder="Например: 123456789" required />
-              </label>
-              <label class="field">
-                <span>@username (если известен)</span>
-                <input id="formUsername" class="input" type="text" placeholder="@baduser" />
-              </label>
-              <label class="field">
-                <span>Email нарушителя (можно несколько)</span>
-                <input id="formEmail" class="input" type="text" placeholder="user@mail.ru, bad@gmail.com" />
-              </label>
+            <!-- Section 1: Target Identifiers (Perfectly aligned 2x2 grid) -->
+            <div class="form-section-card">
+              <div class="form-section-head">
+                <span class="form-step-badge">01</span>
+                <div>
+                  <div class="form-section-title">Данные пользователя</div>
+                  <div class="form-section-sub">Обязателен только числовой Telegram ID — username и email помогут находить нарушителя в поиске и расширении</div>
+                </div>
+              </div>
+
+              <div class="create-grid-2">
+                <label class="field-modern">
+                  <span class="field-label">Telegram ID нарушителя <b class="req-star">*</b></span>
+                  <input id="formTgId" class="input input-modern" type="text" inputmode="numeric" pattern="[0-9]{5,15}" placeholder="Например: 123456789" required />
+                </label>
+
+                <label class="field-modern">
+                  <span class="field-label">Telegram @username</span>
+                  <input id="formUsername" class="input input-modern" type="text" placeholder="@baduser (необязательно)" />
+                </label>
+
+                <label class="field-modern" id="emailFieldWrap">
+                  <span class="field-label">Email нарушителя</span>
+                  <input id="formEmail" class="input input-modern" type="text" placeholder="user@mail.ru, bad@gmail.com" />
+                </label>
+
+                <label class="field-modern" id="categoryFieldWrap">
+                  <span class="field-label">Категория нарушения <b class="req-star">*</b></span>
+                  <select id="formCategory" class="input input-modern"></select>
+                </label>
+              </div>
+
+              <div class="folder-bar" style="margin-top:12px;">
+                <span>📁 Единая папка доказательств:</span>
+                <code id="targetFolderPreview">evidence/sharing/123456789/</code>
+              </div>
             </div>
 
-            <label class="field" id="categoryFieldWrap">
-              <span>Категория нарушения (папка в репозитории) *</span>
-              <select id="formCategory" class="input"></select>
-            </label>
-
-            <div class="folder-bar">
-              <span>📁 Целевая папка доказательств:</span>
-              <code id="targetFolderPreview">evidence/sharing/123456789/</code>
+            <!-- Section 2: Incident Details -->
+            <div class="form-section-card">
+              <div class="form-section-head">
+                <span class="form-step-badge">02</span>
+                <div>
+                  <div class="form-section-title" id="reasonLabel">Подробное описание нарушения <b class="req-star">*</b></div>
+                  <div class="form-section-sub">Укажите даты, суть нарушения и обстоятельства, чтобы сообщество и модераторы могли быстро вынести вердикт</div>
+                </div>
+              </div>
+              <textarea id="formReason" class="input input-modern textarea" rows="4" placeholder="Опишите ситуацию, даты, обстоятельства, приложите доказательства ниже..." required></textarea>
             </div>
 
-            <label class="field">
-              <span id="reasonLabel">Подробное описание нарушения *</span>
-              <textarea id="formReason" class="input textarea" rows="5" placeholder="Опишите ситуацию, даты, обстоятельства, приложите скриншоты или логи ниже..." required></textarea>
-            </label>
+            <!-- Section 3: Evidence Upload -->
+            <div class="form-section-card">
+              <div class="form-section-head">
+                <span class="form-step-badge">03</span>
+                <div>
+                  <div class="form-section-title">Доказательства (файлы или ссылки)</div>
+                  <div class="form-section-sub">Скриншоты PNG/JPG/WEBP, логи TXT/LOG/PDF до 10 МБ — загружаются напрямую в папку репозитория</div>
+                </div>
+              </div>
 
-            <div class="field">
-              <span>Загрузка доказательств в репозиторий (PNG/JPG/WEBP, TXT/LOG/PDF)</span>
-              <div id="dropZone" class="dropzone" tabindex="0">
+              <div id="dropZone" class="dropzone dropzone-modern" tabindex="0">
                 <input id="evidenceFileInput" type="file" accept="image/*,.txt,.log,.pdf,.json" multiple hidden />
                 <div class="dropzone-ico">📎</div>
-                <div class="dropzone-title">Перетащите файлы сюда, выберите с устройства или вставьте скриншот (Ctrl+V)</div>
-                <div class="dropzone-sub">До 10 МБ на файл · Сохраняются напрямую в единую папку пользователя в GitHub</div>
-                <button id="selectFilesBtn" class="btn btn-secondary btn-sm" type="button" style="margin-top:10px;">Выбрать файлы</button>
+                <div class="dropzone-title">Перетащите файлы сюда, выберите с устройства или нажмите Ctrl + V</div>
+                <div class="dropzone-sub">Поддерживаются изображения, логи и PDF · До 10 МБ на файл</div>
+                <button id="selectFilesBtn" class="btn btn-secondary btn-sm" type="button" style="margin-top:10px;">Выбрать файлы с устройства</button>
               </div>
               <div id="attachedFilesList" class="attached-list"></div>
-            </div>
 
-            <label class="field">
-              <span>Дополнительные ссылки (необязательно, если прикрепили файлы)</span>
-              <textarea id="formEvidenceLinks" class="input textarea" rows="2" placeholder="https://... (по одной на строку)"></textarea>
-            </label>
+              <label class="field-modern" style="margin-top:12px;">
+                <span class="field-label">Дополнительные ссылки (если не прикрепили файлы)</span>
+                <textarea id="formEvidenceLinks" class="input input-modern textarea" rows="2" placeholder="https://... (по одной ссылке на строку)"></textarea>
+              </label>
+            </div>
 
             <div id="createFormNotice" class="alert hidden"></div>
 
-            <div class="form-footer">
+            <div class="create-form-actions">
               <a href="#/feed" class="btn btn-secondary">Отмена</a>
-              <button id="submitTopicBtn" class="btn btn-primary" type="submit">Отправить жалобу</button>
+              <button id="submitTopicBtn" class="btn btn-primary btn-lg" type="submit">Отправить жалобу</button>
             </div>
           </form>
         </div>
@@ -336,7 +371,7 @@
           <div>
             <h1 class="view-title">Подключение к VPN-боту или веб-кабинету</h1>
             <p class="view-sub">
-              Вставьте одну из двух ссылок в <code>.env</code> бота (<code>BLACKLIST_GITHUB_URL</code>) или в настройки чёрного списка веб-кабинета. Формат <code>&lt;telegram_id&gt; # &lt;причина&gt;</code> совместим с Bedolaga Bot, Cabinet и RosPanel.
+              Вставьте одну из двух ссылок в <code>.env</code> бота (<code>BLACKLIST_GITHUB_URL</code>) или в настройки чёрного списка веб-кабинета. Стандартный формат <code>&lt;telegram_id&gt; # &lt;причина&gt;</code> совместим с популярными VPN-ботами, веб-кабинетами и панелями.
             </p>
           </div>
         </div>
@@ -376,7 +411,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
               </div>
               <button class="btn btn-primary btn-sm copy-btn" data-copy="urlMergedOnly" type="button">Копировать ссылку</button>
             </div>
-            <p class="card-desc">Объединяет проверенную базу DonMatteo, <code>BEDOLAGA-DEV</code> и все дополнительные сторонние списки, подключённые в админ-панели (разбаненные исключаются).</p>
+            <p id="mergedFeedDynamicDesc" class="card-desc">Объединяет проверенную базу DonMatteo и все активные сторонние списки, подключённые в админ-панели (разбаненные автоматически исключаются).</p>
             <pre id="urlMergedOnly" class="code-block">https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/feeds/blacklist-merged.txt</pre>
             <details class="env-details">
               <summary>Пример для файла <code>.env</code> бота</summary>
@@ -411,7 +446,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Vivaldi · Яндекс</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v5.2.0</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v5.3.0</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">
@@ -432,12 +467,12 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
             <div class="howto-step-card">
               <span class="rule-idx">01 · PUSH-УВЕДОМЛЕНИЯ</span>
               <h3 class="card-h3">Обязательные алерты для модераторов</h3>
-              <p class="card-desc" style="margin-bottom:0;">Привяжите GitHub-логин во вкладке <strong>«🔔 Уведомления»</strong> — расширение определит вашу роль и каждые 5 мин будет присылать push-уведомления о новых жалобах, пруфах и апелляциях (обязательные события от админа включены всегда).</p>
+              <p class="card-desc" style="margin-bottom:0;">Авторизуйтесь через свой GitHub во вкладке <strong>«🔔 Уведомления»</strong> — расширение определит вашу роль и каждые 5 мин будет присылать push-уведомления о новых жалобах, пруфах и апелляциях (обязательные события от админа включены всегда).</p>
             </div>
             <div class="howto-step-card">
               <span class="rule-idx">02 · TELEGRAM WEB РАДАР</span>
               <h3 class="card-h3">Автоподсветка нарушителей и истории</h3>
-              <p class="card-desc" style="margin-bottom:0;">В реальном времени подсвечивает забаненные <strong>Email-адреса</strong>, <strong>@username</strong> и <strong>Telegram ID</strong> прямо на страницах браузера (Telegram Web, Gmail, Яндекс.Почта, Mail.ru, админ-панели и любые сайты) и выводит карточку с причиной бана.</p>
+              <p class="card-desc" style="margin-bottom:0;">В реальном времени подсвечивает забаненные <strong>Email-адреса</strong>, <strong>@username</strong> и <strong>Telegram ID</strong> прямо на страницах браузера (Telegram Web, Gmail, Яндекс.Почта, Mail.ru, админ-панели и любые сайты) — при наведении мыши на подсвеченный элемент открывается подробная карточка с причиной бана, контактами и ссылкой на досье.</p>
             </div>
             <div class="howto-step-card">
               <span class="rule-idx">03 · АВТОБАЗА (OTA)</span>
@@ -459,7 +494,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
               <li>Скачайте ZIP и распакуйте в постоянную папку (<code>C:\DonMatteo-Extension</code> на ПК или <code>~/DonMatteo-Extension</code> на Mac).</li>
               <li>Откройте <code>chrome://extensions/</code>, включите <strong>Режим разработчика</strong> и загрузите распакованную папку.</li>
               <li>Запустите 1 раз <code>install-autoupdate.bat</code> (ПК) или <code>./install-autoupdate.command</code> (Mac) и нажмите <code>↻</code>.</li>
-              <li>Откройте вкладку <strong>🔔 Уведомления</strong> в расширении и укажите ваш GitHub-логин.</li>
+              <li>Откройте вкладку <strong>🔔 Уведомления</strong> в расширении и нажмите <strong>«Войти через GitHub»</strong> (если вы уже вошли на портале, сессия подхватится автоматически).</li>
             </ol>
           </div>
           <div class="panel-card">

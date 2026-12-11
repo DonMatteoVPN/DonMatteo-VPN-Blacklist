@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.2.0
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v5.3.0
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -437,7 +437,7 @@
           map.set(clean, { reason: r, sources: [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', reason: r }] });
         }
       }
-      state.externalSources = [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', enabled: true, status: 'ok', count: map.size }];
+      state.externalSources = [{ id: 'external', name: 'Внешняя база', enabled: true, status: 'ok', count: map.size }];
       state.externalSourceLabel = 'Локальное зеркало (JSON)';
       return map;
     }
@@ -446,7 +446,7 @@
       const res = await fetch(`${state.config?.upstreamBlacklistUrl || UPSTREAM_RAW_URL}?t=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
         const map = parseBlacklistTxt(await res.text(), 'bedolaga', 'BEDOLAGA-DEV/VPN-BLACKLIST');
-        state.externalSources = [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', enabled: true, status: 'ok', count: map.size }];
+        state.externalSources = [{ id: 'external', name: 'Внешняя база', enabled: true, status: 'ok', count: map.size }];
         state.externalSourceLabel = 'Прямой поток BEDOLAGA-DEV/VPN-BLACKLIST';
         return map;
       }
@@ -809,6 +809,17 @@
     $('statSyncFooter').textContent = s.bedolagaSyncedAt
       ? `Источников: ${activeSrcs} · ${formatDate(s.bedolagaSyncedAt)}`
       : `${state.externalSourceLabel} (${extCount})`;
+    const mergedDescEl = $('mergedFeedDynamicDesc');
+    if (mergedDescEl) {
+      const activeExt = (state.externalSources || []).filter((x) => x.enabled !== false);
+      if (activeExt.length) {
+        const listStr = activeExt.map((x) => `${x.name} (${x.count ?? 0})`).join(', ');
+        mergedDescEl.innerHTML = `Объединяет проверенную базу DonMatteo и подключённые внешние базы (<strong>${activeExt.length}</strong>): <code>${escapeHtml(listStr)}</code>. Разбаненные по апелляции автоматически исключаются.`;
+      } else {
+        mergedDescEl.textContent = 'Объединяет проверенную базу DonMatteo и все активные сторонние списки, подключённые в админ-панели (внешние базы пока не подключены).';
+      }
+    }
+
     if ($('heroKickerText')) {
       $('heroKickerText').textContent = `Открытый реестр сообщества с пруфами в Git · Подключено внешних баз: ${activeSrcs}`;
     }
@@ -1506,7 +1517,7 @@
     const configuredSources = (state.externalSources || []).filter((s) => s.enabled !== false);
     const sourcesList = configuredSources.length
       ? configuredSources
-      : [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', enabled: true, status: 'ok', count: state.externalIds.length, syncedAt }];
+      : (Array.isArray(state.config?.externalSources) && state.config.externalSources.length ? state.config.externalSources : []);
 
     $('bedolagaSourceBadge').textContent = `Подключено баз: ${sourcesList.length} · ${state.externalIds.length} ID`;
     $('bedolagaSyncInfo').textContent = syncedAt
@@ -1675,8 +1686,9 @@
     $('modeReportBtn').classList.toggle('active', !isAppeal);
     $('modeAppealBtn').classList.toggle('active', isAppeal);
     $('createTitle').textContent = isAppeal ? 'Подать апелляцию на разбан' : 'Подать жалобу на нарушителя';
-    $('reasonLabel').textContent = isAppeal ? 'Объяснение и контрдоказательства *' : 'Подробное описание нарушения *';
+    $('reasonLabel').innerHTML = isAppeal ? 'Объяснение и контрдоказательства <b class="req-star">*</b>' : 'Подробное описание нарушения <b class="req-star">*</b>';
     $('categoryFieldWrap').classList.toggle('hidden', isAppeal);
+    $('emailFieldWrap')?.classList.toggle('span-full', isAppeal);
     if (prefillId) $('formTgId').value = prefillId;
     if (prefillUser) $('formUsername').value = `@${prefillUser.replace(/^@+/, '')}`;
     $('createFormNotice').classList.add('hidden');
@@ -2517,7 +2529,7 @@
         <a href="#/case/${escapeHtml(found.telegramId)}" class="btn btn-primary btn-sm btn-full">Открыть досье →</a>
       `;
     } else if (extInfo) {
-      const srcName = (extInfo.sources || []).map((s) => s.name).join(' + ') || 'BEDOLAGA-DEV/VPN-BLACKLIST';
+      const srcName = (extInfo.sources || []).map((s) => s.name).join(' + ') || 'Внешняя база';
       out.innerHTML = `
         <span class="badge badge-blue" style="margin-bottom:6px;">🌐 ${escapeHtml(srcName)}</span>
         <div style="font-weight:800;margin-bottom:3px;">ID: ${escapeHtml(raw)}</div>
@@ -2714,7 +2726,7 @@
         }
         msgBox.textContent = syncedRemote
           ? '✅ Подписка сохранена на сервере! Бот будет присылать выбранные уведомления в Telegram.'
-          : '⚠️ Сохранено в браузере (для серверной доставки обновите Cloudflare Worker до v5.2.0).';
+          : '⚠️ Сохранено в браузере (для серверной доставки обновите Cloudflare Worker до v5.3.0).';
         msgBox.className = syncedRemote ? 'alert' : 'alert alert-warn';
       } else {
         msgBox.textContent = '⚠️ Сохранено локально в браузере. Войдите через GitHub, чтобы бот мог отправлять вам уведомления в Telegram.';
@@ -2759,7 +2771,8 @@
       msgBox.textContent = '✅ Тестовое сообщение отправлено в Telegram! Проверьте чат с ботом.';
       msgBox.className = 'alert';
     } catch (err) {
-      msgBox.textContent = `Ошибка теста: ${err.message}`;
+      const isNet = /failed to fetch|networkerror/i.test(String(err.message || ''));
+      msgBox.textContent = isNet ? 'Ошибка сети/CORS (Failed to fetch): обновите код Cloudflare Worker из файла cloudflare-worker/worker.js (v5.3.0) и нажмите Deploy.' : `Ошибка теста: ${err.message}`;
       msgBox.className = 'alert alert-err';
     } finally {
       btn.disabled = false; btn.textContent = '🧪 Отправить тест';
