@@ -32,16 +32,16 @@
   "activeIssue": null,
   "latestIssueNumber": null,
   "createdAt": "2026-12-15T12:13:53.848Z",
-  "updatedAt": "2026-12-15T13:01:08.569Z",
+  "updatedAt": "2026-12-15T13:01:31.916Z",
   "timeline": [
     {
       "eventKey": "direct-unban-1797336833848",
       "type": "ADMIN_UNBANNED",
       "at": "2026-12-15T12:13:53.848Z",
       "actor": "DonMatteoVPN",
-      "note": "Бан из базы снят, БАНА БЕЗ ОБОСНОВАНИЯ и без доказательств!",
+      "note": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
       "editedBy": "DonMatteoVPN",
-      "editedAt": "2026-12-15T13:01:08.569Z"
+      "editedAt": "2026-12-15T13:01:31.916Z"
     }
   ],
   "notifiedKeys": [
@@ -52,8 +52,8 @@
     "type": "ADMIN_UNBANNED",
     "at": "2026-12-15T12:13:53.848Z",
     "actor": "DonMatteoVPN",
-    "note": "Бан из базы снят, БАНА БЕЗ ОБОСНОВАНИЯ и без доказательств!",
+    "note": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
     "editedBy": "DonMatteoVPN",
-    "editedAt": "2026-12-15T13:01:08.569Z"
+    "editedAt": "2026-12-15T13:01:31.916Z"
   }
 }
