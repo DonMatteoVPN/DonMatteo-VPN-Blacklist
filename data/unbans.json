@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T13:54:08.620Z",
+  "updatedAt": "2026-12-15T13:54:32.456Z",
   "entries": {
     "777000": {
       "telegramId": "777000",
@@ -12008,6 +12008,16 @@
       "actor": "DonMatteoVPN",
       "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
       "originalReason": "https://t.me/c/2941121338/98424/124319 и Сканирование сетей",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "5304865610": {
+      "telegramId": "5304865610",
+      "at": "2026-12-15T13:54:32.456Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "@gytuxxx https://t.me/c/2941121338/98424/375364 накрутка рефок, 700+ ботов за 4 часа",
       "sources": [
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
