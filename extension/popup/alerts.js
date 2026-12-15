@@ -39,7 +39,7 @@
 
   function buildAlertCard(a) {
     const card = document.createElement('div');
-    card.className = `dm-alert-card ${a.read ? 'read' : 'unread'}`;
+    card.className = `dm-alert-card ${a.read ? 'read' : 'unread'}${a.specialBadge ? ' dm-alert-special' : ''}`;
 
     const main = document.createElement('div');
     main.className = 'dm-alert-main';
@@ -48,8 +48,14 @@
     const title = document.createElement('span');
     title.className = 'dm-alert-title';
     title.textContent = a.title || 'Уведомление';
+    if (a.specialBadge) {
+      const sp = document.createElement('span');
+      sp.className = 'dm-special-tag';
+      sp.textContent = a.specialBadge;
+      top.appendChild(sp);
+    }
     top.appendChild(title);
-    if (a.mandatory) {
+    if (a.mandatory && !a.specialBadge) {
       const m = document.createElement('span');
       m.className = 'dm-mand-tag';
       m.textContent = 'Обязат.';

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.0
+ *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.1
  *  Zero external npm dependencies! Pure Node.js 24 (`node:sqlite`, `node:http`, `node:crypto`).
  *
  *  Provides:
@@ -40,7 +40,7 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-const APP_VERSION = '6.7.0';
+const APP_VERSION = '6.7.1';
 const APP_ROOT = process.cwd();
 const SITE_DIR = path.join(APP_ROOT, 'site');
 const ASSETS_DIR = path.join(APP_ROOT, 'assets');
@@ -261,7 +261,7 @@ async function verifyGithubTokenCached(rawToken) {
   if (cached && Date.now() < cached.expiresAt) return cached.user;
   try {
     const res = await fetch('https://api.github.com/user', {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.0' },
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.1' },
     });
     if (!res.ok) return null;
     const u = await res.json();
@@ -849,6 +849,11 @@ async function tgBotApi(method, body) {
   return json.result;
 }
 
+function parseVpsAuthorLogins(raw) {
+  const arr = Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/);
+  return Array.from(new Set(arr.map((x) => String(x || '').replace(/^@+/, '').trim().toLowerCase()).filter(Boolean)));
+}
+
 async function notifyTelegramEvent(kind, payload) {
   if (!BOT_TOKEN) return;
   const notifStore = kvGet('notifications', { subscribers: {} });
@@ -857,18 +862,64 @@ async function notifyTelegramEvent(kind, payload) {
   const mandMap = cfg.mandatoryNotifications || {};
   const subs = { ...(notifStore.subscribers || {}) };
 
-  // Auto-include linked GitHub staff for mandatory role events
   for (const [gh, rec] of Object.entries(links.byGithub || {})) {
-    if (!subs[gh] && rec?.telegramId) subs[gh] = { login: gh, enabled: true, chatId: String(rec.telegramId), events: {} };
+    if (!subs[gh] && rec?.telegramId) subs[gh] = { login: gh, enabled: false, chatId: String(rec.telegramId), events: {} };
   }
+
+  const complaintAuthors = kind === 'newAppeal'
+    ? new Set(parseVpsAuthorLogins([payload.caseAuthor, ...(Array.isArray(payload.reporters) ? payload.reporters : [])]))
+    : new Set();
+  const evSrcIds = new Set((Array.isArray(payload.externalSources) ? payload.externalSources : []).map((s) => String(typeof s === 'object' ? (s.id || s.name) : s).toLowerCase()));
+  const evSrcNames = new Set((Array.isArray(payload.externalSources) ? payload.externalSources : []).map((s) => String(typeof s === 'object' ? (s.name || s.id) : s).toLowerCase()));
+
+  const resolveStakeholder = (login) => {
+    if (kind !== 'newAppeal') return null;
+    const low = String(login || '').replace(/^@+/, '').trim().toLowerCase();
+    if (!low) return null;
+    const isComp = complaintAuthors.has(low);
+    const matchedSrcs = [];
+    for (const cfgSrc of (Array.isArray(cfg.externalSources) ? cfg.externalSources : [])) {
+      const cfgId = String(cfgSrc?.id || '').toLowerCase();
+      const cfgName = String(cfgSrc?.name || '').toLowerCase();
+      if (!((cfgId && evSrcIds.has(cfgId)) || (cfgName && evSrcNames.has(cfgName)))) continue;
+      if (parseVpsAuthorLogins([cfgSrc.author, ...(Array.isArray(cfgSrc.authors) ? cfgSrc.authors : [])]).includes(low)) {
+        matchedSrcs.push(String(cfgSrc.name || cfgSrc.id));
+      }
+    }
+    if (!isComp && !matchedSrcs.length) return null;
+    return {
+      type: isComp && matchedSrcs.length ? 'both' : (isComp ? 'complaint_author' : 'source_author'),
+      sourceNames: Array.from(new Set(matchedSrcs)),
+    };
+  };
+
+  const buildStakeholderText = (st) => {
+    const srcStr = (st.sourceNames || []).map(escapeHtml).join(', ');
+    let head = '🚨⚖️ <b>[АПЕЛЛЯЦИЯ ПО ВАШЕЙ ЖАЛОБЕ]</b>';
+    let lead = '⚡ <b>На поданную вами жалобу открыта апелляция!</b> Проверьте контрдоказательства и примите участие в голосовании.';
+    let foot = '🚨 <b>Обязательное персональное уведомление автору жалобы</b>';
+    if (st.type === 'both') {
+      head = '🚨⚖️ <b>[АПЕЛЛЯЦИЯ: ВАША ЖАЛОБА И ВНЕШНЯЯ БАЗА]</b>';
+      lead = `⚡ <b>Подана апелляция по вашей жалобе и записи из вашей базы (${srcStr})!</b>`;
+      foot = '🚨 <b>Обязательное персональное уведомление автору жалобы и внешней базы</b>';
+    } else if (st.type === 'source_author') {
+      head = '🚨🌐 <b>[АПЕЛЛЯЦИЯ ПО ВАШЕЙ ВНЕШНЕЙ БАЗЕ]</b>';
+      lead = `⚡ <b>По записи из вашего стороннего списка (${srcStr}) открыта апелляция!</b> Проверьте обоснование.`;
+      foot = '🚨 <b>Обязательное персональное уведомление автору внешнего списка</b>';
+    }
+    return `${head}\n════════════════════\n${lead}\n\n${payload.text}\n${foot}`;
+  };
+
+  const sentChatIds = new Set();
 
   for (const [login, sub] of Object.entries(subs)) {
     const chatId = String(sub?.chatId || '').trim();
     if (!/^-?\d{5,20}$/.test(chatId)) continue;
 
+    const st = resolveStakeholder(login);
     const perms = resolveUserPermissions({ authMode: 'github', login, ageDays: 365 });
     const roleMand = perms.roleId && Array.isArray(mandMap[perms.roleId]) ? mandMap[perms.roleId] : [];
-    const isMand = roleMand.includes(kind);
+    const isMand = Boolean(st || roleMand.includes(kind));
 
     if (kind === 'incomingRequest') {
       const hasPerm = payload.requestKind === 'role-request' ? perms.canApproveRoleRequests : perms.canApproveSourceRequests;
@@ -884,17 +935,47 @@ async function notifyTelegramEvent(kind, payload) {
 
     const eventUrl = payload.url || `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/feed`;
     const isPrivate = /^\d+$/.test(chatId);
+    const btnText = st ? '🚨 Проверить апелляцию ↗' : (payload.buttonText || 'Открыть на портале ↗');
     const row = (cfg.telegramMiniAppEnabled !== false && isPrivate && /^https:\/\//i.test(eventUrl))
-      ? [{ text: 'Открыть в Mini App', web_app: { url: eventUrl } }, { text: 'Браузер ↗', url: eventUrl }]
-      : [{ text: payload.buttonText || 'Открыть на портале ↗', url: eventUrl }];
+      ? [{ text: st ? '🚨 Открыть апелляцию (Mini App)' : 'Открыть в Mini App', web_app: { url: eventUrl } }, { text: 'Браузер ↗', url: eventUrl }]
+      : [{ text: btnText, url: eventUrl }];
 
+    const finalText = st
+      ? buildStakeholderText(st)
+      : `${payload.text}${isMand ? '\n<i>Обязательное уведомление для вашей роли</i>' : ''}`;
+
+    sentChatIds.add(chatId);
     tgBotApi('sendMessage', {
       chat_id: chatId,
       parse_mode: 'HTML',
       disable_web_page_preview: true,
-      text: `${payload.text}${isMand ? '\n<i>Обязательное уведомление для вашей роли</i>' : ''}`,
+      text: finalText,
       reply_markup: { inline_keyboard: [row] },
     }).catch(() => {});
+  }
+
+  if (kind === 'newAppeal' && Array.isArray(cfg.externalSources)) {
+    for (const cfgSrc of cfg.externalSources) {
+      const cfgId = String(cfgSrc?.id || '').toLowerCase();
+      const cfgName = String(cfgSrc?.name || '').toLowerCase();
+      if (!((cfgId && evSrcIds.has(cfgId)) || (cfgName && evSrcNames.has(cfgName)))) continue;
+      const directCid = String(cfgSrc.authorChatId || cfgSrc.contact || '').trim();
+      if (/^-?\d{5,20}$/.test(directCid) && !sentChatIds.has(directCid)) {
+        sentChatIds.add(directCid);
+        const eventUrl = payload.url || `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/feed`;
+        const isPrivate = /^\d+$/.test(directCid);
+        const row = (cfg.telegramMiniAppEnabled !== false && isPrivate && /^https:\/\//i.test(eventUrl))
+          ? [{ text: '🚨 Открыть апелляцию (Mini App)', web_app: { url: eventUrl } }, { text: 'Браузер ↗', url: eventUrl }]
+          : [{ text: '🚨 Проверить апелляцию ↗', url: eventUrl }];
+        tgBotApi('sendMessage', {
+          chat_id: directCid,
+          parse_mode: 'HTML',
+          disable_web_page_preview: true,
+          text: buildStakeholderText({ type: 'source_author', sourceNames: [String(cfgSrc.name || cfgSrc.id)] }),
+          reply_markup: { inline_keyboard: [row] },
+        }).catch(() => {});
+      }
+    }
   }
 }
 
@@ -1002,7 +1083,7 @@ async function syncExternalSourcesNow() {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 25000);
-      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.0' } });
+      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.1' } });
       clearTimeout(t);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const map = parsePayload(await res.text(), name);
@@ -1057,7 +1138,7 @@ function scheduleGitHubMirrorSync() {
       for (const [repoPath, content] of files) {
         let sha = null;
         const getRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.0' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.1' },
         });
         if (getRes.ok) {
           const prev = await getRes.json();
@@ -1067,7 +1148,7 @@ function scheduleGitHubMirrorSync() {
         }
         await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
           method: 'PUT',
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.0' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.1' },
           body: JSON.stringify({
             message: `chore(vps-mirror): sync ${repoPath}`,
             content: Buffer.from(content, 'utf8').toString('base64'),
@@ -1139,7 +1220,7 @@ async function importFromSeedAndGitHub(forceGitHub = false) {
     try {
       const ghHeaders = {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'DonMatteo-VPS-Importer/6.7.0',
+        'User-Agent': 'DonMatteo-VPS-Importer/6.7.1',
         ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
       };
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues?state=open&per_page=100`, { headers: ghHeaders });
@@ -1668,8 +1749,15 @@ const server = http.createServer(async (req, res) => {
         rebuildAllFeedsFiles();
         broadcastSse({ type: 'feed_updated', telegramId: tgId, issueNumber });
 
+        const extSnap = kvGet('external_sources', { entries: {} });
+        const matchedExtSources = Array.isArray(caseObj.externalSources) && caseObj.externalSources.length
+          ? caseObj.externalSources
+          : (extSnap?.entries?.[tgId]?.sources || []);
         notifyTelegramEvent(isAppeal ? 'newAppeal' : 'newReport', {
           telegramId: tgId, category: caseObj.category,
+          caseAuthor: caseObj.author || '',
+          reporters: Array.isArray(caseObj.reporters) ? caseObj.reporters : [],
+          externalSources: matchedExtSources,
           url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/case/${tgId}`,
           text: `<b>${isAppeal ? 'Подана апелляция на разбан' : 'Новая жалоба на блокировку'}</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Telegram ID:</b> <code>${escapeHtml(tgId)}</code>${uname ? ` (@${escapeHtml(uname)})` : ''}\n<b>Категория:</b> ${escapeHtml(getCategoryLabel(caseObj.category))}\n<b>От:</b> @${escapeHtml(actorName)}\n\n<i>«${escapeHtml(cleanLine(reason, 220))}»</i>`,
         });

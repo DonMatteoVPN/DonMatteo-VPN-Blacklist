@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.0
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.1
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1092,7 +1092,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.0)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.1)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -4718,7 +4718,7 @@
             const cur = Array.isArray(state.config?.externalSources) ? state.config.externalSources.map((s) => ({ ...s })) : [];
             let slug = String(p.id || 'ext').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 28) || `ext_${issNum}`;
             if (cur.some((s) => s.id === slug)) slug = `${slug}_${issNum}`;
-            cur.push({ id: slug, name: p.name, url: p.url, repoUrl: p.repoUrl || '', format: 'auto', enabled: true, system: false });
+            cur.push({ id: slug, name: p.name, url: p.url, repoUrl: p.repoUrl || '', author: String(p.applicant || '').replace(/^@+/, '').trim(), contact: String(p.contact || '').trim(), format: 'auto', enabled: true, system: false });
 
             await saveConfigChange({
               externalSources: cur,
@@ -4854,6 +4854,7 @@
               <strong style="color:#fff;">${escapeHtml(src.name)}</strong>
               <code>${escapeHtml(src.id)}</code>
               ${statusBadge}
+              ${src.author ? `<span class="badge badge-purple" title="Получает обязательные уведомления при апелляциях">Автор: @${escapeHtml(src.author)}</span>` : ''}
             </div>
             <div class="muted" style="font-size:11.5px;word-break:break-all;">${escapeHtml(src.url)}</div>
           </div>
@@ -4910,6 +4911,8 @@
     $('srcNameInput').value = '';
     $('srcIdInput').value = ''; $('srcIdInput').disabled = false;
     $('srcUrlInput').value = ''; $('srcRepoUrlInput').value = '';
+      if ($('srcAuthorInput')) $('srcAuthorInput').value = '';
+      if ($('srcAuthorContactInput')) $('srcAuthorContactInput').value = '';
     $('saveSourceBtn').textContent = '+ Добавить источник';
     $('cancelEditSourceBtn').classList.add('hidden');
   }
@@ -6914,6 +6917,8 @@
       const rawId = ($('srcIdInput').value || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32);
       const url = $('srcUrlInput').value.trim();
       const repoUrl = $('srcRepoUrlInput').value.trim();
+      const author = ($('srcAuthorInput')?.value || '').trim().replace(/^@+/, '');
+      const contact = ($('srcAuthorContactInput')?.value || '').trim();
       if (!name || !/^[a-z0-9][a-z0-9_-]{1,31}$/.test(rawId) || !/^https?:\/\//i.test(url)) {
         showToast('Проверьте название, латинский ID и URL источника');
         return;
@@ -6925,10 +6930,10 @@
           : [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', url: UPSTREAM_RAW_URL, repoUrl: 'https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST', enabled: true, system: true }];
         if (editId) {
           const i = cur.findIndex((s) => s.id === editId);
-          if (i >= 0) cur[i] = { ...cur[i], name, url, repoUrl };
+          if (i >= 0) cur[i] = { ...cur[i], name, url, repoUrl, author, contact };
         } else {
           if (cur.some((s) => s.id === rawId)) throw new Error(`Источник с ID "${rawId}" уже существует`);
-          cur.push({ id: rawId, name, url, repoUrl, format: 'auto', enabled: true, system: false });
+          cur.push({ id: rawId, name, url, repoUrl, author, contact, format: 'auto', enabled: true, system: false });
         }
         await saveConfigChange({ externalSources: cur, commitMsg: `chore(sources): ${editId ? 'update' : 'add'} ${rawId} by @${state.user.login}` });
         resetSourceForm();

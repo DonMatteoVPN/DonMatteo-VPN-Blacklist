@@ -198,11 +198,11 @@ async function run() {
     const fetchUrl = normalizeFetchUrl(src.url);
 
     if (src.enabled === false) {
-      sourceReports.push({ id: srcId, name: srcName, url: src.url, repoUrl: src.repoUrl || '', enabled: false, status: 'disabled', count: 0, syncedAt: null });
+      sourceReports.push({ id: srcId, name: srcName, url: src.url, repoUrl: src.repoUrl || '', author: String(src.author || '').trim(), contact: String(src.contact || '').trim(), enabled: false, status: 'disabled', count: 0, syncedAt: null });
       continue;
     }
     if (!/^https?:\/\//i.test(fetchUrl)) {
-      sourceReports.push({ id: srcId, name: srcName, url: src.url, repoUrl: src.repoUrl || '', enabled: true, status: 'error', error: 'Invalid URL', count: 0, syncedAt: null });
+      sourceReports.push({ id: srcId, name: srcName, url: src.url, repoUrl: src.repoUrl || '', author: String(src.author || '').trim(), contact: String(src.contact || '').trim(), enabled: true, status: 'error', error: 'Invalid URL', count: 0, syncedAt: null });
       continue;
     }
 
@@ -227,7 +227,7 @@ async function run() {
         }
       }
 
-      sourceReports.push({ id: srcId, name: srcName, url: src.url, repoUrl: src.repoUrl || '', enabled: true, status: 'ok', count: map.size, syncedAt: nowIso });
+      sourceReports.push({ id: srcId, name: srcName, url: src.url, repoUrl: src.repoUrl || '', author: String(src.author || '').trim(), contact: String(src.contact || '').trim(), enabled: true, status: 'ok', count: map.size, syncedAt: nowIso });
       console.log(`  -> OK [${srcId}]: ${map.size} entries.`);
     } catch (err) {
       console.warn(`  -> WARN [${srcId}] failed: ${err.message}. Keeping previous cache.`);
@@ -243,7 +243,7 @@ async function run() {
           }
         }
       }
-      sourceReports.push({ id: srcId, name: srcName, url: src.url, repoUrl: src.repoUrl || '', enabled: true, status: 'error', error: err.message, count: restored, syncedAt: null });
+      sourceReports.push({ id: srcId, name: srcName, url: src.url, repoUrl: src.repoUrl || '', author: String(src.author || '').trim(), contact: String(src.contact || '').trim(), enabled: true, status: 'error', error: err.message, count: restored, syncedAt: null });
     }
   }
 

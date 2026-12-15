@@ -405,7 +405,43 @@ function deduplicateAlertsList(rawAlerts, dismissedSet) {
   return out;
 }
 
-async function processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser) {
+function getExtAppealStakeholder(login, caseObj, config, externalMap) {
+  const low = String(login || '').replace(/^@+/, '').trim().toLowerCase();
+  if (!low || !caseObj) return null;
+  const parseList = (raw) => (Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/))
+    .map((x) => String(x || '').replace(/^@+/, '').trim().toLowerCase()).filter(Boolean);
+
+  const compSet = new Set(parseList([caseObj.author, ...(Array.isArray(caseObj.reporters) ? caseObj.reporters : [])]));
+  const isComplaintAuthor = compSet.has(low);
+
+  const caseSources = Array.isArray(caseObj.externalSources) && caseObj.externalSources.length
+    ? caseObj.externalSources
+    : (externalMap?.[String(caseObj.telegramId)]?.sources || []);
+  const srcIds = new Set(caseSources.map((s) => String(typeof s === 'object' ? (s.id || s.name) : s).toLowerCase()));
+  const srcNames = new Set(caseSources.map((s) => String(typeof s === 'object' ? (s.name || s.id) : s).toLowerCase()));
+
+  const ownedSources = [];
+  for (const cfgSrc of (Array.isArray(config?.externalSources) ? config.externalSources : [])) {
+    const cid = String(cfgSrc?.id || '').toLowerCase();
+    const cname = String(cfgSrc?.name || '').toLowerCase();
+    const hit = (cid && srcIds.has(cid)) || (cname && srcNames.has(cname)) || (cid === 'bedolaga' && caseObj.inBedolagaUpstream);
+    if (!hit) continue;
+    if (parseList([cfgSrc.author, ...(Array.isArray(cfgSrc.authors) ? cfgSrc.authors : [])]).includes(low)) {
+      ownedSources.push(String(cfgSrc.name || cfgSrc.id));
+    }
+  }
+
+  if (!isComplaintAuthor && !ownedSources.length) return null;
+  if (isComplaintAuthor && ownedSources.length) {
+    return { type: 'both', badge: 'ЖАЛОБА + БАЗА', prefix: '🚨 [ЖАЛОБА + БАЗА]', sourceNames: ownedSources };
+  }
+  if (isComplaintAuthor) {
+    return { type: 'complaint_author', badge: 'ВАША ЖАЛОБА', prefix: '🚨 [ВАША ЖАЛОБА]', sourceNames: [] };
+  }
+  return { type: 'source_author', badge: 'ВАША БАЗА', prefix: '🚨 [ВАША БАЗА]', sourceNames: ownedSources };
+}
+
+async function processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser, externalMap = {}) {
   const roleObj = verifiedUser ? resolveUserRole(rolesJson, verifiedUser.login) : null;
   const canApproveRoleRequests = Boolean(roleObj && (roleObj.canManageRoles || roleObj.canApproveRoleRequests || roleObj.id === 'admin'));
   const canApproveSourceRequests = Boolean(roleObj && (roleObj.canManageRoles || roleObj.canApproveSourceRequests || roleObj.id === 'admin'));
@@ -443,13 +479,43 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
       if (c.status === 'PENDING') {
         triggered.push({ eventKey: `newReport:${id}`, kind: 'newReport', icon: '', title: `Новая жалоба: ID ${id}${userTag}`, body: c.summary || 'Откройте для проверки и голосования', url, telegramId: id });
       } else if (c.status === 'APPEALED') {
-        triggered.push({ eventKey: `newAppeal:${id}:${c.updatedAt || ''}`, kind: 'newAppeal', icon: '', title: `Новая апелляция: ID ${id}${userTag}`, body: c.summary || 'Запрос на пересмотр блокировки', url, telegramId: id });
+        const st = getExtAppealStakeholder(verifiedUser?.login, c, config, externalMap);
+        triggered.push({
+          eventKey: `newAppeal:${id}:${c.updatedAt || ''}`,
+          kind: 'newAppeal',
+          alwaysDeliver: Boolean(st),
+          specialType: st ? st.type : '',
+          specialBadge: st ? st.badge : '',
+          icon: '',
+          title: st ? `${st.prefix} Апелляция: ID ${id}${userTag}` : `Новая апелляция: ID ${id}${userTag}`,
+          body: st
+            ? `${st.sourceNames.length ? `База: ${st.sourceNames.join(', ')} · ` : ''}${c.summary || 'Подана апелляция — проверьте контрдоказательства!'}`
+            : (c.summary || 'Запрос на пересмотр блокировки'),
+          url,
+          telegramId: id,
+        });
       } else if (c.status === 'BANNED') {
         triggered.push({ eventKey: `banDecided:${id}:${c.updatedAt || ''}`, kind: 'banDecided', icon: '', title: `Вынесен бан: ID ${id}${userTag}`, body: c.summary || 'Пользователь добавлен в ЧС', url, telegramId: id });
       }
     } else {
       if (old.status !== c.status) {
-        if (c.status === 'APPEALED') triggered.push({ eventKey: `newAppeal:${id}:${c.updatedAt || ''}`, kind: 'newAppeal', icon: '', title: `Подана апелляция: ID ${id}${userTag}`, body: c.summary || 'Откройте для рассмотрения', url, telegramId: id });
+        if (c.status === 'APPEALED') {
+          const st = getExtAppealStakeholder(verifiedUser?.login, c, config, externalMap);
+          triggered.push({
+            eventKey: `newAppeal:${id}:${c.updatedAt || ''}`,
+            kind: 'newAppeal',
+            alwaysDeliver: Boolean(st),
+            specialType: st ? st.type : '',
+            specialBadge: st ? st.badge : '',
+            icon: '',
+            title: st ? `${st.prefix} Апелляция: ID ${id}${userTag}` : `Подана апелляция: ID ${id}${userTag}`,
+            body: st
+              ? `${st.sourceNames.length ? `База: ${st.sourceNames.join(', ')} · ` : ''}${c.summary || 'Подана апелляция — проверьте контрдоказательства!'}`
+              : (c.summary || 'Откройте для рассмотрения'),
+            url,
+            telegramId: id,
+          });
+        }
         else if (c.status === 'BANNED') triggered.push({ eventKey: `banDecided:${id}:${c.updatedAt || ''}`, kind: 'banDecided', icon: '', title: `Вынесен бан: ID ${id}${userTag}`, body: c.lastVerdict?.note || c.summary || 'Добавлен в чёрный список', url, telegramId: id });
         else if (c.status === 'UNBANNED') triggered.push({ eventKey: `unbanDecided:${id}:${c.updatedAt || ''}`, kind: 'unbanDecided', icon: '', title: `Бан снят: ID ${id}${userTag}`, body: c.lastVerdict?.note || 'Пользователь разбанен', url, telegramId: id });
       }
@@ -561,6 +627,8 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
       body: String(ev.body || '').slice(0, 160),
       url: ev.url,
       mandatory: isMandatory,
+      specialType: ev.specialType || '',
+      specialBadge: ev.specialBadge || '',
       at: Date.now(),
       read: false,
     };
@@ -570,9 +638,10 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
       chrome.notifications.create(alertId, {
         type: 'basic',
         iconUrl: chrome.runtime.getURL('assets/icons/dm-blacklist-128.png'),
-        title: `${ev.title}${isMandatory ? ' [Обязательно]' : ''}`,
+        title: `${ev.title}${isMandatory && !ev.specialBadge ? ' [Обязательно]' : ''}`,
         message: record.body || 'Нажмите, чтобы открыть карточку на форуме',
-        priority: isMandatory ? 2 : 1,
+        priority: (isMandatory || ev.specialBadge) ? 2 : 1,
+        requireInteraction: Boolean(ev.specialBadge),
       });
     } catch (_) {}
   }
@@ -765,7 +834,7 @@ async function fetchDatabaseAndCheckUpdateInner() {
       unbanned: cases.filter((c) => c.status === 'UNBANNED').length,
       rejected: cases.filter((c) => c.status === 'REJECTED').length,
     };
-    const notifState = await processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser);
+    const notifState = await processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser, externalMap);
 
     await updateBadge(verInfo.hasUpdate, notifState.unreadCount);
 

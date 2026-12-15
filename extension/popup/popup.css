@@ -1,4 +1,4 @@
-/* DonMatteo Eco System — VPN Blacklist Extension UI v6.7.0 (Enterprise Obsidian/Zinc) */
+/* DonMatteo Eco System — VPN Blacklist Extension UI v6.7.1 (Enterprise Obsidian/Zinc) */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
   --bg: #09090b;
@@ -367,3 +367,28 @@ body.dm-standalone .dm-alerts-scroll {
 .dm-eco-links { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 .dm-eco-links a { color: var(--txt2); text-decoration: none; font-weight: 500; }
 .dm-eco-links a:hover { color: var(--acc); }
+
+/* High-Visibility Special Marker for Stakeholder Appeal Alerts (Complaint Author / External List Author) */
+.dm-alert-card.dm-alert-special {
+  background: rgba(168, 85, 247, 0.13);
+  border-color: rgba(192, 132, 252, 0.56);
+  border-left: 4px solid #c084fc;
+  box-shadow: 0 0 0 1px rgba(168, 85, 247, 0.16) inset;
+}
+.dm-alert-card.dm-alert-special:hover {
+  background: rgba(168, 85, 247, 0.2);
+  border-color: #d8b4fe;
+}
+.dm-alert-card.dm-alert-special .dm-alert-title {
+  color: #f5d0fe;
+}
+.dm-special-tag {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 1.5px 6px;
+  border-radius: 4px;
+  background: rgba(168, 85, 247, 0.26);
+  color: #f5d0fe;
+  border: 1px solid rgba(216, 180, 254, 0.62);
+}

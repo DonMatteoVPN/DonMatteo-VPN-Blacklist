@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.7.0
+ *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.7.1
  *  - 3-Layer Deduplication: NEVER re-sends old alerts after updates!
  *    1) State inside `data/cases/.tg-notified-state.json` (preserved across updates)
  *    2) Per-case `notifiedKeys[]` stored directly inside `data/cases/<id>.json`
@@ -18,6 +18,7 @@ const INDEX_PATH = path.join(ROOT, 'data', 'index.json');
 const CONFIG_PATH = path.join(ROOT, 'data', 'config.json');
 const ROLES_PATH = path.join(ROOT, 'data', 'roles.json');
 const LINKS_PATH = path.join(ROOT, 'data', 'links.json');
+const EXTERNAL_SOURCES_PATH = path.join(ROOT, 'feeds', 'external-sources.json');
 const CASES_DIR = path.join(ROOT, 'data', 'cases');
 const SENT_STATE_PATH = path.join(CASES_DIR, '.tg-notified-state.json');
 const LEGACY_STATE_PATH = path.join(ROOT, 'data', '.tg-notified-state.json');
@@ -49,7 +50,7 @@ async function ghApi(endpoint, options = {}) {
     ...options,
     headers: {
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.7.0',
+      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.7.1',
       ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
       ...(options.headers || {}),
     },
@@ -211,10 +212,55 @@ async function processServerlessSubscriptionIssues(notifStore, rolesJson, config
   return storeChanged;
 }
 
-function formatRichMessage(ev, config, pagesUrl, isMandatoryForUser) {
+
+function parseAuthorLogins(raw) {
+  const arr = Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/);
+  return Array.from(new Set(arr.map((x) => String(x || '').replace(/^@+/, '').trim().toLowerCase()).filter(Boolean)));
+}
+
+function getAppealStakeholderContext(login, ev, config) {
+  if (!ev || ev.kind !== 'newAppeal') return null;
+  const low = String(login || '').replace(/^@+/, '').trim().toLowerCase();
+  if (!low) return null;
+
+  const complaintAuthors = new Set(parseAuthorLogins([ev.author, ...(Array.isArray(ev.reporters) ? ev.reporters : [])]));
+  const isComplaintAuthor = complaintAuthors.has(low);
+
+  const matchedSourceNames = [];
+  const evSrcIds = new Set((Array.isArray(ev.externalSources) ? ev.externalSources : []).map((s) => String(typeof s === 'object' ? (s.id || s.name) : s).toLowerCase()));
+  const evSrcNames = new Set((Array.isArray(ev.externalSources) ? ev.externalSources : []).map((s) => String(typeof s === 'object' ? (s.name || s.id) : s).toLowerCase()));
+
+  for (const cfgSrc of (Array.isArray(config?.externalSources) ? config.externalSources : [])) {
+    if (!cfgSrc) continue;
+    const cfgId = String(cfgSrc.id || '').toLowerCase();
+    const cfgName = String(cfgSrc.name || '').toLowerCase();
+    const matchesCase = (cfgId && evSrcIds.has(cfgId)) || (cfgName && evSrcNames.has(cfgName)) || (cfgId === 'bedolaga' && ev.inBedolagaUpstream);
+    if (!matchesCase) continue;
+    const srcAuthors = parseAuthorLogins([cfgSrc.author, ...(Array.isArray(cfgSrc.authors) ? cfgSrc.authors : [])]);
+    if (srcAuthors.includes(low)) {
+      matchedSourceNames.push(String(cfgSrc.name || cfgSrc.id));
+    }
+  }
+
+  const isSourceAuthor = matchedSourceNames.length > 0;
+  if (!isComplaintAuthor && !isSourceAuthor) return null;
+  return {
+    type: isComplaintAuthor && isSourceAuthor ? 'both' : (isComplaintAuthor ? 'complaint_author' : 'source_author'),
+    isComplaintAuthor,
+    isSourceAuthor,
+    sourceNames: Array.from(new Set(matchedSourceNames)),
+  };
+}
+
+function formatRichMessage(ev, config, pagesUrl, isMandatoryForUser, stakeholderCtx = null) {
   const cleanBase = String(pagesUrl || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist').replace(/\/+$/, '');
   const eventUrl = ev.url || `${cleanBase}/#/case/${ev.telegramId}`;
-  const mandatoryBadge = isMandatoryForUser ? '\n🔒 <i>Обязательное уведомление для вашей роли</i>' : '';
+  let mandatoryBadge = isMandatoryForUser ? '\n🔒 <i>Обязательное уведомление для вашей роли</i>' : '';
+  if (stakeholderCtx) {
+    if (stakeholderCtx.type === 'both') mandatoryBadge = '\n🚨 <b>Обязательное персональное уведомление автору жалобы и внешней базы</b>';
+    else if (stakeholderCtx.type === 'complaint_author') mandatoryBadge = '\n🚨 <b>Обязательное персональное уведомление автору жалобы</b>';
+    else mandatoryBadge = '\n🚨 <b>Обязательное персональное уведомление автору внешнего списка</b>';
+  }
 
   if (ev.kind === 'externalSync') {
     const text = [
@@ -233,27 +279,57 @@ function formatRichMessage(ev, config, pagesUrl, isMandatoryForUser) {
   const votesAgainst = ev.votes?.scoreAgainst ?? 0;
   const reporters = Array.isArray(ev.reporters) && ev.reporters.length ? ev.reporters : (ev.author ? [ev.author] : []);
 
+  let headerLine = `${ev.badgeIcon || '🔔'} <b>${escapeHtml(ev.title)}</b>`;
+  let dividerLine = `━━━━━━━━━━━━━━━━━━━━`;
+  let specialLeadLine = '';
+  let btnLabel = ev.buttonText || 'Открыть событие на форуме ↗';
+
+  if (stakeholderCtx) {
+    dividerLine = `════════════════════`;
+    btnLabel = '🚨 Проверить апелляцию ↗';
+    const srcListStr = (stakeholderCtx.sourceNames || []).map((s) => escapeHtml(s)).join(', ');
+    if (stakeholderCtx.type === 'both') {
+      headerLine = `🚨⚖️ <b>[АПЕЛЛЯЦИЯ: ВАША ЖАЛОБА И ВНЕШНЯЯ БАЗА]</b>`;
+      specialLeadLine = `⚡ <b>Подана апелляция по вашей жалобе и записи из вашего списка (${srcListStr})!</b> Проверьте контрдоказательства и проголосуйте.`;
+    } else if (stakeholderCtx.type === 'complaint_author') {
+      headerLine = `🚨⚖️ <b>[АПЕЛЛЯЦИЯ ПО ВАШЕЙ ЖАЛОБЕ]</b>`;
+      specialLeadLine = `⚡ <b>На поданную вами жалобу открыта апелляция!</b> Проверьте контрдоказательства и примите участие в голосовании.`;
+    } else {
+      headerLine = `🚨🌐 <b>[АПЕЛЛЯЦИЯ ПО ВАШЕЙ ВНЕШНЕЙ БАЗЕ]</b>`;
+      specialLeadLine = `⚡ <b>По записи из вашего стороннего списка (${srcListStr}) открыта апелляция!</b> Проверьте обоснование и статус записи.`;
+    }
+  }
+
   const lines = [
-    `${ev.badgeIcon || '🔔'} <b>${escapeHtml(ev.title)}</b>`,
-    `━━━━━━━━━━━━━━━━━━━━`,
+    headerLine,
+    dividerLine,
+    ...(specialLeadLine ? [specialLeadLine, ''] : []),
     `👤 <b>Telegram ID:</b> <code>${escapeHtml(ev.telegramId)}</code>${userPart}`,
     `📂 <b>Категория:</b> ${escapeHtml(catText)}`,
     `📌 <b>Статус:</b> <code>${escapeHtml(ev.status || '—')}</code>`,
     `🗳 <b>Голоса:</b> 👍 <b>${votesFor}</b> · 👎 <b>${votesAgainst}</b> · 📎 Пруфов: <b>${ev.evidenceCount ?? 0}</b>`,
   ];
+  if (stakeholderCtx?.sourceNames?.length) {
+    lines.push(`🌐 <b>Ваша внешняя база:</b> ${stakeholderCtx.sourceNames.map((s) => `<code>${escapeHtml(s)}</code>`).join(', ')}`);
+  } else if (Array.isArray(ev.externalSources) && ev.externalSources.length) {
+    lines.push(`🌐 <b>Внешние базы:</b> ${ev.externalSources.map((s) => escapeHtml(typeof s === 'object' ? (s.name || s.id) : s)).join(', ')}`);
+  }
   if (Array.isArray(ev.emails) && ev.emails.length) lines.push(`📧 <b>Email:</b> <code>${escapeHtml(ev.emails.join(', '))}</code>`);
   if (reporters.length) lines.push(`👥 <b>Пожаловались (${reporters.length}):</b> ${reporters.slice(0, 5).map((u) => `@${escapeHtml(u)}`).join(', ')}${reporters.length > 5 ? ` +${reporters.length - 5}` : ''}`);
   if (ev.summary) lines.push('', `💬 <i>«${escapeHtml(String(ev.summary).replace(/\s+/g, ' ').trim().slice(0, 240))}»</i>`);
   if (mandatoryBadge) lines.push(mandatoryBadge.trim());
 
-  return { text: lines.join('\n'), eventUrl, buttonText: ev.buttonText || 'Открыть событие на форуме ↗' };
+  return { text: lines.join('\n'), eventUrl, buttonText: btnLabel };
 }
 
 function checkDeliveryForSubscriber(login, sub, ev, rolesJson, config) {
-  if (!sub || !sub.chatId || !/^-?\d{5,20}$/.test(String(sub.chatId).trim())) return { send: false, mandatory: false };
+  if (!sub || !sub.chatId || !/^-?\d{5,20}$/.test(String(sub.chatId).trim())) return { send: false, mandatory: false, stakeholderCtx: null };
+  const stakeholderCtx = getAppealStakeholderContext(login, ev, config);
+  if (stakeholderCtx) return { send: true, mandatory: true, stakeholderCtx };
+
   const roleId = resolveUserRoleId(rolesJson, login);
   const mandatoryForRole = roleId && Array.isArray(config?.mandatoryNotifications?.[roleId]) ? config.mandatoryNotifications[roleId] : [];
-  if (mandatoryForRole.includes(ev.kind)) return { send: true, mandatory: true };
+  if (mandatoryForRole.includes(ev.kind)) return { send: true, mandatory: true, stakeholderCtx: null };
   if (sub.enabled === false) return { send: false, mandatory: false };
 
   const events = sub.events || {};
@@ -296,7 +372,7 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
   if (!subs.length) return false;
 
   const mandatoryMap = config?.mandatoryNotifications || {};
-  const cacheVer = String(config?.version || '6.7.0');
+  const cacheVer = String(config?.version || '6.7.1');
   const useMiniApp = Boolean(config?.telegramMiniAppEnabled);
 
   for (const label of ['role-request', 'source-request']) {
@@ -429,16 +505,19 @@ async function run() {
   const config = readJson(CONFIG_PATH, {});
   const rolesJson = readJson(ROLES_PATH, {});
   const linksJson = readJson(LINKS_PATH, { byGithub: {}, byTelegram: {} });
-  // Auto-ensure linked GitHub staff receive mandatory role alerts on their linked Telegram ID
+  const externalRegistry = readJson(EXTERNAL_SOURCES_PATH, { entries: {} });
+  // Auto-ensure ALL linked GitHub accounts (staff, complaint authors & external list owners) have a deliverable chatId for mandatory alerts!
   for (const [ghLogin, rec] of Object.entries(linksJson?.byGithub || {})) {
     const tid = String(rec?.telegramId || '').trim();
     if (!/^-?\d{5,20}$/.test(tid)) continue;
     notifStore.subscribers = notifStore.subscribers || {};
-    if (!notifStore.subscribers[ghLogin]) {
+    const existingKey = Object.keys(notifStore.subscribers).find((k) => k.toLowerCase() === ghLogin.toLowerCase());
+    if (!existingKey) {
       const rId = resolveUserRoleId(rolesJson, ghLogin);
-      if (rId && Array.isArray(config?.mandatoryNotifications?.[rId]) && config.mandatoryNotifications[rId].length) {
-        notifStore.subscribers[ghLogin] = { login: ghLogin, enabled: true, chatId: tid, events: {} };
-      }
+      const hasRoleMand = Boolean(rId && Array.isArray(config?.mandatoryNotifications?.[rId]) && config.mandatoryNotifications[rId].length);
+      notifStore.subscribers[ghLogin] = { login: ghLogin, enabled: hasRoleMand, chatId: tid, events: {} };
+    } else if (!notifStore.subscribers[existingKey].chatId) {
+      notifStore.subscribers[existingKey].chatId = tid;
     }
   }
   const pagesUrl = String(config.pagesUrl || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist').replace(/\/+$/, '');
@@ -448,7 +527,7 @@ async function run() {
       text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n${TEST_LOGIN ? `👤 Аккаунт: <code>@${escapeHtml(TEST_LOGIN)}</code>\n` : ''}🔔 Telegram-бот работает корректно!`,
       eventUrl: `${pagesUrl}/#/feed`,
       buttonText: 'Открыть форум ↗',
-    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.0'));
+    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.1'));
     console.log(`Sent direct workflow_dispatch test alert to ${TEST_CHAT_ID}`);
   }
 
@@ -481,6 +560,10 @@ async function run() {
       reporters: c.reporters || (c.author ? [c.author] : []),
       votes: c.votes || { scoreFor: 0, scoreAgainst: 0 },
       evidenceCount: c.evidenceCount || 0,
+      inBedolagaUpstream: Boolean(c.inBedolagaUpstream),
+      externalSources: Array.isArray(c.externalSources) && c.externalSources.length
+        ? c.externalSources
+        : (externalRegistry?.entries?.[String(c.telegramId)]?.sources || []),
     };
 
     const considerEvent = (key, evObj, eventTimestampIso) => {
@@ -519,15 +602,38 @@ async function run() {
     }
   }
 
-  if (events.length && subs.length && BOT_TOKEN) {
+  if (events.length && BOT_TOKEN) {
     let sentCount = 0;
     for (const ev of events) {
+      const sentChatIds = new Set();
       for (const [login, sub] of subs) {
         const decision = checkDeliveryForSubscriber(login, sub, ev, rolesJson, config);
         if (decision.send) {
-          const rich = formatRichMessage(ev, config, pagesUrl, decision.mandatory);
-          await sendTelegramRich(sub.chatId, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.0'));
+          const cid = String(sub.chatId).trim();
+          const rich = formatRichMessage(ev, config, pagesUrl, decision.mandatory, decision.stakeholderCtx || null);
+          await sendTelegramRich(cid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.1'));
+          sentChatIds.add(cid);
           sentCount += 1;
+        }
+      }
+
+      if (ev.kind === 'newAppeal' && Array.isArray(config?.externalSources)) {
+        const evSrcIds = new Set((ev.externalSources || []).map((s) => String(typeof s === 'object' ? (s.id || s.name) : s).toLowerCase()));
+        const evSrcNames = new Set((ev.externalSources || []).map((s) => String(typeof s === 'object' ? (s.name || s.id) : s).toLowerCase()));
+        for (const cfgSrc of config.externalSources) {
+          const cfgId = String(cfgSrc?.id || '').toLowerCase();
+          const cfgName = String(cfgSrc?.name || '').toLowerCase();
+          const matchesCase = (cfgId && evSrcIds.has(cfgId)) || (cfgName && evSrcNames.has(cfgName)) || (cfgId === 'bedolaga' && ev.inBedolagaUpstream);
+          if (!matchesCase) continue;
+          const directCid = String(cfgSrc.authorChatId || cfgSrc.contact || '').trim();
+          if (/^-?\d{5,20}$/.test(directCid) && !sentChatIds.has(directCid)) {
+            const rich = formatRichMessage(ev, config, pagesUrl, true, {
+              type: 'source_author', isComplaintAuthor: false, isSourceAuthor: true, sourceNames: [String(cfgSrc.name || cfgSrc.id)],
+            });
+            await sendTelegramRich(directCid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.1'));
+            sentChatIds.add(directCid);
+            sentCount += 1;
+          }
         }
       }
       sentSet.add(ev.key);
