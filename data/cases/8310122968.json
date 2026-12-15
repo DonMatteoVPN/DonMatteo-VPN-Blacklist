@@ -7,7 +7,7 @@
     "SilentLink_info"
   ],
   "emails": [],
-  "status": "PENDING",
+  "status": "BANNED",
   "category": "reselling",
   "author": "DonMatteoVPN",
   "reporters": [
@@ -23,15 +23,7 @@
   "bedolagaReason": "",
   "externalSources": [],
   "latestIssueNumber": 4,
-  "activeIssue": {
-    "number": 4,
-    "type": "report",
-    "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/4",
-    "author": "DonMatteoVPN",
-    "authorEligible": true,
-    "createdAt": "2026-12-15T11:46:35Z",
-    "expiresAt": "2026-12-16T11:46:35.000Z"
-  },
+  "activeIssue": null,
   "commentCount": 0,
   "votes": {
     "scoreFor": 0,
@@ -39,7 +31,7 @@
     "voters": []
   },
   "createdAt": "2026-12-15T11:46:35Z",
-  "updatedAt": "2026-12-15T11:46:46.637Z",
+  "updatedAt": "2026-12-15T11:47:36.415Z",
   "timeline": [
     {
       "eventKey": "report-open-4",
@@ -53,9 +45,18 @@
       "evidence": [
         "evidence/reselling/8310122968_SilentLink_info/20261215114633_1_image.png"
       ]
+    },
+    {
+      "eventKey": "direct-1797335256415",
+      "type": "ADMIN_BANNED",
+      "at": "2026-12-15T11:47:36.415Z",
+      "actor": "DonMatteoVPN",
+      "issueNumber": 4,
+      "note": "Заблокирован решением модерации"
     }
   ],
   "notifiedKeys": [
     "report:8310122968:2026-12-15T11:46:35Z"
-  ]
+  ],
+  "hadPastBan": true
 }
