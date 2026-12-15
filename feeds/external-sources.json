@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T07:00:00.000Z",
+  "generatedAt": "2026-12-15T13:07:46.730Z",
   "totalUnique": 1215,
   "sources": [
     {
@@ -7,10 +7,12 @@
       "name": "BEDOLAGA-DEV/VPN-BLACKLIST",
       "url": "https://raw.githubusercontent.com/BEDOLAGA-DEV/VPN-BLACKLIST/main/blacklist.txt",
       "repoUrl": "https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST",
+      "author": "",
+      "contact": "",
       "enabled": true,
       "status": "ok",
       "count": 1215,
-      "syncedAt": "2026-12-11T07:00:00.000Z"
+      "syncedAt": "2026-12-15T13:07:46.730Z"
     }
   ],
   "entries": {
