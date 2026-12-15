@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T13:29:02.404Z",
+  "updatedAt": "2026-12-15T13:29:22.927Z",
   "entries": {
     "85974946": {
       "telegramId": "85974946",
@@ -262,6 +262,16 @@
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
     },
+    "805613896": {
+      "telegramId": "805613896",
+      "at": "2026-12-15T13:29:22.927Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "Вымогательство. Угроза DDoS атаками",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
     "808522878": {
       "telegramId": "808522878",
       "at": "2026-12-15T13:24:13.773Z",
@@ -368,6 +378,16 @@
       "actor": "DonMatteoVPN",
       "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
       "originalReason": "https://t.me/c/2941121338/98424/256345 абуз триалки",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "940675418": {
+      "telegramId": "940675418",
+      "at": "2026-12-15T13:29:22.927Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "https://t.me/c/2941121338/98424/248659 Вымогательство. Угроза DDoS атаками",
       "sources": [
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
