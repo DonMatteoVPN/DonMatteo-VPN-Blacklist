@@ -12,7 +12,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=6.5.1" />
+  <link rel="stylesheet" href="styles.css?v=6.5.2" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -105,7 +105,7 @@
           <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
           <div class="brand-meta">
             <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
-            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.5.1</span></span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.5.2</span></span>
           </div>
         </a>
       </div>
@@ -182,7 +182,7 @@
       <div class="nav-group">
         <div class="nav-group-title">Инструменты</div>
         <a href="#/integrate" data-nav="integrate" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg></span><span class="nav-txt">Подключение к боту</span></span></a>
-        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.5.1</span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.5.2</span></a>
         <a href="#/rules" data-nav="rules" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="nav-txt">Правила и роли</span></span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
           <span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span><span id="navRolesLabel" class="nav-txt">Управление</span></span>
@@ -470,12 +470,12 @@
               <button class="btn btn-primary btn-sm copy-btn" data-copy="urlVerifiedOnly" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать ссылку</span></button>
             </div>
             <p class="card-desc">Только подтверждённые нарушения DonMatteo с доказательствами. Разбаненные пользователи автоматически удаляются.</p>
-            <pre id="urlVerifiedOnly" class="code-block">https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/blacklist.txt</pre>
+            <pre id="urlVerifiedOnly" class="code-block">https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/blacklist.txt</pre>
             <details class="env-details">
               <summary>Пример для файла <code>.env</code> бота</summary>
               <div class="env-details-body">
                 <pre id="envVerifiedCode" class="code-block">BLACKLIST_CHECK_ENABLED=true
-BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/blacklist.txt</pre>
+BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/blacklist.txt</pre>
                 <button class="btn btn-secondary btn-xs copy-btn" data-copy="envVerifiedCode" type="button" style="margin-top:8px;"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать .env</span></button>
               </div>
             </details>
@@ -493,12 +493,12 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
               <button class="btn btn-primary btn-sm copy-btn" data-copy="urlMergedOnly" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать ссылку</span></button>
             </div>
             <p id="mergedFeedDynamicDesc" class="card-desc">Объединяет проверенную базу DonMatteo и все активные сторонние списки, подключённые в админ-панели (разбаненные автоматически исключаются).</p>
-            <pre id="urlMergedOnly" class="code-block">https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/feeds/blacklist-merged.txt</pre>
+            <pre id="urlMergedOnly" class="code-block">https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist-merged.txt</pre>
             <details class="env-details">
               <summary>Пример для файла <code>.env</code> бота</summary>
               <div class="env-details-body">
                 <pre id="envMergedCode" class="code-block">BLACKLIST_CHECK_ENABLED=true
-BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/feeds/blacklist-merged.txt</pre>
+BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist-merged.txt</pre>
                 <button class="btn btn-secondary btn-xs copy-btn" data-copy="envMergedCode" type="button" style="margin-top:8px;"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать .env</span></button>
               </div>
             </details>
@@ -516,7 +516,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
               <button class="btn btn-secondary btn-sm copy-btn" data-copy="jsonFeedCode" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать URL</span></button>
             </div>
             <p class="card-desc">Полноценный API-фид для веб-панелей, CRM и аналитики: статистика, перечень всех источников, количество заявителей, причины и ссылки на досье.</p>
-            <pre id="jsonFeedCode" class="code-block">https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/blacklist.json</pre>
+            <pre id="jsonFeedCode" class="code-block">https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist.json</pre>
           </div>
         </div>
       </section>
@@ -527,7 +527,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Vivaldi · Яндекс</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.5.1</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.5.2</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">
@@ -852,7 +852,7 @@ BLACKLIST_GITHUB_URL=https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blo
             </div>
           </div>
 
-          <!-- TAB 5: Enterprise Structured Settings (v6.5.1) -->
+          <!-- TAB 5: Enterprise Structured Settings (v6.5.2) -->
           <div id="rolesSettingsPanel" class="hidden">
             <form id="forumSettingsForm" class="stack-cards">
               <!-- 01: Core GitHub & Notification Bot -->
@@ -1076,35 +1076,35 @@ JWT_SECRET=&lt;Любая длинная случайная строка (32+ с
               <span class="feed-export-name">Основной ЧС</span>
               <span class="feed-fmt-tag">TXT</span>
             </button>
-            <button class="feed-copy-ico" type="button" data-copy-feed-url="https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/blacklist.txt" title="Копировать ссылку для бота"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+            <button class="feed-copy-ico" type="button" data-copy-feed-url="https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/blacklist.txt" title="Копировать ссылку для бота"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
           </div>
           <div class="feed-export-row">
             <button class="feed-export-main" type="button" data-preview-feed="feeds/blacklist-merged.txt" data-feed-title="Объединённый ЧС (все базы)" data-feed-fmt="TXT">
               <span class="feed-export-name">Объединённый ЧС</span>
               <span class="feed-fmt-tag feed-fmt-accent">TXT</span>
             </button>
-            <button class="feed-copy-ico" type="button" data-copy-feed-url="https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/feeds/blacklist-merged.txt" title="Копировать ссылку для бота"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+            <button class="feed-copy-ico" type="button" data-copy-feed-url="https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist-merged.txt" title="Копировать ссылку для бота"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
           </div>
           <div class="feed-export-row">
             <button class="feed-export-main" type="button" data-preview-feed="feeds/external-merged.txt" data-feed-title="Только внешние списки" data-feed-fmt="TXT">
               <span class="feed-export-name">Внешние списки</span>
               <span class="feed-fmt-tag">TXT</span>
             </button>
-            <button class="feed-copy-ico" type="button" data-copy-feed-url="https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/feeds/external-merged.txt" title="Копировать ссылку"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+            <button class="feed-copy-ico" type="button" data-copy-feed-url="https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/external-merged.txt" title="Копировать ссылку"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
           </div>
           <div class="feed-export-row">
             <button class="feed-export-main" type="button" data-preview-feed="feeds/emails-blacklist.txt" data-feed-title="Заблокированные Email" data-feed-fmt="TXT">
               <span class="feed-export-name">Список Email</span>
               <span class="feed-fmt-tag">TXT</span>
             </button>
-            <button class="feed-copy-ico" type="button" data-copy-feed-url="https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/blob/main/feeds/emails-blacklist.txt" title="Копировать ссылку"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+            <button class="feed-copy-ico" type="button" data-copy-feed-url="https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/emails-blacklist.txt" title="Копировать ссылку"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
           </div>
           <div class="feed-export-row">
             <button class="feed-export-main" type="button" data-preview-feed="feeds/blacklist.json" data-feed-title="Структурированный JSON API" data-feed-fmt="JSON">
               <span class="feed-export-name">JSON API фид</span>
               <span class="feed-fmt-tag feed-fmt-blue">JSON</span>
             </button>
-            <button class="feed-copy-ico" type="button" data-copy-feed-url="https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/blacklist.json" title="Копировать URL JSON API"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+            <button class="feed-copy-ico" type="button" data-copy-feed-url="https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist.json" title="Копировать URL JSON API"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
           </div>
         </div>
       </div>
@@ -1378,6 +1378,6 @@ JWT_SECRET=&lt;Любая длинная случайная строка (32+ с
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="app.js?v=6.5.1"></script>
+  <script src="app.js?v=6.5.2"></script>
 </body>
 </html>

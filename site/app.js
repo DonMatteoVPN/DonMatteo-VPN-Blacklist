@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.5.1
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.5.2
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1025,7 +1025,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.5.1)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.5.2)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -4830,10 +4830,8 @@
 
 
   async function openFeedPreview(relPath, title, fmt) {
-    const rawUrl = `https://raw.githubusercontent.com/${state.repoFull}/main/${relPath}`;
-    const copyUrl = relPath.endsWith('.json')
-      ? rawUrl
-      : `https://github.com/${state.repoFull}/blob/main/${relPath}`;
+    const rawUrl = `https://raw.githubusercontent.com/${state.repoFull}/refs/heads/main/${relPath}`;
+    const copyUrl = rawUrl;
 
     $('feedPreviewTitle').textContent = `${title} (${fmt})`;
     $('feedPreviewMeta').textContent = `Файл: ${relPath} · Загрузка...`;

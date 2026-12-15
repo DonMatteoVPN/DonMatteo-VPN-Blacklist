@@ -1,12 +1,10 @@
 {
-  "version": "6.5.1",
-  "releasedAt": "2026-12-11T15:00:00.000Z",
+  "version": "6.5.2",
+  "releasedAt": "2026-12-15T11:35:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Расширение теперь подсвечивает нарушителей из ВСЕХ подключённых сторонних списков (в списках чатов, участниках групп, тикетах, сообщениях и на любых сайтах — по ID, @username и Email с мгновенной загрузкой без кэша CDN)",
-    "Закрытые карточки с принятым решением (Бан / Отклонена / Разбанен) переведены в режим только чтения: убраны кнопки бана/отклонения, форма комментариев и догрузки пруфов, добавлен блок итогового решения",
-    "Админу и ролям с правом бана/разбана добавлена кнопка «Переоткрыть обращение» (/reopen) для возврата закрытой карточки на рассмотрение"
+    "Ссылки на списки в разделе «Подключение к VPN-боту или веб-кабинету», виджете «Экспорт и API-фиды», окне просмотра фидов, feeds/blacklist.json и README переведены на прямой формат raw.githubusercontent.com/.../refs/heads/main/..."
   ]
 }

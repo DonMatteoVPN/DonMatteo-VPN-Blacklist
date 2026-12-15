@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Zero-Flash Portal Auth Bridge v6.5.1
+ * DonMatteo Eco System — VPN Blacklist — Zero-Flash Portal Auth Bridge v6.5.2
  * Runs at document_start on the portal to inject verified GitHub session BEFORE
  * the login gate renders, and immediately closes #authGate / #authModal when
  * auth completes in the extension.

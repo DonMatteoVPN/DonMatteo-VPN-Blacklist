@@ -1248,7 +1248,7 @@ function rebuildFeedsAndIndex() {
     sources: {
       donmatteo: {
         name: 'DonMatteo Eco System (с доказательствами)',
-        feedUrl: `https://github.com/${REPOSITORY}/blob/main/blacklist.txt`,
+        feedUrl: `https://raw.githubusercontent.com/${REPOSITORY}/refs/heads/main/blacklist.txt`,
         portalUrl: pagesUrl,
       },
       external: sourcesList,
