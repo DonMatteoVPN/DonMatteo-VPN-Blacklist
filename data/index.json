@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T13:33:56.261Z",
+  "generatedAt": "2026-12-15T14:02:29.805Z",
   "stats": {
     "totalCases": 1,
     "banned": 1,
@@ -52,7 +52,7 @@
         "type": "ADMIN_BANNED",
         "actor": "DonMatteoVPN",
         "at": "2026-12-15T11:47:36.415Z",
-        "note": "Заблокирован решением модерации"
+        "note": "Заблокирован за перепродажу"
       },
       "evidenceCount": 1,
       "lastProofAt": null,
@@ -69,7 +69,7 @@
         "voterCount": 0
       },
       "createdAt": "2026-12-15T11:46:35Z",
-      "updatedAt": "2026-12-15T11:47:36.415Z"
+      "updatedAt": "2026-12-15T14:02:08.991Z"
     }
   ]
 }
