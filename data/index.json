@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T13:00:34.488Z",
+  "generatedAt": "2026-12-15T13:01:17.173Z",
   "stats": {
     "totalCases": 2,
     "banned": 1,
@@ -54,7 +54,7 @@
         "type": "ADMIN_UNBANNED",
         "actor": "DonMatteoVPN",
         "at": "2026-12-15T12:13:53.848Z",
-        "note": "Бан из сторонних баз снят, БАНА БЕЗ ОБОСНОВАНИЯ"
+        "note": "Бан из базы снят, БАНА БЕЗ ОБОСНОВАНИЯ и без доказательств!"
       },
       "evidenceCount": 0,
       "lastProofAt": null,
@@ -69,7 +69,7 @@
         "voterCount": 0
       },
       "createdAt": "2026-12-15T12:13:53.848Z",
-      "updatedAt": "2026-12-15T13:00:24.122Z"
+      "updatedAt": "2026-12-15T13:01:08.569Z"
     },
     {
       "telegramId": "8310122968",
