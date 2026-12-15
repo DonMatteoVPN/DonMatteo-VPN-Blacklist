@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T13:27:15.207Z",
+  "updatedAt": "2026-12-15T13:28:04.487Z",
   "entries": {
     "85974946": {
       "telegramId": "85974946",
@@ -128,6 +128,16 @@
       "actor": "DonMatteoVPN",
       "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
       "originalReason": "https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "528940928": {
+      "telegramId": "528940928",
+      "at": "2026-12-15T13:28:04.487Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "https://t.me/c/2941121338/98424/315538 скам",
       "sources": [
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
@@ -702,6 +712,16 @@
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
     },
+    "1246011480": {
+      "telegramId": "1246011480",
+      "at": "2026-12-15T13:28:04.487Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "@BAZA_CEO https://t.me/c/2941121338/98424/329933 скам",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
     "1249567735": {
       "telegramId": "1249567735",
       "at": "2026-12-15T13:24:43.258Z",
@@ -988,6 +1008,16 @@
       "actor": "DonMatteoVPN",
       "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
       "originalReason": "https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "1505815935": {
+      "telegramId": "1505815935",
+      "at": "2026-12-15T13:28:04.487Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "https://t.me/c/2941121338/98424/261051 скам",
       "sources": [
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
@@ -11508,6 +11538,96 @@
       "actor": "DonMatteoVPN",
       "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
       "originalReason": "@luckyqwertyman https://t.me/c/2941121338/98424/369482 шеринг",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "6407901657": {
+      "telegramId": "6407901657",
+      "at": "2026-12-15T13:28:04.487Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "@sellerpremtg https://t.me/c/2941121338/98424/376786 скам",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "6477151206": {
+      "telegramId": "6477151206",
+      "at": "2026-12-15T13:28:04.487Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "https://t.me/c/2941121338/98424/269486 скам",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "7022926517": {
+      "telegramId": "7022926517",
+      "at": "2026-12-15T13:28:04.487Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "@GOD_TEG_VR https://t.me/c/2941121338/98424/351758 скам",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "7536634169": {
+      "telegramId": "7536634169",
+      "at": "2026-12-15T13:28:04.487Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "https://t.me/c/2941121338/98424/271517 скам",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "7799211078": {
+      "telegramId": "7799211078",
+      "at": "2026-12-15T13:28:04.487Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "https://t.me/c/2941121338/98424/264277 скам",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "7850691579": {
+      "telegramId": "7850691579",
+      "at": "2026-12-15T13:28:04.487Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "https://t.me/c/2941121338/98424/261604 скам",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "8184881911": {
+      "telegramId": "8184881911",
+      "at": "2026-12-15T13:28:04.487Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "https://t.me/c/2941121338/98424/269199 скам",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "8228208140": {
+      "telegramId": "8228208140",
+      "at": "2026-12-15T13:28:04.487Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "@swiftrace https://t.me/c/2941121338/98424/277418 и https://t.me/c/2941121338/98424/379215 скам",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "8258114312": {
+      "telegramId": "8258114312",
+      "at": "2026-12-15T13:28:04.487Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "https://t.me/c/2941121338/98424/288884 скам",
       "sources": [
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
