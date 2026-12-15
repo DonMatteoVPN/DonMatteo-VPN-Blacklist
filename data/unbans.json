@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T13:26:18.701Z",
+  "updatedAt": "2026-12-15T13:26:37.552Z",
   "entries": {
     "85974946": {
       "telegramId": "85974946",
@@ -18,6 +18,16 @@
       "actor": "DonMatteoVPN",
       "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
       "originalReason": "https://t.me/c/2941121338/98424/256345 абуз триалки",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "229274030": {
+      "telegramId": "229274030",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
       "sources": [
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
@@ -58,6 +68,16 @@
       "actor": "DonMatteoVPN",
       "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
       "originalReason": "https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "462519865": {
+      "telegramId": "462519865",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
       "sources": [
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
@@ -112,6 +132,16 @@
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
     },
+    "665170723": {
+      "telegramId": "665170723",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
     "681285298": {
       "telegramId": "681285298",
       "at": "2026-12-15T13:24:13.773Z",
@@ -128,6 +158,16 @@
       "actor": "DonMatteoVPN",
       "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
       "originalReason": "https://t.me/c/2941121338/98424/256345 абуз триалки",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "696784041": {
+      "telegramId": "696784041",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
       "sources": [
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
@@ -262,12 +302,32 @@
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
     },
+    "865326525": {
+      "telegramId": "865326525",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
     "872713740": {
       "telegramId": "872713740",
       "at": "2026-12-15T13:24:43.258Z",
       "actor": "DonMatteoVPN",
       "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
       "originalReason": "https://t.me/c/2941121338/98424/256345 абуз триалки",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "956243082": {
+      "telegramId": "956243082",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
       "sources": [
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
@@ -652,6 +712,16 @@
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
     },
+    "1282577741": {
+      "telegramId": "1282577741",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
     "1289148457": {
       "telegramId": "1289148457",
       "at": "2026-12-15T13:24:43.258Z",
@@ -678,6 +748,16 @@
       "actor": "DonMatteoVPN",
       "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
       "originalReason": "https://t.me/c/2941121338/98424/256345 абуз триалки",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "1294174316": {
+      "telegramId": "1294174316",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
       "sources": [
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
@@ -1482,6 +1562,16 @@
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
     },
+    "1941320579": {
+      "telegramId": "1941320579",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
     "1947418013": {
       "telegramId": "1947418013",
       "at": "2026-12-15T13:24:43.258Z",
@@ -1628,6 +1718,16 @@
       "actor": "DonMatteoVPN",
       "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
       "originalReason": "https://t.me/c/2941121338/98424/256345 абуз триалки",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "2066520809": {
+      "telegramId": "2066520809",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
       "sources": [
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
@@ -11088,6 +11188,146 @@
       "actor": "DonMatteoVPN",
       "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
       "originalReason": "https://t.me/c/2941121338/98424/241472 шаринг",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "5651761276": {
+      "telegramId": "5651761276",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "5822790127": {
+      "telegramId": "5822790127",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "5860234592": {
+      "telegramId": "5860234592",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "6011319840": {
+      "telegramId": "6011319840",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "6043326144": {
+      "telegramId": "6043326144",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "6193843873": {
+      "telegramId": "6193843873",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "6299042427": {
+      "telegramId": "6299042427",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "6607751859": {
+      "telegramId": "6607751859",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "6742388969": {
+      "telegramId": "6742388969",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "7033007868": {
+      "telegramId": "7033007868",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "7076832873": {
+      "telegramId": "7076832873",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "7778772013": {
+      "telegramId": "7778772013",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "8171112487": {
+      "telegramId": "8171112487",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "8442839445": {
+      "telegramId": "8442839445",
+      "at": "2026-12-15T13:26:37.552Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Шеринг/Абуз",
       "sources": [
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
