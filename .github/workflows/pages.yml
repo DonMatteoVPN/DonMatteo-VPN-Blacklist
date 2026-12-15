@@ -33,6 +33,7 @@ jobs:
           node --check extension/content/portal-auth.js
           node --check extension/content/tg-guard.js
           node --check extension/popup/popup.js
+          node --check extension/popup/alerts.js
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

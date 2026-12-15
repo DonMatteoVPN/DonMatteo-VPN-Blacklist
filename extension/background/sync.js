@@ -20,12 +20,16 @@ const BL_SYNC = Object.freeze({
   deviceFlowKey: 'dm_vpn_blacklist_device_flow_v55',
   snapshotKey: 'dm_vpn_blacklist_seen_v50',
   alertsKey: 'dm_vpn_blacklist_alerts_v50',
+  dismissedAlertsKey: 'dm_vpn_blacklist_dismissed_v65',
   nativeHost: 'com.donmatteo.vpnblacklist.updater',
   alarmName: 'dm_vpn_blacklist_sync_alarm',
   intervalMinutes: 2,
 });
 
 let updateInProgress = false;
+let activeSyncPromise = null;
+let alertsWindowId = null;
+let bgRevalidateInFlight = false;
 
 function extractVersionNumber(rawVer) {
   const m = String(rawVer || '').match(/(\d+(?:\.\d+){1,3})/);
@@ -86,7 +90,7 @@ async function getStoredAuth() {
 
 async function verifyAndSaveGitHubToken(rawToken) {
   const token = String(rawToken || '').trim();
-  if (!token) return { ok: false, error: 'Токен не указан' };
+  if (!token) return { ok: false, invalidToken: false, error: 'Токен не указан' };
   try {
     const res = await fetch('https://api.github.com/user', {
       cache: 'no-store',
@@ -96,13 +100,16 @@ async function verifyAndSaveGitHubToken(rawToken) {
       },
     });
     if (!res.ok) {
-      if (res.status === 401 || res.status === 403) {
+      // CRITICAL: Only remove saved session on explicit HTTP 401 (revoked/expired token).
+      // Never wipe session on 403 rate-limit, 5xx, proxy or startup network hiccups!
+      if (res.status === 401) {
         await chrome.storage.local.remove(BL_SYNC.authKey);
+        return { ok: false, invalidToken: true, error: 'Токен GitHub отозван или истёк (HTTP 401)' };
       }
-      return { ok: false, error: `GitHub отклонил токен (HTTP ${res.status})` };
+      return { ok: false, invalidToken: false, error: `Временная ошибка GitHub (HTTP ${res.status})` };
     }
     const u = await res.json();
-    if (!u || !u.login) return { ok: false, error: 'Не удалось получить логин GitHub' };
+    if (!u || !u.login) return { ok: false, invalidToken: false, error: 'Не удалось получить логин GitHub' };
 
     const authRecord = {
       token,
@@ -114,9 +121,9 @@ async function verifyAndSaveGitHubToken(rawToken) {
       },
     };
     await chrome.storage.local.set({ [BL_SYNC.authKey]: authRecord });
-    return { ok: true, user: authRecord.user };
+    return { ok: true, invalidToken: false, user: authRecord.user };
   } catch (err) {
-    return { ok: false, error: err?.message || 'Ошибка сети при проверке GitHub' };
+    return { ok: false, invalidToken: false, error: err?.message || 'Ошибка сети при проверке GitHub' };
   }
 }
 
@@ -234,10 +241,12 @@ async function pollGitHubDeviceFlow(clientId, deviceCode) {
 async function getVerifiedUser() {
   const auth = await getStoredAuth();
   if (!auth) return null;
-  // Re-validate token every 6 hours so revoked tokens cannot stay active
-  if (Date.now() - (auth.verifiedAt || 0) > 6 * 3600 * 1000) {
-    const check = await verifyAndSaveGitHubToken(auth.token);
-    return check.ok ? check.user : null;
+  // Re-validate silently in background every 24 hours without ever blocking or dropping session on offline/reboot!
+  if (!bgRevalidateInFlight && Date.now() - (auth.verifiedAt || 0) > 24 * 3600 * 1000) {
+    bgRevalidateInFlight = true;
+    verifyAndSaveGitHubToken(auth.token)
+      .catch(() => {})
+      .finally(() => { bgRevalidateInFlight = false; });
   }
   return auth.user;
 }
@@ -364,14 +373,45 @@ function normalizeExternalData(extJson, bedRaw) {
   };
 }
 
+async function getDismissedAlertKeys() {
+  const r = await chrome.storage.local.get(BL_SYNC.dismissedAlertsKey);
+  const arr = Array.isArray(r[BL_SYNC.dismissedAlertsKey]) ? r[BL_SYNC.dismissedAlertsKey] : [];
+  return new Set(arr.map(String));
+}
+
+async function addDismissedAlertKeys(keys) {
+  const cur = await getDismissedAlertKeys();
+  for (const k of (Array.isArray(keys) ? keys : [keys])) {
+    if (k) cur.add(String(k));
+  }
+  const trimmed = Array.from(cur).slice(-600);
+  await chrome.storage.local.set({ [BL_SYNC.dismissedAlertsKey]: trimmed });
+  return new Set(trimmed);
+}
+
+function deduplicateAlertsList(rawAlerts, dismissedSet) {
+  const out = [];
+  const seenKeys = new Set();
+  for (const a of (Array.isArray(rawAlerts) ? rawAlerts : [])) {
+    if (!a || !a.id) continue;
+    const key = String(a.eventKey || `${a.kind || ''}|${a.title || ''}|${a.body || ''}`);
+    if (dismissedSet.has(a.id) || dismissedSet.has(key)) continue;
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    out.push({ ...a, eventKey: key });
+  }
+  return out;
+}
+
 async function processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser) {
   const roleObj = verifiedUser ? resolveUserRole(rolesJson, verifiedUser.login) : null;
   const canApproveRoleRequests = Boolean(roleObj && (roleObj.canManageRoles || roleObj.canApproveRoleRequests || roleObj.id === 'admin'));
   const canApproveSourceRequests = Boolean(roleObj && (roleObj.canManageRoles || roleObj.canApproveSourceRequests || roleObj.id === 'admin'));
   const mandatoryEvents = getMandatoryEventsForRole(config, roleObj);
-  const snapStore = await chrome.storage.local.get([BL_SYNC.snapshotKey, BL_SYNC.alertsKey]);
+  const snapStore = await chrome.storage.local.get([BL_SYNC.snapshotKey, BL_SYNC.alertsKey, BL_SYNC.dismissedAlertsKey]);
   const prevSnap = snapStore[BL_SYNC.snapshotKey] || null;
-  let alerts = Array.isArray(snapStore[BL_SYNC.alertsKey]) ? snapStore[BL_SYNC.alertsKey] : [];
+  const dismissedSet = new Set(Array.isArray(snapStore[BL_SYNC.dismissedAlertsKey]) ? snapStore[BL_SYNC.dismissedAlertsKey].map(String) : []);
+  let alerts = deduplicateAlertsList(snapStore[BL_SYNC.alertsKey], dismissedSet);
 
   const nextSnap = {};
   for (const c of cases) {
@@ -385,7 +425,7 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
   }
 
   if (!prevSnap) {
-    await chrome.storage.local.set({ [BL_SYNC.snapshotKey]: nextSnap });
+    await chrome.storage.local.set({ [BL_SYNC.snapshotKey]: nextSnap, [BL_SYNC.alertsKey]: alerts });
     return { alerts, unreadCount: alerts.filter((a) => !a.read).length, roleObj, mandatoryEvents, canApproveRoleRequests, canApproveSourceRequests };
   }
 
@@ -399,24 +439,23 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
 
     if (!old) {
       if (c.status === 'PENDING') {
-        triggered.push({ kind: 'newReport', icon: '🟡', title: `Новая жалоба: ID ${id}${userTag}`, body: c.summary || 'Откройте для проверки и голосования', url, telegramId: id });
+        triggered.push({ eventKey: `newReport:${id}`, kind: 'newReport', icon: '', title: `Новая жалоба: ID ${id}${userTag}`, body: c.summary || 'Откройте для проверки и голосования', url, telegramId: id });
       } else if (c.status === 'APPEALED') {
-        triggered.push({ kind: 'newAppeal', icon: '🟣', title: `Новая апелляция: ID ${id}${userTag}`, body: c.summary || 'Запрос на пересмотр блокировки', url, telegramId: id });
+        triggered.push({ eventKey: `newAppeal:${id}:${c.updatedAt || ''}`, kind: 'newAppeal', icon: '', title: `Новая апелляция: ID ${id}${userTag}`, body: c.summary || 'Запрос на пересмотр блокировки', url, telegramId: id });
       } else if (c.status === 'BANNED') {
-        triggered.push({ kind: 'banDecided', icon: '🔴', title: `Вынесен бан: ID ${id}${userTag}`, body: c.summary || 'Пользователь добавлен в ЧС', url, telegramId: id });
+        triggered.push({ eventKey: `banDecided:${id}:${c.updatedAt || ''}`, kind: 'banDecided', icon: '', title: `Вынесен бан: ID ${id}${userTag}`, body: c.summary || 'Пользователь добавлен в ЧС', url, telegramId: id });
       }
     } else {
       if (old.status !== c.status) {
-        if (c.status === 'APPEALED') triggered.push({ kind: 'newAppeal', icon: '🟣', title: `Подана апелляция: ID ${id}${userTag}`, body: c.summary || 'Откройте для рассмотрения', url, telegramId: id });
-        else if (c.status === 'BANNED') triggered.push({ kind: 'banDecided', icon: '🔴', title: `Вынесен бан: ID ${id}${userTag}`, body: c.lastVerdict?.note || c.summary || 'Добавлен в чёрный список', url, telegramId: id });
-        else if (c.status === 'UNBANNED') triggered.push({ kind: 'unbanDecided', icon: '🟢', title: `Бан снят: ID ${id}${userTag}`, body: c.lastVerdict?.note || 'Пользователь разбанен', url, telegramId: id });
+        if (c.status === 'APPEALED') triggered.push({ eventKey: `newAppeal:${id}:${c.updatedAt || ''}`, kind: 'newAppeal', icon: '', title: `Подана апелляция: ID ${id}${userTag}`, body: c.summary || 'Откройте для рассмотрения', url, telegramId: id });
+        else if (c.status === 'BANNED') triggered.push({ eventKey: `banDecided:${id}:${c.updatedAt || ''}`, kind: 'banDecided', icon: '', title: `Вынесен бан: ID ${id}${userTag}`, body: c.lastVerdict?.note || c.summary || 'Добавлен в чёрный список', url, telegramId: id });
+        else if (c.status === 'UNBANNED') triggered.push({ eventKey: `unbanDecided:${id}:${c.updatedAt || ''}`, kind: 'unbanDecided', icon: '', title: `Бан снят: ID ${id}${userTag}`, body: c.lastVerdict?.note || 'Пользователь разбанен', url, telegramId: id });
       }
       if ((c.evidenceCount || 0) > (old.evidenceCount || 0) || repCnt > (old.reporterCount || 1) || (c.lastProofAt && c.lastProofAt !== old.lastProofAt)) {
-        triggered.push({ kind: 'newProof', icon: '📎', title: `Новые пруфы/жалоба: ID ${id}${userTag}`, body: `Заявителей: ${repCnt} · Файлов в папке: ${c.evidenceCount || 0}`, url, telegramId: id });
+        triggered.push({ eventKey: `newProof:${id}:${c.evidenceCount || 0}:${repCnt}`, kind: 'newProof', icon: '', title: `Новые пруфы/жалоба: ID ${id}${userTag}`, body: `Заявителей: ${repCnt} · Файлов в папке: ${c.evidenceCount || 0}`, url, telegramId: id });
       }
     }
   }
-
 
   const prevSeenApps = Array.isArray(prevSnap?.__seenApps) ? prevSnap.__seenApps : [];
   const nextSeenApps = new Set(prevSeenApps);
@@ -440,6 +479,7 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
             if (prevSnap) {
               const isRoleReq = lbl === 'role-request';
               triggered.push({
+                eventKey: `incomingRequest:${aKey}`,
                 kind: 'incomingRequest',
                 icon: '',
                 title: isRoleReq ? `Заявка на роль #${iss.number}` : `Заявка на внешний список #${iss.number}`,
@@ -454,15 +494,29 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
   }
   nextSnap.__seenApps = Array.from(nextSeenApps).slice(-200);
 
+  const existingKeys = new Set(alerts.map((a) => String(a.eventKey || '')));
+
   for (const ev of triggered) {
+    const evKey = String(ev.eventKey || `${ev.kind}|${ev.title}`);
+    if (dismissedSet.has(evKey) || existingKeys.has(evKey)) continue;
+
     const isMandatory = mandatoryEvents.includes(ev.kind);
     const wants = isMandatory || (prefs.desktopEnabled !== false && prefs.events?.[ev.kind] !== false);
     if (!wants) continue;
 
+    existingKeys.add(evKey);
     const alertId = `dm_alert_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const record = {
-      id: alertId, kind: ev.kind, icon: ev.icon, title: ev.title,
-      body: String(ev.body || '').slice(0, 140), url: ev.url, mandatory: isMandatory, at: Date.now(), read: false,
+      id: alertId,
+      eventKey: evKey,
+      kind: ev.kind,
+      icon: ev.icon || '',
+      title: ev.title,
+      body: String(ev.body || '').slice(0, 160),
+      url: ev.url,
+      mandatory: isMandatory,
+      at: Date.now(),
+      read: false,
     };
     alerts.unshift(record);
 
@@ -470,14 +524,14 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
       chrome.notifications.create(alertId, {
         type: 'basic',
         iconUrl: chrome.runtime.getURL('assets/icons/dm-blacklist-128.png'),
-        title: `${ev.icon} ${ev.title}${isMandatory ? ' [Обязательно]' : ''}`,
+        title: `${ev.title}${isMandatory ? ' [Обязательно]' : ''}`,
         message: record.body || 'Нажмите, чтобы открыть карточку на форуме',
         priority: isMandatory ? 2 : 1,
       });
     } catch (_) {}
   }
 
-  alerts = alerts.slice(0, 25);
+  alerts = deduplicateAlertsList(alerts, dismissedSet).slice(0, 50);
   await chrome.storage.local.set({ [BL_SYNC.snapshotKey]: nextSnap, [BL_SYNC.alertsKey]: alerts });
   return { alerts, unreadCount: alerts.filter((a) => !a.read).length, roleObj, mandatoryEvents, canApproveRoleRequests, canApproveSourceRequests };
 }
@@ -584,6 +638,12 @@ async function fetchRepoJsonFresh(repoRelPath, rawUrl, ts, ghToken) {
 }
 
 async function fetchDatabaseAndCheckUpdate() {
+  if (activeSyncPromise) return activeSyncPromise;
+  activeSyncPromise = fetchDatabaseAndCheckUpdateInner().finally(() => { activeSyncPromise = null; });
+  return activeSyncPromise;
+}
+
+async function fetchDatabaseAndCheckUpdateInner() {
   const ts = Date.now();
   const localVersion = chrome.runtime.getManifest().version;
 
@@ -707,7 +767,7 @@ chrome.notifications.onClicked.addListener(async (notifId) => {
 });
 
 chrome.runtime.onInstalled.addListener(() => { scheduleSync(); fetchDatabaseAndCheckUpdate(); });
-chrome.runtime.onStartup.addListener(() => { scheduleSync(); fetchDatabaseAndCheckUpdate(); });
+chrome.runtime.onStartup.addListener(() => { scheduleSync(); setTimeout(() => fetchDatabaseAndCheckUpdate(), 4500); });
 chrome.alarms.onAlarm.addListener((alarm) => { if (alarm?.name === BL_SYNC.alarmName) fetchDatabaseAndCheckUpdate(); });
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
@@ -720,9 +780,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       sendNative({ action: 'ping' }),
       getVerifiedUser(),
       getPendingDeviceFlow(),
-    ]).then(([r, prefs, pingRes, verifiedUser, pendingDeviceFlow]) => {
+    ]).then(async ([r, prefs, pingRes, verifiedUser, pendingDeviceFlow]) => {
       const db = r[BL_SYNC.storageKey] || null;
-      const alerts = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
+      const dismissedSet = await getDismissedAlertKeys();
+      const alerts = deduplicateAlertsList(r[BL_SYNC.alertsKey], dismissedSet);
       if (db) {
         db.nativeUpdaterReady = Boolean(pingRes && pingRes.ok && pingRes.ready);
         db.verifiedUser = verifiedUser;
@@ -740,7 +801,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       const [prefs, al] = await Promise.all([getPrefs(), chrome.storage.local.get(BL_SYNC.alertsKey)]);
       sendResponse({
         ok: db.status === 'ok', db,
-        alerts: Array.isArray(al[BL_SYNC.alertsKey]) ? al[BL_SYNC.alertsKey] : [],
+        alerts: deduplicateAlertsList(al[BL_SYNC.alertsKey], await getDismissedAlertKeys()),
         prefs, verifiedUser: db.verifiedUser || null,
         nativeUpdaterReady: Boolean(db.nativeUpdaterReady),
       });
@@ -802,6 +863,86 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       await updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), 0);
       sendResponse({ ok: true, alerts });
     });
+    return true;
+  }
+
+  if (msg.type === 'BL_MARK_ALERT_READ') {
+    chrome.storage.local.get([BL_SYNC.alertsKey, BL_SYNC.storageKey]).then(async (r) => {
+      const targetId = String(msg.id || '');
+      const alerts = (Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : []).map((a) =>
+        String(a.id) === targetId ? { ...a, read: true } : a
+      );
+      await chrome.storage.local.set({ [BL_SYNC.alertsKey]: alerts });
+      await updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), alerts.filter((a) => !a.read).length);
+      sendResponse({ ok: true, alerts });
+    });
+    return true;
+  }
+
+  if (msg.type === 'BL_DISMISS_ALERT') {
+    chrome.storage.local.get([BL_SYNC.alertsKey, BL_SYNC.storageKey]).then(async (r) => {
+      const targetId = String(msg.id || '');
+      const cur = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
+      const hit = cur.find((a) => String(a.id) === targetId);
+      const keysToDismiss = [targetId];
+      if (hit?.eventKey) keysToDismiss.push(hit.eventKey);
+      if (hit) keysToDismiss.push(`${hit.kind || ''}|${hit.title || ''}|${hit.body || ''}`);
+      await addDismissedAlertKeys(keysToDismiss);
+      const alerts = cur.filter((a) => String(a.id) !== targetId && (!hit?.eventKey || a.eventKey !== hit.eventKey));
+      await chrome.storage.local.set({ [BL_SYNC.alertsKey]: alerts });
+      await updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), alerts.filter((a) => !a.read).length);
+      sendResponse({ ok: true, alerts });
+    });
+    return true;
+  }
+
+  if (msg.type === 'BL_CLEAR_READ_ALERTS') {
+    chrome.storage.local.get([BL_SYNC.alertsKey, BL_SYNC.storageKey]).then(async (r) => {
+      const cur = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
+      const toDismiss = [];
+      for (const a of cur) {
+        if (a.read) {
+          toDismiss.push(a.id);
+          if (a.eventKey) toDismiss.push(a.eventKey);
+          toDismiss.push(`${a.kind || ''}|${a.title || ''}|${a.body || ''}`);
+        }
+      }
+      if (toDismiss.length) await addDismissedAlertKeys(toDismiss);
+      const alerts = cur.filter((a) => !a.read);
+      await chrome.storage.local.set({ [BL_SYNC.alertsKey]: alerts });
+      await updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), alerts.filter((a) => !a.read).length);
+      sendResponse({ ok: true, alerts });
+    });
+    return true;
+  }
+
+  if (msg.type === 'BL_OPEN_ALERTS_WINDOW') {
+    (async () => {
+      const targetUrl = chrome.runtime.getURL('popup/alerts.html');
+      try {
+        if (alertsWindowId !== null) {
+          const existing = await chrome.windows.get(alertsWindowId).catch(() => null);
+          if (existing) {
+            await chrome.windows.update(alertsWindowId, { focused: true });
+            sendResponse({ ok: true, windowId: alertsWindowId });
+            return;
+          }
+          alertsWindowId = null;
+        }
+        const win = await chrome.windows.create({
+          url: targetUrl,
+          type: 'popup',
+          width: 430,
+          height: 640,
+          focused: true,
+        });
+        alertsWindowId = win?.id ?? null;
+        sendResponse({ ok: true, windowId: alertsWindowId });
+      } catch (err) {
+        chrome.tabs.create({ url: targetUrl });
+        sendResponse({ ok: true, fallbackTab: true });
+      }
+    })();
     return true;
   }
 

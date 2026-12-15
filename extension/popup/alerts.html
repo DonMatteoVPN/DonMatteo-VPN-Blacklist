@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Входящие уведомления — DonMatteo VPN Blacklist</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body class="dm-standalone">
+  <div class="dm-shell">
+    <header class="dm-head">
+      <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo VPN Blacklist" class="dm-logo" />
+      <div class="dm-brand">
+        <span class="dm-tag">ВХОДЯЩИЕ УВЕДОМЛЕНИЯ</span>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.5.3</span></h1>
+      </div>
+      <div class="dm-head-actions">
+        <button id="syncBtn" class="dm-icon-btn" type="button" title="Проверить новые уведомления">
+          <svg class="dm-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="dm-alerts-toolbar">
+      <div class="dm-filter-pills" role="tablist">
+        <button id="fltAllBtn" class="dm-fpill active" type="button">Все <span id="cntAlertsAll" class="dm-fpill-cnt">0</span></button>
+        <button id="fltUnreadBtn" class="dm-fpill" type="button">Новые <span id="cntAlertsUnread" class="dm-fpill-cnt">0</span></button>
+        <button id="fltReadBtn" class="dm-fpill" type="button">Прочитанные <span id="cntAlertsRead" class="dm-fpill-cnt">0</span></button>
+      </div>
+      <div class="dm-alerts-bar-btns">
+        <button id="markReadBtn" class="dm-xs-btn" type="button" title="Отметить все как прочитанные">
+          <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Все прочит.</span>
+        </button>
+        <button id="clearReadBtn" class="dm-xs-btn" type="button" title="Удалить прочитанные, чтобы не отображались">
+          <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <span>Очистить</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="alertsFeedList" class="dm-alerts-scroll">
+      <div class="dm-alerts-empty">Загрузка уведомлений...</div>
+    </div>
+
+    <footer class="dm-footer">
+      <span id="syncLine" class="dm-foot-status">Автообновление каждые 2 мин</span>
+      <div class="dm-eco-links">
+        <a href="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/feed" id="openForumLink" target="_blank" rel="noopener noreferrer">Открыть форум ↗</a>
+      </div>
+    </footer>
+  </div>
+  <script src="alerts.js"></script>
+</body>
+</html>

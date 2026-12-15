@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.5.2
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.5.3
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -510,7 +510,7 @@
     const text = await res.text();
     let json = null;
     try { json = text ? JSON.parse(text) : null; } catch {}
-    if (!res.ok) throw new Error(json?.message || `GitHub API HTTP ${res.status}`);
+    if (!res.ok) { const e = new Error(json?.message || `GitHub API HTTP ${res.status}`); e.status = res.status; throw e; }
     return json;
   }
 
@@ -1025,7 +1025,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.5.2)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.5.3)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -1352,12 +1352,15 @@
     updateBellDot();
   }
 
+  const USER_CACHE_KEY = 'dm_vpn_blacklist_gh_user_cache_v65';
+
   async function hydrateAuth(token) {
     state.token = token || null;
     state.authMode = token ? 'github' : null;
     state.canPushDirectly = false;
     if (!state.token) {
       state.user = null;
+      localStorage.removeItem(USER_CACHE_KEY);
       applyResolvedPermissions({ roleObj: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: [], label: '' });
       renderAuthUi();
       return;
@@ -1365,6 +1368,7 @@
     try {
       const u = await ghApi('/user');
       state.user = u;
+      try { localStorage.setItem(USER_CACHE_KEY, JSON.stringify(u)); } catch {}
       const createdMs = Date.parse(u.created_at || '');
       state.userAgeDays = Number.isFinite(createdMs) ? Math.floor((Date.now() - createdMs) / 86400000) : 0;
       applyResolvedPermissions(resolveCurrentUserPermissions(u.login, state.userAgeDays));
@@ -1380,12 +1384,32 @@
       renderPublicRulesRoster();
       renderAdminRolesPage();
       await syncRemoteNotifPrefsOnLogin();
-    } catch {
-      localStorage.removeItem(TOKEN_KEY);
-      state.token = null;
-      state.user = null;
-      applyResolvedPermissions({ roleObj: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: [], label: '' });
-      renderAuthUi();
+    } catch (err) {
+      // Only wipe saved GitHub session on genuine HTTP 401 (revoked/invalid token).
+      // On offline/reboot/5xx errors, restore cached profile so the user stays logged in!
+      if (err && err.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(USER_CACHE_KEY);
+        state.token = null;
+        state.user = null;
+        applyResolvedPermissions({ roleObj: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: [], label: '' });
+        renderAuthUi();
+        return;
+      }
+      let cachedUser = null;
+      try { cachedUser = JSON.parse(localStorage.getItem(USER_CACHE_KEY) || 'null'); } catch {}
+      if (cachedUser && cachedUser.login) {
+        state.user = cachedUser;
+        const createdMs = Date.parse(cachedUser.created_at || '');
+        state.userAgeDays = Number.isFinite(createdMs) ? Math.floor((Date.now() - createdMs) / 86400000) : 365;
+        applyResolvedPermissions(resolveCurrentUserPermissions(cachedUser.login, state.userAgeDays));
+        state.canPushDirectly = state.canManageRoles;
+        renderAuthUi();
+        renderPublicRulesRoster();
+        renderAdminRolesPage();
+      } else {
+        renderAuthUi();
+      }
     }
   }
 

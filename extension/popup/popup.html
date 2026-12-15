@@ -8,35 +8,59 @@
 <body>
   <div class="dm-shell">
     <header class="dm-head">
-      <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="dm-logo" />
+      <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo VPN Blacklist" class="dm-logo" />
       <div class="dm-brand">
         <span class="dm-tag">DONMATTEO ECO SYSTEM</span>
-        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.5.2</span></h1>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.5.3</span></h1>
       </div>
-      <button id="syncBtn" class="dm-sync-btn" type="button" title="Обновить базу и проверить обновления"><svg class="dm-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+      <div class="dm-head-actions">
+        <button id="openAlertsWinHeadBtn" class="dm-icon-btn" type="button" title="Открыть входящие уведомления в отдельном окне">
+          <svg class="dm-ico" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          <span id="headUnreadDot" class="dm-icon-dot dm-hidden"></span>
+        </button>
+        <button id="syncBtn" class="dm-icon-btn" type="button" title="Обновить базу и проверить обновления">
+          <svg class="dm-ico" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+      </div>
     </header>
 
     <div id="updateBanner" class="dm-update-banner dm-hidden">
       <div class="dm-upd-top"><strong>Доступно обновление <span id="newVerText"></span></strong></div>
       <div id="updChangelog" class="dm-upd-desc"></div>
       <div class="dm-upd-actions">
-        <button id="installUpdBtn" class="dm-upd-btn" type="button"><svg class="dm-ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Обновить сейчас</span></button>
+        <button id="installUpdBtn" class="dm-upd-btn" type="button">
+          <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Обновить сейчас</span>
+        </button>
         <button id="manualDownloadBtn" class="dm-upd-sec" type="button">ZIP ↗</button>
       </div>
       <div id="updStatusMsg" class="dm-upd-status dm-hidden"></div>
     </div>
 
-    <div class="dm-tabs">
-      <button id="tabSearchBtn" class="dm-tab active" type="button"><svg class="dm-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>Поиск</span></button>
+    <div class="dm-tabs" role="tablist">
+      <button id="tabSearchBtn" class="dm-tab active" type="button">
+        <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span>Поиск</span>
+      </button>
       <button id="tabAlertsBtn" class="dm-tab" type="button">
-        <svg class="dm-ico" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span>Уведомления</span> <span id="unreadBadge" class="dm-unread-pill dm-hidden">0</span>
+        <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span>Входящие</span>
+        <span id="unreadBadge" class="dm-unread-pill dm-hidden">0</span>
+      </button>
+      <button id="tabSettingsBtn" class="dm-tab" type="button">
+        <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Настройки</span>
       </button>
     </div>
 
+    <!-- TAB 1: SEARCH -->
     <div id="panelSearch">
       <section class="dm-search-box">
         <input id="checkInput" type="text" placeholder="Telegram ID, @username или email..." autocomplete="off" />
-        <button id="checkBtn" type="button" class="dm-flex-btn"><svg class="dm-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>Пробить</span></button>
+        <button id="checkBtn" type="button">
+          <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Пробить</span>
+        </button>
       </section>
       <div id="resultBox" class="dm-result dm-hidden"></div>
       <section class="dm-stats">
@@ -45,24 +69,64 @@
         <div class="dm-chip"><span class="k">Внешние</span><strong id="stBedolaga">0</strong></div>
       </section>
       <div class="dm-btn-row">
-        <button class="dm-cta dm-flex-btn" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/feed" type="button"><svg class="dm-ico" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span>Открыть форум</span></button>
-        <button class="dm-cta-sec dm-flex-btn" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/create" type="button"><svg class="dm-ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg><span>Жалоба</span></button>
+        <button class="dm-cta" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/feed" type="button">
+          <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          <span>Открыть форум</span>
+        </button>
+        <button class="dm-cta-sec" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/create" type="button">
+          <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span>Жалоба</span>
+        </button>
       </div>
     </div>
 
+    <!-- TAB 2: INCOMING NOTIFICATIONS (with Read/Unread split, permanent X dismiss & pop-out window) -->
     <div id="panelAlerts" class="dm-hidden">
-      <div class="dm-notif-card">
-        <div class="dm-notif-row">
+      <div class="dm-alerts-toolbar">
+        <div class="dm-filter-pills" role="tablist">
+          <button id="fltAllBtn" class="dm-fpill active" type="button">Все <span id="cntAlertsAll" class="dm-fpill-cnt">0</span></button>
+          <button id="fltUnreadBtn" class="dm-fpill" type="button">Новые <span id="cntAlertsUnread" class="dm-fpill-cnt">0</span></button>
+          <button id="fltReadBtn" class="dm-fpill" type="button">Прочитанные <span id="cntAlertsRead" class="dm-fpill-cnt">0</span></button>
+        </div>
+        <button id="openAlertsWinBtn" class="dm-xs-btn dm-xs-btn-accent" type="button" title="Открыть уведомления в отдельном окне">
+          <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          <span>В окне</span>
+        </button>
+      </div>
+
+      <div class="dm-alerts-toolbar" style="margin-bottom:7px;">
+        <div class="dm-alerts-bar-btns" style="width:100%;">
+          <button id="markReadBtn" class="dm-xs-btn" type="button" style="flex:1;justify-content:center;">
+            <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Прочитать все</span>
+          </button>
+          <button id="clearReadBtn" class="dm-xs-btn" type="button" style="flex:1;justify-content:center;">
+            <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            <span>Скрыть прочитанные</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="alertsFeedList" class="dm-alerts-scroll">
+        <div class="dm-alerts-empty">Входящих уведомлений пока нет.</div>
+      </div>
+    </div>
+
+    <!-- TAB 3: COMPACT COLLAPSIBLE SETTINGS -->
+    <div id="panelSettings" class="dm-hidden">
+      <div class="dm-settings-stack">
+        <!-- Account Card (Always compact) -->
+        <div class="dm-card-compact">
           <div id="extAuthLoggedOut">
-            <span class="dm-notif-lbl">Авторизация GitHub (для роли и обязательных алертов):</span>
+            <span class="dm-notif-lbl">Авторизация GitHub (роль и обязательные алерты):</span>
             <button id="extOauthLoginBtn" class="dm-oauth-btn" type="button">Войти через GitHub ↗</button>
-            <div id="extDeviceCodeBox" class="dm-pat-box dm-hidden" style="text-align:center;padding:10px;border-radius:9px;background:#0c0d11;border:1px solid #323747;">
-              <div style="font-size:10.5px;color:#98a2bb;margin-bottom:5px;">Ваш код подтверждения для GitHub:</div>
-              <div id="extDeviceCodeVal" style="font-family:monospace;font-size:20px;font-weight:900;letter-spacing:3px;color:#7dd3fc;user-select:all;padding:4px 0;">XXXX-XXXX</div>
-              <div id="extDeviceStatus" style="font-size:10.5px;color:#fde68a;margin:4px 0 8px;">Нажмите кнопку ниже, вставьте код (Ctrl+V) и подтвердите вход</div>
-              <div style="display:flex;gap:6px;">
-                <button id="extDeviceOpenBtn" class="dm-oauth-btn" type="button" style="flex:1;">Копировать код и открыть GitHub ↗</button>
-                <button id="extDeviceCancelBtn" class="dm-logout-btn" type="button">✕</button>
+            <div id="extDeviceCodeBox" class="dm-pat-box dm-hidden" style="text-align:center;padding:8px;border-radius:7px;background:#0c0d11;border:1px solid #323747;">
+              <div style="font-size:10px;color:#98a2bb;margin-bottom:3px;">Код подтверждения GitHub:</div>
+              <div id="extDeviceCodeVal" style="font-family:monospace;font-size:18px;font-weight:900;letter-spacing:3px;color:#7dd3fc;user-select:all;padding:2px 0;">XXXX-XXXX</div>
+              <div id="extDeviceStatus" style="font-size:10px;color:#fde68a;margin:3px 0 6px;">Нажмите кнопку ниже и подтвердите вход</div>
+              <div style="display:flex;gap:5px;">
+                <button id="extDeviceOpenBtn" class="dm-oauth-btn" type="button" style="flex:1;height:28px;font-size:11px;">Копировать и открыть GitHub ↗</button>
+                <button id="extDeviceCancelBtn" class="dm-logout-btn" type="button" style="height:28px;">✕</button>
               </div>
             </div>
             <button id="extPatToggleBtn" class="dm-pat-link" type="button">или войти по GitHub Token (PAT)</button>
@@ -81,48 +145,81 @@
               <strong id="extAuthLogin">@user</strong>
               <span id="extRoleLine" class="dm-role-line">Подтверждённый аккаунт</span>
             </div>
-            <button id="extLogoutBtn" class="dm-logout-btn" type="button" title="Выйти">Выйти</button>
+            <button id="extLogoutBtn" class="dm-logout-btn" type="button" title="Выйти из аккаунта">Выйти</button>
           </div>
         </div>
-        <label class="dm-toggle-row">
-          <input id="extDesktopEnabled" type="checkbox" checked />
-          <span><strong>Push-уведомления в браузере</strong></span>
-        </label>
-        <label class="dm-toggle-row">
-          <input id="extPageRadar" type="checkbox" checked />
-          <span><strong>Подсветка Email и Telegram на сайтах</strong></span>
-        </label>
-        <div class="dm-ev-list">
-          <label class="dm-toggle-row"><input id="extEvReport" type="checkbox" checked /><span>Новые жалобы</span><span class="dm-lock-tag dm-hidden" data-lock="newReport">Обязат.</span></label>
-          <label class="dm-toggle-row"><input id="extEvProof" type="checkbox" checked /><span>Новые пруфы / дубли жалоб</span><span class="dm-lock-tag dm-hidden" data-lock="newProof">Обязат.</span></label>
-          <label class="dm-toggle-row"><input id="extEvAppeal" type="checkbox" checked /><span>Новые апелляции</span><span class="dm-lock-tag dm-hidden" data-lock="newAppeal">Обязат.</span></label>
-          <label class="dm-toggle-row"><input id="extEvBan" type="checkbox" checked /><span>Вынесенные баны</span><span class="dm-lock-tag dm-hidden" data-lock="banDecided">Обязат.</span></label>
-          <label class="dm-toggle-row"><input id="extEvUnban" type="checkbox" /><span>Снятие бана</span><span class="dm-lock-tag dm-hidden" data-lock="unbanDecided">Обязат.</span></label>
-          <label id="extEvIncomingWrap" class="dm-toggle-row dm-hidden"><input id="extEvIncoming" type="checkbox" checked /><span>Входящие заявки (роли / списки)</span><span class="dm-lock-tag dm-hidden" data-lock="incomingRequest">Обязат.</span></label>
-        </div>
-        <div style="display:flex;gap:6px;margin-top:8px;">
-          <button id="testDesktopBtn" class="dm-mini-btn dm-flex-btn" type="button"><svg class="dm-ico" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Тест</span></button>
-          <button id="markReadBtn" class="dm-mini-btn dm-flex-btn" type="button"><svg class="dm-ico" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg><span>Прочитано</span></button>
-        </div>
+
+        <!-- Collapsible Accordion 1: Notifications & Events -->
+        <details id="accNotifSettings" class="dm-acc">
+          <summary>
+            <span class="dm-acc-left">
+              <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              <span>События и Push-уведомления</span>
+            </span>
+            <span class="dm-acc-right">
+              <span id="notifSummaryPill" class="dm-acc-pill">Вкл</span>
+              <span class="dm-acc-chev">▾</span>
+            </span>
+          </summary>
+          <div class="dm-acc-body">
+            <label class="dm-toggle-row">
+              <input id="extDesktopEnabled" type="checkbox" checked />
+              <span><strong>Push-уведомления в браузере</strong></span>
+            </label>
+            <div class="dm-ev-list">
+              <label class="dm-toggle-row"><input id="extEvReport" type="checkbox" checked /><span>Новые жалобы</span><span class="dm-lock-tag dm-hidden" data-lock="newReport">Обязат.</span></label>
+              <label class="dm-toggle-row"><input id="extEvProof" type="checkbox" checked /><span>Новые пруфы / дубли</span><span class="dm-lock-tag dm-hidden" data-lock="newProof">Обязат.</span></label>
+              <label class="dm-toggle-row"><input id="extEvAppeal" type="checkbox" checked /><span>Новые апелляции</span><span class="dm-lock-tag dm-hidden" data-lock="newAppeal">Обязат.</span></label>
+              <label class="dm-toggle-row"><input id="extEvBan" type="checkbox" checked /><span>Вынесенные баны</span><span class="dm-lock-tag dm-hidden" data-lock="banDecided">Обязат.</span></label>
+              <label class="dm-toggle-row"><input id="extEvUnban" type="checkbox" /><span>Снятие бана</span><span class="dm-lock-tag dm-hidden" data-lock="unbanDecided">Обязат.</span></label>
+              <label id="extEvIncomingWrap" class="dm-toggle-row dm-hidden"><input id="extEvIncoming" type="checkbox" checked /><span>Входящие заявки (роли/списки)</span><span class="dm-lock-tag dm-hidden" data-lock="incomingRequest">Обязат.</span></label>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:6px;">
+              <button id="testDesktopBtn" class="dm-xs-btn" type="button" style="flex:1;justify-content:center;">
+                <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                <span>Отправить тест</span>
+              </button>
+            </div>
+          </div>
+        </details>
+
+        <!-- Collapsible Accordion 2: Page Radar & Auto-Updater -->
+        <details id="accRadarUpdater" class="dm-acc">
+          <summary>
+            <span class="dm-acc-left">
+              <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              <span>Радар и автообновление</span>
+            </span>
+            <span class="dm-acc-right">
+              <span id="updaterSummaryDot" class="dm-dot dm-dot-off"></span>
+              <span id="updaterSummaryPill" class="dm-acc-pill">Проверка</span>
+              <span class="dm-acc-chev">▾</span>
+            </span>
+          </summary>
+          <div class="dm-acc-body">
+            <label class="dm-toggle-row">
+              <input id="extPageRadar" type="checkbox" checked />
+              <span><strong>Подсветка ID, @username и Email на сайтах</strong></span>
+            </label>
+            <div class="dm-updater-inline">
+              <span id="updaterStatusDot" class="dm-dot dm-dot-off"></span>
+              <span id="updaterStatusText">Проверка автообновления...</span>
+            </div>
+            <label id="autoInstallToggleWrap" class="dm-toggle-row dm-hidden">
+              <input id="autoInstallCheckbox" type="checkbox" checked />
+              <span>Обновлять автоматически в фоне</span>
+            </label>
+          </div>
+        </details>
       </div>
-      <div id="alertsFeedList" class="dm-alerts-list"><div class="dm-alerts-empty">Новых уведомлений пока нет.</div></div>
     </div>
 
-    <div id="syncLine" class="dm-sync-line">Проверка базы и обновлений...</div>
-
-    <div class="dm-updater-box">
-      <div class="dm-updater-row">
-        <span id="updaterStatusDot" class="dm-dot dm-dot-off"></span>
-        <span id="updaterStatusText" class="dm-updater-text">Проверка автообновления...</span>
-      </div>
-      <label id="autoInstallToggleWrap" class="dm-auto-toggle dm-hidden">
-        <input id="autoInstallCheckbox" type="checkbox" checked />
-        <span>Обновлять автоматически в фоне</span>
-      </label>
-    </div>
-
-    <footer class="dm-eco-mini">
-      <span class="dm-eco-lbl">DonMatteo:</span>
+    <!-- Compact Single-Line Footer -->
+    <footer class="dm-footer">
+      <span class="dm-foot-status">
+        <span id="footUpdaterDot" class="dm-dot dm-dot-off"></span>
+        <span id="syncLine">Проверка базы...</span>
+      </span>
       <div class="dm-eco-links">
         <a href="https://reshala-app-portal.ru/" data-url="https://reshala-app-portal.ru/" target="_blank" rel="noopener noreferrer">Shop ↗</a>
         <span>·</span>

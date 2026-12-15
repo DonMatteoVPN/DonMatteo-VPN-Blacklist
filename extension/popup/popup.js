@@ -1,13 +1,13 @@
-(function initExtPopupV53() {
+(function initExtPopupV653() {
   'use strict';
   const PORTAL_URL = 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
-  const OAUTH_WORKER = 'https://donmatteo-blacklist-oauth.donmatteogame.workers.dev';
   let db = { cases: [], externalMap: {}, bedolagaMap: {}, stats: {} };
   let alerts = [];
   let verifiedUser = null;
   let pendingFlow = null;
   let prefs = { autoInstall: true, desktopEnabled: true, pageRadar: true, events: {} };
   let nativeReady = false;
+  let alertFilter = 'all'; // 'all' | 'unread' | 'read'
   const $ = (id) => document.getElementById(id);
 
   function openTab(url) {
@@ -17,21 +17,188 @@
   }
 
   function switchTab(tab) {
-    const isAlerts = tab === 'alerts';
-    $('tabSearchBtn').classList.toggle('active', !isAlerts);
-    $('tabAlertsBtn').classList.toggle('active', isAlerts);
-    $('panelSearch').classList.toggle('dm-hidden', isAlerts);
-    $('panelAlerts').classList.toggle('dm-hidden', !isAlerts);
+    $('tabSearchBtn').classList.toggle('active', tab === 'search');
+    $('tabAlertsBtn').classList.toggle('active', tab === 'alerts');
+    $('tabSettingsBtn').classList.toggle('active', tab === 'settings');
+    $('panelSearch').classList.toggle('dm-hidden', tab !== 'search');
+    $('panelAlerts').classList.toggle('dm-hidden', tab !== 'alerts');
+    $('panelSettings').classList.toggle('dm-hidden', tab !== 'settings');
+  }
+
+  function formatAlertTime(ts) {
+    if (!ts) return '';
+    try {
+      return new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
+    } catch { return ''; }
+  }
+
+  function makeIconSvg(kind) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', 'dm-ico dm-ico-xs');
+    if (kind === 'check') {
+      const p = document.createElementNS(ns, 'polyline');
+      p.setAttribute('points', '20 6 9 17 4 12');
+      svg.appendChild(p);
+    } else {
+      const l1 = document.createElementNS(ns, 'line');
+      l1.setAttribute('x1', '18'); l1.setAttribute('y1', '6'); l1.setAttribute('x2', '6'); l1.setAttribute('y2', '18');
+      const l2 = document.createElementNS(ns, 'line');
+      l2.setAttribute('x1', '6'); l2.setAttribute('y1', '6'); l2.setAttribute('x2', '18'); l2.setAttribute('y2', '18');
+      svg.appendChild(l1); svg.appendChild(l2);
+    }
+    return svg;
   }
 
   function renderUpdaterStatus(isReady, curPrefs) {
     nativeReady = Boolean(isReady);
-    $('updaterStatusDot').className = nativeReady ? 'dm-dot dm-dot-on' : 'dm-dot dm-dot-off';
+    const dotCls = nativeReady ? 'dm-dot dm-dot-on' : 'dm-dot dm-dot-off';
+    $('updaterStatusDot').className = dotCls;
+    $('updaterSummaryDot').className = dotCls;
+    $('footUpdaterDot').className = dotCls;
+    $('updaterSummaryPill').textContent = nativeReady ? 'Активно' : 'Ручное';
     $('updaterStatusText').textContent = nativeReady
       ? '1-клик автообновление активно'
-      : 'Для 1-клик обновления запустите 1 раз install-autoupdate.bat (ПК) / .command (Mac)';
+      : 'Запустите 1 раз install-autoupdate.bat (ПК) или .command (Mac)';
     $('autoInstallToggleWrap').classList.toggle('dm-hidden', !nativeReady);
     if (nativeReady) $('autoInstallCheckbox').checked = curPrefs?.autoInstall !== false;
+  }
+
+  function buildAlertCard(a) {
+    const card = document.createElement('div');
+    card.className = `dm-alert-card ${a.read ? 'read' : 'unread'}`;
+
+    const main = document.createElement('div');
+    main.className = 'dm-alert-main';
+    const top = document.createElement('div');
+    top.className = 'dm-alert-top';
+    const title = document.createElement('span');
+    title.className = 'dm-alert-title';
+    title.textContent = a.title || 'Уведомление';
+    top.appendChild(title);
+    if (a.mandatory) {
+      const m = document.createElement('span');
+      m.className = 'dm-mand-tag';
+      m.textContent = 'Обязат.';
+      top.appendChild(m);
+    }
+    const body = document.createElement('div');
+    body.className = 'dm-alert-body';
+    body.textContent = a.body || '';
+    const meta = document.createElement('div');
+    meta.className = 'dm-alert-meta';
+    meta.textContent = `${formatAlertTime(a.at)}${a.read ? ' · Прочитано' : ' · Новое'}`;
+
+    main.appendChild(top);
+    if (a.body) main.appendChild(body);
+    main.appendChild(meta);
+    main.addEventListener('click', () => {
+      if (!a.read) {
+        chrome.runtime.sendMessage({ type: 'BL_MARK_ALERT_READ', id: a.id }, (res) => {
+          if (!chrome.runtime.lastError && Array.isArray(res?.alerts)) { alerts = res.alerts; renderAlertsInbox(); }
+        });
+      }
+      openTab(a.url || `${PORTAL_URL}/#/feed`);
+    });
+
+    const btns = document.createElement('div');
+    btns.className = 'dm-alert-btns';
+
+    if (!a.read) {
+      const okBtn = document.createElement('button');
+      okBtn.type = 'button';
+      okBtn.className = 'dm-act-btn mark-ok';
+      okBtn.title = 'Отметить прочитанным';
+      okBtn.appendChild(makeIconSvg('check'));
+      okBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        chrome.runtime.sendMessage({ type: 'BL_MARK_ALERT_READ', id: a.id }, (res) => {
+          if (!chrome.runtime.lastError && Array.isArray(res?.alerts)) { alerts = res.alerts; renderAlertsInbox(); }
+        });
+      });
+      btns.appendChild(okBtn);
+    }
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'dm-act-btn dismiss';
+    delBtn.title = 'Закрыть навсегда (больше не показывать)';
+    delBtn.appendChild(makeIconSvg('x'));
+    delBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      chrome.runtime.sendMessage({ type: 'BL_DISMISS_ALERT', id: a.id }, (res) => {
+        if (!chrome.runtime.lastError && Array.isArray(res?.alerts)) { alerts = res.alerts; renderAlertsInbox(); }
+      });
+    });
+    btns.appendChild(delBtn);
+
+    card.appendChild(main);
+    card.appendChild(btns);
+    return card;
+  }
+
+  function renderAlertsInbox() {
+    const unread = alerts.filter((a) => !a.read);
+    const read = alerts.filter((a) => a.read);
+
+    const pill = $('unreadBadge');
+    pill.textContent = unread.length > 99 ? '99+' : String(unread.length);
+    pill.classList.toggle('dm-hidden', unread.length === 0);
+    $('headUnreadDot').classList.toggle('dm-hidden', unread.length === 0);
+
+    $('cntAlertsAll').textContent = String(alerts.length);
+    $('cntAlertsUnread').textContent = String(unread.length);
+    $('cntAlertsRead').textContent = String(read.length);
+    $('fltAllBtn').classList.toggle('active', alertFilter === 'all');
+    $('fltUnreadBtn').classList.toggle('active', alertFilter === 'unread');
+    $('fltReadBtn').classList.toggle('active', alertFilter === 'read');
+    $('markReadBtn').disabled = unread.length === 0;
+    $('clearReadBtn').disabled = read.length === 0;
+
+    const listEl = $('alertsFeedList');
+    while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
+
+    if (alertFilter === 'unread') {
+      if (!unread.length) {
+        const emp = document.createElement('div'); emp.className = 'dm-alerts-empty';
+        emp.textContent = 'Непрочитанных уведомлений нет.';
+        listEl.appendChild(emp); return;
+      }
+      unread.forEach((a) => listEl.appendChild(buildAlertCard(a)));
+      return;
+    }
+
+    if (alertFilter === 'read') {
+      if (!read.length) {
+        const emp = document.createElement('div'); emp.className = 'dm-alerts-empty';
+        emp.textContent = 'Прочитанных уведомлений нет.';
+        listEl.appendChild(emp); return;
+      }
+      read.forEach((a) => listEl.appendChild(buildAlertCard(a)));
+      return;
+    }
+
+    if (!alerts.length) {
+      const emp = document.createElement('div'); emp.className = 'dm-alerts-empty';
+      emp.textContent = 'Входящих уведомлений пока нет — проверка каждые 2 мин.';
+      listEl.appendChild(emp); return;
+    }
+
+    if (unread.length) {
+      const h1 = document.createElement('div');
+      h1.className = 'dm-sec-divider unread-sec';
+      h1.textContent = `Новые (${unread.length})`;
+      listEl.appendChild(h1);
+      unread.forEach((a) => listEl.appendChild(buildAlertCard(a)));
+    }
+    if (read.length) {
+      const h2 = document.createElement('div');
+      h2.className = 'dm-sec-divider';
+      h2.textContent = `Прочитанные (${read.length})`;
+      listEl.appendChild(h2);
+      read.forEach((a) => listEl.appendChild(buildAlertCard(a)));
+    }
   }
 
   function renderNotificationControls() {
@@ -56,43 +223,35 @@
         : `Подтверждённый участник${tgPart}`;
     }
 
-    $('extDesktopEnabled').checked = mandatory.length > 0 ? true : (prefs.desktopEnabled !== false);
+    const pushOn = mandatory.length > 0 ? true : (prefs.desktopEnabled !== false);
+    $('extDesktopEnabled').checked = pushOn;
     $('extDesktopEnabled').disabled = mandatory.length > 0;
     if ($('extPageRadar')) $('extPageRadar').checked = prefs.pageRadar !== false;
 
     const canSeeExtIncoming = Boolean(db?.canApproveRoleRequests || db?.canApproveSourceRequests);
     $('extEvIncomingWrap')?.classList.toggle('dm-hidden', !canSeeExtIncoming);
 
-    for (const [evKey, cbId] of [['newReport', 'extEvReport'], ['newProof', 'extEvProof'], ['newAppeal', 'extEvAppeal'], ['banDecided', 'extEvBan'], ['unbanDecided', 'extEvUnban'], ['incomingRequest', 'extEvIncoming']]) {
+    const evList = [
+      ['newReport', 'extEvReport'],
+      ['newProof', 'extEvProof'],
+      ['newAppeal', 'extEvAppeal'],
+      ['banDecided', 'extEvBan'],
+      ['unbanDecided', 'extEvUnban'],
+      ...(canSeeExtIncoming ? [['incomingRequest', 'extEvIncoming']] : []),
+    ];
+    let enabledCount = 0;
+    for (const [evKey, cbId] of evList) {
       const cb = $(cbId);
       const isMand = mandatory.includes(evKey);
       cb.checked = isMand ? true : (prefs.events?.[evKey] !== false && (evKey !== 'unbanDecided' || Boolean(prefs.events?.unbanDecided)));
       cb.disabled = isMand;
+      if (cb.checked) enabledCount += 1;
       const lock = document.querySelector(`[data-lock="${evKey}"]`);
       if (lock) lock.classList.toggle('dm-hidden', !isMand);
     }
+    $('notifSummaryPill').textContent = pushOn ? `Вкл · ${enabledCount}/${evList.length}` : 'Выкл';
 
-    const unread = alerts.filter((a) => !a.read).length;
-    const pill = $('unreadBadge');
-    pill.textContent = unread > 99 ? '99+' : String(unread);
-    pill.classList.toggle('dm-hidden', unread === 0);
-
-    const listEl = $('alertsFeedList');
-    while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
-    if (!alerts.length) {
-      const emp = document.createElement('div'); emp.className = 'dm-alerts-empty';
-      emp.textContent = 'Новых уведомлений пока нет — проверка каждые 5 мин.';
-      listEl.appendChild(emp); return;
-    }
-    for (const a of alerts) {
-      const row = document.createElement('div');
-      row.className = `dm-alert-row${a.read ? '' : ' unread'}`;
-      const strong = document.createElement('strong'); strong.textContent = `${a.title}${a.mandatory ? ' [Обяз.]' : ''}`;
-      const desc = document.createElement('div'); desc.style.color = '#9ca5bc'; desc.textContent = a.body || '';
-      row.appendChild(strong); row.appendChild(desc);
-      row.addEventListener('click', () => openTab(a.url));
-      listEl.appendChild(row);
-    }
+    renderAlertsInbox();
   }
 
   function renderDb(nextDb, nextAlerts, nextPrefs, isReady, nextVerified) {
@@ -102,7 +261,7 @@
     if (typeof isReady === 'boolean') renderUpdaterStatus(isReady, prefs);
     if (nextDb) {
       db = nextDb;
-      if (db.verifiedUser !== undefined) verifiedUser = db.verifiedUser;
+      if (nextVerified === undefined && db.verifiedUser) verifiedUser = db.verifiedUser;
       if (typeof db.nativeUpdaterReady === 'boolean') renderUpdaterStatus(db.nativeUpdaterReady, prefs);
       $('stBanned').textContent = db.stats?.banned ?? 0;
       $('stPending').textContent = db.stats?.pending ?? 0;
@@ -119,8 +278,8 @@
         const hh = String(dt.getHours()).padStart(2, '0');
         const mm = String(dt.getMinutes()).padStart(2, '0');
         $('syncLine').textContent = db.hasUpdate
-          ? `Обновлено ${hh}:${mm} · Доступна v${db.latestVersion}`
-          : `База актуальна (${hh}:${mm}) · v${db.localVersion || '5.3.0'}`;
+          ? `Доступна v${db.latestVersion} (${hh}:${mm})`
+          : `База ${hh}:${mm}`;
       }
     }
     renderNotificationControls();
@@ -132,16 +291,18 @@
       pageRadar: $('extPageRadar') ? $('extPageRadar').checked : true,
       events: {
         newReport: $('extEvReport').checked, newProof: $('extEvProof').checked,
-        newAppeal: $('extEvAppeal').checked, banDecided: $('extEvBan').checked, unbanDecided: $('extEvUnban').checked, incomingRequest: $('extEvIncoming') ? $('extEvIncoming').checked : true,
+        newAppeal: $('extEvAppeal').checked, banDecided: $('extEvBan').checked,
+        unbanDecided: $('extEvUnban').checked,
+        incomingRequest: $('extEvIncoming') ? $('extEvIncoming').checked : true,
       },
     };
     chrome.runtime.sendMessage({ type: 'BL_SET_PREFS', prefs: nextPrefs }, (res) => {
-      if (!chrome.runtime.lastError && res?.ok) renderDb(res.db || db, alerts, res.prefs, nativeReady);
+      if (!chrome.runtime.lastError && res?.ok) renderDb(res.db || db, alerts, res.prefs, nativeReady, verifiedUser);
     });
   }
 
   const BRIDGE_FAIL_GUIDE =
-    'Автообновление не выполнено. Запустите 1 раз install-autoupdate.bat (Windows) или install-autoupdate.command (Mac) внутри папки расширения — работает из любой папки.';
+    'Автообновление не выполнено. Запустите 1 раз install-autoupdate.bat (Windows) или install-autoupdate.command (Mac) внутри папки расширения.';
 
   function triggerSelfUpdate() {
     const btn = $('installUpdBtn');
@@ -150,7 +311,7 @@
     msg.style.whiteSpace = 'pre-line';
 
     btn.disabled = true;
-    btn.textContent = '⏳ Установка...';
+    btn.textContent = 'Установка...';
     msg.textContent = 'Подключение к локальному мосту и загрузка обновления...';
 
     chrome.runtime.sendMessage({ type: 'BL_RUN_SELF_UPDATE', url: db.updateDownloadUrl || 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip' }, (res) => {
@@ -163,8 +324,8 @@
       }
       renderUpdaterStatus(true, prefs);
       msg.classList.add('ok');
-      msg.textContent = `✅ Установлена v${res.version || db.latestVersion}! Перезапуск расширения...`;
-      btn.textContent = '✅ Готово';
+      msg.textContent = `Установлена v${res.version || db.latestVersion}! Перезапуск...`;
+      btn.textContent = 'Готово';
     });
   }
 
@@ -178,7 +339,7 @@
 
     box.classList.remove('dm-hidden');
     while (box.firstChild) box.removeChild(box.firstChild);
-    const title = document.createElement('div'); title.style.fontWeight = '800';
+    const title = document.createElement('div'); title.style.fontWeight = '700';
     const desc = document.createElement('div'); desc.style.color = '#aeb4c6'; desc.style.marginTop = '3px';
     const link = document.createElement('a'); link.href = '#';
 
@@ -208,11 +369,31 @@
 
   $('tabSearchBtn').addEventListener('click', () => switchTab('search'));
   $('tabAlertsBtn').addEventListener('click', () => switchTab('alerts'));
+  $('tabSettingsBtn').addEventListener('click', () => switchTab('settings'));
+
+  const openStandaloneAlerts = () => chrome.runtime.sendMessage({ type: 'BL_OPEN_ALERTS_WINDOW' });
+  $('openAlertsWinBtn').addEventListener('click', openStandaloneAlerts);
+  $('openAlertsWinHeadBtn').addEventListener('click', openStandaloneAlerts);
+
+  $('fltAllBtn').addEventListener('click', () => { alertFilter = 'all'; renderAlertsInbox(); });
+  $('fltUnreadBtn').addEventListener('click', () => { alertFilter = 'unread'; renderAlertsInbox(); });
+  $('fltReadBtn').addEventListener('click', () => { alertFilter = 'read'; renderAlertsInbox(); });
+
+  $('markReadBtn').addEventListener('click', () => {
+    chrome.runtime.sendMessage({ type: 'BL_MARK_ALERTS_READ' }, (res) => {
+      if (!chrome.runtime.lastError && Array.isArray(res?.alerts)) { alerts = res.alerts; renderAlertsInbox(); }
+    });
+  });
+  $('clearReadBtn').addEventListener('click', () => {
+    chrome.runtime.sendMessage({ type: 'BL_CLEAR_READ_ALERTS' }, (res) => {
+      if (!chrome.runtime.lastError && Array.isArray(res?.alerts)) { alerts = res.alerts; renderAlertsInbox(); }
+    });
+  });
+
   $('installUpdBtn').addEventListener('click', triggerSelfUpdate);
   $('manualDownloadBtn').addEventListener('click', () => openTab(db.updateDownloadUrl || 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip'));
   $('autoInstallCheckbox').addEventListener('change', (e) => chrome.runtime.sendMessage({ type: 'BL_SET_PREFS', prefs: { autoInstall: e.target.checked } }));
 
-  // Verified GitHub Auth buttons (no free-text spoofing!)
   $('extOauthLoginBtn').addEventListener('click', () => {
     const cid = String(db?.githubClientId || '').trim();
     const worker = String(db?.oauthWorkerUrl || '').trim().replace(/\/$/, '');
@@ -234,7 +415,7 @@
         }
         pendingFlow = res;
         $('extDeviceCodeVal').textContent = res.userCode;
-        $('extDeviceStatus').textContent = 'Код готов! Нажмите кнопку ниже — он скопируется и откроется GitHub.';
+        $('extDeviceStatus').textContent = 'Код готов! Нажмите кнопку ниже и подтвердите вход.';
         $('extDeviceCodeBox').classList.remove('dm-hidden');
         navigator.clipboard?.writeText(res.userCode).catch(() => {});
       });
@@ -260,16 +441,21 @@
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
-    if (changes.dm_vpn_blacklist_verified_auth_v53?.newValue?.user) {
+    if (changes.dm_vpn_blacklist_verified_auth_v53) {
       pendingFlow = null;
-      verifiedUser = changes.dm_vpn_blacklist_verified_auth_v53.newValue.user;
+      verifiedUser = changes.dm_vpn_blacklist_verified_auth_v53.newValue?.user || null;
       renderNotificationControls();
     }
     if (changes.dm_vpn_blacklist_device_flow_v55) {
       pendingFlow = changes.dm_vpn_blacklist_device_flow_v55.newValue || null;
       renderNotificationControls();
     }
+    if (changes.dm_vpn_blacklist_alerts_v50) {
+      alerts = Array.isArray(changes.dm_vpn_blacklist_alerts_v50.newValue) ? changes.dm_vpn_blacklist_alerts_v50.newValue : [];
+      renderAlertsInbox();
+    }
   });
+
   $('extPatToggleBtn').addEventListener('click', () => $('extPatBox').classList.toggle('dm-hidden'));
   $('extPatVerifyBtn').addEventListener('click', () => {
     const tok = $('extPatInput').value.trim();
@@ -291,6 +477,7 @@
       renderDb(res.db || db, alerts, prefs, nativeReady, res.user);
     });
   });
+
   $('extLogoutBtn').addEventListener('click', () => {
     chrome.runtime.sendMessage({ type: 'BL_LOGOUT_GITHUB' }, (res) => {
       if (!chrome.runtime.lastError && res?.ok) renderDb(res.db || db, alerts, prefs, nativeReady, null);
@@ -301,19 +488,27 @@
     $(id).addEventListener('change', saveNotifToggles);
   }
   $('testDesktopBtn').addEventListener('click', () => chrome.runtime.sendMessage({ type: 'BL_TEST_DESKTOP_NOTIF' }));
-  $('markReadBtn').addEventListener('click', () => {
-    chrome.runtime.sendMessage({ type: 'BL_MARK_ALERTS_READ' }, (res) => { if (!chrome.runtime.lastError && res?.alerts) { alerts = res.alerts; renderNotificationControls(); } });
-  });
   document.querySelectorAll('[data-url]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); openTab(el.getAttribute('data-url')); }));
   $('checkBtn').addEventListener('click', checkQuery);
   $('checkInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') checkQuery(); });
   $('syncBtn').addEventListener('click', () => {
-    $('syncLine').textContent = 'Проверка базы, уведомлений и обновлений...';
-    chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (res) => { if (!chrome.runtime.lastError && res?.db) { pendingFlow = res.pendingDeviceFlow || null; renderDb(res.db, res.alerts, res.prefs, res.nativeUpdaterReady, res.verifiedUser); } });
+    $('syncLine').textContent = 'Синхронизация...';
+    chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (res) => {
+      if (!chrome.runtime.lastError && res?.db) {
+        pendingFlow = res.pendingDeviceFlow || null;
+        renderDb(res.db, res.alerts, res.prefs, res.nativeUpdaterReady, res.verifiedUser);
+      }
+    });
   });
 
   chrome.runtime.sendMessage({ type: 'BL_GET_DB' }, (res) => {
-    if (!chrome.runtime.lastError && res?.db) { pendingFlow = res.pendingDeviceFlow || null; renderDb(res.db, res.alerts, res.prefs, res.nativeUpdaterReady, res.verifiedUser); }
-    else chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (r2) => { if (!chrome.runtime.lastError && r2?.db) renderDb(r2.db, r2.alerts, r2.prefs, r2.nativeUpdaterReady, r2.verifiedUser); });
+    if (!chrome.runtime.lastError && res?.db) {
+      pendingFlow = res.pendingDeviceFlow || null;
+      renderDb(res.db, res.alerts, res.prefs, res.nativeUpdaterReady, res.verifiedUser);
+    } else {
+      chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (r2) => {
+        if (!chrome.runtime.lastError && r2?.db) renderDb(r2.db, r2.alerts, r2.prefs, r2.nativeUpdaterReady, r2.verifiedUser);
+      });
+    }
   });
 })();
