@@ -3,12 +3,12 @@
   "service": "DonMatteo Eco System — VPN Blacklist",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
   "repository": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist",
-  "generatedAt": "2026-12-15T13:29:10.877Z",
+  "generatedAt": "2026-12-15T13:29:37.151Z",
   "note": "Структурированный JSON API со всеми источниками и доказательствами. Для VPN-ботов используйте blacklist.txt или feeds/blacklist-merged.txt.",
   "stats": {
-    "totalActive": 30,
+    "totalActive": 28,
     "donmatteoVerified": 1,
-    "externalUpstreamOnly": 29,
+    "externalUpstreamOnly": 27,
     "bothSources": 0,
     "connectedSources": 1
   },
@@ -75,26 +75,6 @@
       "updatedAt": "2026-12-15T13:07:46.730Z"
     },
     {
-      "telegramId": "805613896",
-      "usernames": [],
-      "emails": [],
-      "status": "EXTERNAL_UPSTREAM",
-      "source": "bedolaga",
-      "sources": [
-        "BEDOLAGA-DEV/VPN-BLACKLIST"
-      ],
-      "inDonMatteo": false,
-      "inBedolaga": true,
-      "category": "upstream",
-      "categoryLabel": "BEDOLAGA-DEV/VPN-BLACKLIST",
-      "reason": "Вымогательство. Угроза DDoS атаками",
-      "externalReason": "Вымогательство. Угроза DDoS атаками",
-      "evidenceCount": 0,
-      "evidenceFolder": null,
-      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/bedolaga/805613896",
-      "updatedAt": "2026-12-15T13:07:46.730Z"
-    },
-    {
       "telegramId": "890161831",
       "usernames": [],
       "emails": [],
@@ -112,26 +92,6 @@
       "evidenceCount": 0,
       "evidenceFolder": null,
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/bedolaga/890161831",
-      "updatedAt": "2026-12-15T13:07:46.730Z"
-    },
-    {
-      "telegramId": "940675418",
-      "usernames": [],
-      "emails": [],
-      "status": "EXTERNAL_UPSTREAM",
-      "source": "bedolaga",
-      "sources": [
-        "BEDOLAGA-DEV/VPN-BLACKLIST"
-      ],
-      "inDonMatteo": false,
-      "inBedolaga": true,
-      "category": "upstream",
-      "categoryLabel": "BEDOLAGA-DEV/VPN-BLACKLIST",
-      "reason": "https://t.me/c/2941121338/98424/248659 Вымогательство. Угроза DDoS атаками",
-      "externalReason": "https://t.me/c/2941121338/98424/248659 Вымогательство. Угроза DDoS атаками",
-      "evidenceCount": 0,
-      "evidenceFolder": null,
-      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/bedolaga/940675418",
       "updatedAt": "2026-12-15T13:07:46.730Z"
     },
     {
