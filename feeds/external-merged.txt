@@ -1,10 +1,9 @@
 # DonMatteo Eco System — VPN Blacklist — Объединённый реестр всех внешних источников (за вычетом разбаненных)
-# Подключено источников: 1 | Активных ID: 25 (исключено разбанами: 1190) | Обновлено (UTC): 2026-12-15T13:30:26.838Z
+# Подключено источников: 1 | Активных ID: 23 (исключено разбанами: 1192) | Обновлено (UTC): 2026-12-15T13:30:51.152Z
 # Формат: <telegram_id> # [Источник] <причина бана>
 79156181 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/121354 Багоюз (переход лимита трафика: 112 ГБ / 5 ГБ)
 206090793 # [BEDOLAGA-DEV/VPN-BLACKLIST] Шаринг подписок (117 ГБ за сутки)
 1863611627 # [BEDOLAGA-DEV/VPN-BLACKLIST] Шерийнг подписки
-1972798510 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/123949 и Перепродажа
 1984307258 # [BEDOLAGA-DEV/VPN-BLACKLIST] @maxonuos https://t.me/c/2941121338/98424/262883 скам и https://t.me/c/2941121338/98424/353258 дебилизм
 2118847126 # [BEDOLAGA-DEV/VPN-BLACKLIST] Перепродажа (152 устройства)
 5304865610 # [BEDOLAGA-DEV/VPN-BLACKLIST] @gytuxxx https://t.me/c/2941121338/98424/375364 накрутка рефок, 700+ ботов за 4 часа
@@ -15,7 +14,6 @@
 6510313231 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/124319 и Сканирование сетей
 6923193113 # [BEDOLAGA-DEV/VPN-BLACKLIST] Причина бана: Сканировал адреса https://t.me/c/2941121338/98424/146101
 7021477105 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/98431 и Перепродажа (1.35 ТБ)
-7176974658 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/123935 и Перепродажа
 7337440580 # [BEDOLAGA-DEV/VPN-BLACKLIST] Шаринг подписки
 7601726673 # [BEDOLAGA-DEV/VPN-BLACKLIST] @httpmima https://t.me/c/2941121338/98424/325941 вымогательство
 7734949744 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/124319 и Сканирование сетей
