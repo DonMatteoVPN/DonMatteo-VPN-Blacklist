@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T13:48:25.003Z",
+  "updatedAt": "2026-12-15T13:48:39.666Z",
   "entries": {
     "777000": {
       "telegramId": "777000",
@@ -1828,6 +1828,16 @@
       "actor": "DonMatteoVPN",
       "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
       "originalReason": "https://t.me/c/2941121338/98424/263580 шаринг",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "1984307258": {
+      "telegramId": "1984307258",
+      "at": "2026-12-15T13:48:39.666Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "@maxonuos https://t.me/c/2941121338/98424/262883 скам и https://t.me/c/2941121338/98424/353258 дебилизм",
       "sources": [
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
