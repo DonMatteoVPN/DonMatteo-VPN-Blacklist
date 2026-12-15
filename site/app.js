@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.8
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.9
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -168,6 +168,7 @@
     unbans: { version: 1, updatedAt: null, entries: {} },
     extFilterMode: 'all',
     extViewMode: 'sources',
+    extSortMode: 'default',
     extNormalizeReasons: true,
     openReasonGroups: new Set(),
     extReasonPages: {},
@@ -1150,7 +1151,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.8)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.9)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -3429,6 +3430,45 @@
     return null;
   }
 
+  function sortRecordsInsideSource(recs, sortMode) {
+    const arr = recs.slice();
+    if (sortMode === 'weak_first') {
+      arr.sort((a, b) => {
+        if (a.weakReason !== b.weakReason) return a.weakReason ? -1 : 1;
+        return Number(a.id) - Number(b.id);
+      });
+    } else if (sortMode === 'reason_asc') {
+      arr.sort((a, b) => {
+        const cmp = String(a.srcReason || '').localeCompare(String(b.srcReason || ''), 'ru', { sensitivity: 'base' });
+        return cmp !== 0 ? cmp : (Number(a.id) - Number(b.id));
+      });
+    } else if (sortMode === 'id_asc') {
+      arr.sort((a, b) => Number(a.id) - Number(b.id));
+    }
+    return arr;
+  }
+
+  function sortReasonGroupsInsideSource(groups, sortMode) {
+    const arr = groups.slice();
+    if (sortMode === 'weak_first') {
+      arr.sort((a, b) => {
+        if (a.weak !== b.weak) return a.weak ? -1 : 1;
+        if (b.activeIds.length !== a.activeIds.length) return b.activeIds.length - a.activeIds.length;
+        return b.records.length - a.records.length;
+      });
+    } else if (sortMode === 'reason_asc') {
+      arr.sort((a, b) => String(a.label || '').localeCompare(String(b.label || ''), 'ru', { sensitivity: 'base' }));
+    } else if (sortMode === 'id_asc') {
+      arr.sort((a, b) => Number(a.records[0]?.id || 0) - Number(b.records[0]?.id || 0));
+    } else {
+      arr.sort((a, b) => {
+        if (b.activeIds.length !== a.activeIds.length) return b.activeIds.length - a.activeIds.length;
+        return b.records.length - a.records.length;
+      });
+    }
+    return arr;
+  }
+
   function renderExternalDirectoryPage() {
     const container = $('externalAccordionsList');
     if (!container) return;
@@ -3473,6 +3513,7 @@
     document.querySelectorAll('[data-ext-view]').forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-ext-view') === state.extViewMode);
     });
+    if ($('extSortSelect')) $('extSortSelect').value = state.extSortMode || 'default';
     $('extReasonOptionsRow')?.classList.toggle('hidden', state.extViewMode !== 'reasons');
     if ($('extNormalizeReasonsCb')) $('extNormalizeReasonsCb').checked = Boolean(state.extNormalizeReasons);
 
@@ -3538,218 +3579,279 @@
       `;
     };
 
-    if (state.extViewMode === 'reasons') {
-      const groupsMap = new Map();
-      for (const rec of filteredRecords) {
-        const norm = normalizeReasonForGroup(rec.reason, state.extNormalizeReasons);
-        if (!groupsMap.has(norm.key)) {
-          groupsMap.set(norm.key, {
-            key: norm.key,
-            label: norm.label,
-            weak: rec.weakReason,
-            records: [],
-            activeIds: [],
-            sourceNames: new Set(),
-          });
+    // Always organize top-level sections by each external database (`sourcesList`)!
+    const groupedBySource = sourcesList.map((src) => {
+      const srcRecs = filteredRecords
+        .filter((rec) => rec.srcs.some((s) => s.id === src.id))
+        .map((rec) => {
+          const srcRec = rec.srcs.find((s) => s.id === src.id);
+          const srcReason = String(srcRec?.reason || rec.reason || '').trim();
+          return {
+            ...rec,
+            srcReason,
+            weakReason: isWeakExternalReason(srcReason),
+          };
+        });
+      return { src, recs: srcRecs };
+    }).filter((g) => g.recs.length > 0);
+
+    if (!groupedBySource.length) {
+      if ($('extReasonGroupsMeta')) $('extReasonGroupsMeta').textContent = 'Групп: 0';
+      container.innerHTML = '<div class="empty-card">В подключённых базах совпадений по фильтру нет.</div>';
+      return;
+    }
+
+    let totalReasonGroupsCount = 0;
+    const allReasonGroupRefs = []; // [{ compositeKey, activeIds, label, srcName }]
+    const sourceActiveIdsMap = new Map();
+
+    const sourcesHtml = groupedBySource.map(({ src, recs }) => {
+      const isSourceOpen = state.openExternalAccordions.has(src.id);
+      const syncLabel = src.syncedAt ? `Обновлено: ${formatDate(src.syncedAt)}` : 'Актуально';
+      const activeIdsInSrc = recs.filter((r) => !r.unbanned).map((r) => r.id);
+      sourceActiveIdsMap.set(src.id, activeIdsInSrc);
+      const unbannedInSrc = recs.length - activeIdsInSrc.length;
+      const allSrcSelected = activeIdsInSrc.length > 0 && activeIdsInSrc.every((id) => state.selectedBulkExtIds.has(id));
+
+      let innerBodyHtml = '';
+
+      if (state.extViewMode === 'reasons') {
+        // Group strictly INSIDE this specific database (`src`)!
+        const groupsMap = new Map();
+        for (const rec of recs) {
+          const norm = normalizeReasonForGroup(rec.srcReason, state.extNormalizeReasons);
+          const compositeKey = `${src.id}::${norm.key}`;
+          if (!groupsMap.has(compositeKey)) {
+            groupsMap.set(compositeKey, {
+              compositeKey,
+              rawKey: norm.key,
+              label: norm.label,
+              weak: rec.weakReason,
+              records: [],
+              activeIds: [],
+            });
+          }
+          const g = groupsMap.get(compositeKey);
+          g.records.push(rec);
+          if (!rec.unbanned) g.activeIds.push(rec.id);
         }
-        const g = groupsMap.get(norm.key);
-        g.records.push(rec);
-        if (!rec.unbanned) g.activeIds.push(rec.id);
-        rec.srcs.forEach((s) => g.sourceNames.add(s.name || s.id));
-      }
 
-      const sortedGroups = Array.from(groupsMap.values()).sort((a, b) => {
-        if (b.activeIds.length !== a.activeIds.length) return b.activeIds.length - a.activeIds.length;
-        return b.records.length - a.records.length;
-      });
+        const sortedGroups = sortReasonGroupsInsideSource(Array.from(groupsMap.values()), state.extSortMode);
+        totalReasonGroupsCount += sortedGroups.length;
 
-      if ($('extReasonGroupsMeta')) {
-        $('extReasonGroupsMeta').textContent = `Уникальных групп обоснований: ${sortedGroups.length} · Записей: ${filteredRecords.length}`;
-      }
+        if (isSourceOpen) {
+          const renderedGroups = sortedGroups.map((g) => {
+            const gIdx = allReasonGroupRefs.length;
+            allReasonGroupRefs.push({
+              compositeKey: g.compositeKey,
+              activeIds: g.activeIds,
+              label: g.label,
+              srcName: src.name,
+            });
 
-      container.innerHTML = sortedGroups.map((g, gIdx) => {
-        const isOpen = state.openReasonGroups.has(g.key);
-        const totalPages = Math.max(1, Math.ceil(g.records.length / BEDOLAGA_PAGE_SIZE));
-        let curPage = state.extReasonPages[g.key] || 1;
-        if (curPage > totalPages) curPage = totalPages;
-        state.extReasonPages[g.key] = curPage;
-        const start = (curPage - 1) * BEDOLAGA_PAGE_SIZE;
-        const slice = isOpen ? g.records.slice(start, start + BEDOLAGA_PAGE_SIZE) : [];
-        const srcTag = Array.from(g.sourceNames).slice(0, 2).join(' + ') || 'Внешняя база';
-        const unbannedInGroup = g.records.length - g.activeIds.length;
-        const allGroupSelected = g.activeIds.length > 0 && g.activeIds.every((id) => state.selectedBulkExtIds.has(id));
+            const isGroupOpen = state.openReasonGroups.has(g.compositeKey);
+            const sortedGroupRecs = isGroupOpen ? sortRecordsInsideSource(g.records, state.extSortMode === 'default' ? 'id_asc' : state.extSortMode) : [];
+            const totalPages = Math.max(1, Math.ceil(g.records.length / BEDOLAGA_PAGE_SIZE));
+            let curPage = state.extReasonPages[g.compositeKey] || 1;
+            if (curPage > totalPages) curPage = totalPages;
+            state.extReasonPages[g.compositeKey] = curPage;
+            const start = (curPage - 1) * BEDOLAGA_PAGE_SIZE;
+            const slice = isGroupOpen ? sortedGroupRecs.slice(start, start + BEDOLAGA_PAGE_SIZE) : [];
+            const unbannedInGroup = g.records.length - g.activeIds.length;
+            const allGroupSelected = g.activeIds.length > 0 && g.activeIds.every((id) => state.selectedBulkExtIds.has(id));
 
-        const cardsHtml = isOpen ? `
-          <div class="ext-acc-body">
-            <div class="bedolaga-grid">
-              ${slice.map((rec) => renderBedCardHtml(rec, rec.srcs[0]?.id || 'ext', rec.reason)).join('')}
-            </div>
-            ${totalPages > 1 ? `
-              <div class="pagination">
-                <button class="btn btn-secondary btn-sm" data-rg-prev="${gIdx}" ${curPage <= 1 ? 'disabled' : ''} type="button">← Назад</button>
-                <span class="muted">Стр. ${curPage} из ${totalPages} (${g.records.length})</span>
-                <button class="btn btn-secondary btn-sm" data-rg-next="${gIdx}" ${curPage >= totalPages ? 'disabled' : ''} type="button">Вперёд →</button>
-              </div>
-            ` : ''}
-          </div>
-        ` : '';
-
-        return `
-          <div class="ext-accordion ${isOpen ? 'open' : ''}" data-rg-wrap="${gIdx}">
-            <div class="reason-group-head-row">
-              <button class="reason-group-toggle" data-toggle-rg="${gIdx}" type="button">
-                <div style="min-width:0;">
-                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
-                    <span class="badge ${g.activeIds.length > 0 ? 'badge-blue' : 'badge-green'}">Активных: ${g.activeIds.length}</span>
-                    ${unbannedInGroup > 0 ? `<span class="badge badge-green">Разбанено: ${unbannedInGroup}</span>` : ''}
-                    ${g.weak ? '<span class="badge badge-amber">Без обоснования</span>' : ''}
-                    <span class="badge badge-gray">${escapeHtml(srcTag)}</span>
-                  </div>
-                  <div class="reason-group-title">${escapeHtml(g.label)}</div>
-                </div>
-                <span class="ext-acc-arrow">${isOpen ? '▴' : '▾'}</span>
-              </button>
-              ${state.canBulkUnban && g.activeIds.length > 0 ? `
-                <div class="reason-group-actions">
-                  <button class="btn btn-secondary btn-xs" data-select-rg="${gIdx}" type="button">${UI_ICONS.check}<span>${allGroupSelected ? 'Снять группу' : 'Выбрать группу'}</span></button>
-                  <button class="btn btn-success btn-xs" data-unban-rg="${gIdx}" type="button">${UI_ICONS.unlock}<span>Разбанить группу (${g.activeIds.length})</span></button>
-                </div>
-              ` : ''}
-            </div>
-            ${cardsHtml}
-          </div>
-        `;
-      }).join('');
-
-      container.querySelectorAll('[data-toggle-rg]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const g = sortedGroups[Number(btn.getAttribute('data-toggle-rg'))];
-          if (!g) return;
-          if (state.openReasonGroups.has(g.key)) state.openReasonGroups.delete(g.key);
-          else state.openReasonGroups.add(g.key);
-          renderExternalDirectoryPage();
-        });
-      });
-      container.querySelectorAll('[data-select-rg]').forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const g = sortedGroups[Number(btn.getAttribute('data-select-rg'))];
-          if (!g) return;
-          const allSel = g.activeIds.every((id) => state.selectedBulkExtIds.has(id));
-          if (allSel) g.activeIds.forEach((id) => state.selectedBulkExtIds.delete(id));
-          else g.activeIds.forEach((id) => state.selectedBulkExtIds.add(id));
-          renderExternalDirectoryPage();
-        });
-      });
-      container.querySelectorAll('[data-unban-rg]').forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const g = sortedGroups[Number(btn.getAttribute('data-unban-rg'))];
-          if (!g || !g.activeIds.length) return;
-          openBulkUnbanModal(g.activeIds, `Массовый разбан группы «${g.label.slice(0, 90)}»`, 'external');
-        });
-      });
-      container.querySelectorAll('[data-rg-prev]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const g = sortedGroups[Number(btn.getAttribute('data-rg-prev'))];
-          if (!g) return;
-          state.extReasonPages[g.key] = Math.max(1, (state.extReasonPages[g.key] || 1) - 1);
-          renderExternalDirectoryPage();
-        });
-      });
-      container.querySelectorAll('[data-rg-next]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const g = sortedGroups[Number(btn.getAttribute('data-rg-next'))];
-          if (!g) return;
-          state.extReasonPages[g.key] = (state.extReasonPages[g.key] || 1) + 1;
-          renderExternalDirectoryPage();
-        });
-      });
-    } else {
-      const grouped = sourcesList.map((src) => {
-        const recs = filteredRecords.filter((rec) => rec.srcs.some((s) => s.id === src.id));
-        return { src, recs };
-      }).filter((g) => g.recs.length > 0);
-
-      if (!grouped.length) {
-        container.innerHTML = '<div class="empty-card">В подключённых базах совпадений по фильтру нет.</div>';
-        return;
-      }
-
-      container.innerHTML = grouped.map(({ src, recs }) => {
-        const isOpen = state.openExternalAccordions.has(src.id);
-        const totalPages = Math.max(1, Math.ceil(recs.length / BEDOLAGA_PAGE_SIZE));
-        let curPage = state.externalPagesBySource[src.id] || 1;
-        if (curPage > totalPages) curPage = totalPages;
-        state.externalPagesBySource[src.id] = curPage;
-
-        const start = (curPage - 1) * BEDOLAGA_PAGE_SIZE;
-        const slice = isOpen ? recs.slice(start, start + BEDOLAGA_PAGE_SIZE) : [];
-        const syncLabel = src.syncedAt ? `Обновлено: ${formatDate(src.syncedAt)}` : 'Актуально';
-        const activeInSrc = recs.filter((r) => !r.unbanned).length;
-
-        const cardsHtml = isOpen
-          ? (slice.length
-              ? `<div class="bedolaga-grid">
-                  ${slice.map((rec) => {
-                    const srcRec = rec.srcs.find((s) => s.id === src.id);
-                    const reasonText = srcRec?.reason || rec.reason || `Бан из ${src.name}`;
-                    return renderBedCardHtml(rec, src.id, reasonText);
-                  }).join('')}
+            const groupCardsHtml = isGroupOpen ? `
+              <div class="ext-acc-body">
+                <div class="bedolaga-grid">
+                  ${slice.map((rec) => renderBedCardHtml(rec, src.id, rec.srcReason || `Бан из ${src.name}`)).join('')}
                 </div>
                 ${totalPages > 1 ? `
                   <div class="pagination">
-                    <button class="btn btn-secondary btn-sm" data-acc-prev="${escapeHtml(src.id)}" ${curPage <= 1 ? 'disabled' : ''} type="button">← Назад</button>
-                    <span class="muted">Стр. ${curPage} из ${totalPages} (${recs.length})</span>
-                    <button class="btn btn-secondary btn-sm" data-acc-next="${escapeHtml(src.id)}" ${curPage >= totalPages ? 'disabled' : ''} type="button">Вперёд →</button>
+                    <button class="btn btn-secondary btn-sm" data-rg-prev="${gIdx}" ${curPage <= 1 ? 'disabled' : ''} type="button">← Назад</button>
+                    <span class="muted">Стр. ${curPage} из ${totalPages} (${g.records.length})</span>
+                    <button class="btn btn-secondary btn-sm" data-rg-next="${gIdx}" ${curPage >= totalPages ? 'disabled' : ''} type="button">Вперёд →</button>
                   </div>
-                ` : ''}`
-              : '<div class="muted">В этой базе совпадений нет.</div>')
-          : '';
+                ` : ''}
+              </div>
+            ` : '';
 
-        return `
-          <div class="ext-accordion ${isOpen ? 'open' : ''}">
+            return `
+              <div class="ext-accordion ${isGroupOpen ? 'open' : ''}">
+                <div class="reason-group-head-row">
+                  <button class="reason-group-toggle" data-toggle-rg="${gIdx}" type="button">
+                    <div style="min-width:0;">
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
+                        <span class="badge ${g.activeIds.length > 0 ? 'badge-blue' : 'badge-green'}">Активных: ${g.activeIds.length}</span>
+                        ${unbannedInGroup > 0 ? `<span class="badge badge-green">Разбанено: ${unbannedInGroup}</span>` : ''}
+                        ${g.weak ? '<span class="badge badge-amber">Без обоснования</span>' : ''}
+                      </div>
+                      <div class="reason-group-title">${escapeHtml(g.label)}</div>
+                    </div>
+                    <span class="ext-acc-arrow">${isGroupOpen ? '▴' : '▾'}</span>
+                  </button>
+                  ${state.canBulkUnban && g.activeIds.length > 0 ? `
+                    <div class="reason-group-actions">
+                      <button class="btn btn-secondary btn-xs" data-select-rg="${gIdx}" type="button">${UI_ICONS.check}<span>${allGroupSelected ? 'Снять группу' : 'Выбрать группу'}</span></button>
+                      <button class="btn btn-success btn-xs" data-unban-rg="${gIdx}" type="button">${UI_ICONS.unlock}<span>Разбанить группу (${g.activeIds.length})</span></button>
+                    </div>
+                  ` : ''}
+                </div>
+                ${groupCardsHtml}
+              </div>
+            `;
+          }).join('');
+
+          innerBodyHtml = `<div class="ext-nested-reasons">${renderedGroups}</div>`;
+        }
+      } else if (isSourceOpen) {
+        // Flat paginated list sorted strictly inside this specific database (`src`)!
+        const sortedRecs = sortRecordsInsideSource(recs, state.extSortMode);
+        const totalPages = Math.max(1, Math.ceil(sortedRecs.length / BEDOLAGA_PAGE_SIZE));
+        let curPage = state.externalPagesBySource[src.id] || 1;
+        if (curPage > totalPages) curPage = totalPages;
+        state.externalPagesBySource[src.id] = curPage;
+        const start = (curPage - 1) * BEDOLAGA_PAGE_SIZE;
+        const slice = sortedRecs.slice(start, start + BEDOLAGA_PAGE_SIZE);
+
+        innerBodyHtml = slice.length
+          ? `<div class="bedolaga-grid">
+              ${slice.map((rec) => renderBedCardHtml(rec, src.id, rec.srcReason || `Бан из ${src.name}`)).join('')}
+            </div>
+            ${totalPages > 1 ? `
+              <div class="pagination">
+                <button class="btn btn-secondary btn-sm" data-acc-prev="${escapeHtml(src.id)}" ${curPage <= 1 ? 'disabled' : ''} type="button">← Назад</button>
+                <span class="muted">Стр. ${curPage} из ${totalPages} (${sortedRecs.length})</span>
+                <button class="btn btn-secondary btn-sm" data-acc-next="${escapeHtml(src.id)}" ${curPage >= totalPages ? 'disabled' : ''} type="button">Вперёд →</button>
+              </div>
+            ` : ''}`
+          : '<div class="muted">В этой базе совпадений нет.</div>';
+      }
+
+      const groupCountPill = state.extViewMode === 'reasons'
+        ? (() => {
+            const gKeys = new Set(recs.map((r) => normalizeReasonForGroup(r.srcReason, state.extNormalizeReasons).key));
+            return `<span class="badge badge-gray">Обоснований: ${gKeys.size}</span>`;
+          })()
+        : '';
+
+      return `
+        <div class="ext-accordion ${isSourceOpen ? 'open' : ''}">
+          <div class="ext-acc-head-wrap">
             <button class="ext-acc-head" data-toggle-acc="${escapeHtml(src.id)}" type="button">
               <div class="ext-acc-left">
-                <span class="ext-acc-title">${escapeHtml(src.name)}</span>
-                <span class="badge badge-blue">Показано: ${recs.length}</span>
-                ${activeInSrc < recs.length ? `<span class="badge badge-green">Разбанено: ${recs.length - activeInSrc}</span>` : ''}
-                ${src.status === 'error' ? '<span class="badge badge-amber">Кэш (ошибка сети)</span>' : ''}
+                <div class="ext-acc-title-row">
+                  <span class="ext-acc-title">${escapeHtml(src.name)}</span>
+                  <span class="badge badge-blue">Активных: ${activeIdsInSrc.length}</span>
+                  ${unbannedInSrc > 0 ? `<span class="badge badge-green">Разбанено: ${unbannedInSrc}</span>` : ''}
+                  ${groupCountPill}
+                  ${src.status === 'error' ? '<span class="badge badge-amber">Кэш (ошибка сети)</span>' : ''}
+                </div>
+                <span class="ext-acc-meta">${escapeHtml(syncLabel)} · Всего в выборке: ${recs.length}</span>
               </div>
               <div class="ext-acc-right">
-                <span class="muted" style="font-size:11.5px;">${escapeHtml(syncLabel)}</span>
-                <span class="ext-acc-arrow">${isOpen ? '▴' : '▾'}</span>
+                <span class="ext-acc-chevron">${isSourceOpen ? '▴' : '▾'}</span>
               </div>
             </button>
-            ${isOpen ? `<div class="ext-acc-body">${cardsHtml}</div>` : ''}
+            ${state.canBulkUnban && activeIdsInSrc.length > 0 ? `
+              <div class="ext-src-actions">
+                <button class="btn btn-secondary btn-xs" data-select-src="${escapeHtml(src.id)}" type="button">${UI_ICONS.check}<span>${allSrcSelected ? 'Снять базу' : `Выбрать базу (${activeIdsInSrc.length})`}</span></button>
+              </div>
+            ` : ''}
           </div>
-        `;
-      }).join('');
+          ${isSourceOpen ? `<div class="ext-acc-body">${innerBodyHtml}</div>` : ''}
+        </div>
+      `;
+    }).join('');
 
-      container.querySelectorAll('[data-toggle-acc]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const sid = btn.getAttribute('data-toggle-acc');
-          if (state.openExternalAccordions.has(sid)) state.openExternalAccordions.delete(sid);
-          else state.openExternalAccordions.add(sid);
-          renderExternalDirectoryPage();
-        });
-      });
-      container.querySelectorAll('[data-acc-prev]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const sid = btn.getAttribute('data-acc-prev');
-          state.externalPagesBySource[sid] = Math.max(1, (state.externalPagesBySource[sid] || 1) - 1);
-          renderExternalDirectoryPage();
-        });
-      });
-      container.querySelectorAll('[data-acc-next]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const sid = btn.getAttribute('data-acc-next');
-          state.externalPagesBySource[sid] = (state.externalPagesBySource[sid] || 1) + 1;
-          renderExternalDirectoryPage();
-        });
-      });
+    if ($('extReasonGroupsMeta')) {
+      $('extReasonGroupsMeta').textContent = `Баз: ${groupedBySource.length} · Групп обоснований: ${totalReasonGroupsCount} · Записей: ${filteredRecords.length}`;
     }
 
+    container.innerHTML = sourcesHtml;
+
+    // Bind Top-Level Database Accordions & Per-Database Selection
+    container.querySelectorAll('[data-toggle-acc]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sid = btn.getAttribute('data-toggle-acc');
+        if (state.openExternalAccordions.has(sid)) state.openExternalAccordions.delete(sid);
+        else state.openExternalAccordions.add(sid);
+        renderExternalDirectoryPage();
+      });
+    });
+    container.querySelectorAll('[data-select-src]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const sid = btn.getAttribute('data-select-src');
+        const ids = sourceActiveIdsMap.get(sid) || [];
+        if (!ids.length) return;
+        const allSel = ids.every((id) => state.selectedBulkExtIds.has(id));
+        if (allSel) ids.forEach((id) => state.selectedBulkExtIds.delete(id));
+        else ids.forEach((id) => state.selectedBulkExtIds.add(id));
+        renderExternalDirectoryPage();
+      });
+    });
+    container.querySelectorAll('[data-acc-prev]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sid = btn.getAttribute('data-acc-prev');
+        state.externalPagesBySource[sid] = Math.max(1, (state.externalPagesBySource[sid] || 1) - 1);
+        renderExternalDirectoryPage();
+      });
+    });
+    container.querySelectorAll('[data-acc-next]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sid = btn.getAttribute('data-acc-next');
+        state.externalPagesBySource[sid] = (state.externalPagesBySource[sid] || 1) + 1;
+        renderExternalDirectoryPage();
+      });
+    });
+
+    // Bind Per-Database Reason Groups
+    container.querySelectorAll('[data-toggle-rg]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const g = allReasonGroupRefs[Number(btn.getAttribute('data-toggle-rg'))];
+        if (!g) return;
+        if (state.openReasonGroups.has(g.compositeKey)) state.openReasonGroups.delete(g.compositeKey);
+        else state.openReasonGroups.add(g.compositeKey);
+        renderExternalDirectoryPage();
+      });
+    });
+    container.querySelectorAll('[data-select-rg]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const g = allReasonGroupRefs[Number(btn.getAttribute('data-select-rg'))];
+        if (!g) return;
+        const allSel = g.activeIds.every((id) => state.selectedBulkExtIds.has(id));
+        if (allSel) g.activeIds.forEach((id) => state.selectedBulkExtIds.delete(id));
+        else g.activeIds.forEach((id) => state.selectedBulkExtIds.add(id));
+        renderExternalDirectoryPage();
+      });
+    });
+    container.querySelectorAll('[data-unban-rg]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const g = allReasonGroupRefs[Number(btn.getAttribute('data-unban-rg'))];
+        if (!g || !g.activeIds.length) return;
+        openBulkUnbanModal(g.activeIds, `Массовый разбан [${g.srcName}]: «${g.label.slice(0, 80)}»`, 'external');
+      });
+    });
+    container.querySelectorAll('[data-rg-prev]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const g = allReasonGroupRefs[Number(btn.getAttribute('data-rg-prev'))];
+        if (!g) return;
+        state.extReasonPages[g.compositeKey] = Math.max(1, (state.extReasonPages[g.compositeKey] || 1) - 1);
+        renderExternalDirectoryPage();
+      });
+    });
+    container.querySelectorAll('[data-rg-next]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const g = allReasonGroupRefs[Number(btn.getAttribute('data-rg-next'))];
+        if (!g) return;
+        state.extReasonPages[g.compositeKey] = (state.extReasonPages[g.compositeKey] || 1) + 1;
+        renderExternalDirectoryPage();
+      });
+    });
+
+    // Shared Card Controls
     container.querySelectorAll('[data-stop-bed]').forEach((el) => {
       el.addEventListener('click', (e) => e.stopPropagation());
     });
@@ -7362,7 +7464,7 @@
 
     const caseById = getCaseByAnyIdMap();
     const matchedSrcs = new Set();
-    const matchedReasonKeys = [];
+    const matchedCompositeReasons = [];
     const seenReasons = new Set();
 
     for (const id of state.externalIds) {
@@ -7377,16 +7479,20 @@
         const hay = `${id} ${info.reason || ''} ${srcs.map((s) => `${s.name} ${s.id}`).join(' ')}`.toLowerCase();
         if (!hay.includes(q)) continue;
       }
-      srcs.forEach((s) => { if (s?.id) matchedSrcs.add(s.id); });
-      const norm = normalizeReasonForGroup(info.reason, state.extNormalizeReasons);
-      if (!seenReasons.has(norm.key)) {
-        seenReasons.add(norm.key);
-        matchedReasonKeys.push(norm.key);
-      }
+      srcs.forEach((s) => {
+        if (!s?.id) return;
+        matchedSrcs.add(s.id);
+        const norm = normalizeReasonForGroup(s.reason || info.reason, state.extNormalizeReasons);
+        const cKey = `${s.id}::${norm.key}`;
+        if (!seenReasons.has(cKey)) {
+          seenReasons.add(cKey);
+          matchedCompositeReasons.push(cKey);
+        }
+      });
     }
 
     state.openExternalAccordions = matchedSrcs;
-    state.openReasonGroups = new Set(matchedReasonKeys.slice(0, 6));
+    state.openReasonGroups = new Set(matchedCompositeReasons.slice(0, 8));
   }
 
     document.querySelectorAll('[data-ext-filter]').forEach((btn) => {
@@ -7401,8 +7507,19 @@
     document.querySelectorAll('[data-ext-view]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.extViewMode = btn.getAttribute('data-ext-view') || 'sources';
+        if (state.extViewMode === 'reasons' && state.openExternalAccordions.size === 0) {
+          const configured = (state.externalSources || []).filter((s) => s.enabled !== false);
+          const firstSrc = configured[0] || (state.config?.externalSources || [])[0] || { id: 'bedolaga' };
+          if (firstSrc?.id) state.openExternalAccordions.add(firstSrc.id);
+        }
         renderExternalDirectoryPage();
       });
+    });
+    $('extSortSelect')?.addEventListener('change', (e) => {
+      state.extSortMode = e.target.value || 'default';
+      state.externalPagesBySource = {};
+      state.extReasonPages = {};
+      renderExternalDirectoryPage();
     });
     $('extNormalizeReasonsCb')?.addEventListener('change', (e) => {
       state.extNormalizeReasons = Boolean(e.target.checked);
@@ -7438,15 +7555,17 @@
     });
 
     $('expandAllSourcesBtn')?.addEventListener('click', () => {
+      const list = (state.externalSources || []).length ? state.externalSources : [{ id: 'bedolaga' }];
+      list.forEach((s) => state.openExternalAccordions.add(s.id));
       if (state.extViewMode === 'reasons') {
         for (const id of state.externalIds) {
           const info = state.externalMap.get(id);
-          const norm = normalizeReasonForGroup(info?.reason || '', state.extNormalizeReasons);
-          state.openReasonGroups.add(norm.key);
+          for (const s of (info?.sources || [])) {
+            if (!s?.id) continue;
+            const norm = normalizeReasonForGroup(s.reason || info?.reason || '', state.extNormalizeReasons);
+            state.openReasonGroups.add(`${s.id}::${norm.key}`);
+          }
         }
-      } else {
-        const list = (state.externalSources || []).length ? state.externalSources : [{ id: 'bedolaga' }];
-        list.forEach((s) => state.openExternalAccordions.add(s.id));
       }
       renderExternalDirectoryPage();
     });
