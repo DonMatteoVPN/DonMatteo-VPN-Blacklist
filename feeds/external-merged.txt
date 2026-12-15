@@ -1,5 +1,5 @@
 # DonMatteo Eco System — VPN Blacklist — Объединённый реестр всех внешних источников (за вычетом разбаненных)
-# Подключено источников: 1 | Активных ID: 32 (исключено разбанами: 1183) | Обновлено (UTC): 2026-12-15T13:28:42.148Z
+# Подключено источников: 1 | Активных ID: 29 (исключено разбанами: 1186) | Обновлено (UTC): 2026-12-15T13:29:10.877Z
 # Формат: <telegram_id> # [Источник] <причина бана>
 79156181 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/121354 Багоюз (переход лимита трафика: 112 ГБ / 5 ГБ)
 206090793 # [BEDOLAGA-DEV/VPN-BLACKLIST] Шаринг подписок (117 ГБ за сутки)
@@ -9,7 +9,6 @@
 1863611627 # [BEDOLAGA-DEV/VPN-BLACKLIST] Шерийнг подписки
 1972798510 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/123949 и Перепродажа
 1984307258 # [BEDOLAGA-DEV/VPN-BLACKLIST] @maxonuos https://t.me/c/2941121338/98424/262883 скам и https://t.me/c/2941121338/98424/353258 дебилизм
-2015460473 # [BEDOLAGA-DEV/VPN-BLACKLIST] @TransHata https://t.me/c/2941121338/98424/349657 атака
 2118847126 # [BEDOLAGA-DEV/VPN-BLACKLIST] Перепродажа (152 устройства)
 5304865610 # [BEDOLAGA-DEV/VPN-BLACKLIST] @gytuxxx https://t.me/c/2941121338/98424/375364 накрутка рефок, 700+ ботов за 4 часа
 5552137646 # [BEDOLAGA-DEV/VPN-BLACKLIST] Меценат
@@ -25,8 +24,6 @@
 7734949744 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/124319 и Сканирование сетей
 7774991859 # [BEDOLAGA-DEV/VPN-BLACKLIST] Абуз триала
 8086050339 # [BEDOLAGA-DEV/VPN-BLACKLIST] Меценат
-8161516013 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/317123 атака
-8307272064 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/312266 атака
 8372439862 # [BEDOLAGA-DEV/VPN-BLACKLIST] Угрозы
 8436077064 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/150707 (за 2 дня пробной подписки израсходовала 720+ Гб на Яндекс клауде серверах бс)
 8499450896 # [BEDOLAGA-DEV/VPN-BLACKLIST] Абьюз трафика (173 ТБ трафика)
