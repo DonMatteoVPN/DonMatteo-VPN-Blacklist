@@ -10,12 +10,15 @@
       "canDecideBans": true,
       "canManageRoles": true,
       "canManageCategories": true,
-      "canManageSettings": true,
-      "assignableRoles": [],
-      "system": true,
       "canManageSources": true,
+      "canManageSettings": true,
       "canApproveRoleRequests": true,
-      "canApproveSourceRequests": true
+      "canApproveSourceRequests": true,
+      "canDirectUnban": true,
+      "canBulkUnban": true,
+      "canEditVerdictComment": true,
+      "assignableRoles": [],
+      "system": true
     },
     {
       "id": "moderator",
@@ -26,14 +29,17 @@
       "canDecideBans": true,
       "canManageRoles": false,
       "canManageCategories": false,
+      "canManageSources": true,
       "canManageSettings": false,
+      "canApproveRoleRequests": true,
+      "canApproveSourceRequests": true,
+      "canDirectUnban": false,
+      "canBulkUnban": false,
+      "canEditVerdictComment": true,
       "assignableRoles": [
         "trusted"
       ],
-      "system": true,
-      "canManageSources": false,
-      "canApproveRoleRequests": false,
-      "canApproveSourceRequests": false
+      "system": true
     },
     {
       "id": "trusted",
@@ -44,12 +50,15 @@
       "canDecideBans": false,
       "canManageRoles": false,
       "canManageCategories": false,
-      "canManageSettings": false,
-      "assignableRoles": [],
-      "system": true,
       "canManageSources": false,
+      "canManageSettings": false,
       "canApproveRoleRequests": false,
-      "canApproveSourceRequests": false
+      "canApproveSourceRequests": false,
+      "canDirectUnban": false,
+      "canBulkUnban": false,
+      "canEditVerdictComment": false,
+      "assignableRoles": [],
+      "system": true
     }
   ],
   "assignments": {
