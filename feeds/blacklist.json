@@ -3,12 +3,12 @@
   "service": "DonMatteo Eco System — VPN Blacklist",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
   "repository": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist",
-  "generatedAt": "2026-12-15T13:58:15.060Z",
+  "generatedAt": "2026-12-15T13:58:28.003Z",
   "note": "Структурированный JSON API со всеми источниками и доказательствами. Для VPN-ботов используйте blacklist.txt или feeds/blacklist-merged.txt.",
   "stats": {
-    "totalActive": 3,
+    "totalActive": 2,
     "donmatteoVerified": 1,
-    "externalUpstreamOnly": 2,
+    "externalUpstreamOnly": 1,
     "bothSources": 0,
     "connectedSources": 1
   },
@@ -59,26 +59,6 @@
       "evidenceFolder": "evidence/reselling/8310122968_SilentLink_info",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8310122968",
       "updatedAt": "2026-12-15T11:47:36.415Z"
-    },
-    {
-      "telegramId": "8564442036",
-      "usernames": [],
-      "emails": [],
-      "status": "EXTERNAL_UPSTREAM",
-      "source": "bedolaga",
-      "sources": [
-        "BEDOLAGA-DEV/VPN-BLACKLIST"
-      ],
-      "inDonMatteo": false,
-      "inBedolaga": true,
-      "category": "upstream",
-      "categoryLabel": "BEDOLAGA-DEV/VPN-BLACKLIST",
-      "reason": "@Poloz11 https://t.me/c/2941121338/98424/354392 парсинг Бедолаги",
-      "externalReason": "@Poloz11 https://t.me/c/2941121338/98424/354392 парсинг Бедолаги",
-      "evidenceCount": 0,
-      "evidenceFolder": null,
-      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/bedolaga/8564442036",
-      "updatedAt": "2026-12-15T13:07:46.730Z"
     },
     {
       "telegramId": "55610547115",
