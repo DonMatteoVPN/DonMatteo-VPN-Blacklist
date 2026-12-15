@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T13:56:47.005Z",
+  "updatedAt": "2026-12-15T13:57:03.529Z",
   "entries": {
     "777000": {
       "telegramId": "777000",
@@ -12088,6 +12088,16 @@
       "actor": "DonMatteoVPN",
       "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
       "originalReason": "@httpmima https://t.me/c/2941121338/98424/325941 вымогательство",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "8372439862": {
+      "telegramId": "8372439862",
+      "at": "2026-12-15T13:57:03.529Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "Угрозы",
       "sources": [
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
