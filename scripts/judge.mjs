@@ -238,7 +238,7 @@ const APPEAL_RATIO = Number(gov.appealMinApprovalRatio ?? 0.75);
 const APPEAL_WINDOW_MS = Number(gov.appealVotingWindowHours ?? 48) * 3600 * 1000;
 
 const ALLOWED_CATEGORIES = new Set([
-  'sharing', 'reselling', 'fraud', 'scanning', 'spam', 'other', 'appeals',
+  'sharing', 'trial_abuse', 'multiacc', 'reselling', 'fraud', 'scanning', 'torrents', 'bugabuse', 'spam', 'other', 'appeals',
   ...(Array.isArray(config.categories) ? config.categories.map((c) => String(c.id || '').toLowerCase()) : []),
 ]);
 

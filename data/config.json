@@ -1,7 +1,7 @@
 {
   "serviceName": "DonMatteo Eco System — VPN Blacklist",
   "shortName": "VPN Blacklist",
-  "version": "6.7.1",
+  "version": "6.7.2",
   "repoOwner": "DonMatteoVPN",
   "repoName": "DonMatteo-VPN-Blacklist",
   "pagesUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
@@ -48,27 +48,47 @@
     {
       "id": "sharing",
       "icon": "🔑",
-      "label": "Шаринг подписок / слив ключей"
+      "label": "Шаринг / слив ключей"
+    },
+    {
+      "id": "trial_abuse",
+      "icon": "🎁",
+      "label": "Абуз триала / бонусов"
+    },
+    {
+      "id": "multiacc",
+      "icon": "👥",
+      "label": "Мультиаккаунты"
     },
     {
       "id": "reselling",
       "icon": "💸",
-      "label": "Незаконная перепродажа"
+      "label": "Перепродажа подписок"
     },
     {
       "id": "fraud",
       "icon": "🚨",
-      "label": "Фрод / Чарджбэк / Мошенничество"
+      "label": "Фрод / чарджбэк / скам"
     },
     {
       "id": "scanning",
       "icon": "🛡",
-      "label": "Сканирование нод / Абуз / DDoS"
+      "label": "Скан нод / DDoS / абуз"
+    },
+    {
+      "id": "torrents",
+      "icon": "🧲",
+      "label": "Торренты / DMCA"
+    },
+    {
+      "id": "bugabuse",
+      "icon": "🐞",
+      "label": "Багоюз / обход лимитов"
     },
     {
       "id": "spam",
       "icon": "📢",
-      "label": "Спам / Вредительство в боте"
+      "label": "Спам / вредительство"
     },
     {
       "id": "other",

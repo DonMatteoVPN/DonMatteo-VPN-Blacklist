@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.1
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.2
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -100,11 +100,15 @@
       mandatoryNotifications: { admin: ['newReport', 'newAppeal', 'newProof'], moderator: ['newReport', 'newAppeal', 'newProof'] },
       externalSources: [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', url: UPSTREAM_RAW_URL, repoUrl: 'https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST', enabled: true, system: true }],
       categories: [
-        { id: 'sharing', icon: '🔑', label: 'Шаринг подписок / слив ключей' },
-        { id: 'reselling', icon: '💸', label: 'Незаконная перепродажа' },
-        { id: 'fraud', icon: '🚨', label: 'Фрод / Чарджбэк / Мошенничество' },
-        { id: 'scanning', icon: '🛡', label: 'Сканирование нод / Абуз / DDoS' },
-        { id: 'spam', icon: '📢', label: 'Спам / Вредительство в боте' },
+        { id: 'sharing', icon: '🔑', label: 'Шаринг / слив ключей' },
+        { id: 'trial_abuse', icon: '🎁', label: 'Абуз триала / бонусов' },
+        { id: 'multiacc', icon: '👥', label: 'Мультиаккаунты' },
+        { id: 'reselling', icon: '💸', label: 'Перепродажа подписок' },
+        { id: 'fraud', icon: '🚨', label: 'Фрод / чарджбэк / скам' },
+        { id: 'scanning', icon: '🛡', label: 'Скан нод / DDoS / абуз' },
+        { id: 'torrents', icon: '🧲', label: 'Торренты / DMCA' },
+        { id: 'bugabuse', icon: '🐞', label: 'Багоюз / обход лимитов' },
+        { id: 'spam', icon: '📢', label: 'Спам / вредительство' },
         { id: 'other', icon: '📎', label: 'Другое нарушение' },
       ],
     },
@@ -171,6 +175,7 @@
     feedOnlyNoReason: false,
     selectedBulkFeedIds: new Set(),
     pendingBulkUnban: null,
+    showAllSidebarCats: false,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -1092,7 +1097,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.1)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.2)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -1790,17 +1795,36 @@
     }
 
     const cats = state.config?.categories || [];
-    $('categoryNavList').innerHTML = cats
-      .map((cat) => {
-        const count = cases.filter((c) => c.category === cat.id).length;
-        return `
-          <a href="#/feed?cat=${encodeURIComponent(cat.id)}" data-nav="cat-${escapeHtml(cat.id)}" class="nav-item cat-nav-item">
-            <span class="nav-main"><span class="nav-ico"><span class="sdot sdot-gray"></span></span><span class="nav-txt cat-nav-label">${escapeHtml(cat.label)}</span></span>
-            <span class="nav-count">${count}</span>
-          </a>
-        `;
-      })
-      .join('');
+    const maxVisibleCats = 10;
+    const catRows = cats.map((cat, idx) => ({
+      cat,
+      idx,
+      count: cases.filter((c) => c.category === cat.id).length,
+      isActive: state.feedCategory === cat.id,
+    }));
+    const needsCollapse = catRows.length > maxVisibleCats;
+    const visibleRows = (needsCollapse && !state.showAllSidebarCats)
+      ? catRows.filter((r) => r.idx < maxVisibleCats || r.count > 0 || r.isActive)
+      : catRows;
+    const hiddenCatsCount = catRows.length - visibleRows.length;
+
+    $('categoryNavList').innerHTML = visibleRows
+      .map(({ cat, count, isActive }) => `
+        <a href="#/feed?cat=${encodeURIComponent(cat.id)}" data-nav="cat-${escapeHtml(cat.id)}" class="nav-item cat-nav-item${isActive ? ' active' : ''}" title="${escapeHtml(cat.label)}">
+          <span class="nav-main cat-nav-main"><span class="nav-ico cat-nav-ico"><span class="sdot ${count > 0 ? 'sdot-orange' : 'sdot-gray'}"></span></span><span class="nav-txt cat-nav-label">${escapeHtml(cat.label)}</span></span>
+          <span class="nav-count${count > 0 ? ' nav-count-nonzero' : ''}">${count}</span>
+        </a>
+      `)
+      .join('') + (needsCollapse ? `
+        <button id="toggleSidebarCatsBtn" class="cat-more-btn" type="button">
+          ${state.showAllSidebarCats ? 'Свернуть категории ▴' : `Показать ещё категории (+${hiddenCatsCount}) ▾`}
+        </button>
+      ` : '');
+
+    $('toggleSidebarCatsBtn')?.addEventListener('click', () => {
+      state.showAllSidebarCats = !state.showAllSidebarCats;
+      renderSidebarAndStats();
+    });
 
     const formCatSel = $('formCategory');
     if (formCatSel && cats.length) {
@@ -4773,6 +4797,157 @@
     } catch (err) {
       listEl.innerHTML = `<div class="muted">Не удалось загрузить заявки: ${escapeHtml(err.message)}</div>`;
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // VIEW 8: 5-Tab Management Hub (Roles, Constructor, Categories, Sources, Settings)
+  // ---------------------------------------------------------------------------
+  function buildSyncedRolesPayload(nextRolesObj) {
+    const admins = []; const moderators = []; const trusted = [];
+    const defMap = new Map(nextRolesObj.roleDefinitions.map((d) => [d.id, d]));
+    for (const [u, rId] of Object.entries(nextRolesObj.assignments || {})) {
+      const def = defMap.get(rId);
+      if (!def) continue;
+      if (def.canManageRoles) { admins.push(u); trusted.push(u); }
+      else if (def.canDecideBans) { moderators.push(u); trusted.push(u); }
+      else if (def.voteWeight > 1) { trusted.push(u); }
+    }
+    return {
+      owner: nextRolesObj.owner || 'DonMatteoVPN',
+      roleDefinitions: nextRolesObj.roleDefinitions,
+      assignments: nextRolesObj.assignments,
+      admins: Array.from(new Set(admins)),
+      moderators: Array.from(new Set(moderators)),
+      trusted: Array.from(new Set(trusted)),
+    };
+  }
+
+  async function saveRolesChange({ op, targetLogin, roleId, fromRoleRequest = false, nextRolesObj, commitMsg }) {
+    if (state.vpsMode) {
+      const data = await vpsApi('/api/vps/admin/update-roles', {
+        method: 'POST',
+        body: JSON.stringify({ op, targetLogin, roleId, fromRoleRequest: Boolean(fromRoleRequest), rolesPayload: op === 'replace_full' ? buildSyncedRolesPayload(nextRolesObj) : undefined, commitMessage: commitMsg }),
+      });
+      state.roles = normalizeRolesData(data.roles);
+    } else if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
+      const data = await tgBackendApi('/api/admin/update-roles', {
+        method: 'POST',
+        body: JSON.stringify({ op, targetLogin, roleId, fromRoleRequest: Boolean(fromRoleRequest), rolesPayload: op === 'replace_full' ? buildSyncedRolesPayload(nextRolesObj) : undefined, commitMessage: commitMsg }),
+      });
+      state.roles = normalizeRolesData(data.roles);
+    } else if (state.canPushDirectly) {
+      const payload = buildSyncedRolesPayload(nextRolesObj);
+      const fileData = await ghApi(`/repos/${state.repoFull}/contents/data/roles.json`);
+      await ghApi(`/repos/${state.repoFull}/contents/data/roles.json`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: commitMsg, content: encodeUtf8Base64(JSON.stringify(payload, null, 2) + '\n'), sha: fileData.sha, branch: 'main' }),
+      });
+      state.roles = normalizeRolesData(payload);
+    } else {
+      const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
+      if (!worker) throw new Error('Для делегированных ролей нужен подключённый Cloudflare Worker.');
+      const res = await fetch(`${worker}/admin/update-roles`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
+        body: JSON.stringify({ op, targetLogin, roleId, fromRoleRequest: Boolean(fromRoleRequest), rolesPayload: op === 'replace_full' ? buildSyncedRolesPayload(nextRolesObj) : undefined, commitMessage: commitMsg }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      state.roles = normalizeRolesData(data.roles);
+    }
+    if (state.user) { applyResolvedPermissions(resolveCurrentUserPermissions(state.user.login, state.userAgeDays)); renderAuthUi(); }
+    renderPublicRulesRoster();
+    renderAdminRolesPage();
+  }
+
+  async function saveConfigChange({ categories, externalSources, fromSourceRequest = false, governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, ensureFolderSlug, commitMsg }) {
+    const nextCfg = {
+      ...state.config,
+      ...(categories !== undefined ? { categories } : {}),
+      ...(externalSources !== undefined ? { externalSources } : {}),
+      ...(notificationBotUrl !== undefined ? { notificationBotUrl } : {}),
+      ...(githubClientId !== undefined ? { githubClientId } : {}),
+      ...(oauthWorkerUrl !== undefined ? { oauthWorkerUrl } : {}),
+      ...(telegramAuthUrl !== undefined ? { telegramAuthUrl } : {}),
+      ...(telegramBotUsername !== undefined ? { telegramBotUsername } : {}),
+      ...(telegramMiniAppEnabled !== undefined ? { telegramMiniAppEnabled } : {}),
+      ...(mandatoryNotifications !== undefined ? { mandatoryNotifications } : {}),
+      ...(governance !== undefined ? { governance: { ...(state.config.governance || {}), ...governance } } : {}),
+    };
+
+    if (state.vpsMode) {
+      const data = await vpsApi('/api/vps/admin/update-config', {
+        method: 'POST',
+        body: JSON.stringify({ categories, externalSources, fromSourceRequest: Boolean(fromSourceRequest), governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, ensureFolderSlug, commitMessage: commitMsg }),
+      });
+      state.config = data.config || nextCfg;
+    } else if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
+      const data = await tgBackendApi('/api/admin/update-config', {
+        method: 'POST',
+        body: JSON.stringify({ categories, externalSources, fromSourceRequest: Boolean(fromSourceRequest), governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, ensureFolderSlug, commitMessage: commitMsg }),
+      });
+      state.config = data.config || nextCfg;
+    } else if (state.canPushDirectly) {
+      const cfgFile = await ghApi(`/repos/${state.repoFull}/contents/data/config.json`);
+      await ghApi(`/repos/${state.repoFull}/contents/data/config.json`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: commitMsg, content: encodeUtf8Base64(JSON.stringify(nextCfg, null, 2) + '\n'), sha: cfgFile.sha, branch: 'main' }),
+      });
+      if (ensureFolderSlug) {
+        const keepPath = `evidence/${ensureFolderSlug}/.gitkeep`;
+        try { await ghApi(`/repos/${state.repoFull}/contents/${keepPath}`); } catch {
+          await ghApi(`/repos/${state.repoFull}/contents/${keepPath}`, {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: `chore(evidence): create folder evidence/${ensureFolderSlug}/`, content: '', branch: 'main' }),
+          });
+        }
+      }
+      state.config = nextCfg;
+    } else {
+      const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
+      if (!worker) throw new Error('Для сохранения без push-прав нужен подключённый Cloudflare Worker.');
+      const res = await fetch(`${worker}/admin/update-config`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
+        body: JSON.stringify({ categories, externalSources, fromSourceRequest: Boolean(fromSourceRequest), governance, notificationBotUrl, mandatoryNotifications, ensureFolderSlug, commitMessage: commitMsg }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      state.config = data.config || nextCfg;
+    }
+
+    renderSidebarAndStats();
+    renderCategoriesManager();
+    renderExternalSourcesManager();
+    renderSettingsForm();
+  }
+
+  function switchManageTab(tabKey) {
+    state.activeManageTab = tabKey;
+    const map = {
+      assign: ['rolesTabAssign', 'rolesAssignPanel'],
+      builder: ['rolesTabBuilder', 'rolesBuilderPanel'],
+      categories: ['rolesTabCategories', 'rolesCategoriesPanel'],
+      sources: ['rolesTabSources', 'rolesSourcesPanel'],
+      settings: ['rolesTabSettings', 'rolesSettingsPanel'],
+    };
+    for (const [k, [tabId, panelId]] of Object.entries(map)) {
+      $(tabId)?.classList.toggle('active', k === tabKey);
+      $(panelId)?.classList.toggle('hidden', k !== tabKey);
+    }
+  }
+
+  function renderAssignableRolesCheckboxes(selectedIds = [], excludeRoleId = '') {
+    const wrap = $('assignableRolesCheckboxes');
+    if (!wrap) return;
+    const selectedSet = new Set((selectedIds || []).map((x) => String(x).toLowerCase()));
+    wrap.innerHTML = (state.roles.roleDefinitions || []).map((def) => {
+      const disabled = def.id === 'admin' || def.id === excludeRoleId;
+      return `
+        <label class="delegation-pill" style="${disabled ? 'opacity:0.5;' : ''}">
+          <input type="checkbox" class="assignable-role-cb" value="${escapeHtml(def.id)}" ${selectedSet.has(def.id) ? 'checked' : ''} ${disabled ? 'disabled' : ''} />
+          <span>${escapeHtml(def.icon)} <strong>${escapeHtml(def.name)}</strong> (+${def.voteWeight})</span>
+        </label>
+      `;
+    }).join('');
   }
 
   function renderCategoriesManager() {
