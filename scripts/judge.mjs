@@ -1155,11 +1155,13 @@ function rebuildFeedsAndIndex() {
   }
 
 
+  const activeExternalIds = externalIds.filter((id) => !unbannedIds.has(id));
+  const excludedExternalCount = externalIds.length - activeExternalIds.length;
   writeTextIfChanged(EXTERNAL_MERGED_TXT_PATH, [
-    '# DonMatteo Eco System — VPN Blacklist — Объединённый реестр всех внешних источников',
-    `# Подключено источников: ${sourcesList.filter((s) => s.enabled !== false).length} | Всего уникальных ID: ${externalIds.length} | Обновлено (UTC): ${nowIso}`,
+    '# DonMatteo Eco System — VPN Blacklist — Объединённый реестр всех внешних источников (за вычетом разбаненных)',
+    `# Подключено источников: ${sourcesList.filter((s) => s.enabled !== false).length} | Активных ID: ${activeExternalIds.length}${excludedExternalCount > 0 ? ` (исключено разбанами: ${excludedExternalCount})` : ''} | Обновлено (UTC): ${nowIso}`,
     '# Формат: <telegram_id> # [Источник] <причина бана>',
-    ...externalIds.map((id) => {
+    ...activeExternalIds.map((id) => {
       const extInfo = externalMap.get(id);
       const srcTag = (extInfo?.sources || []).map((s) => s.name).join(' + ') || 'External';
       return `${id} # [${srcTag}] ${extInfo?.reason || 'Внешний чёрный список'}`;
@@ -1278,7 +1280,9 @@ function rebuildFeedsAndIndex() {
         ? (c.timeline.slice().reverse().find((ev) => ev && /^((ADMIN|MOD|AUTO)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED))$/.test(ev.type || '')) || null)
         : null;
       const hadPastBan = Boolean(
+        c.hadPastBan ||
         c.status === 'BANNED' ||
+        (c.status === 'UNBANNED' && (c.inBedolagaUpstream || (Array.isArray(c.externalSources) && c.externalSources.length > 0))) ||
         (Array.isArray(c.timeline) && c.timeline.some((ev) => /_BANNED$/.test(ev?.type || '')))
       );
       const reps = Array.isArray(c.reporters) && c.reporters.length

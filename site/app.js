@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.5.3
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.5.4
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1025,7 +1025,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.5.3)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.5.4)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -2107,28 +2107,57 @@
       }
 
       const srcListHtml = (extInfo.sources || []).map((s) => `<span class="badge badge-blue">${escapeHtml(s.name)}</span>`).join(' ');
+      const staffExtName = state.userRoleObj ? `${state.userRoleObj.icon} ${state.userRoleObj.name}` : 'Главный управляющий';
       wrap.innerHTML = `
-        <div class="panel-card">
-          <div class="op-header">
-            <div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">${srcListHtml}</div>
-              <h1 class="op-title">Telegram ID: <code>${escapeHtml(tgId)}</code></h1>
-              <div style="margin-top:10px;font-size:14.5px;color:#e6eaf5;">
-                <strong>Причина бана:</strong> ${escapeHtml(extInfo.reason)}
+        <div class="stack-cards">
+          <div class="panel-card">
+            <div class="op-header">
+              <div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">${srcListHtml}</div>
+                <h1 class="op-title">Telegram ID: <code>${escapeHtml(tgId)}</code></h1>
+                <div style="margin-top:10px;font-size:14.5px;color:#e6eaf5;">
+                  <strong>Причина бана:</strong> ${escapeHtml(extInfo.reason)}
+                </div>
+              </div>
+              <div class="op-actions">
+                <button class="btn btn-secondary btn-sm" id="copyIdBtn" type="button">${UI_ICONS.copy}<span>Копировать ID</span></button>
+                <a href="#/create?id=${escapeHtml(tgId)}" class="btn btn-primary btn-sm">${UI_ICONS.shieldAlert}<span>Подать жалобу / Пруфы</span></a>
+                <a href="#/create?mode=appeal&id=${escapeHtml(tgId)}" class="btn btn-purple btn-sm">${UI_ICONS.scale}<span>Подать апелляцию</span></a>
               </div>
             </div>
-            <div class="op-actions">
-              <button class="btn btn-secondary btn-sm" id="copyIdBtn" type="button">${UI_ICONS.copy}<span>Копировать ID</span></button>
-              <a href="#/create?id=${escapeHtml(tgId)}" class="btn btn-primary btn-sm">+ Подать жалобу / Пруфы</a>
-              <a href="#/create?mode=appeal&id=${escapeHtml(tgId)}" class="btn btn-purple btn-sm">${UI_ICONS.scale}<span>Подать апелляцию</span></a>
+            <div class="alert">
+              Запись синхронизирована из подключённых внешних списков и включена в <code>feeds/blacklist-merged.txt</code> и <code>feeds/external-merged.txt</code>. При снятии бана или одобрении апелляции этот ID автоматически исключается из активных списков и подсветки расширения с сохранением истории.
             </div>
           </div>
-          <div class="alert">
-            Запись синхронизирована из подключённых внешних списков и включена в объединённый файл <code>feeds/blacklist-merged.txt</code>. При одобрении апелляции этот ID автоматически исключится из активных списков с сохранением истории.
+
+          ${state.canManageRoles ? `
+          <div class="panel-card admin-role-card">
+            <span class="badge badge-orange" style="margin-bottom:6px;">${escapeHtml(staffExtName)} (@${escapeHtml(state.user.login)}) · Снятие бана из сторонних баз</span>
+            <p class="muted" style="font-size:12.5px;margin:4px 0 10px;">
+              Исключит <code>${escapeHtml(tgId)}</code> напрямую без апелляции из <code>feeds/blacklist-merged.txt</code>, <code>feeds/external-merged.txt</code>, <code>feeds/blacklist.json</code> и активной подсветки расширения Chrome, сохранив отметку «Разбанен» в архиве.
+            </p>
+            <div class="form-stack">
+              <input id="extUnbanReasonInput" class="input input-sm" type="text" placeholder="Причина снятия бана из сторонних баз (необязательно)..." />
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-success btn-sm" id="directUnbanExternalBtn" type="button">${UI_ICONS.unlock}<span>Снять бан (исключить из сторонних баз)</span></button>
+              </div>
+            </div>
           </div>
+          ` : ''}
         </div>
       `;
       $('copyIdBtn')?.addEventListener('click', async () => { if (await copyTextReliable(tgId)) showToast(`ID ${tgId} скопирован`); });
+      $('directUnbanExternalBtn')?.addEventListener('click', async () => {
+        const note = ($('extUnbanReasonInput')?.value || '').trim();
+        await executeDirectAdminUnban({
+          tgId,
+          fullCase: null,
+          extInfo,
+          note,
+          isExternalRoute: true,
+          triggerBtn: $('directUnbanExternalBtn'),
+        });
+      });
       return;
     }
 
@@ -2342,11 +2371,14 @@
             <span class="badge badge-gray">${escapeHtml(staffRoleName)} (@${escapeHtml(state.user.login)}) · Обращение закрыто</span>
           </div>
           <p class="muted" style="font-size:12.5px;margin-bottom:10px;">
-            По этому обращению уже вынесено решение — кнопки бана и комментирование отключены. Вы можете переоткрыть карточку для повторного рассмотрения.
+            ${fullCase.status === 'BANNED' && state.canManageRoles
+              ? 'По этому обращению вынесен бан. Администратор может снять бан напрямую без апелляции (история и пруфы сохранятся в архиве) либо переоткрыть карточку.'
+              : 'По этому обращению уже вынесено решение — кнопки бана и комментирование отключены. Вы можете переоткрыть карточку для повторного рассмотрения.'}
           </p>
           <div class="form-stack">
-            <input id="reopenReasonInput" class="input input-sm" type="text" placeholder="Причина переоткрытия (сохранится в хронологии, необязательно)..." />
+            <input id="reopenReasonInput" class="input input-sm" type="text" placeholder="${fullCase.status === 'BANNED' && state.canManageRoles ? 'Причина снятия бана или переоткрытия (сохранится в хронологии)...' : 'Причина переоткрытия (сохранится в хронологии, необязательно)...'}" />
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              ${fullCase.status === 'BANNED' && state.canManageRoles ? `<button class="btn btn-success btn-sm" id="directUnbanCaseBtn" type="button">${UI_ICONS.unlock}<span>Снять бан напрямую</span></button>` : ''}
               <button class="btn btn-primary btn-sm" id="reopenCaseBtn" type="button">${UI_ICONS.reopen}<span>Переоткрыть обращение</span></button>
               ${state.canManageRoles ? `<button class="btn btn-danger btn-sm" id="adminDeleteCaseBtn" type="button" style="margin-left:auto;">${UI_ICONS.trash}<span>Удалить обращение</span></button>` : ''}
             </div>
@@ -2524,6 +2556,20 @@
     }
 
 
+
+
+    // Main Admin Direct Unban without appeal & without deleting case!
+    $('directUnbanCaseBtn')?.addEventListener('click', async () => {
+      const note = ($('reopenReasonInput')?.value || '').trim();
+      await executeDirectAdminUnban({
+        tgId: fullCase.telegramId,
+        fullCase,
+        extInfo,
+        note,
+        isExternalRoute,
+        triggerBtn: $('directUnbanCaseBtn'),
+      });
+    });
 
     // Staff Reopen Closed Case button (Admin & roles with canDecideBans)
     $('reopenCaseBtn')?.addEventListener('click', async () => {
@@ -2988,7 +3034,10 @@
       : `Подгружено записей: ${state.externalIds.length}`;
 
     const q = state.bedolagaQuery.trim().toLowerCase();
-    const caseById = new Map((state.index.cases || []).map((c) => [String(c.telegramId), c]));
+    const caseById = new Map();
+    for (const c of (state.index.cases || [])) {
+      for (const oneId of getCaseTelegramIds(c)) caseById.set(String(oneId), c);
+    }
 
     // Group IDs by each external source
     const grouped = sourcesList.map((src) => {
@@ -3036,7 +3085,10 @@
                         ${unbanned ? '<span class="badge badge-green">Разбанен</span>' : `<span class="badge badge-blue">${escapeHtml(src.id)}</span>`}
                       </div>
                       <div class="muted" style="font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;" title="${escapeHtml(reason)}">${escapeHtml(reason)}</div>
-                      <div style="font-size:12px;color:var(--accent);font-weight:700;margin-top:auto;">Открыть карточку →</div>
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:4px;">
+                        <span style="font-size:12px;color:var(--accent);font-weight:700;">Открыть карточку →</span>
+                        ${state.canManageRoles && !unbanned ? `<button class="btn btn-success btn-xs" data-quick-ext-unban="${escapeHtml(id)}" type="button">${UI_ICONS.unlock}<span>Снять бан</span></button>` : ''}
+                      </div>
                     </div>
                   `;
                 }).join('')}
@@ -3077,6 +3129,34 @@
         if (state.openExternalAccordions.has(sid)) state.openExternalAccordions.delete(sid);
         else state.openExternalAccordions.add(sid);
         renderExternalDirectoryPage();
+      });
+    });
+
+    container.querySelectorAll('[data-quick-ext-unban]').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (btn.dataset.armed !== '1') {
+          btn.dataset.armed = '1';
+          btn.textContent = 'Подтвердить?';
+          setTimeout(() => {
+            if (btn.isConnected && btn.dataset.armed === '1' && !btn.disabled) {
+              delete btn.dataset.armed;
+              btn.innerHTML = `${UI_ICONS.unlock}<span>Снять бан</span>`;
+            }
+          }, 3500);
+          return;
+        }
+        delete btn.dataset.armed;
+        const id = btn.getAttribute('data-quick-ext-unban');
+        await executeDirectAdminUnban({
+          tgId: id,
+          fullCase: caseById.get(String(id)) || null,
+          extInfo: state.externalMap.get(String(id)) || null,
+          note: '',
+          fromDirectory: true,
+          triggerBtn: btn,
+        });
       });
     });
 
@@ -5011,6 +5091,254 @@
     } finally {
       btn.disabled = false;
       btn.innerHTML = `${UI_ICONS.trash}<span>Удалить безвозвратно</span>`;
+    }
+  }
+
+
+  async function executeDirectAdminUnban({ tgId, fullCase = null, extInfo = null, note = '', isExternalRoute = false, fromDirectory = false, triggerBtn = null }) {
+    if (!state.canManageRoles || !state.token) {
+      showToast('Снятие бана напрямую без апелляции доступно только администратору.');
+      return false;
+    }
+    const cleanId = String(fullCase?.telegramId || tgId || '').replace(/\D/g, '');
+    if (!/^\d{5,15}$/.test(cleanId)) {
+      showToast('Некорректный Telegram ID');
+      return false;
+    }
+
+    const origHtml = triggerBtn ? triggerBtn.innerHTML : '';
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = 'Снятие бана...';
+    }
+
+    const isExternalOnly = !fullCase;
+    const nowIso = new Date().toISOString();
+    const finalNote = String(note || '').trim() || (
+      isExternalOnly
+        ? 'Бан из сторонних баз снят напрямую администратором (без апелляции)'
+        : 'Бан снят напрямую администратором (без апелляции)'
+    );
+    const timelineEv = {
+      eventKey: `direct-unban-${Date.now()}`,
+      type: 'ADMIN_UNBANNED',
+      at: nowIso,
+      actor: state.user.login,
+      note: finalNote,
+    };
+
+    try {
+      if (state.vpsMode) {
+        await vpsApi('/api/vps/staff/decision', {
+          method: 'POST',
+          body: JSON.stringify({
+            telegramId: cleanId,
+            command: '/unban',
+            note: finalNote,
+            directUnban: true,
+            externalUnban: isExternalOnly,
+            externalInfo: extInfo || null,
+            issueNumber: fullCase?.activeIssue?.number || fullCase?.latestIssueNumber || 0,
+          }),
+        });
+        await loadAllData();
+        notifyExtensionDataChanged();
+        showToast(isExternalOnly
+          ? `ID ${cleanId} разбанен и исключён из всех сторонних и объединённых списков!`
+          : `Бан с ID ${cleanId} снят напрямую! История и доказательства сохранены.`);
+        if (fromDirectory) renderExternalDirectoryPage();
+        else if (isExternalRoute || isExternalOnly) navigateTo(`/case/${cleanId}`);
+        else await renderThreadPage(cleanId, false);
+        return true;
+      }
+
+      if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
+        await tgBackendApi('/api/staff/decision', {
+          method: 'POST',
+          body: JSON.stringify({
+            telegramId: cleanId,
+            command: '/unban',
+            note: finalNote,
+            directUnban: true,
+            externalUnban: isExternalOnly,
+            externalInfo: extInfo || null,
+            issueNumber: fullCase?.activeIssue?.number || fullCase?.latestIssueNumber || 0,
+          }),
+        });
+        await loadAllData();
+        notifyExtensionDataChanged();
+        showToast(isExternalOnly
+          ? `ID ${cleanId} разбанен и исключён из сторонних списков!`
+          : `Бан с ID ${cleanId} снят напрямую!`);
+        if (fromDirectory) renderExternalDirectoryPage();
+        else if (isExternalRoute || isExternalOnly) navigateTo(`/case/${cleanId}`);
+        else await renderThreadPage(cleanId, false);
+        return true;
+      }
+
+      // Pure GitHub Serverless Mode: direct commit to data/cases/<id>.json + judge.yml rebuild (no appeal Issue required!)
+      if (!state.canPushDirectly) {
+        throw new Error('Для прямого снятия бана без апелляции нужен GitHub-токен владельца/администратора с правом записи в репозиторий (public_repo).');
+      }
+
+      const casePath = `data/cases/${cleanId}.json`;
+      let latestCase = null;
+      let fileSha = null;
+      try {
+        const fileObj = await ghApi(`/repos/${state.repoFull}/contents/${casePath}`);
+        fileSha = fileObj.sha;
+        latestCase = JSON.parse(decodeUtf8Base64(fileObj.content).replace(/^\uFEFF/, ''));
+      } catch {
+        latestCase = fullCase ? {
+          ...fullCase,
+          telegramIds: getCaseTelegramIds(fullCase),
+          evidence: Array.from(new Set(fullCase.evidence || [])),
+          reporters: getCaseReporters(fullCase),
+          timeline: Array.isArray(fullCase.timeline) ? fullCase.timeline.slice() : [],
+        } : {
+          telegramId: cleanId,
+          telegramIds: [cleanId],
+          usernames: [],
+          emails: [],
+          status: 'UNBANNED',
+          hadPastBan: true,
+          inBedolagaUpstream: Boolean(extInfo && (extInfo.sources || []).some((s) => s.id === 'bedolaga')),
+          externalSources: Array.isArray(extInfo?.sources) ? extInfo.sources : [],
+          bedolagaReason: String(extInfo?.reason || ''),
+          category: 'appeals',
+          author: state.user.login,
+          reporters: [state.user.login],
+          evidenceFolder: buildFolderPath('appeals', cleanId, ''),
+          summary: String(extInfo?.reason || 'Исключён из сторонних чёрных списков администратором'),
+          evidence: [],
+          votes: { scoreFor: 0, scoreAgainst: 0, voters: [] },
+          activeIssue: null,
+          latestIssueNumber: null,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+          timeline: [],
+        };
+      }
+
+      latestCase.status = 'UNBANNED';
+      latestCase.activeIssue = null;
+      latestCase.hadPastBan = true;
+      latestCase.updatedAt = nowIso;
+      if (extInfo) {
+        latestCase.inBedolagaUpstream = Boolean(latestCase.inBedolagaUpstream || (extInfo.sources || []).some((s) => s.id === 'bedolaga'));
+        if (!Array.isArray(latestCase.externalSources) || !latestCase.externalSources.length) {
+          latestCase.externalSources = extInfo.sources || [];
+        }
+        if (!latestCase.bedolagaReason && extInfo.reason) latestCase.bedolagaReason = extInfo.reason;
+      }
+      latestCase.timeline = Array.isArray(latestCase.timeline) ? latestCase.timeline : [];
+      latestCase.timeline.push(timelineEv);
+
+      await ghApi(`/repos/${state.repoFull}/contents/${casePath}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: `chore(judge): direct /unban ${cleanId}${isExternalOnly ? ' (external)' : ''} by @${state.user.login}`,
+          content: encodeUtf8Base64(JSON.stringify(latestCase, null, 2) + '\n'),
+          ...(fileSha ? { sha: fileSha } : {}),
+          branch: 'main',
+        }),
+      });
+
+      // If an active open Issue existed, close it cleanly
+      const activeIssNum = fullCase?.activeIssue?.number || null;
+      if (activeIssNum) {
+        await ghApi(`/repos/${state.repoFull}/issues/${activeIssNum}/comments`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ body: `/unban ${finalNote}` }),
+        }).catch(() => {});
+        await ghApi(`/repos/${state.repoFull}/issues/${activeIssNum}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ state: 'closed' }),
+        }).catch(() => {});
+        await ghApi(`/repos/${state.repoFull}/issues/${activeIssNum}/labels`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ labels: ['status:unbanned'] }),
+        }).catch(() => {});
+      } else {
+        // Trigger judge.yml so blacklist.txt, blacklist-merged.txt, external-merged.txt, blacklist.json & index.json rebuild immediately!
+        await ghApi(`/repos/${state.repoFull}/actions/workflows/judge.yml/dispatches`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ref: 'main' }),
+        }).catch(() => {});
+      }
+
+      // Instant 0ms optimistic update on the portal & extension
+      const caseForIndex = {
+        telegramId: cleanId,
+        telegramIds: getCaseTelegramIds(latestCase),
+        usernames: latestCase.usernames || [],
+        emails: latestCase.emails || [],
+        status: 'UNBANNED',
+        hadPastBan: true,
+        inBedolagaUpstream: Boolean(latestCase.inBedolagaUpstream),
+        externalSources: latestCase.externalSources || [],
+        bedolagaReason: latestCase.bedolagaReason || '',
+        category: latestCase.category || 'appeals',
+        author: latestCase.author || state.user.login,
+        reporters: getCaseReporters(latestCase),
+        reporterCount: getCaseReporters(latestCase).length,
+        evidenceFolder: latestCase.evidenceFolder || buildFolderPath('appeals', cleanId, ''),
+        summary: (latestCase.summary || '').slice(0, 280),
+        evidence: latestCase.evidence || [],
+        evidenceCount: (latestCase.evidence || []).length,
+        previewImages: (latestCase.evidence || []).filter((u) => isImageProof(resolveProofUrl(u))).slice(0, 3),
+        commentCount: latestCase.commentCount || 0,
+        latestIssueNumber: latestCase.latestIssueNumber || null,
+        timelineCount: latestCase.timeline.length,
+        timeline: latestCase.timeline,
+        activeIssue: null,
+        votes: { scoreFor: 0, scoreAgainst: 0, voterCount: 0 },
+        lastVerdict: { type: 'ADMIN_UNBANNED', actor: state.user.login, at: nowIso, note: finalNote },
+        createdAt: latestCase.createdAt || nowIso,
+        updatedAt: nowIso,
+      };
+
+      const curCases = (state.index.cases || []).slice();
+      const idxPos = curCases.findIndex((c) => getCaseTelegramIds(c).includes(cleanId));
+      if (idxPos >= 0) curCases[idxPos] = { ...curCases[idxPos], ...caseForIndex };
+      else curCases.unshift(caseForIndex);
+
+      if (isExternalOnly) saveOptimisticCase(caseForIndex);
+      saveOptimisticVerdict(cleanId, {
+        status: 'UNBANNED',
+        activeIssue: null,
+        updatedAt: nowIso,
+        lastVerdict: caseForIndex.lastVerdict,
+        timelineEvent: timelineEv,
+      });
+      recomputeIndexStatsFromCases(applyOptimisticVerdictsToCases(curCases));
+      renderSidebarAndStats();
+      notifyExtensionDataChanged();
+
+      showToast(isExternalOnly
+        ? `ID ${cleanId} разбанен и исключён из сторонних и объединённых списков!`
+        : `Бан с ID ${cleanId} снят напрямую! Карточка перенесена в «Архив и разбаны».`);
+
+      if (fromDirectory) {
+        renderExternalDirectoryPage();
+      } else if (isExternalRoute || isExternalOnly) {
+        navigateTo(`/case/${cleanId}`);
+      } else {
+        await renderThreadPage(cleanId, false);
+      }
+      return true;
+    } catch (err) {
+      showToast(`Ошибка снятия бана: ${err.message}`);
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.innerHTML = origHtml;
+      }
+      return false;
     }
   }
 

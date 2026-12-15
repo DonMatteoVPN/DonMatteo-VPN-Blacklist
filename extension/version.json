@@ -1,12 +1,12 @@
 {
-  "version": "6.5.3",
-  "releasedAt": "2026-12-15T11:45:00.000Z",
+  "version": "6.5.4",
+  "releasedAt": "2026-12-15T12:00:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Компактный интерфейс расширения с 3 вкладками («Поиск», «Входящие», «Настройки») и сворачиваемыми секциями настроек без лишней прокрутки",
-    "Отдельное окно входящих уведомлений (alerts.html) с разделением на «Новые» и «Прочитанные», кнопкой закрытия навсегда (✕) и защитой от дублей",
-    "Исправлен выход из аккаунта после перезагрузки ПК: сессия в расширении и на портале больше не сбрасывается при временной недоступности сети или 403/5xx"
+    "Администратору добавлена кнопка «Снять бан напрямую» на закрытых карточках BANNED — снимает блокировку без апелляции и без удаления истории/пруфов",
+    "Добавлено прямое снятие бана для записей из сторонних баз (в карточке внешней записи #/bedolaga/<id> и быстрой кнопкой в списке #/bedolaga)",
+    "Разбаненные ID теперь исключаются из всех активных фидов, включая feeds/external-merged.txt (в judge.mjs, sync-upstream.mjs и vps-docker/server.mjs)"
   ]
 }

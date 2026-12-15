@@ -11,6 +11,7 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 const CONFIG_PATH = path.join(ROOT, 'data', 'config.json');
+const CASES_DIR = path.join(ROOT, 'data', 'cases');
 const FEEDS_DIR = path.join(ROOT, 'feeds');
 const BEDOLAGA_TXT_PATH = path.join(FEEDS_DIR, 'bedolaga-upstream.txt');
 const BEDOLAGA_JSON_PATH = path.join(FEEDS_DIR, 'bedolaga-upstream.json');
@@ -18,6 +19,23 @@ const EXTERNAL_JSON_PATH = path.join(FEEDS_DIR, 'external-sources.json');
 const EXTERNAL_TXT_PATH = path.join(FEEDS_DIR, 'external-merged.txt');
 
 fs.mkdirSync(FEEDS_DIR, { recursive: true });
+
+
+function loadUnbannedIdSet() {
+  const out = new Set();
+  if (!fs.existsSync(CASES_DIR)) return out;
+  for (const fn of fs.readdirSync(CASES_DIR)) {
+    if (!fn.endsWith('.json') || fn.startsWith('.')) continue;
+    const c = readJson(path.join(CASES_DIR, fn), null);
+    if (!c || c.status !== 'UNBANNED') continue;
+    const ids = [c.telegramId, ...(Array.isArray(c.telegramIds) ? c.telegramIds : [])];
+    for (const rawId of ids) {
+      const clean = String(rawId || '').replace(/\D/g, '');
+      if (/^\d{5,15}$/.test(clean)) out.add(clean);
+    }
+  }
+  return out;
+}
 
 function readJson(p, fallback) {
   try {
@@ -250,11 +268,14 @@ async function run() {
     entries: entriesObj,
   });
 
+  const unbannedSet = loadUnbannedIdSet();
+  const activeCombined = sortedCombined.filter((id) => !unbannedSet.has(id));
+  const excludedCnt = sortedCombined.length - activeCombined.length;
   writeTextIfChanged(EXTERNAL_TXT_PATH, [
-    '# DonMatteo Eco System — VPN Blacklist — Объединённый реестр всех внешних источников',
-    `# Подключено источников: ${sourceReports.filter((s) => s.enabled).length} | Всего уникальных ID: ${sortedCombined.length} | Обновлено (UTC): ${nowIso}`,
+    '# DonMatteo Eco System — VPN Blacklist — Объединённый реестр всех внешних источников (за вычетом разбаненных)',
+    `# Подключено источников: ${sourceReports.filter((s) => s.enabled).length} | Активных ID: ${activeCombined.length}${excludedCnt > 0 ? ` (исключено разбанами: ${excludedCnt})` : ''} | Обновлено (UTC): ${nowIso}`,
     '# Формат: <telegram_id> # [Источник] <причина бана>',
-    ...sortedCombined.map((id) => {
+    ...activeCombined.map((id) => {
       const entry = combinedEntries.get(id);
       const srcTag = (entry.sources || []).map((s) => s.name).join(' + ');
       return `${id} # [${srcTag}] ${entry.reason}`;
