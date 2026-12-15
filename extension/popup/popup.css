@@ -1,4 +1,4 @@
-/* DonMatteo Eco System — VPN Blacklist Extension UI v6.7.6 (Enterprise Obsidian/Zinc) */
+/* DonMatteo Eco System — VPN Blacklist Extension UI v6.7.7 (Enterprise Obsidian/Zinc) */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
   --bg: #09090b;
@@ -392,3 +392,11 @@ body.dm-standalone .dm-alerts-scroll {
   color: #f5d0fe;
   border: 1px solid rgba(216, 180, 254, 0.62);
 }
+
+/* 4-column accurate ban/unban stats bar */
+.dm-stats.dm-stats-4 { grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.dm-stats.dm-stats-4 .dm-chip { padding: 6px 4px; }
+.dm-stats.dm-stats-4 .dm-chip strong { font-size: 13.5px; }
+.dm-chip-red strong { color: #f87171; }
+.dm-chip-grn strong { color: #34d399; }
+.dm-chip-blu strong { color: #7dd3fc; }

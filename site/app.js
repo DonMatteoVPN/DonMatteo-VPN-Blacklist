@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.6
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.7
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1105,7 +1105,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.6)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.7)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -1769,20 +1769,71 @@
     const pending = s.pending ?? cases.filter((c) => c.status === 'PENDING').length;
     const appealed = s.appealed ?? cases.filter((c) => c.status === 'APPEALED').length;
     const archive = (s.unbanned ?? 0) + (s.rejected ?? 0);
-    const extCount = state.externalIds.length || s.externalTotal || s.bedolagaCount || 0;
     const activeSrcs = (state.externalSources || []).filter((x) => x.enabled !== false).length || 1;
+
+    // Exact deduplicated active bans & unbanned counts across forum + external sources
+    const caseByIdMap = getCaseByAnyIdMap();
+    const dmActiveBanIds = new Set();
+    const allUnbannedIds = new Set();
+    for (const c of cases) {
+      if (c.status === 'BANNED' || c.status === 'APPEALED') {
+        for (const oneId of getCaseTelegramIds(c)) dmActiveBanIds.add(String(oneId));
+      } else if (c.status === 'UNBANNED') {
+        for (const oneId of getCaseTelegramIds(c)) allUnbannedIds.add(String(oneId));
+      }
+    }
+    for (const [rawUid, rec] of Object.entries(state.unbans?.entries || {})) {
+      const cleanUid = String(rawUid || '').replace(/\D/g, '');
+      if (!/^\d{5,15}$/.test(cleanUid) || dmActiveBanIds.has(cleanUid)) continue;
+      const linked = caseByIdMap.get(cleanUid);
+      if (linked && (linked.status === 'BANNED' || linked.status === 'APPEALED')) {
+        const bMs = Date.parse(linked.updatedAt || '') || 0;
+        const uMs = Date.parse(rec?.at || '') || 0;
+        if (bMs > uMs + 5000) continue;
+      }
+      allUnbannedIds.add(cleanUid);
+    }
+    for (const [optId, optV] of Object.entries(loadOptimisticVerdicts())) {
+      if (optV?.status === 'UNBANNED') allUnbannedIds.add(String(optId));
+      else if (optV?.status === 'BANNED' || optV?.status === 'APPEALED') {
+        allUnbannedIds.delete(String(optId));
+        dmActiveBanIds.add(String(optId));
+      }
+    }
+
+    const extRawTotal = state.externalIds.length || s.externalTotal || s.bedolagaCount || 0;
+    let extUnbannedCount = 0;
+    const totalRealActiveSet = new Set(dmActiveBanIds);
+    for (const extId of state.externalIds) {
+      const cleanExt = String(extId);
+      if (allUnbannedIds.has(cleanExt)) {
+        extUnbannedCount += 1;
+      } else {
+        totalRealActiveSet.add(cleanExt);
+      }
+    }
+    const extActiveCount = Math.max(0, extRawTotal - extUnbannedCount);
+    const totalRealActiveBans = totalRealActiveSet.size;
+    const totalUnbannedCount = allUnbannedIds.size;
 
     $('cntAll').textContent = total;
     $('cntPending').textContent = pending;
     $('cntBanned').textContent = banned;
     $('cntAppealed').textContent = appealed;
     $('cntArchive').textContent = archive;
-    $('cntBedolaga').textContent = extCount;
+    $('cntBedolaga').textContent = extActiveCount;
+    $('cntBedolaga')?.setAttribute('title', `Активных во внешних базах: ${extActiveCount} (снято: ${extUnbannedCount}, всего в выгрузке: ${extRawTotal})`);
 
+    if ($('statTotalActiveBans')) $('statTotalActiveBans').textContent = totalRealActiveBans;
+    if ($('statTotalUnbanned')) $('statTotalUnbanned').textContent = totalUnbannedCount;
     $('statBanned').textContent = banned;
     $('statPending').textContent = pending;
     $('statAppealed').textContent = appealed;
-    $('statBedolaga').textContent = extCount;
+    $('statBedolaga').textContent = extActiveCount;
+
+    $('kpiTotalActiveCard')?.setAttribute('title', `Всего реально в бане: ${totalRealActiveBans} (форум: ${dmActiveBanIds.size} · внешние активные: ${extActiveCount})`);
+    $('kpiTotalUnbannedCard')?.setAttribute('title', `Всего снято банов: ${totalUnbannedCount} (во внешних базах: ${extUnbannedCount})`);
+    $('kpiExtActiveCard')?.setAttribute('title', `Активных во внешних базах: ${extActiveCount} из ${extRawTotal} (разбанено: ${extUnbannedCount})`);
 
     if (state.extVersion?.version) $('extVerSidebar').textContent = `v${state.extVersion.version}`;
     $('statSyncFooter').textContent = s.bedolagaSyncedAt
@@ -6523,6 +6574,7 @@
 
         state.unbans = unbansStore;
         state.selectedBulkExtIds.delete(cleanId);
+        renderSidebarAndStats();
         notifyExtensionDataChanged();
 
         showToast(`ID ${cleanId} разбанен и оставлен во «Внешних чёрных списках» с пометкой «Разбанен»!`);

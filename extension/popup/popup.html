@@ -11,7 +11,7 @@
       <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo VPN Blacklist" class="dm-logo" />
       <div class="dm-brand">
         <span class="dm-tag">DONMATTEO ECO SYSTEM</span>
-        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.7.6</span></h1>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.7.7</span></h1>
       </div>
       <div class="dm-head-actions">
         <button id="openAlertsWinHeadBtn" class="dm-icon-btn" type="button" title="Открыть входящие уведомления в отдельном окне">
@@ -63,10 +63,11 @@
         </button>
       </section>
       <div id="resultBox" class="dm-result dm-hidden"></div>
-      <section class="dm-stats">
-        <div class="dm-chip"><span class="k">В ЧС</span><strong id="stBanned">0</strong></div>
-        <div class="dm-chip"><span class="k">Голосования</span><strong id="stPending">0</strong></div>
-        <div class="dm-chip"><span class="k">Внешние</span><strong id="stBedolaga">0</strong></div>
+      <section class="dm-stats dm-stats-4">
+        <div id="chipTotalBanned" class="dm-chip dm-chip-red" title="Всего реально в бане (форум + активные внешние базы)"><span class="k">Всего в ЧС</span><strong id="stBanned">0</strong></div>
+        <div id="chipTotalUnbanned" class="dm-chip dm-chip-grn" title="Всего снятых банов"><span class="k">Снято</span><strong id="stUnbanned">0</strong></div>
+        <div id="chipExtActive" class="dm-chip dm-chip-blu" title="Активные записи во внешних базах (за вычетом разбаненных)"><span class="k">Внешние</span><strong id="stBedolaga">0</strong></div>
+        <div class="dm-chip" title="Открытые голосования на форуме"><span class="k">Голоса</span><strong id="stPending">0</strong></div>
       </section>
       <div class="dm-btn-row">
         <button class="dm-cta" data-url="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/feed" type="button">

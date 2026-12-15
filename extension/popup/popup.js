@@ -270,9 +270,15 @@
       db = nextDb;
       if (nextVerified === undefined && db.verifiedUser) verifiedUser = db.verifiedUser;
       if (typeof db.nativeUpdaterReady === 'boolean') renderUpdaterStatus(db.nativeUpdaterReady, prefs);
-      $('stBanned').textContent = db.stats?.banned ?? 0;
+      const totalActiveBanned = db.stats?.totalActiveBanned ?? ((db.stats?.banned ?? 0) + (db.externalCount ?? 0));
+      const totalUnbanned = db.stats?.totalUnbanned ?? (db.stats?.unbanned ?? 0);
+      const extActive = db.stats?.activeExternalCount ?? db.externalCount ?? db.bedolagaCount ?? 0;
+      $('stBanned').textContent = totalActiveBanned;
+      if ($('stUnbanned')) $('stUnbanned').textContent = totalUnbanned;
       $('stPending').textContent = db.stats?.pending ?? 0;
-      $('stBedolaga').textContent = db.externalCount ?? db.bedolagaCount ?? 0;
+      $('stBedolaga').textContent = extActive;
+      $('chipTotalBanned')?.setAttribute('title', `Реально в бане: ${totalActiveBanned} (форум: ${db.stats?.banned ?? 0} · внешние: ${extActive})`);
+      $('chipExtActive')?.setAttribute('title', `Активных во внешних базах: ${extActive}${db.rawExternalCount ? ` из ${db.rawExternalCount}` : ''}`);
       if (db.localVersion) $('verPill').textContent = `v${db.localVersion}`;
       const banner = $('updateBanner');
       if (db.hasUpdate) {

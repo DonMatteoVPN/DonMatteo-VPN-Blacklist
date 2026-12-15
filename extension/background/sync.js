@@ -825,6 +825,27 @@ async function fetchDatabaseAndCheckUpdateInner() {
 
     const nativeUpdaterReady = Boolean(pingRes && pingRes.ok && pingRes.ready);
     const cases = mergeLiveIssuesIntoExtCases(Array.isArray(index.cases) ? index.cases : [], liveIssues);
+
+    // Exact deduplicated active bans & unbanned counts (matching portal & feeds/blacklist-merged.txt!)
+    const dmActiveSet = new Set();
+    const allUnbannedSet = new Set(unbannedIds);
+    for (const c of cases) {
+      const cIds = [String(c.telegramId), ...(Array.isArray(c.telegramIds) ? c.telegramIds.map(String) : [])].filter((x) => /^\d{5,15}$/.test(x));
+      if (c.status === 'BANNED' || c.status === 'APPEALED') {
+        for (const id of cIds) { dmActiveSet.add(id); allUnbannedSet.delete(id); }
+      } else if (c.status === 'UNBANNED') {
+        for (const id of cIds) allUnbannedSet.add(id);
+      }
+    }
+    let activeExternalCount = 0;
+    const totalActiveSet = new Set(dmActiveSet);
+    for (const extId of Object.keys(externalMap)) {
+      if (!allUnbannedSet.has(extId)) {
+        activeExternalCount += 1;
+        totalActiveSet.add(extId);
+      }
+    }
+
     index.stats = {
       ...(index.stats || {}),
       totalCases: cases.length,
@@ -833,6 +854,10 @@ async function fetchDatabaseAndCheckUpdateInner() {
       appealed: cases.filter((c) => c.status === 'APPEALED').length,
       unbanned: cases.filter((c) => c.status === 'UNBANNED').length,
       rejected: cases.filter((c) => c.status === 'REJECTED').length,
+      totalActiveBanned: totalActiveSet.size,
+      totalUnbanned: allUnbannedSet.size,
+      activeExternalCount,
+      rawExternalCount: Object.keys(externalMap).length,
     };
     const notifState = await processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser, externalMap);
 
@@ -846,7 +871,7 @@ async function fetchDatabaseAndCheckUpdateInner() {
       githubClientId: String(config?.githubClientId ?? '').trim(),
       categories: Array.isArray(config?.categories) ? config.categories : [],
       stats: index.stats || {}, cases, unbannedIds, externalMap, externalSources,
-      externalCount: Object.keys(externalMap).length, bedolagaMap, bedolagaCount: Object.keys(externalMap).length,
+      externalCount: activeExternalCount, rawExternalCount: Object.keys(externalMap).length, bedolagaMap, bedolagaCount: activeExternalCount,
       verifiedUser,
       linkedTelegram: verifiedUser ? (Object.entries(linksJson?.byGithub || {}).find(([gh]) => gh.toLowerCase() === verifiedUser.login.toLowerCase())?.[1] || null) : null,
       roleObj: notifState.roleObj, mandatoryEvents: notifState.mandatoryEvents,

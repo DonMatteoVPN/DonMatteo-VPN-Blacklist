@@ -1,10 +1,11 @@
 {
-  "version": "6.7.6",
-  "releasedAt": "2026-12-15T15:40:00.000Z",
+  "version": "6.7.7",
+  "releasedAt": "2026-12-15T16:15:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлен сбой запуска портала (ReferenceError: executeBulkAdminUnban is not defined) — восстановлены функции массового разбана openBulkUnbanModal и executeBulkAdminUnban, все разделы, категории и списки снова загружаются мгновенно"
+    "Точная статистика активных банов и разбанов на портале и в расширении: вычитаются все разбаненные из data/unbans.json и архива, показывается реальное общее число в бане («Всего в бане» / «Всего в ЧС») и количество снятых банов («Снято банов»)",
+    "Левое боковое меню форума (.sidebar-left) получило собственную прокрутку (max-height + overflow-y: auto) — нижние разделы и «Управление ADMIN» всегда доступны при любой длине ленты"
   ]
 }

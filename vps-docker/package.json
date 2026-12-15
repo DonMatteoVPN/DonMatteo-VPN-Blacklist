@@ -1,6 +1,6 @@
 {
   "name": "donmatteo-vpn-blacklist-vps",
-  "version": "6.7.6",
+  "version": "6.7.7",
   "private": true,
   "type": "module",
   "description": "All-in-One self-hosted VPS Forum, Real-Time SSE, SQLite WAL, GitHub/Telegram OIDC Auth & Feed Exporter",
