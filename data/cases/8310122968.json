@@ -1,0 +1,61 @@
+{
+  "telegramId": "8310122968",
+  "telegramIds": [
+    "8310122968"
+  ],
+  "usernames": [
+    "SilentLink_info"
+  ],
+  "emails": [],
+  "status": "PENDING",
+  "category": "reselling",
+  "author": "DonMatteoVPN",
+  "reporters": [
+    "DonMatteoVPN"
+  ],
+  "authorAvatar": "https://avatars.githubusercontent.com/u/203658654?v=4",
+  "evidenceFolder": "evidence/reselling/8310122968_SilentLink_info",
+  "summary": "Перепродажа!",
+  "evidence": [
+    "evidence/reselling/8310122968_SilentLink_info/20261215114633_1_image.png"
+  ],
+  "inBedolagaUpstream": false,
+  "bedolagaReason": "",
+  "externalSources": [],
+  "latestIssueNumber": 4,
+  "activeIssue": {
+    "number": 4,
+    "type": "report",
+    "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/4",
+    "author": "DonMatteoVPN",
+    "authorEligible": true,
+    "createdAt": "2026-12-15T11:46:35Z",
+    "expiresAt": "2026-12-16T11:46:35.000Z"
+  },
+  "commentCount": 0,
+  "votes": {
+    "scoreFor": 0,
+    "scoreAgainst": 0,
+    "voters": []
+  },
+  "createdAt": "2026-12-15T11:46:35Z",
+  "updatedAt": "2026-12-15T11:46:46.637Z",
+  "timeline": [
+    {
+      "eventKey": "report-open-4",
+      "type": "REPORT_OPENED",
+      "at": "2026-12-15T11:46:35Z",
+      "actor": "DonMatteoVPN",
+      "issueNumber": 4,
+      "issueUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/4",
+      "category": "reselling",
+      "note": "Перепродажа!",
+      "evidence": [
+        "evidence/reselling/8310122968_SilentLink_info/20261215114633_1_image.png"
+      ]
+    }
+  ],
+  "notifiedKeys": [
+    "report:8310122968:2026-12-15T11:46:35Z"
+  ]
+}
