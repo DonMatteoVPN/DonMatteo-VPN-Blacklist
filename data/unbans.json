@@ -1,5 +1,36 @@
 {
   "version": 1,
-  "updatedAt": null,
-  "entries": {}
+  "updatedAt": "2026-12-15T13:12:33.442Z",
+  "entries": {
+    "5853933582": {
+      "telegramId": "5853933582",
+      "at": "2026-12-15T13:12:33.442Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "https://t.me/c/2941121338/98424/147420",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "6949395474": {
+      "telegramId": "6949395474",
+      "at": "2026-12-15T13:12:33.442Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "https://t.me/c/2941121338/98424/144968",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "8553301740": {
+      "telegramId": "8553301740",
+      "at": "2026-12-15T13:12:33.442Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
+      "originalReason": "https://t.me/c/2941121338/98424/115796",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    }
+  }
 }
