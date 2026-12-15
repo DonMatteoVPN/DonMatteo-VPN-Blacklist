@@ -12,6 +12,7 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const CONFIG_PATH = path.join(ROOT, 'data', 'config.json');
 const CASES_DIR = path.join(ROOT, 'data', 'cases');
+const UNBANS_PATH = path.join(ROOT, 'data', 'unbans.json');
 const FEEDS_DIR = path.join(ROOT, 'feeds');
 const BEDOLAGA_TXT_PATH = path.join(FEEDS_DIR, 'bedolaga-upstream.txt');
 const BEDOLAGA_JSON_PATH = path.join(FEEDS_DIR, 'bedolaga-upstream.json');
@@ -33,6 +34,11 @@ function loadUnbannedIdSet() {
       const clean = String(rawId || '').replace(/\D/g, '');
       if (/^\d{5,15}$/.test(clean)) out.add(clean);
     }
+  }
+  const unbans = readJson(UNBANS_PATH, { entries: {} });
+  for (const rawId of Object.keys(unbans?.entries || {})) {
+    const clean = String(rawId || '').replace(/\D/g, '');
+    if (/^\d{5,15}$/.test(clean)) out.add(clean);
   }
   return out;
 }

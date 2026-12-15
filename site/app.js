@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.5.4
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.6.0
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -158,6 +158,16 @@
     vpsInfo: null,
     vpsEventSource: null,
     pendingDeleteCase: null,
+    unbans: { version: 1, updatedAt: null, entries: {} },
+    extFilterMode: 'all',
+    extViewMode: 'sources',
+    extNormalizeReasons: true,
+    openReasonGroups: new Set(),
+    extReasonPages: {},
+    selectedBulkExtIds: new Set(),
+    feedOnlyNoReason: false,
+    selectedBulkFeedIds: new Set(),
+    pendingBulkUnban: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -1025,7 +1035,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.5.4)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.6.0)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -1604,10 +1614,11 @@
   }
 
   async function loadAllData() {
-    const [cfg, rawRoles, rawLinks, idx, extVer] = await Promise.all([
+    const [cfg, rawRoles, rawLinks, rawUnbans, idx, extVer] = await Promise.all([
       fetchJsonSafe('data/config.json', 'data/config.json'),
       fetchJsonSafe('data/roles.json', 'data/roles.json'),
       fetchJsonSafe('data/links.json', 'data/links.json'),
+      fetchJsonSafe('data/unbans.json', 'data/unbans.json'),
       fetchJsonSafe('data/index.json', 'data/index.json'),
       fetchJsonSafe('extension/version.json', 'extension/version.json'),
     ]);
@@ -1640,6 +1651,13 @@
         if (!existingIds.has(String(oc.telegramId))) { merged.unshift(oc); added = true; }
       }
       if (added) recomputeIndexStatsFromCases(merged);
+    }
+    if (rawUnbans && typeof rawUnbans === 'object') {
+      state.unbans = {
+        version: 1,
+        updatedAt: rawUnbans.updatedAt || null,
+        entries: rawUnbans.entries && typeof rawUnbans.entries === 'object' ? rawUnbans.entries : {},
+      };
     }
     if (extVer) state.extVersion = extVer;
 
@@ -1753,6 +1771,8 @@
     if (state.feedStatus === 'ARCHIVE') list = list.filter((c) => c.status === 'UNBANNED' || c.status === 'REJECTED');
     else if (state.feedStatus !== 'ALL') list = list.filter((c) => c.status === state.feedStatus);
     if (state.feedCategory) list = list.filter((c) => c.category === state.feedCategory);
+    if (state.feedOnlyNoReason) list = list.filter((c) => isWeakLocalCaseReason(c));
+    $('feedNoReasonBtn')?.classList.toggle('active', Boolean(state.feedOnlyNoReason));
 
     const q = state.feedSearch.trim().toLowerCase().replace(/^@/, '');
     if (q) {
@@ -1762,13 +1782,14 @@
       });
     }
 
-    const hasFilter = state.feedStatus !== 'ALL' || Boolean(state.feedCategory) || Boolean(q);
+    const hasFilter = state.feedStatus !== 'ALL' || Boolean(state.feedCategory) || Boolean(q) || Boolean(state.feedOnlyNoReason);
     $('activeFilterBar').classList.toggle('hidden', !hasFilter);
     if (hasFilter) {
       const parts = [];
       if (state.feedStatus !== 'ALL') parts.push(`Раздел: ${hTitle}`);
       if (state.feedCategory) parts.push(`Категория: ${getCategoryInfo(state.feedCategory).label}`);
       if (q) parts.push(`Поиск: «${q}»`);
+      if (state.feedOnlyNoReason) parts.push('Без обоснования / пруфов');
       $('activeFilterLabel').textContent = parts.join(' · ');
     }
 
@@ -1783,6 +1804,19 @@
       list.sort((a, b) => (b.evidenceCount || 0) - (a.evidenceCount || 0));
     } else {
       list.sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
+    }
+
+    const bannedInList = list.filter((c) => c.status === 'BANNED' || c.status === 'APPEALED');
+    const showFeedBulk = Boolean(state.canManageRoles && (state.feedStatus === 'BANNED' || state.selectedBulkFeedIds.size > 0 || (state.feedOnlyNoReason && bannedInList.length > 0)));
+    if ($('feedBulkBar')) {
+      $('feedBulkBar').classList.toggle('hidden', !showFeedBulk);
+      if (showFeedBulk) {
+        const selCnt = state.selectedBulkFeedIds.size;
+        $('feedBulkCountBadge').textContent = `Выбрано: ${selCnt}`;
+        $('feedBulkSelectAllBtn').innerHTML = `${UI_ICONS.check}<span>Выбрать все в ЧС (${bannedInList.length})</span>`;
+        $('feedBulkUnbanBtn').disabled = selCnt === 0;
+        $('feedBulkUnbanBtn').innerHTML = `${UI_ICONS.unlock}<span>Массово разбанить${selCnt ? ` (${selCnt})` : ''}</span>`;
+      }
     }
 
     if (!list.length) {
@@ -1815,8 +1849,10 @@
           const thumbs = (c.previewImages || []).slice(0, 3);
           const extraFiles = Math.max(0, (c.evidenceCount || 0) - thumbs.length);
 
+          const canSelectFeedBulk = Boolean(state.canManageRoles && (c.status === 'BANNED' || c.status === 'APPEALED'));
+          const isFeedSel = canSelectFeedBulk && state.selectedBulkFeedIds.has(String(c.telegramId));
           return `
-            <article class="thread-card" data-open-thread="${escapeHtml(c.telegramId)}">
+            <article class="thread-card${isFeedSel ? ' bulk-selected' : ''}" data-open-thread="${escapeHtml(c.telegramId)}">
               <div class="thread-vote-col" title="ЗА: ${scoreFor} (${pctFor}%) · ПРОТИВ: ${scoreAgainst} (${pctAgainst}%) · Кворум: ${totalScore}/${quorum}">
                 <span class="vote-arrow">ЗА</span>
                 <span class="vote-score ${scoreColor}">${pctFor}%</span>
@@ -1825,6 +1861,7 @@
               <div class="thread-body">
                 <div class="thread-meta-top">
                   <div class="thread-author-row">
+                    ${canSelectFeedBulk ? `<label class="bulk-cb-wrap" title="Выбрать для массового разбана" data-stop-open="1"><input class="bulk-cb" type="checkbox" data-feed-bulk-cb="${escapeHtml(c.telegramId)}" ${isFeedSel ? 'checked' : ''} /></label>` : ''}
                     ${renderReportersMiniHtml(reporters)}
                     <span>·</span>
                     <span>${formatDate(c.updatedAt)}</span>
@@ -1867,8 +1904,23 @@
         })
         .join('');
 
+      listWrap.querySelectorAll('[data-stop-open]').forEach((el) => {
+        el.addEventListener('click', (e) => e.stopPropagation());
+      });
+      listWrap.querySelectorAll('[data-feed-bulk-cb]').forEach((cb) => {
+        cb.addEventListener('change', (e) => {
+          e.stopPropagation();
+          const id = cb.getAttribute('data-feed-bulk-cb');
+          if (cb.checked) state.selectedBulkFeedIds.add(id);
+          else state.selectedBulkFeedIds.delete(id);
+          renderFeed();
+        });
+      });
       listWrap.querySelectorAll('[data-open-thread]').forEach((card) => {
-        card.addEventListener('click', () => navigateTo(`/case/${card.getAttribute('data-open-thread')}`));
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('[data-stop-open]')) return;
+          navigateTo(`/case/${card.getAttribute('data-open-thread')}`);
+        });
       });
     }
 
@@ -2108,6 +2160,7 @@
 
       const srcListHtml = (extInfo.sources || []).map((s) => `<span class="badge badge-blue">${escapeHtml(s.name)}</span>`).join(' ');
       const staffExtName = state.userRoleObj ? `${state.userRoleObj.icon} ${state.userRoleObj.name}` : 'Главный управляющий';
+      const extUnbanRec = getUnbanRecordForId(tgId);
       wrap.innerHTML = `
         <div class="stack-cards">
           <div class="panel-card">
@@ -2130,7 +2183,18 @@
             </div>
           </div>
 
-          ${state.canManageRoles ? `
+          ${extUnbanRec ? `
+          <div class="verdict-closed-card verdict-unbanned">
+            <div class="verdict-closed-head">
+              <span class="verdict-closed-title">${UI_ICONS.unlock}<span>Разбанен администратором · Исключён из списков</span></span>
+              <span class="badge badge-green">Разбанен</span>
+            </div>
+            <div class="verdict-closed-meta">
+              <strong>@${escapeHtml(extUnbanRec.actor || 'admin')}</strong> · ${formatDate(extUnbanRec.at)}
+            </div>
+            ${extUnbanRec.reason ? `<div class="verdict-closed-note">Причина: «${escapeHtml(extUnbanRec.reason)}»</div>` : ''}
+          </div>
+          ` : (state.canManageRoles ? `
           <div class="panel-card admin-role-card">
             <span class="badge badge-orange" style="margin-bottom:6px;">${escapeHtml(staffExtName)} (@${escapeHtml(state.user.login)}) · Снятие бана из сторонних баз</span>
             <p class="muted" style="font-size:12.5px;margin:4px 0 10px;">
@@ -2143,7 +2207,7 @@
               </div>
             </div>
           </div>
-          ` : ''}
+          ` : '')}
         </div>
       `;
       $('copyIdBtn')?.addEventListener('click', async () => { if (await copyTextReliable(tgId)) showToast(`ID ${tgId} скопирован`); });
@@ -3018,6 +3082,102 @@
   // ---------------------------------------------------------------------------
   // VIEW 3: Multi-Source External Directory (#/bedolaga)
   // ---------------------------------------------------------------------------
+
+  const GENERIC_REASON_STUBS = new Set([
+    '', '-', '—', '–', '...', 'нет', 'нет причины', 'без причины', 'без обоснования',
+    'бан', 'ban', 'banned', 'чс', 'тест', 'test', 'n/a', 'na', 'none', 'null', 'other', 'другое',
+  ]);
+
+  function stripLinksFromReason(reason) {
+    return String(reason || '')
+      .replace(/https?:\/\/\S+/gi, ' ')
+      .replace(/(^|\s)@[a-zA-Z][a-zA-Z0-9_]{2,31}\b/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function isWeakExternalReason(reason) {
+    const raw = String(reason || '').trim();
+    if (!raw) return true;
+    const lowRaw = raw.toLowerCase();
+    if (GENERIC_REASON_STUBS.has(lowRaw)) return true;
+    if (/^(бан из |внешний ч[её]рный список|внешняя база)/i.test(raw)) return true;
+    const cleaned = stripLinksFromReason(raw);
+    if (!cleaned) return true;
+    const lowClean = cleaned.toLowerCase().replace(/^[.,;:!?\-—–/\\|()\[\]\s]+|[.,;:!?\-—–/\\|()\[\]\s]+$/g, '');
+    if (GENERIC_REASON_STUBS.has(lowClean)) return true;
+    const alphaLen = lowClean.replace(/[^a-zа-яё0-9]/gi, '').length;
+    if (alphaLen < 10) return true;
+    return false;
+  }
+
+  function isWeakLocalCaseReason(c) {
+    if (!c) return false;
+    const summary = String(c.summary || '').trim();
+    const evCount = Number(c.evidenceCount || (Array.isArray(c.evidence) ? c.evidence.length : 0));
+    return evCount === 0 || isWeakExternalReason(summary);
+  }
+
+  function normalizeReasonForGroup(reason, normalizeLinks) {
+    const raw = String(reason || '').replace(/\s+/g, ' ').trim();
+    if (!raw) return { key: '__empty__', label: 'Без обоснования (пусто)' };
+    if (!normalizeLinks) {
+      return { key: raw.toLowerCase(), label: raw };
+    }
+    const stripped = stripLinksFromReason(raw)
+      .replace(/^[и,\-—–:;\s]+/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!stripped) {
+      return { key: '__link_only__', label: 'Только ссылка без текстового обоснования' };
+    }
+    return {
+      key: stripped.toLowerCase(),
+      label: stripped.charAt(0).toUpperCase() + stripped.slice(1),
+    };
+  }
+
+  function getCaseByAnyIdMap() {
+    const m = new Map();
+    for (const c of (state.index.cases || [])) {
+      for (const oneId of getCaseTelegramIds(c)) m.set(String(oneId), c);
+    }
+    return m;
+  }
+
+  function getUnbanRecordForId(tgId, caseByIdMap = null) {
+    const clean = String(tgId || '').replace(/\D/g, '');
+    if (!clean) return null;
+    const optV = loadOptimisticVerdicts()[clean];
+    if (optV && optV.status === 'UNBANNED') {
+      return {
+        telegramId: clean,
+        at: optV.updatedAt,
+        actor: optV.lastVerdict?.actor || 'admin',
+        reason: optV.lastVerdict?.note || 'Разбанен администратором',
+      };
+    }
+    const linked = caseByIdMap ? caseByIdMap.get(clean) : findExistingCaseById(clean);
+    if (linked && linked.status === 'UNBANNED') {
+      return {
+        telegramId: clean,
+        at: linked.lastVerdict?.at || linked.updatedAt,
+        actor: linked.lastVerdict?.actor || 'admin',
+        reason: linked.lastVerdict?.note || 'Разбанен',
+      };
+    }
+    const bulkRec = state.unbans?.entries?.[clean] || null;
+    if (bulkRec) {
+      if (linked && (linked.status === 'BANNED' || linked.status === 'APPEALED')) {
+        const bMs = Date.parse(linked.updatedAt || '') || 0;
+        const uMs = Date.parse(bulkRec.at || '') || 0;
+        if (bMs > uMs + 5000) return null;
+      }
+      return bulkRec;
+    }
+    return null;
+  }
+
   function renderExternalDirectoryPage() {
     const container = $('externalAccordionsList');
     if (!container) return;
@@ -3028,110 +3188,329 @@
       ? configuredSources
       : (Array.isArray(state.config?.externalSources) && state.config.externalSources.length ? state.config.externalSources : []);
 
-    $('bedolagaSourceBadge').textContent = `Подключено баз: ${sourcesList.length} · ${state.externalIds.length} ID`;
-    $('bedolagaSyncInfo').textContent = syncedAt
-      ? `Синхронизация: ${formatDate(syncedAt)} · Всего записей: ${state.externalIds.length}`
-      : `Подгружено записей: ${state.externalIds.length}`;
-
+    const caseById = getCaseByAnyIdMap();
     const q = state.bedolagaQuery.trim().toLowerCase();
-    const caseById = new Map();
-    for (const c of (state.index.cases || [])) {
-      for (const oneId of getCaseTelegramIds(c)) caseById.set(String(oneId), c);
-    }
 
-    // Group IDs by each external source
-    const grouped = sourcesList.map((src) => {
-      const ids = state.externalIds.filter((id) => {
-        const info = state.externalMap.get(id);
-        const belongs = (info?.sources || []).some((s) => s.id === src.id);
-        if (!belongs) return false;
-        if (!q) return true;
-        const hay = `${id} ${info?.reason || ''} ${src.name}`.toLowerCase();
-        return hay.includes(q);
-      });
-      return { src, ids };
+    const allRecords = state.externalIds.map((id) => {
+      const info = state.externalMap.get(id) || { reason: '', sources: [] };
+      const unbanRec = getUnbanRecordForId(id, caseById);
+      const unbanned = Boolean(unbanRec);
+      const reason = String(info.reason || '').trim();
+      const weakReason = isWeakExternalReason(reason);
+      const srcs = Array.isArray(info.sources) ? info.sources : [];
+      return { id: String(id), info, reason, weakReason, unbanned, unbanRec, srcs };
     });
 
-    if (!grouped.some((g) => g.ids.length > 0)) {
-      container.innerHTML = `<div class="empty-card">${state.externalIds.length ? 'По вашему запросу во внешних базах ничего не найдено.' : 'Внешние базы пока не загружены.'}</div>`;
+    const totalAll = allRecords.length;
+    const totalUnbanned = allRecords.filter((r) => r.unbanned).length;
+    const totalActive = totalAll - totalUnbanned;
+    const totalNoReason = allRecords.filter((r) => !r.unbanned && r.weakReason).length;
+
+    $('bedolagaSourceBadge').textContent = `Баз: ${sourcesList.length} · Активных: ${totalActive} · Разбанено: ${totalUnbanned}`;
+    $('bedolagaSyncInfo').textContent = syncedAt
+      ? `Синхронизация: ${formatDate(syncedAt)} · Всего записей: ${totalAll}`
+      : `Подгружено записей: ${totalAll}`;
+
+    if ($('extCntAll')) $('extCntAll').textContent = String(totalAll);
+    if ($('extCntActive')) $('extCntActive').textContent = String(totalActive);
+    if ($('extCntNoReason')) $('extCntNoReason').textContent = String(totalNoReason);
+    if ($('extCntUnbanned')) $('extCntUnbanned').textContent = String(totalUnbanned);
+
+    document.querySelectorAll('[data-ext-filter]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-ext-filter') === state.extFilterMode);
+    });
+    document.querySelectorAll('[data-ext-view]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-ext-view') === state.extViewMode);
+    });
+    $('extReasonOptionsRow')?.classList.toggle('hidden', state.extViewMode !== 'reasons');
+    if ($('extNormalizeReasonsCb')) $('extNormalizeReasonsCb').checked = Boolean(state.extNormalizeReasons);
+
+    const filteredRecords = allRecords.filter((rec) => {
+      if (state.extFilterMode === 'active' && rec.unbanned) return false;
+      if (state.extFilterMode === 'no_reason' && (rec.unbanned || !rec.weakReason)) return false;
+      if (state.extFilterMode === 'unbanned' && !rec.unbanned) return false;
+      if (q) {
+        const srcNames = rec.srcs.map((s) => `${s.name} ${s.id}`).join(' ');
+        const hay = `${rec.id} ${rec.reason} ${srcNames}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const activeFilteredIds = filteredRecords.filter((r) => !r.unbanned).map((r) => r.id);
+
+    for (const selId of Array.from(state.selectedBulkExtIds)) {
+      if (getUnbanRecordForId(selId, caseById)) state.selectedBulkExtIds.delete(selId);
+    }
+
+    const bulkBar = $('extBulkBar');
+    if (bulkBar) {
+      bulkBar.classList.toggle('hidden', !state.canManageRoles);
+      if (state.canManageRoles) {
+        const selCnt = state.selectedBulkExtIds.size;
+        $('extBulkCountBadge').textContent = `Выбрано: ${selCnt}`;
+        $('extBulkSelectFilteredBtn').innerHTML = `${UI_ICONS.check}<span>Выбрать отфильтрованные (${activeFilteredIds.length})</span>`;
+        $('extBulkSelectFilteredBtn').disabled = activeFilteredIds.length === 0;
+        $('extBulkClearBtn').disabled = selCnt === 0;
+        $('extBulkUnbanBtn').disabled = selCnt === 0;
+        $('extBulkUnbanBtn').innerHTML = `${UI_ICONS.unlock}<span>Массово разбанить${selCnt ? ` (${selCnt})` : ''}</span>`;
+      }
+    }
+
+    if (!filteredRecords.length) {
+      if ($('extReasonGroupsMeta')) $('extReasonGroupsMeta').textContent = 'Групп: 0';
+      container.innerHTML = `<div class="empty-card">${totalAll ? 'По выбранному фильтру или запросу совпадений нет.' : 'Внешние базы пока не загружены.'}</div>`;
       return;
     }
 
-    container.innerHTML = grouped.map(({ src, ids }) => {
-      // Collapsed by default! Auto-expand ONLY if user explicitly clicked it OR typed a search query that matched it.
-      const isOpen = q ? ids.length > 0 : state.openExternalAccordions.has(src.id);
-      const totalPages = Math.max(1, Math.ceil(ids.length / BEDOLAGA_PAGE_SIZE));
-      let curPage = state.externalPagesBySource[src.id] || 1;
-      if (curPage > totalPages) curPage = totalPages;
-      state.externalPagesBySource[src.id] = curPage;
-
-      const start = (curPage - 1) * BEDOLAGA_PAGE_SIZE;
-      const slice = isOpen ? ids.slice(start, start + BEDOLAGA_PAGE_SIZE) : [];
-      const syncLabel = src.syncedAt ? `Обновлено: ${formatDate(src.syncedAt)}` : 'Актуально';
-
-      const cardsHtml = isOpen
-        ? (slice.length
-            ? `<div class="bedolaga-grid">
-                ${slice.map((id) => {
-                  const linked = caseById.get(String(id));
-                  const unbanned = linked && linked.status === 'UNBANNED';
-                  const info = state.externalMap.get(id);
-                  const srcRec = (info?.sources || []).find((s) => s.id === src.id);
-                  const reason = srcRec?.reason || info?.reason || `Бан из ${src.name}`;
-                  return `
-                    <div class="bed-card" data-bed-id="${escapeHtml(id)}">
-                      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                        <span class="bed-id">${escapeHtml(id)}</span>
-                        ${unbanned ? '<span class="badge badge-green">Разбанен</span>' : `<span class="badge badge-blue">${escapeHtml(src.id)}</span>`}
-                      </div>
-                      <div class="muted" style="font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;" title="${escapeHtml(reason)}">${escapeHtml(reason)}</div>
-                      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:4px;">
-                        <span style="font-size:12px;color:var(--accent);font-weight:700;">Открыть карточку →</span>
-                        ${state.canManageRoles && !unbanned ? `<button class="btn btn-success btn-xs" data-quick-ext-unban="${escapeHtml(id)}" type="button">${UI_ICONS.unlock}<span>Снять бан</span></button>` : ''}
-                      </div>
-                    </div>
-                  `;
-                }).join('')}
-              </div>
-              ${totalPages > 1 ? `
-                <div class="pagination">
-                  <button class="btn btn-secondary btn-sm" data-acc-prev="${escapeHtml(src.id)}" ${curPage <= 1 ? 'disabled' : ''} type="button">← Назад</button>
-                  <span class="muted">Стр. ${curPage} из ${totalPages} (${ids.length})</span>
-                  <button class="btn btn-secondary btn-sm" data-acc-next="${escapeHtml(src.id)}" ${curPage >= totalPages ? 'disabled' : ''} type="button">Вперёд →</button>
-                </div>
-              ` : ''}`
-            : '<div class="muted">В этой базе совпадений нет.</div>')
-        : '';
-
+    const renderBedCardHtml = (rec, srcBadgeText, reasonText) => {
+      const canSelect = Boolean(state.canManageRoles && !rec.unbanned);
+      const isSel = canSelect && state.selectedBulkExtIds.has(rec.id);
       return `
-        <div class="ext-accordion ${isOpen ? 'open' : ''}">
-          <button class="ext-acc-head" data-toggle-acc="${escapeHtml(src.id)}" type="button" aria-expanded="${isOpen ? 'true' : 'false'}">
-            <div class="ext-acc-left">
-              <div class="ext-acc-title-row">
-                <span class="ext-acc-title">${escapeHtml(src.name)}</span>
-                <span class="badge badge-blue">${q ? `Найдено: ${ids.length}` : `${ids.length} ID`}</span>
-                ${src.status === 'error' ? '<span class="badge badge-red">Кэш (ошибка сети)</span>' : '<span class="badge badge-green">Активна</span>'}
-              </div>
-              <div class="ext-acc-meta">${escapeHtml(syncLabel)} · Нажмите, чтобы ${isOpen ? 'свернуть' : 'развернуть'} список</div>
+        <div class="bed-card${isSel ? ' bulk-selected' : ''}" data-bed-id="${escapeHtml(rec.id)}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <div style="display:flex;align-items:center;gap:7px;min-width:0;">
+              ${canSelect ? `<label class="bulk-cb-wrap" title="Выбрать для массового разбана" data-stop-bed="1"><input class="bulk-cb" type="checkbox" data-ext-bulk-cb="${escapeHtml(rec.id)}" ${isSel ? 'checked' : ''} /></label>` : ''}
+              <span class="bed-id">${escapeHtml(rec.id)}</span>
             </div>
-            <div class="ext-acc-right">
-              <span class="ext-acc-chevron">▾</span>
+            <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+              ${rec.weakReason && !rec.unbanned ? '<span class="badge badge-amber" title="Слабое или пустое обоснование">Без обосн.</span>' : ''}
+              ${rec.unbanned ? '<span class="badge badge-green">Разбанен</span>' : `<span class="badge badge-blue">${escapeHtml(srcBadgeText)}</span>`}
             </div>
-          </button>
-          <div class="ext-acc-body ${isOpen ? '' : 'hidden'}">${cardsHtml}</div>
+          </div>
+          <div class="muted" style="font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;" title="${escapeHtml(reasonText)}">${escapeHtml(reasonText || 'Причина не указана')}</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:4px;">
+            <span style="font-size:12px;color:var(--accent);font-weight:700;">Открыть карточку →</span>
+            ${state.canManageRoles && !rec.unbanned ? `<button class="btn btn-success btn-xs" data-quick-ext-unban="${escapeHtml(rec.id)}" type="button">${UI_ICONS.unlock}<span>Снять бан</span></button>` : ''}
+          </div>
         </div>
       `;
-    }).join('');
+    };
 
-    container.querySelectorAll('[data-toggle-acc]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const sid = btn.getAttribute('data-toggle-acc');
-        if (state.openExternalAccordions.has(sid)) state.openExternalAccordions.delete(sid);
-        else state.openExternalAccordions.add(sid);
+    if (state.extViewMode === 'reasons') {
+      const groupsMap = new Map();
+      for (const rec of filteredRecords) {
+        const norm = normalizeReasonForGroup(rec.reason, state.extNormalizeReasons);
+        if (!groupsMap.has(norm.key)) {
+          groupsMap.set(norm.key, {
+            key: norm.key,
+            label: norm.label,
+            weak: rec.weakReason,
+            records: [],
+            activeIds: [],
+            sourceNames: new Set(),
+          });
+        }
+        const g = groupsMap.get(norm.key);
+        g.records.push(rec);
+        if (!rec.unbanned) g.activeIds.push(rec.id);
+        rec.srcs.forEach((s) => g.sourceNames.add(s.name || s.id));
+      }
+
+      const sortedGroups = Array.from(groupsMap.values()).sort((a, b) => {
+        if (b.activeIds.length !== a.activeIds.length) return b.activeIds.length - a.activeIds.length;
+        return b.records.length - a.records.length;
+      });
+
+      if ($('extReasonGroupsMeta')) {
+        $('extReasonGroupsMeta').textContent = `Уникальных групп обоснований: ${sortedGroups.length} · Записей: ${filteredRecords.length}`;
+      }
+
+      container.innerHTML = sortedGroups.map((g, gIdx) => {
+        const isOpen = q ? gIdx < 5 : state.openReasonGroups.has(g.key);
+        const totalPages = Math.max(1, Math.ceil(g.records.length / BEDOLAGA_PAGE_SIZE));
+        let curPage = state.extReasonPages[g.key] || 1;
+        if (curPage > totalPages) curPage = totalPages;
+        state.extReasonPages[g.key] = curPage;
+        const start = (curPage - 1) * BEDOLAGA_PAGE_SIZE;
+        const slice = isOpen ? g.records.slice(start, start + BEDOLAGA_PAGE_SIZE) : [];
+        const srcTag = Array.from(g.sourceNames).slice(0, 2).join(' + ') || 'Внешняя база';
+        const unbannedInGroup = g.records.length - g.activeIds.length;
+        const allGroupSelected = g.activeIds.length > 0 && g.activeIds.every((id) => state.selectedBulkExtIds.has(id));
+
+        const cardsHtml = isOpen ? `
+          <div class="ext-acc-body">
+            <div class="bedolaga-grid">
+              ${slice.map((rec) => renderBedCardHtml(rec, rec.srcs[0]?.id || 'ext', rec.reason)).join('')}
+            </div>
+            ${totalPages > 1 ? `
+              <div class="pagination">
+                <button class="btn btn-secondary btn-sm" data-rg-prev="${gIdx}" ${curPage <= 1 ? 'disabled' : ''} type="button">← Назад</button>
+                <span class="muted">Стр. ${curPage} из ${totalPages} (${g.records.length})</span>
+                <button class="btn btn-secondary btn-sm" data-rg-next="${gIdx}" ${curPage >= totalPages ? 'disabled' : ''} type="button">Вперёд →</button>
+              </div>
+            ` : ''}
+          </div>
+        ` : '';
+
+        return `
+          <div class="ext-accordion ${isOpen ? 'open' : ''}" data-rg-wrap="${gIdx}">
+            <div class="reason-group-head-row">
+              <button class="reason-group-toggle" data-toggle-rg="${gIdx}" type="button">
+                <div style="min-width:0;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
+                    <span class="badge ${g.activeIds.length > 0 ? 'badge-blue' : 'badge-green'}">Активных: ${g.activeIds.length}</span>
+                    ${unbannedInGroup > 0 ? `<span class="badge badge-green">Разбанено: ${unbannedInGroup}</span>` : ''}
+                    ${g.weak ? '<span class="badge badge-amber">Без обоснования</span>' : ''}
+                    <span class="badge badge-gray">${escapeHtml(srcTag)}</span>
+                  </div>
+                  <div class="reason-group-title">${escapeHtml(g.label)}</div>
+                </div>
+                <span class="ext-acc-arrow">${isOpen ? '▴' : '▾'}</span>
+              </button>
+              ${state.canManageRoles && g.activeIds.length > 0 ? `
+                <div class="reason-group-actions">
+                  <button class="btn btn-secondary btn-xs" data-select-rg="${gIdx}" type="button">${UI_ICONS.check}<span>${allGroupSelected ? 'Снять группу' : 'Выбрать группу'}</span></button>
+                  <button class="btn btn-success btn-xs" data-unban-rg="${gIdx}" type="button">${UI_ICONS.unlock}<span>Разбанить группу (${g.activeIds.length})</span></button>
+                </div>
+              ` : ''}
+            </div>
+            ${cardsHtml}
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-toggle-rg]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const g = sortedGroups[Number(btn.getAttribute('data-toggle-rg'))];
+          if (!g) return;
+          if (state.openReasonGroups.has(g.key)) state.openReasonGroups.delete(g.key);
+          else state.openReasonGroups.add(g.key);
+          renderExternalDirectoryPage();
+        });
+      });
+      container.querySelectorAll('[data-select-rg]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const g = sortedGroups[Number(btn.getAttribute('data-select-rg'))];
+          if (!g) return;
+          const allSel = g.activeIds.every((id) => state.selectedBulkExtIds.has(id));
+          if (allSel) g.activeIds.forEach((id) => state.selectedBulkExtIds.delete(id));
+          else g.activeIds.forEach((id) => state.selectedBulkExtIds.add(id));
+          renderExternalDirectoryPage();
+        });
+      });
+      container.querySelectorAll('[data-unban-rg]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const g = sortedGroups[Number(btn.getAttribute('data-unban-rg'))];
+          if (!g || !g.activeIds.length) return;
+          openBulkUnbanModal(g.activeIds, `Массовый разбан группы «${g.label.slice(0, 90)}»`, 'external');
+        });
+      });
+      container.querySelectorAll('[data-rg-prev]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const g = sortedGroups[Number(btn.getAttribute('data-rg-prev'))];
+          if (!g) return;
+          state.extReasonPages[g.key] = Math.max(1, (state.extReasonPages[g.key] || 1) - 1);
+          renderExternalDirectoryPage();
+        });
+      });
+      container.querySelectorAll('[data-rg-next]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const g = sortedGroups[Number(btn.getAttribute('data-rg-next'))];
+          if (!g) return;
+          state.extReasonPages[g.key] = (state.extReasonPages[g.key] || 1) + 1;
+          renderExternalDirectoryPage();
+        });
+      });
+    } else {
+      const grouped = sourcesList.map((src) => {
+        const recs = filteredRecords.filter((rec) => rec.srcs.some((s) => s.id === src.id));
+        return { src, recs };
+      }).filter((g) => g.recs.length > 0);
+
+      if (!grouped.length) {
+        container.innerHTML = '<div class="empty-card">В подключённых базах совпадений по фильтру нет.</div>';
+        return;
+      }
+
+      container.innerHTML = grouped.map(({ src, recs }) => {
+        const isOpen = (q || state.extFilterMode !== 'all') ? true : state.openExternalAccordions.has(src.id);
+        const totalPages = Math.max(1, Math.ceil(recs.length / BEDOLAGA_PAGE_SIZE));
+        let curPage = state.externalPagesBySource[src.id] || 1;
+        if (curPage > totalPages) curPage = totalPages;
+        state.externalPagesBySource[src.id] = curPage;
+
+        const start = (curPage - 1) * BEDOLAGA_PAGE_SIZE;
+        const slice = isOpen ? recs.slice(start, start + BEDOLAGA_PAGE_SIZE) : [];
+        const syncLabel = src.syncedAt ? `Обновлено: ${formatDate(src.syncedAt)}` : 'Актуально';
+        const activeInSrc = recs.filter((r) => !r.unbanned).length;
+
+        const cardsHtml = isOpen
+          ? (slice.length
+              ? `<div class="bedolaga-grid">
+                  ${slice.map((rec) => {
+                    const srcRec = rec.srcs.find((s) => s.id === src.id);
+                    const reasonText = srcRec?.reason || rec.reason || `Бан из ${src.name}`;
+                    return renderBedCardHtml(rec, src.id, reasonText);
+                  }).join('')}
+                </div>
+                ${totalPages > 1 ? `
+                  <div class="pagination">
+                    <button class="btn btn-secondary btn-sm" data-acc-prev="${escapeHtml(src.id)}" ${curPage <= 1 ? 'disabled' : ''} type="button">← Назад</button>
+                    <span class="muted">Стр. ${curPage} из ${totalPages} (${recs.length})</span>
+                    <button class="btn btn-secondary btn-sm" data-acc-next="${escapeHtml(src.id)}" ${curPage >= totalPages ? 'disabled' : ''} type="button">Вперёд →</button>
+                  </div>
+                ` : ''}`
+              : '<div class="muted">В этой базе совпадений нет.</div>')
+          : '';
+
+        return `
+          <div class="ext-accordion ${isOpen ? 'open' : ''}">
+            <button class="ext-acc-head" data-toggle-acc="${escapeHtml(src.id)}" type="button">
+              <div class="ext-acc-left">
+                <span class="ext-acc-title">${escapeHtml(src.name)}</span>
+                <span class="badge badge-blue">Показано: ${recs.length}</span>
+                ${activeInSrc < recs.length ? `<span class="badge badge-green">Разбанено: ${recs.length - activeInSrc}</span>` : ''}
+                ${src.status === 'error' ? '<span class="badge badge-amber">Кэш (ошибка сети)</span>' : ''}
+              </div>
+              <div class="ext-acc-right">
+                <span class="muted" style="font-size:11.5px;">${escapeHtml(syncLabel)}</span>
+                <span class="ext-acc-arrow">${isOpen ? '▴' : '▾'}</span>
+              </div>
+            </button>
+            ${isOpen ? `<div class="ext-acc-body">${cardsHtml}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-toggle-acc]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sid = btn.getAttribute('data-toggle-acc');
+          if (state.openExternalAccordions.has(sid)) state.openExternalAccordions.delete(sid);
+          else state.openExternalAccordions.add(sid);
+          renderExternalDirectoryPage();
+        });
+      });
+      container.querySelectorAll('[data-acc-prev]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sid = btn.getAttribute('data-acc-prev');
+          state.externalPagesBySource[sid] = Math.max(1, (state.externalPagesBySource[sid] || 1) - 1);
+          renderExternalDirectoryPage();
+        });
+      });
+      container.querySelectorAll('[data-acc-next]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sid = btn.getAttribute('data-acc-next');
+          state.externalPagesBySource[sid] = (state.externalPagesBySource[sid] || 1) + 1;
+          renderExternalDirectoryPage();
+        });
+      });
+    }
+
+    container.querySelectorAll('[data-stop-bed]').forEach((el) => {
+      el.addEventListener('click', (e) => e.stopPropagation());
+    });
+    container.querySelectorAll('[data-ext-bulk-cb]').forEach((cb) => {
+      cb.addEventListener('change', (e) => {
+        e.stopPropagation();
+        const id = cb.getAttribute('data-ext-bulk-cb');
+        if (cb.checked) state.selectedBulkExtIds.add(id);
+        else state.selectedBulkExtIds.delete(id);
         renderExternalDirectoryPage();
       });
     });
-
     container.querySelectorAll('[data-quick-ext-unban]').forEach((btn) => {
       btn.addEventListener('click', async (e) => {
         e.preventDefault();
@@ -3159,26 +3538,11 @@
         });
       });
     });
-
     container.querySelectorAll('[data-bed-id]').forEach((el) => {
-      el.addEventListener('click', () => {
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('[data-stop-bed]') || e.target.closest('[data-quick-ext-unban]')) return;
         const id = el.getAttribute('data-bed-id');
         navigateTo(caseById.has(String(id)) ? `/case/${id}` : `/bedolaga/${id}`);
-      });
-    });
-
-    container.querySelectorAll('[data-acc-prev]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const sid = btn.getAttribute('data-acc-prev');
-        state.externalPagesBySource[sid] = Math.max(1, (state.externalPagesBySource[sid] || 1) - 1);
-        renderExternalDirectoryPage();
-      });
-    });
-    container.querySelectorAll('[data-acc-next]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const sid = btn.getAttribute('data-acc-next');
-        state.externalPagesBySource[sid] = (state.externalPagesBySource[sid] || 1) + 1;
-        renderExternalDirectoryPage();
       });
     });
   }
@@ -5342,6 +5706,159 @@
     }
   }
 
+
+  function openBulkUnbanModal(idList, defaultReason, scope) {
+    if (!state.canManageRoles || !state.token) {
+      showToast('Массовый разбан доступен только главному администратору.');
+      return;
+    }
+    const cleanIds = parseTelegramIdsInput(idList);
+    if (!cleanIds.length) {
+      showToast('Выберите хотя бы один Telegram ID для разбана');
+      return;
+    }
+    state.pendingBulkUnban = { ids: cleanIds, scope: scope || 'external' };
+    $('bulkUnbanModalTitle').textContent = `Массовый разбан (${cleanIds.length} ID)`;
+    $('bulkUnbanSummary').textContent = `Будет снят бан для ${cleanIds.length} выбранных Telegram ID. Действие записывается в единый реестр data/unbans.json за 1 коммит.`;
+    const preview = cleanIds.slice(0, 30).join(', ') + (cleanIds.length > 30 ? ` ... и ещё ${cleanIds.length - 30} ID` : '');
+    $('bulkUnbanIdsPreview').textContent = preview;
+    if ($('bulkUnbanReasonInput')) $('bulkUnbanReasonInput').value = defaultReason || '';
+    $('bulkUnbanProgressMsg')?.classList.add('hidden');
+    openModal('bulkUnbanModal');
+  }
+
+  async function executeBulkAdminUnban() {
+    const job = state.pendingBulkUnban;
+    if (!job || !job.ids?.length || !state.canManageRoles || !state.token) return;
+    const btn = $('confirmBulkUnbanBtn');
+    const prog = $('bulkUnbanProgressMsg');
+    const reason = ($('bulkUnbanReasonInput')?.value || '').trim() || 'Массовый разбан администратором';
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = `Разбан (${job.ids.length})...`;
+    if (prog) {
+      prog.textContent = `Запись ${job.ids.length} исключений в data/unbans.json...`;
+      prog.className = 'alert';
+    }
+
+    const nowIso = new Date().toISOString();
+    const caseById = getCaseByAnyIdMap();
+    const payloadItems = job.ids.map((id) => {
+      const extInfo = state.externalMap.get(id) || null;
+      const localC = caseById.get(id) || null;
+      return {
+        telegramId: id,
+        originalReason: String(extInfo?.reason || localC?.summary || '').slice(0, 240),
+        sources: extInfo ? (extInfo.sources || []).map((s) => s.name || s.id) : (localC ? ['DonMatteo Eco System'] : []),
+      };
+    });
+
+    try {
+      if (state.vpsMode) {
+        const res = await vpsApi('/api/vps/admin/bulk-unban', {
+          method: 'POST',
+          body: JSON.stringify({ items: payloadItems, reason }),
+        });
+        if (res.unbans) state.unbans = res.unbans;
+        await loadAllData();
+      } else if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
+        const res = await tgBackendApi('/api/admin/bulk-unban', {
+          method: 'POST',
+          body: JSON.stringify({ items: payloadItems, reason }),
+        });
+        if (res.unbans) state.unbans = res.unbans;
+      } else {
+        if (!state.canPushDirectly) {
+          throw new Error('Для массового разбана нужен GitHub-токен владельца/администратора с правом записи в репозиторий (public_repo).');
+        }
+
+        let unbansStore = { version: 1, updatedAt: null, entries: {} };
+        let fileSha = null;
+        try {
+          const f = await ghApi(`/repos/${state.repoFull}/contents/data/unbans.json`);
+          fileSha = f.sha;
+          unbansStore = JSON.parse(decodeUtf8Base64(f.content).replace(/^\uFEFF/, ''));
+        } catch {}
+        unbansStore.entries = unbansStore.entries && typeof unbansStore.entries === 'object' ? unbansStore.entries : {};
+
+        for (const it of payloadItems) {
+          unbansStore.entries[it.telegramId] = {
+            telegramId: it.telegramId,
+            at: nowIso,
+            actor: state.user.login,
+            reason,
+            originalReason: it.originalReason,
+            sources: it.sources,
+          };
+        }
+        unbansStore.updatedAt = nowIso;
+
+        await ghApi(`/repos/${state.repoFull}/contents/data/unbans.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: `chore(judge): bulk /unban ${payloadItems.length} IDs by @${state.user.login}`,
+            content: encodeUtf8Base64(JSON.stringify(unbansStore, null, 2) + '\n'),
+            ...(fileSha ? { sha: fileSha } : {}),
+            branch: 'main',
+          }),
+        });
+
+        await ghApi(`/repos/${state.repoFull}/actions/workflows/judge.yml/dispatches`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ref: 'main' }),
+        }).catch(() => {});
+
+        state.unbans = unbansStore;
+      }
+
+      const idSet = new Set(job.ids);
+      const nextCases = (state.index.cases || []).map((c) => {
+        if (!getCaseTelegramIds(c).some((oneId) => idSet.has(oneId))) return c;
+        if (c.status !== 'BANNED' && c.status !== 'APPEALED') return c;
+        const ev = { eventKey: `bulk-unban-${Date.now()}-${c.telegramId}`, type: 'ADMIN_UNBANNED', at: nowIso, actor: state.user.login, note: reason };
+        saveOptimisticVerdict(c.telegramId, {
+          status: 'UNBANNED',
+          activeIssue: null,
+          updatedAt: nowIso,
+          lastVerdict: { type: 'ADMIN_UNBANNED', actor: state.user.login, at: nowIso, note: reason },
+          timelineEvent: ev,
+        });
+        return {
+          ...c,
+          status: 'UNBANNED',
+          hadPastBan: true,
+          activeIssue: null,
+          updatedAt: nowIso,
+          lastVerdict: { type: 'ADMIN_UNBANNED', actor: state.user.login, at: nowIso, note: reason },
+        };
+      });
+      recomputeIndexStatsFromCases(nextCases);
+      renderSidebarAndStats();
+
+      job.ids.forEach((id) => {
+        state.selectedBulkExtIds.delete(id);
+        state.selectedBulkFeedIds.delete(id);
+      });
+      notifyExtensionDataChanged();
+
+      closeModal('bulkUnbanModal');
+      state.pendingBulkUnban = null;
+      showToast(`Массовый разбан выполнен: исключено ${job.ids.length} ID! Фиды и расширение обновятся автоматически.`);
+      if (!$('view-bedolaga')?.classList.contains('hidden')) renderExternalDirectoryPage();
+      if (!$('view-feed')?.classList.contains('hidden')) renderFeed();
+    } catch (err) {
+      if (prog) {
+        prog.textContent = `Ошибка массового разбана: ${err.message}`;
+        prog.className = 'alert alert-err';
+      }
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  }
+
   function openModal(id) { $(id)?.classList.remove('hidden'); }
   function closeModal(id) { $(id)?.classList.add('hidden'); }
 
@@ -5383,7 +5900,7 @@
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        ['lightboxModal', 'authModal', 'notifModal', 'feedPreviewModal', 'accountModal', 'deleteCaseModal'].forEach(closeModal);
+        ['lightboxModal', 'authModal', 'notifModal', 'feedPreviewModal', 'accountModal', 'deleteCaseModal', 'bulkUnbanModal'].forEach(closeModal);
         $('globalSearchDropdown').classList.add('hidden');
         closeMobileDrawer();
       } else if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
@@ -5612,7 +6129,7 @@
         renderFeed();
       });
     });
-    $('clearFilterBtn').addEventListener('click', () => { state.feedSearch = ''; $('globalSearchInput').value = ''; navigateTo('/feed'); });
+    $('clearFilterBtn').addEventListener('click', () => { state.feedSearch = ''; state.feedOnlyNoReason = false; $('globalSearchInput').value = ''; navigateTo('/feed'); });
     $('refreshFeedBtn').addEventListener('click', async () => { await loadAllData(); renderFeed(); showToast('Лента и базы обновлены'); });
 
     $('quickCheckBtn').addEventListener('click', runQuickCheck);
@@ -5622,13 +6139,94 @@
       state.externalPagesBySource = {};
       renderExternalDirectoryPage();
     });
+    // Audit Filters, Reason Grouping & Bulk Unban Controls
+    $('confirmBulkUnbanBtn')?.addEventListener('click', executeBulkAdminUnban);
+
+    $('feedNoReasonBtn')?.addEventListener('click', () => {
+      state.feedOnlyNoReason = !state.feedOnlyNoReason;
+      renderFeed();
+    });
+    $('feedBulkSelectAllBtn')?.addEventListener('click', () => {
+      const cases = (state.index.cases || []).filter((c) => {
+        if (c.status !== 'BANNED' && c.status !== 'APPEALED') return false;
+        if (state.feedCategory && c.category !== state.feedCategory) return false;
+        if (state.feedOnlyNoReason && !isWeakLocalCaseReason(c)) return false;
+        return true;
+      });
+      cases.forEach((c) => state.selectedBulkFeedIds.add(String(c.telegramId)));
+      renderFeed();
+    });
+    $('feedBulkClearBtn')?.addEventListener('click', () => {
+      state.selectedBulkFeedIds.clear();
+      renderFeed();
+    });
+    $('feedBulkUnbanBtn')?.addEventListener('click', () => {
+      openBulkUnbanModal(Array.from(state.selectedBulkFeedIds), state.feedOnlyNoReason ? 'Массовый разбан: кейсы без обоснования/пруфов' : 'Массовый разбан администратором', 'feed');
+    });
+
+    document.querySelectorAll('[data-ext-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.extFilterMode = btn.getAttribute('data-ext-filter') || 'all';
+        state.externalPagesBySource = {};
+        state.extReasonPages = {};
+        renderExternalDirectoryPage();
+      });
+    });
+    document.querySelectorAll('[data-ext-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.extViewMode = btn.getAttribute('data-ext-view') || 'sources';
+        renderExternalDirectoryPage();
+      });
+    });
+    $('extNormalizeReasonsCb')?.addEventListener('change', (e) => {
+      state.extNormalizeReasons = Boolean(e.target.checked);
+      state.openReasonGroups.clear();
+      state.extReasonPages = {};
+      renderExternalDirectoryPage();
+    });
+    $('extBulkSelectFilteredBtn')?.addEventListener('click', () => {
+      const caseById = getCaseByAnyIdMap();
+      const q = state.bedolagaQuery.trim().toLowerCase();
+      for (const id of state.externalIds) {
+        if (getUnbanRecordForId(id, caseById)) continue;
+        const info = state.externalMap.get(id) || { reason: '', sources: [] };
+        if (state.extFilterMode === 'no_reason' && !isWeakExternalReason(info.reason)) continue;
+        if (state.extFilterMode === 'unbanned') continue;
+        if (q) {
+          const hay = `${id} ${info.reason || ''} ${(info.sources || []).map((s) => `${s.name} ${s.id}`).join(' ')}`.toLowerCase();
+          if (!hay.includes(q)) continue;
+        }
+        state.selectedBulkExtIds.add(String(id));
+      }
+      renderExternalDirectoryPage();
+    });
+    $('extBulkClearBtn')?.addEventListener('click', () => {
+      state.selectedBulkExtIds.clear();
+      renderExternalDirectoryPage();
+    });
+    $('extBulkUnbanBtn')?.addEventListener('click', () => {
+      const defReason = state.extFilterMode === 'no_reason'
+        ? 'Массовый разбан: записи из сторонних баз без обоснования'
+        : 'Массовый разбан записей из сторонних баз';
+      openBulkUnbanModal(Array.from(state.selectedBulkExtIds), defReason, 'external');
+    });
+
     $('expandAllSourcesBtn')?.addEventListener('click', () => {
-      const list = (state.externalSources || []).length ? state.externalSources : [{ id: 'bedolaga' }];
-      list.forEach((s) => state.openExternalAccordions.add(s.id));
+      if (state.extViewMode === 'reasons') {
+        for (const id of state.externalIds) {
+          const info = state.externalMap.get(id);
+          const norm = normalizeReasonForGroup(info?.reason || '', state.extNormalizeReasons);
+          state.openReasonGroups.add(norm.key);
+        }
+      } else {
+        const list = (state.externalSources || []).length ? state.externalSources : [{ id: 'bedolaga' }];
+        list.forEach((s) => state.openExternalAccordions.add(s.id));
+      }
       renderExternalDirectoryPage();
     });
     $('collapseAllSourcesBtn')?.addEventListener('click', () => {
       state.openExternalAccordions.clear();
+      state.openReasonGroups.clear();
       renderExternalDirectoryPage();
     });
 

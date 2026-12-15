@@ -12,7 +12,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=6.5.4" />
+  <link rel="stylesheet" href="styles.css?v=6.6.0" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -105,7 +105,7 @@
           <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
           <div class="brand-meta">
             <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
-            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.5.4</span></span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.6.0</span></span>
           </div>
         </a>
       </div>
@@ -182,7 +182,7 @@
       <div class="nav-group">
         <div class="nav-group-title">Инструменты</div>
         <a href="#/integrate" data-nav="integrate" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg></span><span class="nav-txt">Подключение к боту</span></span></a>
-        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.5.4</span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.6.0</span></a>
         <a href="#/rules" data-nav="rules" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="nav-txt">Правила и роли</span></span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
           <span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span><span id="navRolesLabel" class="nav-txt">Управление</span></span>
@@ -225,11 +225,21 @@
             <button class="sort-tab" data-sort="reporters" type="button">Больше жалоб</button>
             <button class="sort-tab" data-sort="top" type="button">Топ голосов</button>
             <button class="sort-tab" data-sort="proofs" type="button">С пруфами</button>
+            <button id="feedNoReasonBtn" class="sort-tab sort-tab-warn" type="button" title="Показать кейсы без обоснования, с короткой причиной или без пруфов">Без обоснования</button>
           </div>
           <div id="activeFilterBar" class="active-filter-bar hidden">
             <span id="activeFilterLabel"></span>
             <button id="clearFilterBtn" class="chip-clear" type="button">Сбросить ✕</button>
           </div>
+        </div>
+
+        <div id="feedBulkBar" class="bulk-action-bar hidden">
+          <div class="bulk-bar-left">
+            <span id="feedBulkCountBadge" class="badge badge-orange">Выбрано: 0</span>
+            <button id="feedBulkSelectAllBtn" class="btn btn-secondary btn-xs" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Выбрать все в ЧС</span></button>
+            <button id="feedBulkClearBtn" class="btn btn-secondary btn-xs" type="button">Снять выделение</button>
+          </div>
+          <button id="feedBulkUnbanBtn" class="btn btn-success btn-sm" type="button" disabled><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg><span>Массово разбанить</span></button>
         </div>
 
         <div id="threadsList" class="threads-list">
@@ -279,7 +289,7 @@
               <span class="badge badge-blue" style="margin-bottom:6px;">Предложить базу сообщества</span>
               <h2 class="card-h2">Заявка на добавление стороннего списка банов</h2>
               <p class="card-desc" style="margin-bottom:0;">
-                Ведёте собственный чёрный список VPN-нарушителей на GitHub или сервере? Отправьте ссылку (<code>.txt</code>, <code>.csv</code>, <code>.json</code> или GitHub <code>blob/</code>) — после проверки администратором база автоматически объединится с общим списком.
+                Ведёте собственный чёрный список VPN-нарушителей на GitHub или сервере? Отправьте прямую RAW-ссылку на файл списка (например, <code>https://raw.githubusercontent.com/org/repo/refs/heads/main/blacklist.txt</code> в формате <code>.txt</code>, <code>.csv</code> или <code>.json</code>) — после проверки администратором база автоматически объединится с общим списком.
               </p>
             </div>
             <button id="closeSourceReqCardBtn" class="icon-btn icon-btn-sm" type="button">✕</button>
@@ -293,7 +303,7 @@
               </label>
               <label class="field-modern">
                 <span class="field-label">Прямая ссылка на файл списка <b class="req-star">*</b></span>
-                <input id="reqSrcUrl" class="input input-modern" type="url" placeholder="https://github.com/org/repo/blob/main/blacklist.txt" required />
+                <input id="reqSrcUrl" class="input input-modern" type="url" placeholder="https://raw.githubusercontent.com/org/repo/refs/heads/main/blacklist.txt" required />
               </label>
               <label class="field-modern">
                 <span class="field-label">Ссылка на репозиторий / сайт (необязательно)</span>
@@ -314,6 +324,40 @@
               <button id="submitSourceReqBtn" class="btn btn-primary btn-sm" type="submit"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Отправить заявку</span></button>
             </div>
           </form>
+        </div>
+
+        <!-- Audit Filters, Reason Grouping & Admin Bulk Unban Bar -->
+        <div class="panel-card ext-audit-bar">
+          <div class="ext-audit-row">
+            <div class="ext-filter-group" role="tablist" aria-label="Фильтр внешних записей">
+              <button id="extFltAll" class="sort-tab active" data-ext-filter="all" type="button">Все <span id="extCntAll" class="pill-mini-cnt">0</span></button>
+              <button id="extFltActive" class="sort-tab" data-ext-filter="active" type="button">Активные <span id="extCntActive" class="pill-mini-cnt">0</span></button>
+              <button id="extFltNoReason" class="sort-tab sort-tab-warn" data-ext-filter="no_reason" type="button" title="Пустая причина, заглушка, только ссылка без текста или короткая отписка">Без обоснования <span id="extCntNoReason" class="pill-mini-cnt">0</span></button>
+              <button id="extFltUnbanned" class="sort-tab" data-ext-filter="unbanned" type="button">Разбаненные <span id="extCntUnbanned" class="pill-mini-cnt">0</span></button>
+            </div>
+
+            <div class="ext-mode-group" role="tablist" aria-label="Режим группировки">
+              <button id="extModeSources" class="sort-tab active" data-ext-view="sources" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span>По базам</span></button>
+              <button id="extModeReasons" class="sort-tab" data-ext-view="reasons" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg><span>По обоснованиям</span></button>
+            </div>
+          </div>
+
+          <div id="extReasonOptionsRow" class="ext-reason-opts hidden">
+            <label class="check-item" style="font-size:12px;">
+              <input id="extNormalizeReasonsCb" type="checkbox" checked />
+              <span>Объединять одинаковые обоснования без учёта ссылок <code>t.me/...</code> и регистра</span>
+            </label>
+            <span id="extReasonGroupsMeta" class="muted" style="font-size:11.5px;"></span>
+          </div>
+
+          <div id="extBulkBar" class="bulk-action-bar bulk-action-bar-inline hidden">
+            <div class="bulk-bar-left">
+              <span id="extBulkCountBadge" class="badge badge-orange">Выбрано: 0</span>
+              <button id="extBulkSelectFilteredBtn" class="btn btn-secondary btn-xs" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Выбрать отфильтрованные</span></button>
+              <button id="extBulkClearBtn" class="btn btn-secondary btn-xs" type="button">Снять выделение</button>
+            </div>
+            <button id="extBulkUnbanBtn" class="btn btn-success btn-sm" type="button" disabled><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg><span>Массово разбанить</span></button>
+          </div>
         </div>
 
         <div id="externalAccordionsList" class="ext-accordions-list"></div>
@@ -527,7 +571,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Vivaldi · Яндекс</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.5.4</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.6.0</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">
@@ -826,7 +870,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
                   <label class="field"><span>Идентификатор (латиница) <b class="req-star">*</b></span><input id="srcIdInput" class="input" type="text" pattern="[a-z0-9_-]{2,32}" placeholder="vpn_community" required /></label>
                 </div>
                 <div class="form-grid-2">
-                  <label class="field"><span>URL файла списка (.txt / .json / GitHub blob) <b class="req-star">*</b></span><input id="srcUrlInput" class="input" type="url" placeholder="https://github.com/org/repo/blob/main/blacklist.txt" required /></label>
+                  <label class="field"><span>Прямая ссылка на файл списка (RAW .txt / .csv / .json) <b class="req-star">*</b></span><input id="srcUrlInput" class="input" type="url" placeholder="https://raw.githubusercontent.com/org/repo/refs/heads/main/blacklist.txt" required /></label>
                   <label class="field"><span>Ссылка на сайт / репозиторий (необязательно)</span><input id="srcRepoUrlInput" class="input" type="url" placeholder="https://github.com/org/repo" /></label>
                 </div>
                 <div class="form-actions-left">
@@ -852,7 +896,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
             </div>
           </div>
 
-          <!-- TAB 5: Enterprise Structured Settings (v6.5.4) -->
+          <!-- TAB 5: Enterprise Structured Settings (v6.6.0) -->
           <div id="rolesSettingsPanel" class="hidden">
             <form id="forumSettingsForm" class="stack-cards">
               <!-- 01: Core GitHub & Notification Bot -->
@@ -1323,6 +1367,36 @@ JWT_SECRET=&lt;Любая длинная случайная строка (32+ с
     </div>
   </div>
 
+  <!-- Main Admin Mass Unban Confirmation Modal -->
+  <div id="bulkUnbanModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Массовый разбан">
+    <div class="modal-backdrop" data-close-modal="bulkUnbanModal"></div>
+    <div class="modal-card modal-card-wide">
+      <div class="modal-head">
+        <div>
+          <div class="modal-kicker" style="color:var(--green);">МАССОВОЕ СНЯТИЕ БАНА · ADMIN</div>
+          <h3 id="bulkUnbanModalTitle" class="modal-title">Массовый разбан</h3>
+        </div>
+        <button class="icon-btn icon-btn-sm" data-close-modal="bulkUnbanModal" type="button">✕</button>
+      </div>
+      <div class="modal-body modal-body-scroll">
+        <p id="bulkUnbanSummary" class="muted" style="margin-bottom:10px;color:var(--text-2);"></p>
+        <div id="bulkUnbanIdsPreview" class="code-block" style="max-height:110px;overflow:auto;font-size:11.5px;margin-bottom:12px;"></div>
+        <div class="alert" style="margin-bottom:12px;">
+          Все выбранные Telegram ID будут записаны в <code>data/unbans.json</code> за <strong>одно атомарное обновление</strong> и автоматически исключены из <code>blacklist.txt</code>, <code>feeds/blacklist-merged.txt</code>, <code>feeds/external-merged.txt</code>, <code>feeds/blacklist.json</code> и активной подсветки расширения. Существующие кейсы и пруфы останутся в архиве.
+        </div>
+        <label class="field" style="margin-bottom:12px;">
+          <span>Общая причина массового разбана (сохранится в реестре и хронологии)</span>
+          <input id="bulkUnbanReasonInput" class="input input-sm" type="text" placeholder="Например: Чистка сторонней базы — баны без обоснования" />
+        </label>
+        <div id="bulkUnbanProgressMsg" class="alert hidden" style="margin-bottom:12px;"></div>
+        <div class="form-footer">
+          <button id="cancelBulkUnbanBtn" class="btn btn-secondary btn-sm" data-close-modal="bulkUnbanModal" type="button">Отмена</button>
+          <button id="confirmBulkUnbanBtn" class="btn btn-success btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg><span>Подтвердить массовый разбан</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Main Admin Permanent Case Erasure Confirmation Modal -->
   <div id="deleteCaseModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Удаление обращения">
     <div class="modal-backdrop" data-close-modal="deleteCaseModal"></div>
@@ -1378,6 +1452,6 @@ JWT_SECRET=&lt;Любая длинная случайная строка (32+ с
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="app.js?v=6.5.4"></script>
+  <script src="app.js?v=6.6.0"></script>
 </body>
 </html>

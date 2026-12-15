@@ -5,6 +5,7 @@ const BL_SYNC = Object.freeze({
   configUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/config.json',
   rolesUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/roles.json',
   linksUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/links.json',
+  unbansUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/unbans.json',
   externalUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/external-sources.json',
   externalTxtUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/external-merged.txt',
   bedolagaUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/bedolaga-upstream.json',
@@ -652,12 +653,13 @@ async function fetchDatabaseAndCheckUpdateInner() {
     const ghHeaders = { Accept: 'application/vnd.github+json', ...(authRec?.token ? { Authorization: `Bearer ${authRec.token}` } : {}) };
 
     const ghTok = authRec?.token || '';
-    const [indexData, liveIssRes, configData, rolesData, linksData, extRes, bedRes, verInfo, pingRes, prefs, verifiedUser] = await Promise.all([
+    const [indexData, liveIssRes, configData, rolesData, linksData, unbansData, extRes, bedRes, verInfo, pingRes, prefs, verifiedUser] = await Promise.all([
       fetchRepoJsonFresh('data/index.json', BL_SYNC.indexUrl, ts, ghTok),
       fetch(BL_SYNC.openIssuesApiUrl, { cache: 'no-store', headers: ghHeaders }).catch(() => ({ ok: false })),
       fetchRepoJsonFresh('data/config.json', BL_SYNC.configUrl, ts, ghTok),
       fetchRepoJsonFresh('data/roles.json', BL_SYNC.rolesUrl, ts, ghTok),
       fetchRepoJsonFresh('data/links.json', BL_SYNC.linksUrl, ts, ghTok),
+      fetchRepoJsonFresh('data/unbans.json', BL_SYNC.unbansUrl, ts, ghTok),
       fetchRepoJsonFresh('feeds/external-sources.json', BL_SYNC.externalUrl, ts, ghTok),
       fetchRepoJsonFresh('feeds/bedolaga-upstream.json', BL_SYNC.bedolagaUrl, ts, ghTok),
       fetchLatestRemoteVersion(ts, localVersion),
@@ -671,6 +673,7 @@ async function fetchDatabaseAndCheckUpdateInner() {
     const config = configData || {};
     const rolesJson = rolesData || {};
     const linksJson = linksData || { byGithub: {}, byTelegram: {} };
+    const unbannedIds = Object.keys(unbansData?.entries || {}).map((x) => String(x).replace(/\D/g, '')).filter((x) => /^\d{5,15}$/.test(x));
     let extJson = extRes || null;
     const bedRaw = bedRes || {};
     if (!extJson || !extJson.entries || !Object.keys(extJson.entries).length) {
@@ -723,7 +726,7 @@ async function fetchDatabaseAndCheckUpdateInner() {
       oauthWorkerUrl: String(config?.oauthWorkerUrl ?? '').trim(),
       githubClientId: String(config?.githubClientId ?? '').trim(),
       categories: Array.isArray(config?.categories) ? config.categories : [],
-      stats: index.stats || {}, cases, externalMap, externalSources,
+      stats: index.stats || {}, cases, unbannedIds, externalMap, externalSources,
       externalCount: Object.keys(externalMap).length, bedolagaMap, bedolagaCount: Object.keys(externalMap).length,
       verifiedUser,
       linkedTelegram: verifiedUser ? (Object.entries(linksJson?.byGithub || {}).find(([gh]) => gh.toLowerCase() === verifiedUser.login.toLowerCase())?.[1] || null) : null,

@@ -1,12 +1,12 @@
 {
-  "version": "6.5.4",
-  "releasedAt": "2026-12-15T12:00:00.000Z",
+  "version": "6.6.0",
+  "releasedAt": "2026-12-15T12:25:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Администратору добавлена кнопка «Снять бан напрямую» на закрытых карточках BANNED — снимает блокировку без апелляции и без удаления истории/пруфов",
-    "Добавлено прямое снятие бана для записей из сторонних баз (в карточке внешней записи #/bedolaga/<id> и быстрой кнопкой в списке #/bedolaga)",
-    "Разбаненные ID теперь исключаются из всех активных фидов, включая feeds/external-merged.txt (в judge.mjs, sync-upstream.mjs и vps-docker/server.mjs)"
+    "Исправлена подсказка ссылки в форме «Заявка на добавление стороннего списка банов» и в админ-панели на прямой RAW-формат https://raw.githubusercontent.com/.../refs/heads/main/blacklist.txt",
+    "Добавлен фильтр «Без обоснования» и группировка записей «По обоснованиям» (с объединением одинаковых причин без учёта ссылок t.me)",
+    "Добавлен атомарный массовый разбан (data/unbans.json) — выбор отдельных ID, всех отфильтрованных или целой группы по причине за 1 обновление с автоматическим исключением из всех фидов и расширения"
   ]
 }

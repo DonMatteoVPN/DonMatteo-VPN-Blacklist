@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.5.4
+ *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.6.0
  *  Zero external npm dependencies! Pure Node.js 24 (`node:sqlite`, `node:http`, `node:crypto`).
  *
  *  Provides:
@@ -40,7 +40,7 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-const APP_VERSION = '6.5.4';
+const APP_VERSION = '6.6.0';
 const APP_ROOT = process.cwd();
 const SITE_DIR = path.join(APP_ROOT, 'site');
 const ASSETS_DIR = path.join(APP_ROOT, 'assets');
@@ -261,7 +261,7 @@ async function verifyGithubTokenCached(rawToken) {
   if (cached && Date.now() < cached.expiresAt) return cached.user;
   try {
     const res = await fetch('https://api.github.com/user', {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.5.4' },
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.6.0' },
     });
     if (!res.ok) return null;
     const u = await res.json();
@@ -720,6 +720,11 @@ function rebuildAllFeedsFiles() {
   for (const c of all.filter((x) => x.status === 'UNBANNED')) {
     for (const oneId of normalizeTelegramIds([c.telegramId, ...(c.telegramIds || [])])) unbannedSet.add(oneId);
   }
+  const unbansKv = kvGet('unbans', { entries: {} });
+  for (const rawId of Object.keys(unbansKv?.entries || {})) {
+    const clean = String(rawId || '').replace(/\D/g, '');
+    if (/^\d{5,15}$/.test(clean) && !activeMap.has(clean)) unbannedSet.add(clean);
+  }
   const verifiedSorted = Array.from(activeMap.keys()).sort((a, b) => Number(a) - Number(b));
 
   const reasonFor = (c) => {
@@ -997,7 +1002,7 @@ async function syncExternalSourcesNow() {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 25000);
-      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.5.4' } });
+      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.6.0' } });
       clearTimeout(t);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const map = parsePayload(await res.text(), name);
@@ -1047,11 +1052,12 @@ function scheduleGitHubMirrorSync() {
         ['data/index.json', JSON.stringify(buildIndexJson(), null, 2) + '\n'],
         ['data/roles.json', JSON.stringify(getRoles(), null, 2) + '\n'],
         ['data/links.json', JSON.stringify(kvGet('links', { version: 1, byGithub: {}, byTelegram: {} }), null, 2) + '\n'],
+        ['data/unbans.json', JSON.stringify(kvGet('unbans', { version: 1, updatedAt: null, entries: {} }), null, 2) + '\n'],
       ];
       for (const [repoPath, content] of files) {
         let sha = null;
         const getRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.5.4' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.6.0' },
         });
         if (getRes.ok) {
           const prev = await getRes.json();
@@ -1061,7 +1067,7 @@ function scheduleGitHubMirrorSync() {
         }
         await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
           method: 'PUT',
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.5.4' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.6.0' },
           body: JSON.stringify({
             message: `chore(vps-mirror): sync ${repoPath}`,
             content: Buffer.from(content, 'utf8').toString('base64'),
@@ -1103,6 +1109,7 @@ async function importFromSeedAndGitHub(forceGitHub = false) {
     if (!kvGet('config', null)) kvSet('config', readSeedJson('data/config.json', {}));
     if (!kvGet('roles', null)) kvSet('roles', readSeedJson('data/roles.json', getRoles()));
     if (!kvGet('links', null)) kvSet('links', readSeedJson('data/links.json', { version: 1, byGithub: {}, byTelegram: {} }));
+    if (!kvGet('unbans', null)) kvSet('unbans', readSeedJson('data/unbans.json', { version: 1, updatedAt: null, entries: {} }));
     if (!kvGet('notifications', null)) kvSet('notifications', readSeedJson('data/notifications.json', { subscribers: {} }));
     if (!kvGet('external_sources', null)) kvSet('external_sources', readSeedJson('feeds/external-sources.json', { generatedAt: null, totalUnique: 0, sources: [], entries: {} }));
 
@@ -1132,7 +1139,7 @@ async function importFromSeedAndGitHub(forceGitHub = false) {
     try {
       const ghHeaders = {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'DonMatteo-VPS-Importer/6.5.4',
+        'User-Agent': 'DonMatteo-VPS-Importer/6.6.0',
         ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
       };
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues?state=open&per_page=100`, { headers: ghHeaders });
@@ -1328,6 +1335,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/data/config.json') return json(200, getConfig());
     if (p === '/data/roles.json') return json(200, getRoles());
     if (p === '/data/links.json') return json(200, kvGet('links', { version: 1, byGithub: {}, byTelegram: {} }));
+    if (p === '/data/unbans.json') return json(200, kvGet('unbans', { version: 1, updatedAt: null, entries: {} }));
     if (p === '/data/index.json') return json(200, buildIndexJson());
     if (p.startsWith('/data/cases/') && p.endsWith('.json')) {
       const tgId = path.basename(p, '.json').replace(/\D/g, '');
@@ -1883,6 +1891,47 @@ const server = http.createServer(async (req, res) => {
         rebuildAllFeedsFiles();
         broadcastSse({ type: 'case_deleted', telegramId: primaryId });
         return json(200, { ok: true, deletedId: primaryId });
+      }
+
+
+      // 5c. Main Admin Atomic Mass Unban (external & local cases in one fast call!)
+      if ((p === '/api/vps/admin/bulk-unban' || p === '/api/admin/bulk-unban') && req.method === 'POST') {
+        if (!perms.canManageRoles) return json(403, { ok: false, error: 'Массовый разбан доступен только главному администратору.' });
+        const body = await readJsonBody(req, 2 * 1024 * 1024);
+        const items = Array.isArray(body?.items) ? body.items : (Array.isArray(body?.telegramIds) ? body.telegramIds.map((id) => ({ telegramId: id })) : []);
+        const reason = String(body?.reason || '').trim() || 'Массовый разбан администратором';
+        const nowBulk = new Date().toISOString();
+        const unbansStore = kvGet('unbans', { version: 1, updatedAt: null, entries: {} });
+        unbansStore.entries = unbansStore.entries && typeof unbansStore.entries === 'object' ? unbansStore.entries : {};
+
+        let count = 0;
+        for (const it of items) {
+          const cid = String(typeof it === 'object' ? it?.telegramId : it).replace(/\D/g, '');
+          if (!/^\d{5,15}$/.test(cid)) continue;
+          unbansStore.entries[cid] = {
+            telegramId: cid,
+            at: nowBulk,
+            actor: actorName,
+            reason,
+            originalReason: String(it?.originalReason || '').slice(0, 260),
+            sources: Array.isArray(it?.sources) ? it.sources.slice(0, 8) : [],
+          };
+          const localCase = getCaseById(cid);
+          if (localCase && (localCase.status === 'BANNED' || localCase.status === 'APPEALED')) {
+            localCase.status = 'UNBANNED';
+            localCase.hadPastBan = true;
+            localCase.activeIssue = null;
+            localCase.updatedAt = nowBulk;
+            localCase.timeline.push({ eventKey: `bulk-unban-${Date.now()}-${cid}`, type: 'ADMIN_UNBANNED', at: nowBulk, actor: actorName, note: reason });
+            upsertCase(localCase);
+          }
+          count += 1;
+        }
+        unbansStore.updatedAt = nowBulk;
+        kvSet('unbans', unbansStore);
+        rebuildAllFeedsFiles();
+        broadcastSse({ type: 'feed_updated', bulkUnbannedCount: count });
+        return json(200, { ok: true, count, unbans: unbansStore });
       }
 
       // 6. Pending Role & Source Applications (Strictly Permission-Gated!)

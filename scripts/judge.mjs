@@ -14,6 +14,7 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const CONFIG_PATH = path.join(ROOT, 'data', 'config.json');
 const ROLES_PATH = path.join(ROOT, 'data', 'roles.json');
+const UNBANS_PATH = path.join(ROOT, 'data', 'unbans.json');
 const CASES_DIR = path.join(ROOT, 'data', 'cases');
 const EVIDENCE_ROOT = path.join(ROOT, 'evidence');
 const INDEX_PATH = path.join(ROOT, 'data', 'index.json');
@@ -1093,6 +1094,33 @@ function rebuildFeedsAndIndex() {
 
   allCases.sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
 
+  // Load atomic mass-unban registry (`data/unbans.json`) & apply to local BANNED/APPEALED cases if newer!
+  const unbansStore = readJson(UNBANS_PATH, { version: 1, entries: {} });
+  const unbanEntriesMap = unbansStore && typeof unbansStore.entries === 'object' ? unbansStore.entries : {};
+  for (const c of allCases) {
+    if (c.status !== 'BANNED' && c.status !== 'APPEALED') continue;
+    const caseIds = getCaseAllTelegramIds(c);
+    const hitEntry = caseIds.map((id) => unbanEntriesMap[id]).find(Boolean);
+    if (!hitEntry) continue;
+    const unbanMs = Date.parse(hitEntry.at || '') || 0;
+    const caseUpdatedMs = Date.parse(c.updatedAt || '') || 0;
+    if (unbanMs >= caseUpdatedMs - 5000) {
+      c.status = 'UNBANNED';
+      c.hadPastBan = true;
+      c.activeIssue = null;
+      appendTimeline(c, {
+        eventKey: `bulk-unban-${hitEntry.at || c.telegramId}`,
+        type: 'ADMIN_UNBANNED',
+        at: hitEntry.at || new Date().toISOString(),
+        actor: hitEntry.actor || 'DonMatteoVPN',
+        note: hitEntry.reason || 'Массовый разбан администратором',
+      });
+      c.updatedAt = hitEntry.at || new Date().toISOString();
+      saveCase(c);
+      writeFolderDossier(c);
+    }
+  }
+
   const activeBanned = allCases.filter((c) => c.status === 'BANNED' || c.status === 'APPEALED');
   const activeBannedMap = new Map();
   for (const c of activeBanned) {
@@ -1103,6 +1131,12 @@ function rebuildFeedsAndIndex() {
   const unbannedIds = new Set();
   for (const c of allCases.filter((x) => x.status === 'UNBANNED')) {
     for (const oneId of getCaseAllTelegramIds(c)) unbannedIds.add(oneId);
+  }
+  for (const [rawId, rec] of Object.entries(unbanEntriesMap)) {
+    const clean = String(rawId || '').replace(/\D/g, '');
+    if (/^\d{5,15}$/.test(clean) && !activeBannedMap.has(clean)) {
+      unbannedIds.add(clean);
+    }
   }
   const nowIso = new Date().toISOString();
   const pagesUrl = config.pagesUrl || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
