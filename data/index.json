@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-15T11:47:46.880Z",
+  "generatedAt": "2026-12-15T12:14:14.491Z",
   "stats": {
-    "totalCases": 1,
+    "totalCases": 2,
     "banned": 1,
     "pending": 0,
     "appealed": 0,
-    "unbanned": 0,
+    "unbanned": 1,
     "rejected": 0,
     "bedolagaCount": 1215,
     "externalTotal": 1215,
@@ -24,6 +24,53 @@
     "bedolagaSyncedAt": "2026-12-11T07:00:00.000Z"
   },
   "cases": [
+    {
+      "telegramId": "777000",
+      "telegramIds": [
+        "777000"
+      ],
+      "usernames": [],
+      "emails": [],
+      "status": "UNBANNED",
+      "hadPastBan": true,
+      "inBedolagaUpstream": true,
+      "externalSources": [
+        {
+          "id": "bedolaga",
+          "name": "BEDOLAGA-DEV/VPN-BLACKLIST",
+          "reason": "https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок"
+        }
+      ],
+      "bedolagaReason": "https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок",
+      "category": "appeals",
+      "author": "DonMatteoVPN",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "evidenceFolder": "evidence/appeals/777000",
+      "summary": "https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок",
+      "lastVerdict": {
+        "type": "ADMIN_UNBANNED",
+        "actor": "DonMatteoVPN",
+        "at": "2026-12-15T12:13:53.848Z",
+        "note": "Бан из сторонних баз снят напрямую администратором (без апелляции)"
+      },
+      "evidenceCount": 0,
+      "lastProofAt": null,
+      "previewImages": [],
+      "commentCount": 0,
+      "latestIssueNumber": null,
+      "timelineCount": 1,
+      "activeIssue": null,
+      "votes": {
+        "scoreFor": 0,
+        "scoreAgainst": 0,
+        "voterCount": 0
+      },
+      "createdAt": "2026-12-15T12:13:53.848Z",
+      "updatedAt": "2026-12-15T12:13:53.848Z"
+    },
     {
       "telegramId": "8310122968",
       "telegramIds": [
