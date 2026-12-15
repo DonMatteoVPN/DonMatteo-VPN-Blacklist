@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T13:55:57.718Z",
+  "updatedAt": "2026-12-15T13:56:15.873Z",
   "entries": {
     "777000": {
       "telegramId": "777000",
@@ -12058,6 +12058,16 @@
       "actor": "DonMatteoVPN",
       "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
       "originalReason": "Причина бана: Сканировал адреса https://t.me/c/2941121338/98424/146101",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "7021477105": {
+      "telegramId": "7021477105",
+      "at": "2026-12-15T13:56:15.873Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "https://t.me/c/2941121338/98424/98431 и Перепродажа (1.35 ТБ)",
       "sources": [
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
