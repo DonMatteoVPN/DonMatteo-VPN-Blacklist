@@ -1,10 +1,11 @@
 {
-  "version": "6.7.4",
-  "releasedAt": "2026-12-15T15:10:00.000Z",
+  "version": "6.7.5",
+  "releasedAt": "2026-12-15T15:25:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Добавлена постоянная панель приоритетных уведомлений и центр входящих прямо на форуме (#portalPriorityBar + #portalInboxModal): уведомления об апелляциях по вашим жалобам/базам и сообщения из приватного чата по заявкам висят на сайте даже при выключенном расширении Chrome и Telegram-боте"
+    "Одиночный и массовый разбан записей из сторонних баз теперь работают одинаково: разбаненные из внешних списков записываются в data/unbans.json и остаются только во «Внешних чёрных списках сообщества» (не попадают в «Ленту жалоб» и «Архив и разбаны»)",
+    "Исправлено сворачивание и разворачивание аккордеонов баз и групп во вкладках «Активные», «Без обоснования», «Разбаненные» и «Все»"
   ]
 }

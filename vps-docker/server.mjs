@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.4
+ *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.5
  *  Zero external npm dependencies! Pure Node.js 24 (`node:sqlite`, `node:http`, `node:crypto`).
  *
  *  Provides:
@@ -40,7 +40,7 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-const APP_VERSION = '6.7.4';
+const APP_VERSION = '6.7.5';
 const APP_ROOT = process.cwd();
 const SITE_DIR = path.join(APP_ROOT, 'site');
 const ASSETS_DIR = path.join(APP_ROOT, 'assets');
@@ -261,7 +261,7 @@ async function verifyGithubTokenCached(rawToken) {
   if (cached && Date.now() < cached.expiresAt) return cached.user;
   try {
     const res = await fetch('https://api.github.com/user', {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.4' },
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.5' },
     });
     if (!res.ok) return null;
     const u = await res.json();
@@ -1083,7 +1083,7 @@ async function syncExternalSourcesNow() {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 25000);
-      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.4' } });
+      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.5' } });
       clearTimeout(t);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const map = parsePayload(await res.text(), name);
@@ -1138,7 +1138,7 @@ function scheduleGitHubMirrorSync() {
       for (const [repoPath, content] of files) {
         let sha = null;
         const getRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.4' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.5' },
         });
         if (getRes.ok) {
           const prev = await getRes.json();
@@ -1148,7 +1148,7 @@ function scheduleGitHubMirrorSync() {
         }
         await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
           method: 'PUT',
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.4' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.5' },
           body: JSON.stringify({
             message: `chore(vps-mirror): sync ${repoPath}`,
             content: Buffer.from(content, 'utf8').toString('base64'),
@@ -1220,7 +1220,7 @@ async function importFromSeedAndGitHub(forceGitHub = false) {
     try {
       const ghHeaders = {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'DonMatteo-VPS-Importer/6.7.4',
+        'User-Agent': 'DonMatteo-VPS-Importer/6.7.5',
         ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
       };
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues?state=open&per_page=100`, { headers: ghHeaders });
@@ -1853,51 +1853,34 @@ const server = http.createServer(async (req, res) => {
         if (!/^\d{5,15}$/.test(tgId)) return json(400, { ok: false, error: 'Некорректный Telegram ID' });
         let caseObj = getCaseById(tgId);
 
-        // Direct Admin Unban for external-only ID (no local case yet — creates UNBANNED archive record!)
+        // Direct Admin Unban for external-only ID -> record in `unbans` (stays in External Blacklists, NOT community feed/archive!)
         if (!caseObj && cmd === '/unban') {
           if (!perms.canDirectUnban) return json(403, { ok: false, error: 'Недостаточно прав для снятия бана из сторонних баз.' });
           const ext = kvGet('external_sources', { entries: {} });
           const extInfo = ext?.entries?.[tgId] || body?.externalInfo || null;
           const nowExt = new Date().toISOString();
-          caseObj = {
+          const finalExtNote = note || 'Бан из сторонних баз снят напрямую администратором (без апелляции)';
+          const unbansStore = kvGet('unbans', { version: 1, updatedAt: null, entries: {} });
+          unbansStore.entries = unbansStore.entries && typeof unbansStore.entries === 'object' ? unbansStore.entries : {};
+          unbansStore.entries[tgId] = {
             telegramId: tgId,
-            telegramIds: [tgId],
-            usernames: [],
-            emails: [],
-            status: 'UNBANNED',
-            hadPastBan: true,
-            inBedolagaUpstream: Boolean(extInfo && (extInfo.sources || []).some((s) => s.id === 'bedolaga')),
-            externalSources: Array.isArray(extInfo?.sources) ? extInfo.sources : [],
-            bedolagaReason: String(extInfo?.reason || ''),
-            category: 'appeals',
-            author: actorName,
-            reporters: [actorName],
-            evidenceFolder: getFolderRel('appeals', tgId, ''),
-            summary: String(extInfo?.reason || 'Исключён из сторонних чёрных списков администратором'),
-            evidence: [],
-            votes: { scoreFor: 0, scoreAgainst: 0, voters: [] },
-            activeIssue: null,
-            latestIssueNumber: null,
-            createdAt: nowExt,
-            updatedAt: nowExt,
-            timeline: [{
-              eventKey: `direct-ext-unban-${Date.now()}`,
-              type: 'ADMIN_UNBANNED',
-              at: nowExt,
-              actor: actorName,
-              note: note || 'Бан из сторонних баз снят напрямую администратором (без апелляции)',
-            }],
+            at: nowExt,
+            actor: actorName,
+            reason: finalExtNote,
+            originalReason: String(extInfo?.reason || '').slice(0, 260),
+            sources: Array.isArray(extInfo?.sources) ? extInfo.sources.map((s) => s.name || s.id) : [],
           };
-          upsertCase(caseObj);
+          unbansStore.updatedAt = nowExt;
+          kvSet('unbans', unbansStore);
           rebuildAllFeedsFiles();
-          broadcastSse({ type: 'case_updated', telegramId: tgId, status: 'UNBANNED' });
+          broadcastSse({ type: 'feed_updated', telegramId: tgId, status: 'UNBANNED' });
           notifyTelegramEvent('unbanDecided', {
             telegramId: tgId,
             category: 'appeals',
-            url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/case/${tgId}`,
+            url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/bedolaga/${tgId}`,
             text: `<b>Бан из сторонних баз снят напрямую</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Telegram ID:</b> <code>${escapeHtml(tgId)}</code>\n<b>Решение:</b> @${escapeHtml(actorName)}${note ? `\n<i>«${escapeHtml(note)}»</i>` : ''}`,
           });
-          return json(200, { ok: true, status: 'UNBANNED', createdFromExternal: true });
+          return json(200, { ok: true, status: 'UNBANNED', createdFromExternal: true, unbans: unbansStore });
         }
 
         if (!caseObj) return json(404, { ok: false, error: 'Кейс не найден' });

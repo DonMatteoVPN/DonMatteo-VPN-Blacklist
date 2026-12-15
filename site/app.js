@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.4
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.5
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1105,7 +1105,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.4)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.5)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -1715,8 +1715,11 @@
     if (idx) {
       const delSet = loadOptimisticDeletedIds();
       state.index = idx;
-      if (delSet.size && Array.isArray(state.index.cases)) {
-        recomputeIndexStatsFromCases(state.index.cases.filter((c) => !delSet.has(String(c.telegramId))));
+      if (Array.isArray(state.index.cases)) {
+        const cleanedCases = state.index.cases.filter((c) => !delSet.has(String(c.telegramId)) && !isExternalOnlyUnbanRecord(c));
+        if (cleanedCases.length !== state.index.cases.length) {
+          recomputeIndexStatsFromCases(cleanedCases);
+        }
       }
     }
     const savedOpt = Object.values(loadOptimisticCases());
@@ -2228,6 +2231,7 @@
       fullCase = await fetchJsonSafe(`data/cases/${canonicalId}.json`, `data/cases/${canonicalId}.json`);
     }
 
+    if (fullCase && isExternalOnlyUnbanRecord(fullCase)) { fullCase = null; }
     if (!fullCase && liveEntry) {
       fullCase = {
         ...liveEntry,
@@ -3275,6 +3279,19 @@
     };
   }
 
+
+  function isExternalOnlyUnbanRecord(c) {
+    if (!c) return false;
+    if (c.externalOnlyUnban) return true;
+    if (c.status === 'UNBANNED' && c.category === 'appeals' && Number(c.evidenceCount || 0) === 0) {
+      const hasExt = Boolean(c.inBedolagaUpstream || (Array.isArray(c.externalSources) && c.externalSources.length > 0));
+      const tl = Array.isArray(c.timeline) ? c.timeline : [];
+      const hasCommEv = tl.some((ev) => ev && ['REPORT_OPENED', 'REPORT_MERGED', 'APPEAL_OPENED', 'AUTO_BANNED', 'ADMIN_BANNED', 'MOD_BANNED'].includes(ev.type || ''));
+      if (hasExt && !hasCommEv) return true;
+    }
+    return false;
+  }
+
   function getCaseByAnyIdMap() {
     const m = new Map();
     for (const c of (state.index.cases || [])) {
@@ -3455,7 +3472,7 @@
       }
 
       container.innerHTML = sortedGroups.map((g, gIdx) => {
-        const isOpen = q ? gIdx < 5 : state.openReasonGroups.has(g.key);
+        const isOpen = state.openReasonGroups.has(g.key);
         const totalPages = Math.max(1, Math.ceil(g.records.length / BEDOLAGA_PAGE_SIZE));
         let curPage = state.extReasonPages[g.key] || 1;
         if (curPage > totalPages) curPage = totalPages;
@@ -3564,7 +3581,7 @@
       }
 
       container.innerHTML = grouped.map(({ src, recs }) => {
-        const isOpen = (q || state.extFilterMode !== 'all') ? true : state.openExternalAccordions.has(src.id);
+        const isOpen = state.openExternalAccordions.has(src.id);
         const totalPages = Math.max(1, Math.ceil(recs.length / BEDOLAGA_PAGE_SIZE));
         let curPage = state.externalPagesBySource[src.id] || 1;
         if (curPage > totalPages) curPage = totalPages;
@@ -6393,7 +6410,8 @@
       triggerBtn.textContent = 'Снятие бана...';
     }
 
-    const isExternalOnly = !fullCase;
+    const effectiveCase = (fullCase && !isExternalOnlyUnbanRecord(fullCase)) ? fullCase : null;
+    const isExternalOnly = !effectiveCase;
     const nowIso = new Date().toISOString();
     const finalNote = String(note || '').trim() || (
       isExternalOnly
@@ -6410,7 +6428,7 @@
 
     try {
       if (state.vpsMode) {
-        await vpsApi('/api/vps/staff/decision', {
+        const res = await vpsApi('/api/vps/staff/decision', {
           method: 'POST',
           body: JSON.stringify({
             telegramId: cleanId,
@@ -6419,22 +6437,23 @@
             directUnban: true,
             externalUnban: isExternalOnly,
             externalInfo: extInfo || null,
-            issueNumber: fullCase?.activeIssue?.number || fullCase?.latestIssueNumber || 0,
+            issueNumber: effectiveCase?.activeIssue?.number || effectiveCase?.latestIssueNumber || 0,
           }),
         });
+        if (res.unbans) state.unbans = res.unbans;
         await loadAllData();
         notifyExtensionDataChanged();
         showToast(isExternalOnly
-          ? `ID ${cleanId} разбанен и исключён из всех сторонних и объединённых списков!`
-          : `Бан с ID ${cleanId} снят напрямую! История и доказательства сохранены.`);
+          ? `ID ${cleanId} разбанен и оставлен во «Внешних базах» с пометкой «Разбанен»!`
+          : `Бан с ID ${cleanId} снят напрямую! Карточка перенесена в «Архив и разбаны».`);
         if (fromDirectory) renderExternalDirectoryPage();
-        else if (isExternalRoute || isExternalOnly) navigateTo(`/case/${cleanId}`);
-        else await renderThreadPage(cleanId, false);
+        else if (isExternalOnly) await renderThreadPage(cleanId, true);
+        else await renderThreadPage(cleanId, isExternalRoute);
         return true;
       }
 
       if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
-        await tgBackendApi('/api/staff/decision', {
+        const res = await tgBackendApi('/api/staff/decision', {
           method: 'POST',
           body: JSON.stringify({
             telegramId: cleanId,
@@ -6443,25 +6462,82 @@
             directUnban: true,
             externalUnban: isExternalOnly,
             externalInfo: extInfo || null,
-            issueNumber: fullCase?.activeIssue?.number || fullCase?.latestIssueNumber || 0,
+            issueNumber: effectiveCase?.activeIssue?.number || effectiveCase?.latestIssueNumber || 0,
           }),
         });
+        if (res.unbans) state.unbans = res.unbans;
         await loadAllData();
         notifyExtensionDataChanged();
         showToast(isExternalOnly
-          ? `ID ${cleanId} разбанен и исключён из сторонних списков!`
+          ? `ID ${cleanId} разбанен и оставлен во «Внешних базах» с пометкой «Разбанен»!`
           : `Бан с ID ${cleanId} снят напрямую!`);
         if (fromDirectory) renderExternalDirectoryPage();
-        else if (isExternalRoute || isExternalOnly) navigateTo(`/case/${cleanId}`);
-        else await renderThreadPage(cleanId, false);
+        else if (isExternalOnly) await renderThreadPage(cleanId, true);
+        else await renderThreadPage(cleanId, isExternalRoute);
         return true;
       }
 
-      // Pure GitHub Serverless Mode: direct commit to data/cases/<id>.json + judge.yml rebuild (no appeal Issue required!)
       if (!state.canPushDirectly) {
         throw new Error('Для прямого снятия бана без апелляции нужен GitHub-токен владельца/администратора с правом записи в репозиторий (public_repo).');
       }
 
+      // -----------------------------------------------------------------------
+      // BRANCH A: External-Only Record (no community case) -> save strictly in
+      // `data/unbans.json` (just like mass unban!) so it stays ONLY in External Lists!
+      // -----------------------------------------------------------------------
+      if (isExternalOnly) {
+        let unbansStore = { version: 1, updatedAt: null, entries: {} };
+        let uSha = null;
+        try {
+          const uf = await ghApi(`/repos/${state.repoFull}/contents/data/unbans.json`);
+          uSha = uf.sha;
+          unbansStore = JSON.parse(decodeUtf8Base64(uf.content).replace(/^\uFEFF/, ''));
+        } catch {}
+        unbansStore.entries = unbansStore.entries && typeof unbansStore.entries === 'object' ? unbansStore.entries : {};
+        unbansStore.entries[cleanId] = {
+          telegramId: cleanId,
+          at: nowIso,
+          actor: state.user.login,
+          reason: finalNote,
+          originalReason: String(extInfo?.reason || '').slice(0, 260),
+          sources: Array.isArray(extInfo?.sources) ? extInfo.sources.map((s) => s.name || s.id) : [],
+        };
+        unbansStore.updatedAt = nowIso;
+
+        await ghApi(`/repos/${state.repoFull}/contents/data/unbans.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: `chore(judge): direct external /unban ${cleanId} by @${state.user.login}`,
+            content: encodeUtf8Base64(JSON.stringify(unbansStore, null, 2) + '\n'),
+            ...(uSha ? { sha: uSha } : {}),
+            branch: 'main',
+          }),
+        });
+
+        await ghApi(`/repos/${state.repoFull}/actions/workflows/judge.yml/dispatches`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ref: 'main' }),
+        }).catch(() => {});
+
+        state.unbans = unbansStore;
+        state.selectedBulkExtIds.delete(cleanId);
+        notifyExtensionDataChanged();
+
+        showToast(`ID ${cleanId} разбанен и оставлен во «Внешних чёрных списках» с пометкой «Разбанен»!`);
+        if (fromDirectory) {
+          renderExternalDirectoryPage();
+        } else {
+          await renderThreadPage(cleanId, true);
+        }
+        return true;
+      }
+
+      // -----------------------------------------------------------------------
+      // BRANCH B: Community Case exists (`effectiveCase`) -> update `data/cases/<id>.json`
+      // and move to «Архив и разбаны» with full history preserved!
+      // -----------------------------------------------------------------------
       const casePath = `data/cases/${cleanId}.json`;
       let latestCase = null;
       let fileSha = null;
@@ -6470,34 +6546,12 @@
         fileSha = fileObj.sha;
         latestCase = JSON.parse(decodeUtf8Base64(fileObj.content).replace(/^\uFEFF/, ''));
       } catch {
-        latestCase = fullCase ? {
-          ...fullCase,
-          telegramIds: getCaseTelegramIds(fullCase),
-          evidence: Array.from(new Set(fullCase.evidence || [])),
-          reporters: getCaseReporters(fullCase),
-          timeline: Array.isArray(fullCase.timeline) ? fullCase.timeline.slice() : [],
-        } : {
-          telegramId: cleanId,
-          telegramIds: [cleanId],
-          usernames: [],
-          emails: [],
-          status: 'UNBANNED',
-          hadPastBan: true,
-          inBedolagaUpstream: Boolean(extInfo && (extInfo.sources || []).some((s) => s.id === 'bedolaga')),
-          externalSources: Array.isArray(extInfo?.sources) ? extInfo.sources : [],
-          bedolagaReason: String(extInfo?.reason || ''),
-          category: 'appeals',
-          author: state.user.login,
-          reporters: [state.user.login],
-          evidenceFolder: buildFolderPath('appeals', cleanId, ''),
-          summary: String(extInfo?.reason || 'Исключён из сторонних чёрных списков администратором'),
-          evidence: [],
-          votes: { scoreFor: 0, scoreAgainst: 0, voters: [] },
-          activeIssue: null,
-          latestIssueNumber: null,
-          createdAt: nowIso,
-          updatedAt: nowIso,
-          timeline: [],
+        latestCase = {
+          ...effectiveCase,
+          telegramIds: getCaseTelegramIds(effectiveCase),
+          evidence: Array.from(new Set(effectiveCase.evidence || [])),
+          reporters: getCaseReporters(effectiveCase),
+          timeline: Array.isArray(effectiveCase.timeline) ? effectiveCase.timeline.slice() : [],
         };
       }
 
@@ -6519,15 +6573,14 @@
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message: `chore(judge): direct /unban ${cleanId}${isExternalOnly ? ' (external)' : ''} by @${state.user.login}`,
+          message: `chore(judge): direct /unban ${cleanId} by @${state.user.login}`,
           content: encodeUtf8Base64(JSON.stringify(latestCase, null, 2) + '\n'),
           ...(fileSha ? { sha: fileSha } : {}),
           branch: 'main',
         }),
       });
 
-      // If an active open Issue existed, close it cleanly
-      const activeIssNum = fullCase?.activeIssue?.number || null;
+      const activeIssNum = effectiveCase?.activeIssue?.number || null;
       if (activeIssNum) {
         await ghApi(`/repos/${state.repoFull}/issues/${activeIssNum}/comments`, {
           method: 'POST',
@@ -6545,7 +6598,6 @@
           body: JSON.stringify({ labels: ['status:unbanned'] }),
         }).catch(() => {});
       } else {
-        // Trigger judge.yml so blacklist.txt, blacklist-merged.txt, external-merged.txt, blacklist.json & index.json rebuild immediately!
         await ghApi(`/repos/${state.repoFull}/actions/workflows/judge.yml/dispatches`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -6553,7 +6605,6 @@
         }).catch(() => {});
       }
 
-      // Instant 0ms optimistic update on the portal & extension
       const caseForIndex = {
         telegramId: cleanId,
         telegramIds: getCaseTelegramIds(latestCase),
@@ -6589,7 +6640,6 @@
       if (idxPos >= 0) curCases[idxPos] = { ...curCases[idxPos], ...caseForIndex };
       else curCases.unshift(caseForIndex);
 
-      if (isExternalOnly) saveOptimisticCase(caseForIndex);
       saveOptimisticVerdict(cleanId, {
         status: 'UNBANNED',
         activeIssue: null,
@@ -6601,17 +6651,9 @@
       renderSidebarAndStats();
       notifyExtensionDataChanged();
 
-      showToast(isExternalOnly
-        ? `ID ${cleanId} разбанен и исключён из сторонних и объединённых списков!`
-        : `Бан с ID ${cleanId} снят напрямую! Карточка перенесена в «Архив и разбаны».`);
-
-      if (fromDirectory) {
-        renderExternalDirectoryPage();
-      } else if (isExternalRoute || isExternalOnly) {
-        navigateTo(`/case/${cleanId}`);
-      } else {
-        await renderThreadPage(cleanId, false);
-      }
+      showToast(`Бан с ID ${cleanId} снят напрямую! Карточка перенесена в «Архив и разбаны».`);
+      if (fromDirectory) renderExternalDirectoryPage();
+      else await renderThreadPage(cleanId, isExternalRoute);
       return true;
     } catch (err) {
       showToast(`Ошибка снятия бана: ${err.message}`);
@@ -6622,160 +6664,6 @@
       return false;
     }
   }
-
-
-  function openBulkUnbanModal(idList, defaultReason, scope) {
-    if (!state.canBulkUnban || !state.token) {
-      showToast('Недостаточно прав для массового разбана.');
-      return;
-    }
-    const cleanIds = parseTelegramIdsInput(idList);
-    if (!cleanIds.length) {
-      showToast('Выберите хотя бы один Telegram ID для разбана');
-      return;
-    }
-    state.pendingBulkUnban = { ids: cleanIds, scope: scope || 'external' };
-    $('bulkUnbanModalTitle').textContent = `Массовый разбан (${cleanIds.length} ID)`;
-    $('bulkUnbanSummary').textContent = `Будет снят бан для ${cleanIds.length} выбранных Telegram ID. Действие записывается в единый реестр data/unbans.json за 1 коммит.`;
-    const preview = cleanIds.slice(0, 30).join(', ') + (cleanIds.length > 30 ? ` ... и ещё ${cleanIds.length - 30} ID` : '');
-    $('bulkUnbanIdsPreview').textContent = preview;
-    if ($('bulkUnbanReasonInput')) $('bulkUnbanReasonInput').value = defaultReason || '';
-    $('bulkUnbanProgressMsg')?.classList.add('hidden');
-    openModal('bulkUnbanModal');
-  }
-
-  async function executeBulkAdminUnban() {
-    const job = state.pendingBulkUnban;
-    if (!job || !job.ids?.length || !state.canBulkUnban || !state.token) return;
-    const btn = $('confirmBulkUnbanBtn');
-    const prog = $('bulkUnbanProgressMsg');
-    const reason = ($('bulkUnbanReasonInput')?.value || '').trim() || 'Массовый разбан администратором';
-    const origHtml = btn.innerHTML;
-    btn.disabled = true;
-    btn.textContent = `Разбан (${job.ids.length})...`;
-    if (prog) {
-      prog.textContent = `Запись ${job.ids.length} исключений в data/unbans.json...`;
-      prog.className = 'alert';
-    }
-
-    const nowIso = new Date().toISOString();
-    const caseById = getCaseByAnyIdMap();
-    const payloadItems = job.ids.map((id) => {
-      const extInfo = state.externalMap.get(id) || null;
-      const localC = caseById.get(id) || null;
-      return {
-        telegramId: id,
-        originalReason: String(extInfo?.reason || localC?.summary || '').slice(0, 240),
-        sources: extInfo ? (extInfo.sources || []).map((s) => s.name || s.id) : (localC ? ['DonMatteo Eco System'] : []),
-      };
-    });
-
-    try {
-      if (state.vpsMode) {
-        const res = await vpsApi('/api/vps/admin/bulk-unban', {
-          method: 'POST',
-          body: JSON.stringify({ items: payloadItems, reason }),
-        });
-        if (res.unbans) state.unbans = res.unbans;
-        await loadAllData();
-      } else if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
-        const res = await tgBackendApi('/api/admin/bulk-unban', {
-          method: 'POST',
-          body: JSON.stringify({ items: payloadItems, reason }),
-        });
-        if (res.unbans) state.unbans = res.unbans;
-      } else {
-        if (!state.canPushDirectly) {
-          throw new Error('Для массового разбана нужен GitHub-токен владельца/администратора с правом записи в репозиторий (public_repo).');
-        }
-
-        let unbansStore = { version: 1, updatedAt: null, entries: {} };
-        let fileSha = null;
-        try {
-          const f = await ghApi(`/repos/${state.repoFull}/contents/data/unbans.json`);
-          fileSha = f.sha;
-          unbansStore = JSON.parse(decodeUtf8Base64(f.content).replace(/^\uFEFF/, ''));
-        } catch {}
-        unbansStore.entries = unbansStore.entries && typeof unbansStore.entries === 'object' ? unbansStore.entries : {};
-
-        for (const it of payloadItems) {
-          unbansStore.entries[it.telegramId] = {
-            telegramId: it.telegramId,
-            at: nowIso,
-            actor: state.user.login,
-            reason,
-            originalReason: it.originalReason,
-            sources: it.sources,
-          };
-        }
-        unbansStore.updatedAt = nowIso;
-
-        await ghApi(`/repos/${state.repoFull}/contents/data/unbans.json`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: `chore(judge): bulk /unban ${payloadItems.length} IDs by @${state.user.login}`,
-            content: encodeUtf8Base64(JSON.stringify(unbansStore, null, 2) + '\n'),
-            ...(fileSha ? { sha: fileSha } : {}),
-            branch: 'main',
-          }),
-        });
-
-        await ghApi(`/repos/${state.repoFull}/actions/workflows/judge.yml/dispatches`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ref: 'main' }),
-        }).catch(() => {});
-
-        state.unbans = unbansStore;
-      }
-
-      const idSet = new Set(job.ids);
-      const nextCases = (state.index.cases || []).map((c) => {
-        if (!getCaseTelegramIds(c).some((oneId) => idSet.has(oneId))) return c;
-        if (c.status !== 'BANNED' && c.status !== 'APPEALED') return c;
-        const ev = { eventKey: `bulk-unban-${Date.now()}-${c.telegramId}`, type: 'ADMIN_UNBANNED', at: nowIso, actor: state.user.login, note: reason };
-        saveOptimisticVerdict(c.telegramId, {
-          status: 'UNBANNED',
-          activeIssue: null,
-          updatedAt: nowIso,
-          lastVerdict: { type: 'ADMIN_UNBANNED', actor: state.user.login, at: nowIso, note: reason },
-          timelineEvent: ev,
-        });
-        return {
-          ...c,
-          status: 'UNBANNED',
-          hadPastBan: true,
-          activeIssue: null,
-          updatedAt: nowIso,
-          lastVerdict: { type: 'ADMIN_UNBANNED', actor: state.user.login, at: nowIso, note: reason },
-        };
-      });
-      recomputeIndexStatsFromCases(nextCases);
-      renderSidebarAndStats();
-
-      job.ids.forEach((id) => {
-        state.selectedBulkExtIds.delete(id);
-        state.selectedBulkFeedIds.delete(id);
-      });
-      notifyExtensionDataChanged();
-
-      closeModal('bulkUnbanModal');
-      state.pendingBulkUnban = null;
-      showToast(`Массовый разбан выполнен: исключено ${job.ids.length} ID! Фиды и расширение обновятся автоматически.`);
-      if (!$('view-bedolaga')?.classList.contains('hidden')) renderExternalDirectoryPage();
-      if (!$('view-feed')?.classList.contains('hidden')) renderFeed();
-    } catch (err) {
-      if (prog) {
-        prog.textContent = `Ошибка массового разбана: ${err.message}`;
-        prog.className = 'alert alert-err';
-      }
-    } finally {
-      btn.disabled = false;
-      btn.innerHTML = origHtml;
-    }
-  }
-
 
   async function executeEditVerdictComment(tgId, newNote, isExternalOnly = false) {
     if (!state.canEditVerdictComment || !state.token) {
@@ -7213,6 +7101,8 @@
     $('bedolagaSearchInput').addEventListener('input', (e) => {
       state.bedolagaQuery = e.target.value;
       state.externalPagesBySource = {};
+      state.extReasonPages = {};
+      autoOpenMatchingAccordionsForFilter();
       renderExternalDirectoryPage();
     });
     // Audit Filters, Reason Grouping & Bulk Unban Controls
@@ -7240,11 +7130,51 @@
       openBulkUnbanModal(Array.from(state.selectedBulkFeedIds), state.feedOnlyNoReason ? 'Массовый разбан: кейсы без обоснования/пруфов' : 'Массовый разбан администратором', 'feed');
     });
 
+
+  function autoOpenMatchingAccordionsForFilter() {
+    const q = state.bedolagaQuery.trim().toLowerCase();
+    const shouldAutoOpen = Boolean(q || state.extFilterMode !== 'all');
+    if (!shouldAutoOpen) {
+      state.openExternalAccordions.clear();
+      state.openReasonGroups.clear();
+      return;
+    }
+
+    const caseById = getCaseByAnyIdMap();
+    const matchedSrcs = new Set();
+    const matchedReasonKeys = [];
+    const seenReasons = new Set();
+
+    for (const id of state.externalIds) {
+      const info = state.externalMap.get(id) || { reason: '', sources: [] };
+      const unbanned = Boolean(getUnbanRecordForId(id, caseById));
+      const weak = isWeakExternalReason(info.reason);
+      if (state.extFilterMode === 'active' && unbanned) continue;
+      if (state.extFilterMode === 'no_reason' && (unbanned || !weak)) continue;
+      if (state.extFilterMode === 'unbanned' && !unbanned) continue;
+      const srcs = Array.isArray(info.sources) ? info.sources : [];
+      if (q) {
+        const hay = `${id} ${info.reason || ''} ${srcs.map((s) => `${s.name} ${s.id}`).join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) continue;
+      }
+      srcs.forEach((s) => { if (s?.id) matchedSrcs.add(s.id); });
+      const norm = normalizeReasonForGroup(info.reason, state.extNormalizeReasons);
+      if (!seenReasons.has(norm.key)) {
+        seenReasons.add(norm.key);
+        matchedReasonKeys.push(norm.key);
+      }
+    }
+
+    state.openExternalAccordions = matchedSrcs;
+    state.openReasonGroups = new Set(matchedReasonKeys.slice(0, 6));
+  }
+
     document.querySelectorAll('[data-ext-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.extFilterMode = btn.getAttribute('data-ext-filter') || 'all';
         state.externalPagesBySource = {};
         state.extReasonPages = {};
+        autoOpenMatchingAccordionsForFilter();
         renderExternalDirectoryPage();
       });
     });

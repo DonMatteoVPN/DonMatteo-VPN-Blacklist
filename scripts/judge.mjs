@@ -1090,6 +1090,38 @@ function rebuildFeedsAndIndex() {
           if (!c.evidence.includes(rel)) c.evidence.push(rel);
         }
       }
+      // Migrate external-only direct unbans out of community cases into `data/unbans.json`
+      const tlArr = Array.isArray(c.timeline) ? c.timeline : [];
+      const hasCommunityLifecycle = tlArr.some((ev) =>
+        ev && ['REPORT_OPENED', 'REPORT_MERGED', 'APPEAL_OPENED', 'AUTO_BANNED', 'ADMIN_BANNED', 'MOD_BANNED', 'AUTO_REJECTED', 'ADMIN_REJECTED', 'MOD_REJECTED'].includes(ev.type || '')
+      );
+      const isExternalOnlyUnban = Boolean(
+        c.externalOnlyUnban ||
+        (c.status === 'UNBANNED' && c.category === 'appeals' && !(c.evidence && c.evidence.length) && !hasCommunityLifecycle)
+      );
+      if (isExternalOnlyUnban) {
+        const uStore = readJson(UNBANS_PATH, { version: 1, updatedAt: null, entries: {} });
+        uStore.entries = uStore.entries && typeof uStore.entries === 'object' ? uStore.entries : {};
+        const lastEv = tlArr[tlArr.length - 1] || {};
+        for (const oneId of getCaseAllTelegramIds(c)) {
+          if (!uStore.entries[oneId]) {
+            uStore.entries[oneId] = {
+              telegramId: oneId,
+              at: lastEv.at || c.updatedAt || new Date().toISOString(),
+              actor: lastEv.actor || c.author || 'DonMatteoVPN',
+              reason: lastEv.note || 'Бан из сторонних баз снят администратором',
+              originalReason: String(c.bedolagaReason || c.summary || '').slice(0, 260),
+              sources: Array.isArray(c.externalSources) ? c.externalSources.map((s) => s.name || s.id) : [],
+            };
+          }
+        }
+        uStore.updatedAt = new Date().toISOString();
+        writeJson(UNBANS_PATH, uStore);
+        try { fs.rmSync(path.join(CASES_DIR, file), { force: true }); } catch {}
+        console.log(`Migrated external-only unban ${c.telegramId} from data/cases/ to data/unbans.json`);
+        continue;
+      }
+
       writeFolderDossier(c);
       allCases.push(c);
     }
