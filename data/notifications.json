@@ -2,6 +2,7 @@
   "subscribers": {
     "DonMatteoVPN": {
       "enabled": true,
+      "extEnabled": true,
       "chatId": "447355632",
       "events": {
         "newReport": true,
@@ -9,11 +10,20 @@
         "banDecided": true,
         "newAppeal": true,
         "unbanDecided": true,
-        "externalSync": false
+        "externalSync": false,
+        "incomingRequest": true
+      },
+      "extEvents": {
+        "newReport": true,
+        "newProof": true,
+        "banDecided": true,
+        "newAppeal": true,
+        "unbanDecided": true,
+        "incomingRequest": true
       },
       "categories": [],
       "watchedIds": [],
-      "updatedAt": "2026-12-11T07:50:08.972Z",
+      "updatedAt": "2026-12-15T13:10:08.791Z",
       "login": "DonMatteoVPN"
     }
   }
