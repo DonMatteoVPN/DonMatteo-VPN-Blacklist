@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.7
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.8
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -575,8 +575,12 @@
   }
 
   async function ghApi(endpoint, options = {}) {
-    const url = endpoint.startsWith('https://') ? endpoint : `https://api.github.com${endpoint}`;
+    let url = endpoint.startsWith('https://') ? endpoint : `https://api.github.com${endpoint}`;
     const method = String(options.method || 'GET').toUpperCase();
+    // Bust GitHub Contents API 60s edge cache on all GET /contents/ calls so SHA is always live!
+    if (method === 'GET' && /\/contents\//.test(url) && !/[?&](_|_cb)=/.test(url)) {
+      url += `${url.includes('?') ? '&' : '?'}ref=main&_=${Date.now()}`;
+    }
     const headers = {
       Accept: 'application/vnd.github+json',
       ...(state.token && state.authMode !== 'telegram' ? { Authorization: `Bearer ${state.token}` } : {}),
@@ -588,6 +592,47 @@
     try { json = text ? JSON.parse(text) : null; } catch {}
     if (!res.ok) { const e = new Error(json?.message || `GitHub API HTTP ${res.status}`); e.status = res.status; throw e; }
     return json;
+  }
+
+  async function commitRepoJsonWithRetry({ repoPath, defaultValue = null, mutate, message, maxRetries = 4 }) {
+    let lastErr = null;
+    for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+      let currentObj = null;
+      let fileSha = null;
+      try {
+        const f = await ghApi(`/repos/${state.repoFull}/contents/${repoPath}?ref=main&_cb=${Date.now()}_${attempt}`);
+        fileSha = f?.sha || null;
+        currentObj = JSON.parse(decodeUtf8Base64(f.content).replace(/^\uFEFF/, ''));
+      } catch (readErr) {
+        if (readErr && readErr.status && readErr.status !== 404) throw readErr;
+        if (defaultValue === null) throw readErr;
+        currentObj = JSON.parse(JSON.stringify(defaultValue));
+      }
+
+      const nextObj = await mutate(currentObj);
+      if (nextObj === null) return currentObj;
+
+      try {
+        await ghApi(`/repos/${state.repoFull}/contents/${repoPath}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: typeof message === 'function' ? message(nextObj) : message,
+            content: encodeUtf8Base64(JSON.stringify(nextObj, null, 2) + '\n'),
+            ...(fileSha ? { sha: fileSha } : {}),
+            branch: 'main',
+          }),
+        });
+        return nextObj;
+      } catch (putErr) {
+        lastErr = putErr;
+        const msg = String(putErr?.message || '');
+        const isShaConflict = putErr?.status === 409 || putErr?.status === 422 || /is at [0-9a-f]{40} but expected|does not match/i.test(msg);
+        if (!isShaConflict || attempt >= maxRetries) throw putErr;
+        await new Promise((r) => setTimeout(r, 260 * (attempt + 1)));
+      }
+    }
+    throw lastErr;
   }
 
   // ETag-aware GET for background live polling: 304 Not Modified costs ZERO GitHub API rate limit!
@@ -1105,7 +1150,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.7)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.8)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -4926,10 +4971,11 @@
       state.roles = normalizeRolesData(data.roles);
     } else if (state.canPushDirectly) {
       const payload = buildSyncedRolesPayload(nextRolesObj);
-      const fileData = await ghApi(`/repos/${state.repoFull}/contents/data/roles.json`);
-      await ghApi(`/repos/${state.repoFull}/contents/data/roles.json`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: commitMsg, content: encodeUtf8Base64(JSON.stringify(payload, null, 2) + '\n'), sha: fileData.sha, branch: 'main' }),
+      await commitRepoJsonWithRetry({
+        repoPath: 'data/roles.json',
+        defaultValue: payload,
+        message: commitMsg,
+        mutate: () => payload,
       });
       state.roles = normalizeRolesData(payload);
     } else {
@@ -4976,10 +5022,11 @@
       });
       state.config = data.config || nextCfg;
     } else if (state.canPushDirectly) {
-      const cfgFile = await ghApi(`/repos/${state.repoFull}/contents/data/config.json`);
-      await ghApi(`/repos/${state.repoFull}/contents/data/config.json`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: commitMsg, content: encodeUtf8Base64(JSON.stringify(nextCfg, null, 2) + '\n'), sha: cfgFile.sha, branch: 'main' }),
+      await commitRepoJsonWithRetry({
+        repoPath: 'data/config.json',
+        defaultValue: nextCfg,
+        message: commitMsg,
+        mutate: () => nextCfg,
       });
       if (ensureFolderSlug) {
         const keepPath = `evidence/${ensureFolderSlug}/.gitkeep`;
@@ -6162,13 +6209,16 @@
         }
 
         if (!modeUsed && state.canPushDirectly) {
-          const fileData = await ghApi(`/repos/${state.repoFull}/contents/data/notifications.json`);
-          const store = JSON.parse(decodeUtf8Base64(fileData.content).replace(/^\uFEFF/, '') || '{"subscribers":{}}');
-          store.subscribers = store.subscribers || {};
-          store.subscribers[state.user.login] = { ...prefs, login: state.user.login };
-          await ghApi(`/repos/${state.repoFull}/contents/data/notifications.json`, {
-            method: 'PUT', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ message: `chore(notify): update Telegram prefs for @${state.user.login}`, content: encodeUtf8Base64(JSON.stringify(store, null, 2) + '\n'), sha: fileData.sha, branch: 'main' }),
+          await commitRepoJsonWithRetry({
+            repoPath: 'data/notifications.json',
+            defaultValue: { subscribers: {} },
+            message: `chore(notify): update Telegram prefs for @${state.user.login}`,
+            mutate: (cur) => {
+              const store = cur && typeof cur === 'object' ? cur : { subscribers: {} };
+              store.subscribers = store.subscribers && typeof store.subscribers === 'object' ? store.subscribers : {};
+              store.subscribers[state.user.login] = { ...prefs, login: state.user.login };
+              return store;
+            },
           });
           modeUsed = 'direct';
         }
@@ -6537,33 +6587,24 @@
       // `data/unbans.json` (just like mass unban!) so it stays ONLY in External Lists!
       // -----------------------------------------------------------------------
       if (isExternalOnly) {
-        let unbansStore = { version: 1, updatedAt: null, entries: {} };
-        let uSha = null;
-        try {
-          const uf = await ghApi(`/repos/${state.repoFull}/contents/data/unbans.json`);
-          uSha = uf.sha;
-          unbansStore = JSON.parse(decodeUtf8Base64(uf.content).replace(/^\uFEFF/, ''));
-        } catch {}
-        unbansStore.entries = unbansStore.entries && typeof unbansStore.entries === 'object' ? unbansStore.entries : {};
-        unbansStore.entries[cleanId] = {
-          telegramId: cleanId,
-          at: nowIso,
-          actor: state.user.login,
-          reason: finalNote,
-          originalReason: String(extInfo?.reason || '').slice(0, 260),
-          sources: Array.isArray(extInfo?.sources) ? extInfo.sources.map((s) => s.name || s.id) : [],
-        };
-        unbansStore.updatedAt = nowIso;
-
-        await ghApi(`/repos/${state.repoFull}/contents/data/unbans.json`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: `chore(judge): direct external /unban ${cleanId} by @${state.user.login}`,
-            content: encodeUtf8Base64(JSON.stringify(unbansStore, null, 2) + '\n'),
-            ...(uSha ? { sha: uSha } : {}),
-            branch: 'main',
-          }),
+        const unbansStore = await commitRepoJsonWithRetry({
+          repoPath: 'data/unbans.json',
+          defaultValue: { version: 1, updatedAt: null, entries: {} },
+          message: `chore(judge): direct external /unban ${cleanId} by @${state.user.login}`,
+          mutate: (cur) => {
+            const store = cur && typeof cur === 'object' ? cur : { version: 1, updatedAt: null, entries: {} };
+            store.entries = store.entries && typeof store.entries === 'object' ? store.entries : {};
+            store.entries[cleanId] = {
+              telegramId: cleanId,
+              at: nowIso,
+              actor: state.user.login,
+              reason: finalNote,
+              originalReason: String(extInfo?.reason || '').slice(0, 260),
+              sources: Array.isArray(extInfo?.sources) ? extInfo.sources.map((s) => s.name || s.id) : [],
+            };
+            store.updatedAt = nowIso;
+            return store;
+          },
         });
 
         await ghApi(`/repos/${state.repoFull}/actions/workflows/judge.yml/dispatches`, {
@@ -6591,45 +6632,34 @@
       // and move to «Архив и разбаны» with full history preserved!
       // -----------------------------------------------------------------------
       const casePath = `data/cases/${cleanId}.json`;
-      let latestCase = null;
-      let fileSha = null;
-      try {
-        const fileObj = await ghApi(`/repos/${state.repoFull}/contents/${casePath}`);
-        fileSha = fileObj.sha;
-        latestCase = JSON.parse(decodeUtf8Base64(fileObj.content).replace(/^\uFEFF/, ''));
-      } catch {
-        latestCase = {
-          ...effectiveCase,
-          telegramIds: getCaseTelegramIds(effectiveCase),
-          evidence: Array.from(new Set(effectiveCase.evidence || [])),
-          reporters: getCaseReporters(effectiveCase),
-          timeline: Array.isArray(effectiveCase.timeline) ? effectiveCase.timeline.slice() : [],
-        };
-      }
-
-      latestCase.status = 'UNBANNED';
-      latestCase.activeIssue = null;
-      latestCase.hadPastBan = true;
-      latestCase.updatedAt = nowIso;
-      if (extInfo) {
-        latestCase.inBedolagaUpstream = Boolean(latestCase.inBedolagaUpstream || (extInfo.sources || []).some((s) => s.id === 'bedolaga'));
-        if (!Array.isArray(latestCase.externalSources) || !latestCase.externalSources.length) {
-          latestCase.externalSources = extInfo.sources || [];
-        }
-        if (!latestCase.bedolagaReason && extInfo.reason) latestCase.bedolagaReason = extInfo.reason;
-      }
-      latestCase.timeline = Array.isArray(latestCase.timeline) ? latestCase.timeline : [];
-      latestCase.timeline.push(timelineEv);
-
-      await ghApi(`/repos/${state.repoFull}/contents/${casePath}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: `chore(judge): direct /unban ${cleanId} by @${state.user.login}`,
-          content: encodeUtf8Base64(JSON.stringify(latestCase, null, 2) + '\n'),
-          ...(fileSha ? { sha: fileSha } : {}),
-          branch: 'main',
-        }),
+      const fallbackCaseObj = {
+        ...effectiveCase,
+        telegramIds: getCaseTelegramIds(effectiveCase),
+        evidence: Array.from(new Set(effectiveCase.evidence || [])),
+        reporters: getCaseReporters(effectiveCase),
+        timeline: Array.isArray(effectiveCase.timeline) ? effectiveCase.timeline.slice() : [],
+      };
+      const latestCase = await commitRepoJsonWithRetry({
+        repoPath: casePath,
+        defaultValue: fallbackCaseObj,
+        message: `chore(judge): direct /unban ${cleanId} by @${state.user.login}`,
+        mutate: (cur) => {
+          const obj = cur && typeof cur === 'object' ? cur : JSON.parse(JSON.stringify(fallbackCaseObj));
+          obj.status = 'UNBANNED';
+          obj.activeIssue = null;
+          obj.hadPastBan = true;
+          obj.updatedAt = nowIso;
+          if (extInfo) {
+            obj.inBedolagaUpstream = Boolean(obj.inBedolagaUpstream || (extInfo.sources || []).some((s) => s.id === 'bedolaga'));
+            if (!Array.isArray(obj.externalSources) || !obj.externalSources.length) {
+              obj.externalSources = extInfo.sources || [];
+            }
+            if (!obj.bedolagaReason && extInfo.reason) obj.bedolagaReason = extInfo.reason;
+          }
+          obj.timeline = Array.isArray(obj.timeline) ? obj.timeline : [];
+          if (!obj.timeline.some((e) => e.eventKey === timelineEv.eventKey)) obj.timeline.push(timelineEv);
+          return obj;
+        },
       });
 
       const activeIssNum = effectiveCase?.activeIssue?.number || null;
@@ -6782,36 +6812,26 @@
           throw new Error('Для массового разбана нужен GitHub-токен владельца/администратора с правом записи в репозиторий (public_repo).');
         }
 
-        let unbansStore = { version: 1, updatedAt: null, entries: {} };
-        let fileSha = null;
-        try {
-          const f = await ghApi(`/repos/${state.repoFull}/contents/data/unbans.json`);
-          fileSha = f.sha;
-          unbansStore = JSON.parse(decodeUtf8Base64(f.content).replace(/^\uFEFF/, ''));
-        } catch {}
-        unbansStore.entries = unbansStore.entries && typeof unbansStore.entries === 'object' ? unbansStore.entries : {};
-
-        for (const it of payloadItems) {
-          unbansStore.entries[it.telegramId] = {
-            telegramId: it.telegramId,
-            at: nowIso,
-            actor: state.user.login,
-            reason,
-            originalReason: it.originalReason,
-            sources: it.sources,
-          };
-        }
-        unbansStore.updatedAt = nowIso;
-
-        await ghApi(`/repos/${state.repoFull}/contents/data/unbans.json`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: `chore(judge): bulk /unban ${payloadItems.length} IDs by @${state.user.login}`,
-            content: encodeUtf8Base64(JSON.stringify(unbansStore, null, 2) + '\n'),
-            ...(fileSha ? { sha: fileSha } : {}),
-            branch: 'main',
-          }),
+        const unbansStore = await commitRepoJsonWithRetry({
+          repoPath: 'data/unbans.json',
+          defaultValue: { version: 1, updatedAt: null, entries: {} },
+          message: `chore(judge): bulk /unban ${payloadItems.length} IDs by @${state.user.login}`,
+          mutate: (cur) => {
+            const store = cur && typeof cur === 'object' ? cur : { version: 1, updatedAt: null, entries: {} };
+            store.entries = store.entries && typeof store.entries === 'object' ? store.entries : {};
+            for (const it of payloadItems) {
+              store.entries[it.telegramId] = {
+                telegramId: it.telegramId,
+                at: nowIso,
+                actor: state.user.login,
+                reason,
+                originalReason: it.originalReason,
+                sources: it.sources,
+              };
+            }
+            store.updatedAt = nowIso;
+            return store;
+          },
         });
 
         await ghApi(`/repos/${state.repoFull}/actions/workflows/judge.yml/dispatches`, {
@@ -6938,26 +6958,21 @@
       updatedCase = latestCase;
     } catch {}
 
-    // Also update data/unbans.json if this ID exists there
+    // Also update data/unbans.json if this ID exists there (with automatic 409 SHA retry)
     if (state.unbans?.entries?.[cleanId]) {
       try {
-        const uf = await ghApi(`/repos/${state.repoFull}/contents/data/unbans.json`);
-        const store = JSON.parse(decodeUtf8Base64(uf.content).replace(/^\uFEFF/, ''));
-        if (store?.entries?.[cleanId]) {
-          store.entries[cleanId].reason = trimmed;
-          store.updatedAt = nowEdit;
-          await ghApi(`/repos/${state.repoFull}/contents/data/unbans.json`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              message: `chore(judge): edit unban comment for ${cleanId} by @${state.user.login}`,
-              content: encodeUtf8Base64(JSON.stringify(store, null, 2) + '\n'),
-              sha: uf.sha,
-              branch: 'main',
-            }),
-          });
-          state.unbans = store;
-        }
+        const store = await commitRepoJsonWithRetry({
+          repoPath: 'data/unbans.json',
+          defaultValue: { version: 1, updatedAt: null, entries: {} },
+          message: `chore(judge): edit unban comment for ${cleanId} by @${state.user.login}`,
+          mutate: (cur) => {
+            if (!cur?.entries?.[cleanId]) return null;
+            cur.entries[cleanId].reason = trimmed;
+            cur.updatedAt = nowEdit;
+            return cur;
+          },
+        });
+        if (store) state.unbans = store;
       } catch {}
     }
 

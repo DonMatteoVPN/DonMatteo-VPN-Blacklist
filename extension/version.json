@@ -1,11 +1,10 @@
 {
-  "version": "6.7.7",
-  "releasedAt": "2026-12-15T16:15:00.000Z",
+  "version": "6.7.8",
+  "releasedAt": "2026-12-15T16:55:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Точная статистика активных банов и разбанов на портале и в расширении: вычитаются все разбаненные из data/unbans.json и архива, показывается реальное общее число в бане («Всего в бане» / «Всего в ЧС») и количество снятых банов («Снято банов»)",
-    "Левое боковое меню форума (.sidebar-left) получило собственную прокрутку (max-height + overflow-y: auto) — нижние разделы и «Управление ADMIN» всегда доступны при любой длине ленты"
+    "Исправлена ошибка конфликта SHA при массовом разбане и последовательных действиях в GitHub API («is at ... but expected ...», HTTP 409): добавлено принудительное сброс-кэширование GET /contents/ и автоматический повтор коммита с актуальным SHA и слиянием состояния"
   ]
 }
