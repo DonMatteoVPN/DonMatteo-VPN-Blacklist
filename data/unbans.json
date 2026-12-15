@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-15T13:54:44.998Z",
+  "updatedAt": "2026-12-15T13:55:12.686Z",
   "entries": {
     "777000": {
       "telegramId": "777000",
@@ -12028,6 +12028,16 @@
       "actor": "DonMatteoVPN",
       "reason": "Бан из базы снят, БАН НЕОБОСНОВАН и без доказательств!",
       "originalReason": "Шаринг подписок",
+      "sources": [
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ]
+    },
+    "6049580876": {
+      "telegramId": "6049580876",
+      "at": "2026-12-15T13:55:12.686Z",
+      "actor": "DonMatteoVPN",
+      "reason": "Бан из базы снят, доказательств нет, ссылка не выдает доказательства!",
+      "originalReason": "Перепродажа подписок (https://vk.ru/12wb12wb12)",
       "sources": [
         "BEDOLAGA-DEV/VPN-BLACKLIST"
       ]
