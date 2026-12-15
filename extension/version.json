@@ -1,11 +1,10 @@
 {
-  "version": "6.7.2",
-  "releasedAt": "2026-12-15T14:25:00.000Z",
+  "version": "6.7.3",
+  "releasedAt": "2026-12-15T14:58:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлена ошибка «switchManageTab is not defined» при открытии раздела «Управление ADMIN» (восстановлены все 5 функций панели управления)",
-    "Категории нарушений в боковом меню больше не обрезаются — включён аккуратный перенос строк, подсветка ненулевых счётчиков и расширенный набор из 10 профильных VPN-категорий"
+    "Исправлен фильтр «Без обоснования»: реальные краткие причины («шаринг», «шеринг», «скам», «атака», «мультиакк», «угрозы» со ссылкой или без) больше не помечаются как «Без обоснования» — помечаются только пустые причины, заглушки и записи с одной ссылкой без текста"
   ]
 }

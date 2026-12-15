@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.2
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.3
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1097,7 +1097,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.2)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.3)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -3202,6 +3202,7 @@
 
   const GENERIC_REASON_STUBS = new Set([
     '', '-', '—', '–', '...', 'нет', 'нет причины', 'без причины', 'без обоснования',
+    'причина не указана', 'не указано', 'не указана', 'unknown', 'хз',
     'бан', 'ban', 'banned', 'чс', 'тест', 'test', 'n/a', 'na', 'none', 'null', 'other', 'другое',
   ]);
 
@@ -3219,12 +3220,19 @@
     const lowRaw = raw.toLowerCase();
     if (GENERIC_REASON_STUBS.has(lowRaw)) return true;
     if (/^(бан из |внешний ч[её]рный список|внешняя база)/i.test(raw)) return true;
+
     const cleaned = stripLinksFromReason(raw);
-    if (!cleaned) return true;
-    const lowClean = cleaned.toLowerCase().replace(/^[.,;:!?\-—–/\\|()\[\]\s]+|[.,;:!?\-—–/\\|()\[\]\s]+$/g, '');
+    if (!cleaned) return true; // Только ссылка / @username без текстовой причины
+
+    const lowClean = cleaned
+      .toLowerCase()
+      .replace(/^[и,.\s;:!?\-—–/\\|()\[\]]+|[,.\s;:!?\-—–/\\|()\[\]]+$/gi, '');
     if (GENERIC_REASON_STUBS.has(lowClean)) return true;
-    const alphaLen = lowClean.replace(/[^a-zа-яё0-9]/gi, '').length;
-    if (alphaLen < 10) return true;
+
+    // Любая реальная текстовая причина (включая «шаринг», «скам», «атака», «мультиакк», «ddos», «фрод»)
+    // считается обоснованием, если содержит хотя бы 3 буквы и не является заглушкой
+    const letterCount = lowClean.replace(/[^a-zа-яё]/gi, '').length;
+    if (letterCount < 3) return true;
     return false;
   }
 
