@@ -3,12 +3,12 @@
   "service": "DonMatteo Eco System — VPN Blacklist",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
   "repository": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist",
-  "generatedAt": "2026-12-15T13:28:29.507Z",
+  "generatedAt": "2026-12-15T13:28:42.148Z",
   "note": "Структурированный JSON API со всеми источниками и доказательствами. Для VPN-ботов используйте blacklist.txt или feeds/blacklist-merged.txt.",
   "stats": {
-    "totalActive": 40,
+    "totalActive": 33,
     "donmatteoVerified": 1,
-    "externalUpstreamOnly": 39,
+    "externalUpstreamOnly": 32,
     "bothSources": 0,
     "connectedSources": 1
   },
@@ -132,66 +132,6 @@
       "evidenceCount": 0,
       "evidenceFolder": null,
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/bedolaga/940675418",
-      "updatedAt": "2026-12-15T13:07:46.730Z"
-    },
-    {
-      "telegramId": "1138263566",
-      "usernames": [],
-      "emails": [],
-      "status": "EXTERNAL_UPSTREAM",
-      "source": "bedolaga",
-      "sources": [
-        "BEDOLAGA-DEV/VPN-BLACKLIST"
-      ],
-      "inDonMatteo": false,
-      "inBedolaga": true,
-      "category": "upstream",
-      "categoryLabel": "BEDOLAGA-DEV/VPN-BLACKLIST",
-      "reason": "Мультиаккаунт",
-      "externalReason": "Мультиаккаунт",
-      "evidenceCount": 0,
-      "evidenceFolder": null,
-      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/bedolaga/1138263566",
-      "updatedAt": "2026-12-15T13:07:46.730Z"
-    },
-    {
-      "telegramId": "1332054984",
-      "usernames": [],
-      "emails": [],
-      "status": "EXTERNAL_UPSTREAM",
-      "source": "bedolaga",
-      "sources": [
-        "BEDOLAGA-DEV/VPN-BLACKLIST"
-      ],
-      "inDonMatteo": false,
-      "inBedolaga": true,
-      "category": "upstream",
-      "categoryLabel": "BEDOLAGA-DEV/VPN-BLACKLIST",
-      "reason": "Мультиаккаунт",
-      "externalReason": "Мультиаккаунт",
-      "evidenceCount": 0,
-      "evidenceFolder": null,
-      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/bedolaga/1332054984",
-      "updatedAt": "2026-12-15T13:07:46.730Z"
-    },
-    {
-      "telegramId": "1364679885",
-      "usernames": [],
-      "emails": [],
-      "status": "EXTERNAL_UPSTREAM",
-      "source": "bedolaga",
-      "sources": [
-        "BEDOLAGA-DEV/VPN-BLACKLIST"
-      ],
-      "inDonMatteo": false,
-      "inBedolaga": true,
-      "category": "upstream",
-      "categoryLabel": "BEDOLAGA-DEV/VPN-BLACKLIST",
-      "reason": "Мультиаккаунт",
-      "externalReason": "Мультиаккаунт",
-      "evidenceCount": 0,
-      "evidenceFolder": null,
-      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/bedolaga/1364679885",
       "updatedAt": "2026-12-15T13:07:46.730Z"
     },
     {
@@ -395,26 +335,6 @@
       "updatedAt": "2026-12-15T13:07:46.730Z"
     },
     {
-      "telegramId": "6241323119",
-      "usernames": [],
-      "emails": [],
-      "status": "EXTERNAL_UPSTREAM",
-      "source": "bedolaga",
-      "sources": [
-        "BEDOLAGA-DEV/VPN-BLACKLIST"
-      ],
-      "inDonMatteo": false,
-      "inBedolaga": true,
-      "category": "upstream",
-      "categoryLabel": "BEDOLAGA-DEV/VPN-BLACKLIST",
-      "reason": "Мультиаккаунт",
-      "externalReason": "Мультиаккаунт",
-      "evidenceCount": 0,
-      "evidenceFolder": null,
-      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/bedolaga/6241323119",
-      "updatedAt": "2026-12-15T13:07:46.730Z"
-    },
-    {
       "telegramId": "6510313231",
       "usernames": [],
       "emails": [],
@@ -495,26 +415,6 @@
       "updatedAt": "2026-12-15T13:07:46.730Z"
     },
     {
-      "telegramId": "7319838738",
-      "usernames": [],
-      "emails": [],
-      "status": "EXTERNAL_UPSTREAM",
-      "source": "bedolaga",
-      "sources": [
-        "BEDOLAGA-DEV/VPN-BLACKLIST"
-      ],
-      "inDonMatteo": false,
-      "inBedolaga": true,
-      "category": "upstream",
-      "categoryLabel": "BEDOLAGA-DEV/VPN-BLACKLIST",
-      "reason": "Мультиаккаунт",
-      "externalReason": "Мультиаккаунт",
-      "evidenceCount": 0,
-      "evidenceFolder": null,
-      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/bedolaga/7319838738",
-      "updatedAt": "2026-12-15T13:07:46.730Z"
-    },
-    {
       "telegramId": "7337440580",
       "usernames": [],
       "emails": [],
@@ -592,26 +492,6 @@
       "evidenceCount": 0,
       "evidenceFolder": null,
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/bedolaga/7774991859",
-      "updatedAt": "2026-12-15T13:07:46.730Z"
-    },
-    {
-      "telegramId": "7775152941",
-      "usernames": [],
-      "emails": [],
-      "status": "EXTERNAL_UPSTREAM",
-      "source": "bedolaga",
-      "sources": [
-        "BEDOLAGA-DEV/VPN-BLACKLIST"
-      ],
-      "inDonMatteo": false,
-      "inBedolaga": true,
-      "category": "upstream",
-      "categoryLabel": "BEDOLAGA-DEV/VPN-BLACKLIST",
-      "reason": "Мультиаккаунт",
-      "externalReason": "Мультиаккаунт",
-      "evidenceCount": 0,
-      "evidenceFolder": null,
-      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/bedolaga/7775152941",
       "updatedAt": "2026-12-15T13:07:46.730Z"
     },
     {
@@ -699,26 +579,6 @@
       "evidenceFolder": "evidence/reselling/8310122968_SilentLink_info",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8310122968",
       "updatedAt": "2026-12-15T11:47:36.415Z"
-    },
-    {
-      "telegramId": "8347976136",
-      "usernames": [],
-      "emails": [],
-      "status": "EXTERNAL_UPSTREAM",
-      "source": "bedolaga",
-      "sources": [
-        "BEDOLAGA-DEV/VPN-BLACKLIST"
-      ],
-      "inDonMatteo": false,
-      "inBedolaga": true,
-      "category": "upstream",
-      "categoryLabel": "BEDOLAGA-DEV/VPN-BLACKLIST",
-      "reason": "Мультиаккаунт",
-      "externalReason": "Мультиаккаунт",
-      "evidenceCount": 0,
-      "evidenceFolder": null,
-      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/bedolaga/8347976136",
-      "updatedAt": "2026-12-15T13:07:46.730Z"
     },
     {
       "telegramId": "8372439862",
