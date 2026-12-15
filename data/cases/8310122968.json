@@ -31,7 +31,7 @@
     "voters": []
   },
   "createdAt": "2026-12-15T11:46:35Z",
-  "updatedAt": "2026-12-15T11:47:36.415Z",
+  "updatedAt": "2026-12-15T14:02:08.991Z",
   "timeline": [
     {
       "eventKey": "report-open-4",
@@ -52,12 +52,24 @@
       "at": "2026-12-15T11:47:36.415Z",
       "actor": "DonMatteoVPN",
       "issueNumber": 4,
-      "note": "Заблокирован решением модерации"
+      "note": "Заблокирован за перепродажу",
+      "editedBy": "DonMatteoVPN",
+      "editedAt": "2026-12-15T14:02:08.991Z"
     }
   ],
   "notifiedKeys": [
     "report:8310122968:2026-12-15T11:46:35Z",
     "banned:8310122968:2026-12-15T11:47:36.415Z"
   ],
-  "hadPastBan": true
+  "hadPastBan": true,
+  "lastVerdict": {
+    "eventKey": "direct-1797335256415",
+    "type": "ADMIN_BANNED",
+    "at": "2026-12-15T11:47:36.415Z",
+    "actor": "DonMatteoVPN",
+    "issueNumber": 4,
+    "note": "Заблокирован за перепродажу",
+    "editedBy": "DonMatteoVPN",
+    "editedAt": "2026-12-15T14:02:08.991Z"
+  }
 }
