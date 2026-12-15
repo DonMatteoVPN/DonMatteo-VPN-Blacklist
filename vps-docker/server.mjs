@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.3
+ *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.4
  *  Zero external npm dependencies! Pure Node.js 24 (`node:sqlite`, `node:http`, `node:crypto`).
  *
  *  Provides:
@@ -40,7 +40,7 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-const APP_VERSION = '6.7.3';
+const APP_VERSION = '6.7.4';
 const APP_ROOT = process.cwd();
 const SITE_DIR = path.join(APP_ROOT, 'site');
 const ASSETS_DIR = path.join(APP_ROOT, 'assets');
@@ -261,7 +261,7 @@ async function verifyGithubTokenCached(rawToken) {
   if (cached && Date.now() < cached.expiresAt) return cached.user;
   try {
     const res = await fetch('https://api.github.com/user', {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.3' },
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.4' },
     });
     if (!res.ok) return null;
     const u = await res.json();
@@ -1083,7 +1083,7 @@ async function syncExternalSourcesNow() {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 25000);
-      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.3' } });
+      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.4' } });
       clearTimeout(t);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const map = parsePayload(await res.text(), name);
@@ -1138,7 +1138,7 @@ function scheduleGitHubMirrorSync() {
       for (const [repoPath, content] of files) {
         let sha = null;
         const getRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.3' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.4' },
         });
         if (getRes.ok) {
           const prev = await getRes.json();
@@ -1148,7 +1148,7 @@ function scheduleGitHubMirrorSync() {
         }
         await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
           method: 'PUT',
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.3' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.4' },
           body: JSON.stringify({
             message: `chore(vps-mirror): sync ${repoPath}`,
             content: Buffer.from(content, 'utf8').toString('base64'),
@@ -1220,7 +1220,7 @@ async function importFromSeedAndGitHub(forceGitHub = false) {
     try {
       const ghHeaders = {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'DonMatteo-VPS-Importer/6.7.3',
+        'User-Agent': 'DonMatteo-VPS-Importer/6.7.4',
         ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
       };
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues?state=open&per_page=100`, { headers: ghHeaders });
@@ -2062,6 +2062,26 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/vps/requests' && req.method === 'GET') {
         const kind = url.searchParams.get('kind') || '';
         const mineOnly = url.searchParams.get('mine') === '1';
+        const allAccessible = url.searchParams.get('all_accessible') === '1';
+        if (allAccessible) {
+          const allRows = db.prepare('SELECT * FROM requests ORDER BY id DESC LIMIT 60').all();
+          const filtered = allRows.filter((r) => {
+            const isMine = String(r.applicant || '').toLowerCase() === actorName.toLowerCase();
+            const canApp = r.kind === 'role-request' ? perms.canApproveRoleRequests : perms.canApproveSourceRequests;
+            return isMine || canApp;
+          });
+          return json(200, filtered.map((r) => ({
+            number: r.issue_number,
+            kind: r.kind,
+            state: r.status,
+            title: r.title,
+            body: r.body,
+            payload: JSON.parse(r.payload_json || '{}'),
+            html_url: `${PUBLIC_BASE_URL}/${r.kind === 'role-request' ? '#/rules' : '#/bedolaga'}`,
+            created_at: r.created_at,
+            user: { login: r.applicant },
+          })));
+        }
         const isApprover = kind === 'role-request' ? perms.canApproveRoleRequests : perms.canApproveSourceRequests;
         if (!mineOnly && !isApprover) return json(403, { ok: false, error: 'Нет прав на просмотр чужих заявок' });
         const rows = mineOnly

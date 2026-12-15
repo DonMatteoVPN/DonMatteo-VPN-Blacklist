@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.3
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.4
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -176,6 +176,9 @@
     selectedBulkFeedIds: new Set(),
     pendingBulkUnban: null,
     showAllSidebarCats: false,
+    portalAlerts: [],
+    portalInboxFilter: 'all',
+    portalAlertsTimer: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -478,6 +481,7 @@
           }
           if (msg.type === 'case_updated' || msg.type === 'feed_updated' || msg.type === 'config_updated') {
             await loadAllData();
+            refreshPortalPriorityAlerts();
             if (!$('view-feed')?.classList.contains('hidden')) renderFeed();
             if (state.activeThreadContext && !$('view-thread')?.classList.contains('hidden') && (!msg.telegramId || String(msg.telegramId) === String(state.activeThreadContext.tgId))) {
               renderThreadPage(state.activeThreadContext.tgId, false);
@@ -485,9 +489,12 @@
             return;
           }
 
-          if (msg.type === 'requests_updated' && !$('view-roles')?.classList.contains('hidden')) {
+          if (msg.type === 'requests_updated') {
+            refreshPortalPriorityAlerts();
+            if (!$('view-roles')?.classList.contains('hidden')) {
             if (state.canApproveRoleRequests) loadPendingRoleRequests();
             if (state.canApproveSourceRequests) loadPendingSourceRequests();
+            }
           }
         } catch {}
       };
@@ -843,6 +850,7 @@
           mergeLiveIssuesIntoIndex(res.data);
           renderSidebarAndStats();
           renderFeed();
+          refreshPortalPriorityAlerts();
         }
       } catch {}
     }, intervalMs);
@@ -1097,7 +1105,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.3)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.4)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -1462,6 +1470,7 @@
       renderPublicRulesRoster();
       renderAdminRolesPage();
       await syncRemoteNotifPrefsOnLogin();
+      await refreshPortalPriorityAlerts();
     } catch (err) {
       // Only wipe saved GitHub session on genuine HTTP 401 (revoked/invalid token).
       // On offline/reboot/5xx errors, restore cached profile so the user stays logged in!
@@ -2342,6 +2351,10 @@
       };
     }
 
+    if (fullCase.status === 'APPEALED') {
+      const hitA = (state.portalAlerts || []).find((a) => !a.read && a.route === `/case/${fullCase.telegramId}`);
+      if (hitA) markPortalAlertRead(hitA.key, false);
+    }
     const meta = STATUS_META[fullCase.status] || STATUS_META.PENDING;
     const cat = getCategoryInfo(fullCase.category);
     const reporters = getCaseReporters(fullCase);
@@ -5528,6 +5541,387 @@
     $('notifActiveDot')?.classList.toggle('hidden', !active);
   }
 
+
+  function getPortalInboxStorageKey() {
+    const login = String(state.user?.linkedGithub || state.user?.login || '').trim().toLowerCase();
+    return login ? `dm_portal_inbox_v674_${login}` : '';
+  }
+
+  function loadPortalInboxState() {
+    const key = getPortalInboxStorageKey();
+    if (!key) return { readKeys: new Set(), dismissedKeys: new Set() };
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) || '{}');
+      return {
+        readKeys: new Set(Array.isArray(raw.readKeys) ? raw.readKeys.map(String) : []),
+        dismissedKeys: new Set(Array.isArray(raw.dismissedKeys) ? raw.dismissedKeys.map(String) : []),
+      };
+    } catch {
+      return { readKeys: new Set(), dismissedKeys: new Set() };
+    }
+  }
+
+  function savePortalInboxState(readSet, dismissedSet) {
+    const key = getPortalInboxStorageKey();
+    if (!key) return;
+    try {
+      localStorage.setItem(key, JSON.stringify({
+        readKeys: Array.from(readSet).slice(-500),
+        dismissedKeys: Array.from(dismissedSet).slice(-500),
+      }));
+    } catch {}
+  }
+
+  function markPortalAlertRead(alertKey, silent = false) {
+    if (!alertKey) return;
+    const { readKeys, dismissedKeys } = loadPortalInboxState();
+    readKeys.add(String(alertKey));
+    savePortalInboxState(readKeys, dismissedKeys);
+    state.portalAlerts = state.portalAlerts.map((a) => (a.key === alertKey ? { ...a, read: true } : a));
+    if (!silent) {
+      renderPortalPriorityBar();
+      if (!$('portalInboxModal')?.classList.contains('hidden')) renderPortalInboxModal();
+    }
+  }
+
+  function dismissPortalAlert(alertKey) {
+    if (!alertKey) return;
+    const { readKeys, dismissedKeys } = loadPortalInboxState();
+    dismissedKeys.add(String(alertKey));
+    savePortalInboxState(readKeys, dismissedKeys);
+    state.portalAlerts = state.portalAlerts.filter((a) => a.key !== alertKey);
+    renderPortalPriorityBar();
+    if (!$('portalInboxModal')?.classList.contains('hidden')) renderPortalInboxModal();
+  }
+
+  function markAllPortalAlertsRead() {
+    const { readKeys, dismissedKeys } = loadPortalInboxState();
+    for (const a of state.portalAlerts) readKeys.add(String(a.key));
+    savePortalInboxState(readKeys, dismissedKeys);
+    state.portalAlerts = state.portalAlerts.map((a) => ({ ...a, read: true }));
+    renderPortalPriorityBar();
+    renderPortalInboxModal();
+  }
+
+  function clearReadPortalAlerts() {
+    const { readKeys, dismissedKeys } = loadPortalInboxState();
+    for (const a of state.portalAlerts) {
+      if (a.read) dismissedKeys.add(String(a.key));
+    }
+    savePortalInboxState(readKeys, dismissedKeys);
+    state.portalAlerts = state.portalAlerts.filter((a) => !a.read);
+    renderPortalPriorityBar();
+    renderPortalInboxModal();
+  }
+
+  function getPortalAppealStakeholderForCase(c) {
+    if (!c || c.status !== 'APPEALED') return null;
+    const loginLow = String(state.user?.linkedGithub || state.user?.login || '').replace(/^@+/, '').trim().toLowerCase();
+    if (!loginLow) return null;
+
+    const parseLogins = (raw) => (Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/))
+      .map((x) => String(x || '').replace(/^@+/, '').trim().toLowerCase()).filter(Boolean);
+
+    const compSet = new Set(parseLogins([c.author, ...(Array.isArray(c.reporters) ? c.reporters : [])]));
+    const isComplaintAuthor = compSet.has(loginLow);
+
+    const caseSourceNames = getCaseExternalSourceNames(c).map((s) => s.toLowerCase());
+    const caseSourceIds = new Set();
+    if (Array.isArray(c.externalSources)) {
+      for (const s of c.externalSources) caseSourceIds.add(String(typeof s === 'object' ? (s.id || s.name) : s).toLowerCase());
+    }
+    for (const oneId of getCaseTelegramIds(c)) {
+      const ext = state.externalMap?.get(String(oneId));
+      if (ext && Array.isArray(ext.sources)) {
+        for (const s of ext.sources) caseSourceIds.add(String(s.id || s.name).toLowerCase());
+      }
+    }
+    if (c.inBedolagaUpstream) caseSourceIds.add('bedolaga');
+
+    const ownedSources = [];
+    for (const cfgSrc of (Array.isArray(state.config?.externalSources) ? state.config.externalSources : [])) {
+      const cid = String(cfgSrc?.id || '').toLowerCase();
+      const cname = String(cfgSrc?.name || '').toLowerCase();
+      const hit = (cid && caseSourceIds.has(cid)) || (cname && caseSourceNames.includes(cname));
+      if (!hit) continue;
+      if (parseLogins([cfgSrc.author, ...(Array.isArray(cfgSrc.authors) ? cfgSrc.authors : [])]).includes(loginLow)) {
+        ownedSources.push(String(cfgSrc.name || cfgSrc.id));
+      }
+    }
+
+    if (!isComplaintAuthor && !ownedSources.length) return null;
+    if (isComplaintAuthor && ownedSources.length) {
+      return { badge: 'АПЕЛЛЯЦИЯ · ВАША ЖАЛОБА И БАЗА', sourceNames: ownedSources };
+    }
+    if (isComplaintAuthor) {
+      return { badge: 'АПЕЛЛЯЦИЯ · ВАША ЖАЛОБА', sourceNames: [] };
+    }
+    return { badge: 'АПЕЛЛЯЦИЯ · ВАША ВНЕШНЯЯ БАЗА', sourceNames: ownedSources };
+  }
+
+  async function refreshPortalPriorityAlerts() {
+    if (!state.token || !state.user) {
+      state.portalAlerts = [];
+      renderPortalPriorityBar();
+      return;
+    }
+
+    const { readKeys, dismissedKeys } = loadPortalInboxState();
+    const myLoginLow = String(state.user?.linkedGithub || state.user?.login || '').replace(/^@+/, '').trim().toLowerCase();
+    const collected = [];
+
+    // 1. Personal Appeal Alerts (complaint author OR external list author)
+    for (const c of (state.index?.cases || [])) {
+      if (!c || c.status !== 'APPEALED') continue;
+      const st = getPortalAppealStakeholderForCase(c);
+      if (!st) continue;
+      const tgId = String(c.telegramId);
+      const uPart = (c.usernames || []).length ? ` (@${c.usernames[0]})` : '';
+      const key = `portal_appeal:${tgId}:${c.activeIssue?.number || c.latestIssueNumber || c.updatedAt || ''}`;
+      if (dismissedKeys.has(key)) continue;
+
+      const srcNote = st.sourceNames.length ? `База: ${st.sourceNames.join(', ')} · ` : '';
+      collected.push({
+        key,
+        kind: 'appeal',
+        badge: st.badge,
+        title: `Открыта апелляция по Telegram ID ${tgId}${uPart}`,
+        body: `${srcNote}${String(c.summary || 'Проверьте контрдоказательства и проголосуйте в карточке.').slice(0, 180)}`,
+        route: `/case/${tgId}`,
+        at: c.activeIssue?.createdAt || c.updatedAt || new Date().toISOString(),
+        read: readKeys.has(key),
+      });
+    }
+
+    // 2. Private Application Chat & Status Updates (role-request & source-request)
+    try {
+      let accessibleIssues = [];
+      if (state.vpsMode) {
+        accessibleIssues = await vpsApi('/api/vps/requests?all_accessible=1');
+      } else {
+        const [rRes, sRes] = await Promise.all([
+          ghApiConditional(`/repos/${state.repoFull}/issues?state=all&labels=role-request&per_page=25`),
+          ghApiConditional(`/repos/${state.repoFull}/issues?state=all&labels=source-request&per_page=25`),
+        ]);
+        const rArr = Array.isArray(rRes.data) ? rRes.data.map((x) => ({ ...x, _kind: 'role-request' })) : [];
+        const sArr = Array.isArray(sRes.data) ? sRes.data.map((x) => ({ ...x, _kind: 'source-request' })) : [];
+        accessibleIssues = [...rArr, ...sArr];
+      }
+
+      for (const iss of (Array.isArray(accessibleIssues) ? accessibleIssues : [])) {
+        if (!iss || iss.pull_request) continue;
+        const labels = (iss.labels || []).map((l) => String(l.name || '').toLowerCase());
+        const kind = iss.kind || iss._kind || (labels.includes('role-request') ? 'role-request' : 'source-request');
+        const isRoleReq = kind === 'role-request';
+        const isApprover = isRoleReq ? state.canApproveRoleRequests : state.canApproveSourceRequests;
+
+        const markerRx = isRoleReq ? /<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/ : /<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/;
+        const pm = String(iss.body || '').match(markerRx);
+        let applicantLow = String(iss.user?.login || '').toLowerCase();
+        if (pm) { try { const p = JSON.parse(pm[1]); if (p?.applicant) applicantLow = String(p.applicant).trim().toLowerCase(); } catch {} }
+        const isMyApp = Boolean(myLoginLow && applicantLow === myLoginLow);
+
+        if (!isApprover && !isMyApp) continue;
+
+        let chatMessages = [];
+        if (state.vpsMode) {
+          chatMessages = Array.isArray(iss.payload?.chat) ? iss.payload.chat : [];
+        } else if ((iss.comments || 0) > 0) {
+          try {
+            const cRes = await ghApiConditional(`/repos/${state.repoFull}/issues/${iss.number}/comments?per_page=50`);
+            for (const cm of (Array.isArray(cRes.data) ? cRes.data : [])) {
+              const m = String(cm?.body || '').match(/<!--\s*DM_APP_CHAT\s*([\s\S]*?)\s*-->/);
+              if (!m) continue;
+              try {
+                const parsed = JSON.parse(m[1]);
+                chatMessages.push({
+                  id: cm.id,
+                  actor: parsed.actor || cm.user?.login || 'user',
+                  role: parsed.role || 'reviewer',
+                  action: parsed.action || 'message',
+                  message: parsed.message || '',
+                  at: parsed.at || cm.created_at,
+                });
+              } catch {}
+            }
+          } catch {}
+        }
+
+        const actionBadges = {
+          approve: 'ЗАЯВКА ОДОБРЕНА',
+          reject: 'ЗАЯВКА ОТКЛОНЕНА',
+          needs_revision: 'НА ДОРАБОТКУ',
+          clarification: 'ЗАПРОС ПОЯСНЕНИЙ',
+          message: 'ЧАТ ПО ЗАЯВКЕ · ЛС',
+        };
+
+        for (const cm of chatMessages) {
+          const senderLow = String(cm.actor || '').toLowerCase();
+          if (senderLow === myLoginLow) continue; // Don't alert user about their own message
+          const key = `portal_chat:${iss.number}:${cm.id || cm.at}`;
+          if (dismissedKeys.has(key)) continue;
+
+          const targetRoute = isMyApp ? (isRoleReq ? '/rules' : '/bedolaga') : '/roles';
+          collected.push({
+            key,
+            kind: 'chat',
+            badge: actionBadges[cm.action] || 'ЧАТ ПО ЗАЯВКЕ · ЛС',
+            title: `${iss.title || `Заявка #${iss.number}`} (от @${cm.actor})`,
+            body: String(cm.message || 'Новое личное сообщение по заявке.').slice(0, 180),
+            route: targetRoute,
+            at: cm.at || iss.updated_at || iss.created_at,
+            read: readKeys.has(key),
+          });
+        }
+      }
+    } catch {}
+
+    // Sort newest first, unread on top
+    collected.sort((a, b) => {
+      if (a.read !== b.read) return a.read ? 1 : -1;
+      return (Date.parse(b.at || '') || 0) - (Date.parse(a.at || '') || 0);
+    });
+
+    state.portalAlerts = collected;
+    renderPortalPriorityBar();
+    if (!$('portalInboxModal')?.classList.contains('hidden')) renderPortalInboxModal();
+  }
+
+  function renderPortalPriorityBar() {
+    const bar = $('portalPriorityBar');
+    const badgeEl = $('portalUnreadBadge');
+    const unread = (state.portalAlerts || []).filter((a) => !a.read);
+
+    if (badgeEl) {
+      badgeEl.textContent = unread.length > 99 ? '99+' : String(unread.length);
+      badgeEl.classList.toggle('hidden', unread.length === 0);
+    }
+
+    if (!bar) return;
+    if (!state.token || !state.user || !unread.length) {
+      bar.classList.add('hidden');
+      bar.innerHTML = '';
+      return;
+    }
+
+    bar.classList.remove('hidden');
+    const shown = unread.slice(0, 4);
+    const extraCount = unread.length - shown.length;
+
+    bar.innerHTML = shown.map((a) => `
+      <div class="pp-banner ${a.kind === 'appeal' ? 'pp-appeal' : 'pp-chat'}">
+        <div class="pp-banner-main">
+          <div class="pp-banner-top">
+            <span class="badge ${a.kind === 'appeal' ? 'badge-purple' : 'badge-blue'}">${escapeHtml(a.badge)}</span>
+            <span class="pp-banner-title">${escapeHtml(a.title)}</span>
+            <span class="muted" style="font-size:11px;">· ${formatDate(a.at)}</span>
+          </div>
+          <div class="pp-banner-desc">${escapeHtml(a.body)}</div>
+        </div>
+        <div class="pp-banner-actions">
+          <button class="btn btn-primary btn-xs" data-pp-open="${escapeHtml(a.key)}" data-pp-route="${escapeHtml(a.route)}" type="button">Открыть →</button>
+          <button class="btn btn-secondary btn-xs" data-pp-read="${escapeHtml(a.key)}" type="button" title="Отметить прочитанным">${UI_ICONS.check}<span>Прочитано</span></button>
+          <button class="icon-btn icon-btn-sm" data-pp-dismiss="${escapeHtml(a.key)}" type="button" title="Закрыть навсегда">✕</button>
+        </div>
+      </div>
+    `).join('') + (extraCount > 0 ? `
+      <div style="display:flex;justify-content:flex-end;">
+        <button id="ppShowAllInboxBtn" class="btn btn-secondary btn-xs" type="button">Показать все непрочитанные уведомления (+${extraCount})</button>
+      </div>
+    ` : '');
+
+    bar.querySelectorAll('[data-pp-open]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.getAttribute('data-pp-open');
+        const route = btn.getAttribute('data-pp-route');
+        markPortalAlertRead(k, false);
+        if (route === '/roles') switchManageTab('assign');
+        navigateTo(route);
+      });
+    });
+    bar.querySelectorAll('[data-pp-read]').forEach((btn) => {
+      btn.addEventListener('click', () => markPortalAlertRead(btn.getAttribute('data-pp-read'), false));
+    });
+    bar.querySelectorAll('[data-pp-dismiss]').forEach((btn) => {
+      btn.addEventListener('click', () => dismissPortalAlert(btn.getAttribute('data-pp-dismiss')));
+    });
+    $('ppShowAllInboxBtn')?.addEventListener('click', openPortalInboxModal);
+  }
+
+  function renderPortalInboxModal() {
+    const listEl = $('portalInboxList');
+    if (!listEl) return;
+    const all = state.portalAlerts || [];
+    const unread = all.filter((a) => !a.read);
+    const read = all.filter((a) => a.read);
+
+    if ($('pInboxCntAll')) $('pInboxCntAll').textContent = String(all.length);
+    if ($('pInboxCntUnread')) $('pInboxCntUnread').textContent = String(unread.length);
+    if ($('pInboxCntRead')) $('pInboxCntRead').textContent = String(read.length);
+
+    document.querySelectorAll('[data-pinbox-filter]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-pinbox-filter') === state.portalInboxFilter);
+    });
+    if ($('pInboxMarkAllReadBtn')) $('pInboxMarkAllReadBtn').disabled = unread.length === 0;
+    if ($('pInboxClearReadBtn')) $('pInboxClearReadBtn').disabled = read.length === 0;
+
+    if (!state.token || !state.user) {
+      listEl.innerHTML = '<div class="empty-card">Войдите через GitHub или Telegram, чтобы видеть персональные уведомления по вашим жалобам, базам и заявкам.</div>';
+      return;
+    }
+
+    const filtered = state.portalInboxFilter === 'unread'
+      ? unread
+      : (state.portalInboxFilter === 'read' ? read : all);
+
+    if (!filtered.length) {
+      listEl.innerHTML = `<div class="empty-card">${all.length ? 'В выбранном фильтре уведомлений нет.' : 'Личных уведомлений по апелляциям и чату заявок пока нет.'}</div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map((a) => `
+      <div class="pinbox-item ${a.read ? 'read' : 'unread'} ${a.kind === 'appeal' ? 'pp-appeal' : 'pp-chat'}">
+        <div class="pp-banner-main">
+          <div class="pp-banner-top">
+            <span class="badge ${a.kind === 'appeal' ? 'badge-purple' : 'badge-blue'}">${escapeHtml(a.badge)}</span>
+            <span class="badge ${a.read ? 'badge-gray' : 'badge-orange'}">${a.read ? 'Прочитано' : 'Новое'}</span>
+            <span class="pp-banner-title">${escapeHtml(a.title)}</span>
+            <span class="muted" style="font-size:11px;">· ${formatDate(a.at)}</span>
+          </div>
+          <div class="pp-banner-desc">${escapeHtml(a.body)}</div>
+        </div>
+        <div class="pp-banner-actions">
+          <button class="btn btn-primary btn-xs" data-pinbox-open="${escapeHtml(a.key)}" data-pinbox-route="${escapeHtml(a.route)}" type="button">Перейти →</button>
+          ${!a.read ? `<button class="btn btn-secondary btn-xs" data-pinbox-read="${escapeHtml(a.key)}" type="button" title="Отметить прочитанным">${UI_ICONS.check}</button>` : ''}
+          <button class="icon-btn icon-btn-sm" data-pinbox-dismiss="${escapeHtml(a.key)}" type="button" title="Закрыть навсегда">✕</button>
+        </div>
+      </div>
+    `).join('');
+
+    listEl.querySelectorAll('[data-pinbox-open]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const k = btn.getAttribute('data-pinbox-open');
+        const route = btn.getAttribute('data-pinbox-route');
+        markPortalAlertRead(k, false);
+        closeModal('portalInboxModal');
+        if (route === '/roles') switchManageTab('assign');
+        navigateTo(route);
+      });
+    });
+    listEl.querySelectorAll('[data-pinbox-read]').forEach((btn) => {
+      btn.addEventListener('click', () => markPortalAlertRead(btn.getAttribute('data-pinbox-read'), false));
+    });
+    listEl.querySelectorAll('[data-pinbox-dismiss]').forEach((btn) => {
+      btn.addEventListener('click', () => dismissPortalAlert(btn.getAttribute('data-pinbox-dismiss')));
+    });
+  }
+
+  function openPortalInboxModal() {
+    renderPortalInboxModal();
+    openModal('portalInboxModal');
+    refreshPortalPriorityAlerts();
+  }
+
   function updateNotifLivePreview() {
     const prevEl = $('notifLivePreviewText');
     if (!prevEl) return;
@@ -6567,7 +6961,7 @@
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        ['lightboxModal', 'authModal', 'notifModal', 'feedPreviewModal', 'accountModal', 'deleteCaseModal', 'bulkUnbanModal'].forEach(closeModal);
+        ['lightboxModal', 'authModal', 'notifModal', 'portalInboxModal', 'feedPreviewModal', 'accountModal', 'deleteCaseModal', 'bulkUnbanModal'].forEach(closeModal);
         $('globalSearchDropdown').classList.add('hidden');
         closeMobileDrawer();
       } else if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
@@ -6588,8 +6982,23 @@
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.topbar-search')) $('globalSearchDropdown').classList.add('hidden');
       if (e.target.closest('#notifSettingsBtn')) openNotifModal();
+      if (e.target.closest('#portalInboxBtn')) openPortalInboxModal();
     });
     $('globalSearchDropdown').addEventListener('click', () => $('globalSearchDropdown').classList.add('hidden'));
+
+    // In-Portal Priority Inbox Modal Controls
+    $('openNotifSettingsFromInboxBtn')?.addEventListener('click', () => {
+      closeModal('portalInboxModal');
+      openNotifModal();
+    });
+    document.querySelectorAll('[data-pinbox-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.portalInboxFilter = btn.getAttribute('data-pinbox-filter') || 'all';
+        renderPortalInboxModal();
+      });
+    });
+    $('pInboxMarkAllReadBtn')?.addEventListener('click', markAllPortalAlertsRead);
+    $('pInboxClearReadBtn')?.addEventListener('click', clearReadPortalAlerts);
 
     // Notification Modal Controls
     $('notifPrefsForm')?.addEventListener('submit', saveUserNotifPrefs);
@@ -7209,6 +7618,13 @@
     let initialToken = captureOAuthHashToken();
     await loadAllData();
     if (state.vpsMode) connectVpsRealtimeStream();
+    if (!state.vpsMode) {
+      state.portalAlertsTimer = setInterval(() => {
+        if (document.visibilityState === 'visible' && state.token && state.user) {
+          refreshPortalPriorityAlerts();
+        }
+      }, 40000);
+    }
     if (!initialToken) initialToken = localStorage.getItem(TOKEN_KEY);
     if (localStorage.getItem(TG_SESSION_KEY) && !initialToken && getTelegramBackendUrl()) {
       $('authGate')?.classList.add('hidden');

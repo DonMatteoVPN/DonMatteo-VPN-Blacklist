@@ -12,7 +12,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=6.7.3" />
+  <link rel="stylesheet" href="styles.css?v=6.7.4" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -105,7 +105,7 @@
           <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
           <div class="brand-meta">
             <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
-            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.7.3</span></span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.7.4</span></span>
           </div>
         </a>
       </div>
@@ -122,11 +122,13 @@
 
       <div class="topbar-right">
 
-        <button id="notifSettingsBtn" class="icon-btn notif-bell-btn" type="button" title="Настроить уведомления в Telegram" aria-label="Уведомления в Telegram">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-          </svg>
+        <button id="portalInboxBtn" class="icon-btn notif-bell-btn" type="button" title="Входящие уведомления на форуме (апелляции и чат заявок)" aria-label="Входящие уведомления на форуме">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+          <span id="portalUnreadBadge" class="bell-count-badge hidden">0</span>
+        </button>
+
+        <button id="notifSettingsBtn" class="icon-btn notif-bell-btn" type="button" title="Настроить уведомления в Telegram и расширение" aria-label="Настройки уведомлений">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
           <span id="notifActiveDot" class="bell-dot hidden"></span>
         </button>
 
@@ -182,7 +184,7 @@
       <div class="nav-group">
         <div class="nav-group-title">Инструменты</div>
         <a href="#/integrate" data-nav="integrate" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg></span><span class="nav-txt">Подключение к боту</span></span></a>
-        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.7.3</span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.7.4</span></a>
         <a href="#/rules" data-nav="rules" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="nav-txt">Правила и роли</span></span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
           <span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span><span id="navRolesLabel" class="nav-txt">Управление</span></span>
@@ -192,6 +194,8 @@
     </aside>
 
     <main class="forum-main">
+      <!-- Persistent In-Portal Priority Notification Bar (hangs on forum even without Extension or Telegram) -->
+      <div id="portalPriorityBar" class="portal-priority-bar hidden" role="region" aria-label="Важные уведомления на форуме"></div>
       <!-- VIEW 1: FEED -->
       <section id="view-feed" class="view">
         <div class="hero-banner">
@@ -584,7 +588,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Vivaldi · Яндекс</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.7.3</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.7.4</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">
@@ -928,7 +932,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
             </div>
           </div>
 
-          <!-- TAB 5: Enterprise Structured Settings (v6.7.3) -->
+          <!-- TAB 5: Enterprise Structured Settings (v6.7.4) -->
           <div id="rolesSettingsPanel" class="hidden">
             <form id="forumSettingsForm" class="stack-cards">
               <!-- 01: Core GitHub & Notification Bot -->
@@ -1250,6 +1254,42 @@ JWT_SECRET=&lt;Любая длинная случайная строка (32+ с
     </div>
   </div>
 
+  <!-- In-Portal Priority Inbox Modal (Available even without Extension or Telegram!) -->
+  <div id="portalInboxModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Входящие уведомления на форуме">
+    <div class="modal-backdrop" data-close-modal="portalInboxModal"></div>
+    <div class="modal-card modal-card-wide">
+      <div class="modal-head">
+        <div>
+          <div class="modal-kicker">УВЕДОМЛЕНИЯ НА ФОРУМЕ</div>
+          <h3 class="modal-title">Входящие: апелляции и чат по заявкам</h3>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button id="openNotifSettingsFromInboxBtn" class="btn btn-secondary btn-xs" type="button">Настройки каналов</button>
+          <button class="icon-btn icon-btn-sm" data-close-modal="portalInboxModal" type="button">✕</button>
+        </div>
+      </div>
+      <div class="modal-body modal-body-scroll">
+        <div class="alert" style="margin-bottom:12px;font-size:12px;">
+          Здесь всегда сохраняются уведомления по <strong>апелляциям на ваши жалобы и внешние списки</strong>, а также <strong>сообщения из приватного чата по заявкам</strong> — они работают прямо на сайте, даже если у вас выключены расширение Chrome и Telegram-бот.
+        </div>
+
+        <div class="ext-audit-row" style="margin-bottom:10px;">
+          <div class="ext-filter-group" role="tablist">
+            <button id="pInboxFltAll" class="sort-tab active" data-pinbox-filter="all" type="button">Все <span id="pInboxCntAll" class="pill-mini-cnt">0</span></button>
+            <button id="pInboxFltUnread" class="sort-tab" data-pinbox-filter="unread" type="button">Новые <span id="pInboxCntUnread" class="pill-mini-cnt">0</span></button>
+            <button id="pInboxFltRead" class="sort-tab" data-pinbox-filter="read" type="button">Прочитанные <span id="pInboxCntRead" class="pill-mini-cnt">0</span></button>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button id="pInboxMarkAllReadBtn" class="btn btn-secondary btn-xs" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Прочитать все</span></button>
+            <button id="pInboxClearReadBtn" class="btn btn-secondary btn-xs" type="button">Скрыть прочитанные</button>
+          </div>
+        </div>
+
+        <div id="portalInboxList" class="stack-cards"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Personal Dual-Channel (Telegram + Chrome Extension) Notification Preferences Modal -->
   <div id="notifModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Персональные уведомления">
     <div class="modal-backdrop" data-close-modal="notifModal"></div>
@@ -1265,7 +1305,7 @@ JWT_SECRET=&lt;Любая длинная случайная строка (32+ с
         <div class="bot-start-banner">
           <div class="bot-start-title">Единая доставка: Telegram-бот + расширение браузера</div>
           <p class="muted" style="font-size:12px;margin-bottom:8px;">
-            Уведомления могут одновременно приходить в <strong>Telegram</strong> и в <strong>расширение Chrome</strong> — ниже выберите каналы отдельно для каждого события. Для получения сообщений в Telegram запустите бота командой <code>/start</code> и укажите Chat ID (узнать ID: <code>@userinfobot</code>).
+            Уведомления могут одновременно приходить в <strong>Telegram</strong> и в <strong>расширение Chrome</strong>, а важные личные события (<strong>апелляции по вашим жалобам/базам</strong> и <strong>чат по заявкам</strong>) также <strong>всегда висят прямо на форуме</strong>, даже если Telegram и расширение отключены. Для получения сообщений в Telegram запустите бота командой <code>/start</code> и укажите Chat ID (узнать ID: <code>@userinfobot</code>).
           </p>
           <div class="bot-start-row">
             <a id="notifBotLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-xs"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Запустить бота</span></a>
@@ -1543,6 +1583,6 @@ JWT_SECRET=&lt;Любая длинная случайная строка (32+ с
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="app.js?v=6.7.3"></script>
+  <script src="app.js?v=6.7.4"></script>
 </body>
 </html>
