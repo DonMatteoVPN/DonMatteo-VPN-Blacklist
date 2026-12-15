@@ -1,11 +1,10 @@
 {
-  "version": "6.7.5",
-  "releasedAt": "2026-12-15T15:25:00.000Z",
+  "version": "6.7.6",
+  "releasedAt": "2026-12-15T15:40:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Одиночный и массовый разбан записей из сторонних баз теперь работают одинаково: разбаненные из внешних списков записываются в data/unbans.json и остаются только во «Внешних чёрных списках сообщества» (не попадают в «Ленту жалоб» и «Архив и разбаны»)",
-    "Исправлено сворачивание и разворачивание аккордеонов баз и групп во вкладках «Активные», «Без обоснования», «Разбаненные» и «Все»"
+    "Исправлен сбой запуска портала (ReferenceError: executeBulkAdminUnban is not defined) — восстановлены функции массового разбана openBulkUnbanModal и executeBulkAdminUnban, все разделы, категории и списки снова загружаются мгновенно"
   ]
 }

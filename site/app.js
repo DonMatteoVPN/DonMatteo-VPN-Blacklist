@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.5
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.6
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1105,7 +1105,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.5)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.6)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -6664,6 +6664,159 @@
       return false;
     }
   }
+
+  function openBulkUnbanModal(idList, defaultReason, scope) {
+    if (!state.canBulkUnban || !state.token) {
+      showToast('Недостаточно прав для массового разбана.');
+      return;
+    }
+    const cleanIds = parseTelegramIdsInput(idList);
+    if (!cleanIds.length) {
+      showToast('Выберите хотя бы один Telegram ID для разбана');
+      return;
+    }
+    state.pendingBulkUnban = { ids: cleanIds, scope: scope || 'external' };
+    $('bulkUnbanModalTitle').textContent = `Массовый разбан (${cleanIds.length} ID)`;
+    $('bulkUnbanSummary').textContent = `Будет снят бан для ${cleanIds.length} выбранных Telegram ID. Действие записывается в единый реестр data/unbans.json за 1 коммит.`;
+    const preview = cleanIds.slice(0, 30).join(', ') + (cleanIds.length > 30 ? ` ... и ещё ${cleanIds.length - 30} ID` : '');
+    $('bulkUnbanIdsPreview').textContent = preview;
+    if ($('bulkUnbanReasonInput')) $('bulkUnbanReasonInput').value = defaultReason || '';
+    $('bulkUnbanProgressMsg')?.classList.add('hidden');
+    openModal('bulkUnbanModal');
+  }
+
+  async function executeBulkAdminUnban() {
+    const job = state.pendingBulkUnban;
+    if (!job || !job.ids?.length || !state.canBulkUnban || !state.token) return;
+    const btn = $('confirmBulkUnbanBtn');
+    const prog = $('bulkUnbanProgressMsg');
+    const reason = ($('bulkUnbanReasonInput')?.value || '').trim() || 'Массовый разбан администратором';
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = `Разбан (${job.ids.length})...`;
+    if (prog) {
+      prog.textContent = `Запись ${job.ids.length} исключений в data/unbans.json...`;
+      prog.className = 'alert';
+    }
+
+    const nowIso = new Date().toISOString();
+    const caseById = getCaseByAnyIdMap();
+    const payloadItems = job.ids.map((id) => {
+      const extInfo = state.externalMap.get(id) || null;
+      const localC = caseById.get(id) || null;
+      return {
+        telegramId: id,
+        originalReason: String(extInfo?.reason || localC?.summary || '').slice(0, 240),
+        sources: extInfo ? (extInfo.sources || []).map((s) => s.name || s.id) : (localC ? ['DonMatteo Eco System'] : []),
+      };
+    });
+
+    try {
+      if (state.vpsMode) {
+        const res = await vpsApi('/api/vps/admin/bulk-unban', {
+          method: 'POST',
+          body: JSON.stringify({ items: payloadItems, reason }),
+        });
+        if (res.unbans) state.unbans = res.unbans;
+        await loadAllData();
+      } else if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
+        const res = await tgBackendApi('/api/admin/bulk-unban', {
+          method: 'POST',
+          body: JSON.stringify({ items: payloadItems, reason }),
+        });
+        if (res.unbans) state.unbans = res.unbans;
+      } else {
+        if (!state.canPushDirectly) {
+          throw new Error('Для массового разбана нужен GitHub-токен владельца/администратора с правом записи в репозиторий (public_repo).');
+        }
+
+        let unbansStore = { version: 1, updatedAt: null, entries: {} };
+        let fileSha = null;
+        try {
+          const f = await ghApi(`/repos/${state.repoFull}/contents/data/unbans.json`);
+          fileSha = f.sha;
+          unbansStore = JSON.parse(decodeUtf8Base64(f.content).replace(/^\uFEFF/, ''));
+        } catch {}
+        unbansStore.entries = unbansStore.entries && typeof unbansStore.entries === 'object' ? unbansStore.entries : {};
+
+        for (const it of payloadItems) {
+          unbansStore.entries[it.telegramId] = {
+            telegramId: it.telegramId,
+            at: nowIso,
+            actor: state.user.login,
+            reason,
+            originalReason: it.originalReason,
+            sources: it.sources,
+          };
+        }
+        unbansStore.updatedAt = nowIso;
+
+        await ghApi(`/repos/${state.repoFull}/contents/data/unbans.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: `chore(judge): bulk /unban ${payloadItems.length} IDs by @${state.user.login}`,
+            content: encodeUtf8Base64(JSON.stringify(unbansStore, null, 2) + '\n'),
+            ...(fileSha ? { sha: fileSha } : {}),
+            branch: 'main',
+          }),
+        });
+
+        await ghApi(`/repos/${state.repoFull}/actions/workflows/judge.yml/dispatches`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ref: 'main' }),
+        }).catch(() => {});
+
+        state.unbans = unbansStore;
+      }
+
+      const idSet = new Set(job.ids);
+      const nextCases = (state.index.cases || []).map((c) => {
+        if (!getCaseTelegramIds(c).some((oneId) => idSet.has(oneId))) return c;
+        if (c.status !== 'BANNED' && c.status !== 'APPEALED') return c;
+        const ev = { eventKey: `bulk-unban-${Date.now()}-${c.telegramId}`, type: 'ADMIN_UNBANNED', at: nowIso, actor: state.user.login, note: reason };
+        saveOptimisticVerdict(c.telegramId, {
+          status: 'UNBANNED',
+          activeIssue: null,
+          updatedAt: nowIso,
+          lastVerdict: { type: 'ADMIN_UNBANNED', actor: state.user.login, at: nowIso, note: reason },
+          timelineEvent: ev,
+        });
+        return {
+          ...c,
+          status: 'UNBANNED',
+          hadPastBan: true,
+          activeIssue: null,
+          updatedAt: nowIso,
+          lastVerdict: { type: 'ADMIN_UNBANNED', actor: state.user.login, at: nowIso, note: reason },
+        };
+      });
+      recomputeIndexStatsFromCases(nextCases);
+      renderSidebarAndStats();
+
+      job.ids.forEach((id) => {
+        state.selectedBulkExtIds.delete(id);
+        state.selectedBulkFeedIds.delete(id);
+      });
+      notifyExtensionDataChanged();
+
+      closeModal('bulkUnbanModal');
+      state.pendingBulkUnban = null;
+      showToast(`Массовый разбан выполнен: исключено ${job.ids.length} ID! Фиды и расширение обновятся автоматически.`);
+      if (!$('view-bedolaga')?.classList.contains('hidden')) renderExternalDirectoryPage();
+      if (!$('view-feed')?.classList.contains('hidden')) renderFeed();
+    } catch (err) {
+      if (prog) {
+        prog.textContent = `Ошибка массового разбана: ${err.message}`;
+        prog.className = 'alert alert-err';
+      }
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  }
+
 
   async function executeEditVerdictComment(tgId, newNote, isExternalOnly = false) {
     if (!state.canEditVerdictComment || !state.token) {
