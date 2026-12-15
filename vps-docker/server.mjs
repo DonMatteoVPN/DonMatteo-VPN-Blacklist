@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.6.0
+ *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.0
  *  Zero external npm dependencies! Pure Node.js 24 (`node:sqlite`, `node:http`, `node:crypto`).
  *
  *  Provides:
@@ -40,7 +40,7 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-const APP_VERSION = '6.6.0';
+const APP_VERSION = '6.7.0';
 const APP_ROOT = process.cwd();
 const SITE_DIR = path.join(APP_ROOT, 'site');
 const ASSETS_DIR = path.join(APP_ROOT, 'assets');
@@ -261,7 +261,7 @@ async function verifyGithubTokenCached(rawToken) {
   if (cached && Date.now() < cached.expiresAt) return cached.user;
   try {
     const res = await fetch('https://api.github.com/user', {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.6.0' },
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.0' },
     });
     if (!res.ok) return null;
     const u = await res.json();
@@ -475,7 +475,7 @@ function getRoles() {
   return kvGet('roles', {
     owner: 'DonMatteoVPN',
     roleDefinitions: [
-      { id: 'admin', name: 'Главный управляющий', icon: '👑', color: '#ef4444', voteWeight: 3, canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, assignableRoles: [], system: true },
+      { id: 'admin', name: 'Главный управляющий', icon: '👑', color: '#ef4444', voteWeight: 3, canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, canDirectUnban: true, canBulkUnban: true, canEditVerdictComment: true, assignableRoles: [], system: true },
       { id: 'moderator', name: 'Модератор / Судья', icon: '🛡', color: '#f97316', voteWeight: 2, canDecideBans: true, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, assignableRoles: ['trusted'], system: true },
       { id: 'trusted', name: 'Верифицированный админ VPN', icon: '⭐', color: '#a855f7', voteWeight: 3, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, assignableRoles: [], system: true },
     ],
@@ -501,7 +501,7 @@ function resolveUserPermissions(caller) {
     return {
       roleObj: adm, roleId: 'admin', voteWeight: Number(adm?.voteWeight ?? 3),
       canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true,
-      canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true,
+      canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, canDirectUnban: true, canBulkUnban: true, canEditVerdictComment: true,
       assignableRoles: defs.map((d) => d.id),
     };
   }
@@ -1002,7 +1002,7 @@ async function syncExternalSourcesNow() {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 25000);
-      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.6.0' } });
+      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.0' } });
       clearTimeout(t);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const map = parsePayload(await res.text(), name);
@@ -1057,7 +1057,7 @@ function scheduleGitHubMirrorSync() {
       for (const [repoPath, content] of files) {
         let sha = null;
         const getRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.6.0' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.0' },
         });
         if (getRes.ok) {
           const prev = await getRes.json();
@@ -1067,7 +1067,7 @@ function scheduleGitHubMirrorSync() {
         }
         await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
           method: 'PUT',
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.6.0' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.0' },
           body: JSON.stringify({
             message: `chore(vps-mirror): sync ${repoPath}`,
             content: Buffer.from(content, 'utf8').toString('base64'),
@@ -1139,7 +1139,7 @@ async function importFromSeedAndGitHub(forceGitHub = false) {
     try {
       const ghHeaders = {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'DonMatteo-VPS-Importer/6.6.0',
+        'User-Agent': 'DonMatteo-VPS-Importer/6.7.0',
         ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
       };
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues?state=open&per_page=100`, { headers: ghHeaders });
@@ -1767,7 +1767,7 @@ const server = http.createServer(async (req, res) => {
 
         // Direct Admin Unban for external-only ID (no local case yet — creates UNBANNED archive record!)
         if (!caseObj && cmd === '/unban') {
-          if (!perms.canManageRoles) return json(403, { ok: false, error: 'Снятие бана из сторонних баз напрямую доступно только администратору.' });
+          if (!perms.canDirectUnban) return json(403, { ok: false, error: 'Недостаточно прав для снятия бана из сторонних баз.' });
           const ext = kvGet('external_sources', { entries: {} });
           const extInfo = ext?.entries?.[tgId] || body?.externalInfo || null;
           const nowExt = new Date().toISOString();
@@ -1813,7 +1813,7 @@ const server = http.createServer(async (req, res) => {
         }
 
         if (!caseObj) return json(404, { ok: false, error: 'Кейс не найден' });
-        if (cmd === '/unban' && caseObj.status === 'BANNED' && !caseObj.activeIssue && !perms.canManageRoles) {
+        if (cmd === '/unban' && caseObj.status === 'BANNED' && !caseObj.activeIssue && !perms.canDirectUnban) {
           return json(403, { ok: false, error: 'Снятие бана напрямую без апелляции доступно только администратору.' });
         }
 
@@ -1896,7 +1896,7 @@ const server = http.createServer(async (req, res) => {
 
       // 5c. Main Admin Atomic Mass Unban (external & local cases in one fast call!)
       if ((p === '/api/vps/admin/bulk-unban' || p === '/api/admin/bulk-unban') && req.method === 'POST') {
-        if (!perms.canManageRoles) return json(403, { ok: false, error: 'Массовый разбан доступен только главному администратору.' });
+        if (!perms.canBulkUnban) return json(403, { ok: false, error: 'Недостаточно прав для массового разбана.' });
         const body = await readJsonBody(req, 2 * 1024 * 1024);
         const items = Array.isArray(body?.items) ? body.items : (Array.isArray(body?.telegramIds) ? body.telegramIds.map((id) => ({ telegramId: id })) : []);
         const reason = String(body?.reason || '').trim() || 'Массовый разбан администратором';
@@ -1934,20 +1934,101 @@ const server = http.createServer(async (req, res) => {
         return json(200, { ok: true, count, unbans: unbansStore });
       }
 
+
+      // 5d. Edit Verdict Comment (`canEditVerdictComment`)
+      if ((p === '/api/vps/staff/edit-verdict-comment' || p === '/api/staff/edit-verdict-comment') && req.method === 'POST') {
+        if (!perms.canEditVerdictComment) return json(403, { ok: false, error: 'Нет прав на редактирование комментария к решению.' });
+        const body = await readJsonBody(req, 32 * 1024);
+        const tgId = String(body?.telegramId || '').replace(/\D/g, '');
+        const newNote = String(body?.note || '').trim();
+        const nowEdit = new Date().toISOString();
+        const caseObj = getCaseById(tgId);
+        if (caseObj) {
+          const tl = Array.isArray(caseObj.timeline) ? caseObj.timeline : [];
+          let updatedEv = null;
+          for (let i = tl.length - 1; i >= 0; i -= 1) {
+            if (tl[i] && /^((ADMIN|MOD|AUTO)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED))$/.test(tl[i].type || '')) {
+              tl[i].note = newNote;
+              tl[i].editedBy = actorName;
+              tl[i].editedAt = nowEdit;
+              updatedEv = tl[i];
+              break;
+            }
+          }
+          if (updatedEv) caseObj.lastVerdict = { ...updatedEv };
+          caseObj.updatedAt = nowEdit;
+          upsertCase(caseObj);
+        }
+        const unbansStore = kvGet('unbans', { version: 1, updatedAt: null, entries: {} });
+        if (unbansStore?.entries?.[tgId]) {
+          unbansStore.entries[tgId].reason = newNote;
+          unbansStore.updatedAt = nowEdit;
+          kvSet('unbans', unbansStore);
+        }
+        rebuildAllFeedsFiles();
+        broadcastSse({ type: 'case_updated', telegramId: tgId });
+        return json(200, { ok: true, caseObj });
+      }
+
       // 6. Pending Role & Source Applications (Strictly Permission-Gated!)
       if (p === '/api/vps/requests' && req.method === 'GET') {
         const kind = url.searchParams.get('kind') || '';
-        if (kind === 'role-request' && !perms.canApproveRoleRequests) return json(403, { ok: false, error: 'Нет прав на просмотр заявок на роли' });
-        if (kind === 'source-request' && !perms.canApproveSourceRequests) return json(403, { ok: false, error: 'Нет прав на просмотр заявок на списки' });
-        const rows = db.prepare('SELECT * FROM requests WHERE kind = ? AND status = ? ORDER BY id DESC').all(kind, 'open');
+        const mineOnly = url.searchParams.get('mine') === '1';
+        const isApprover = kind === 'role-request' ? perms.canApproveRoleRequests : perms.canApproveSourceRequests;
+        if (!mineOnly && !isApprover) return json(403, { ok: false, error: 'Нет прав на просмотр чужих заявок' });
+        const rows = mineOnly
+          ? db.prepare('SELECT * FROM requests WHERE kind = ? AND LOWER(applicant) = LOWER(?) ORDER BY id DESC LIMIT 30').all(kind, actorName)
+          : db.prepare('SELECT * FROM requests WHERE kind = ? AND status = ? ORDER BY id DESC').all(kind, 'open');
         return json(200, rows.map((r) => ({
           number: r.issue_number,
+          state: r.status,
           title: r.title,
           body: r.body,
-          html_url: `${PUBLIC_BASE_URL}/#/roles`,
+          payload: JSON.parse(r.payload_json || '{}'),
+          html_url: `${PUBLIC_BASE_URL}/${kind === 'role-request' ? '#/rules' : '#/bedolaga'}`,
           created_at: r.created_at,
           user: { login: r.applicant },
         })));
+      }
+
+      if (p === '/api/vps/requests/chat' && req.method === 'POST') {
+        const body = await readJsonBody(req, 64 * 1024);
+        const issNum = Number(body?.issueNumber || 0);
+        const action = String(body?.action || 'message');
+        const message = String(body?.message || '').trim();
+        const reqRow = db.prepare('SELECT * FROM requests WHERE issue_number = ?').get(issNum);
+        if (!reqRow) return json(404, { ok: false, error: 'Заявка не найдена' });
+        const isApprover = reqRow.kind === 'role-request' ? perms.canApproveRoleRequests : perms.canApproveSourceRequests;
+        const isApplicant = String(reqRow.applicant || '').toLowerCase() === actorName.toLowerCase();
+        if (!isApprover && !isApplicant) return json(403, { ok: false, error: 'Доступ к чату этой заявки запрещён' });
+
+        const nowChat = new Date().toISOString();
+        const payload = JSON.parse(reqRow.payload_json || '{}');
+        payload.chat = Array.isArray(payload.chat) ? payload.chat : [];
+        if (action === 'needs_revision' || action === 'clarification') payload.reviewStage = action;
+        else if (action === 'approve' || action === 'reject') payload.reviewStage = action;
+        if (body?.updatedUrl && isApplicant) payload.url = String(body.updatedUrl).trim();
+        payload.chat.push({ id: `c_${Date.now()}`, actor: actorName, role: isApprover && !isApplicant ? 'reviewer' : (isApprover && action !== 'message' ? 'reviewer' : 'applicant'), action, message, at: nowChat });
+        db.prepare('UPDATE requests SET payload_json = ? WHERE issue_number = ?').run(JSON.stringify(payload), issNum);
+
+        const notifStore = kvGet('notifications', { subscribers: {} });
+        const links = kvGet('links', { byGithub: {} });
+        const targetRoute = reqRow.kind === 'role-request' ? '#/rules' : '#/bedolaga';
+        const txt = `<b>Сообщение по заявке #${issNum}</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Заявка:</b> ${escapeHtml(reqRow.title)}\n<b>От:</b> @${escapeHtml(actorName)}${message ? `\n<i>«${escapeHtml(message.slice(0, 300))}»</i>` : ''}`;
+        if (isApplicant && (!isApprover || action === 'message')) {
+          notifyTelegramEvent('incomingRequest', { requestKind: reqRow.kind, url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/roles`, buttonText: 'Ответить в чате ↗', text: txt });
+        } else {
+          const appKey = Object.keys(notifStore.subscribers || {}).find((k) => k.toLowerCase() === String(reqRow.applicant).toLowerCase());
+          const appChatId = (appKey && notifStore.subscribers[appKey]?.chatId) || links.byGithub?.[reqRow.applicant]?.telegramId || '';
+          if (/^-?\d{5,20}$/.test(String(appChatId))) {
+            tgBotApi('sendMessage', {
+              chat_id: String(appChatId), parse_mode: 'HTML', text: txt,
+              reply_markup: { inline_keyboard: [[{ text: 'Открыть чат по заявке ↗', url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}${targetRoute}` }]] },
+            }).catch(() => {});
+          }
+        }
+        broadcastSse({ type: 'requests_updated', kind: reqRow.kind, issueNumber: issNum });
+        return json(200, { ok: true, payload });
       }
 
       if (p === '/api/vps/requests/close' && req.method === 'POST') {

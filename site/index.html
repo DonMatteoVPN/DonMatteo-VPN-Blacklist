@@ -12,7 +12,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=6.6.0" />
+  <link rel="stylesheet" href="styles.css?v=6.7.0" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -105,7 +105,7 @@
           <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
           <div class="brand-meta">
             <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
-            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.6.0</span></span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.7.0</span></span>
           </div>
         </a>
       </div>
@@ -182,7 +182,7 @@
       <div class="nav-group">
         <div class="nav-group-title">Инструменты</div>
         <a href="#/integrate" data-nav="integrate" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg></span><span class="nav-txt">Подключение к боту</span></span></a>
-        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.6.0</span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.7.0</span></a>
         <a href="#/rules" data-nav="rules" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="nav-txt">Правила и роли</span></span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
           <span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span><span id="navRolesLabel" class="nav-txt">Управление</span></span>
@@ -324,6 +324,19 @@
               <button id="submitSourceReqBtn" class="btn btn-primary btn-sm" type="submit"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Отправить заявку</span></button>
             </div>
           </form>
+        </div>
+
+
+        <!-- Applicant's Own External Source Applications & Private Chat with Reviewers -->
+        <div id="mySourceRequestsCard" class="panel-card hidden" style="margin-bottom:14px;">
+          <div class="code-card-top" style="margin-bottom:10px;">
+            <div>
+              <div class="modal-kicker">МОИ ЗАЯВКИ · ПРИВАТНЫЙ ЧАТ</div>
+              <h2 class="card-h2">Мои заявки на добавление списков</h2>
+            </div>
+            <span class="badge badge-gray">Видно только вам и проверяющим</span>
+          </div>
+          <div id="mySourceRequestsList" class="stack-cards"></div>
         </div>
 
         <!-- Audit Filters, Reason Grouping & Admin Bulk Unban Bar -->
@@ -571,7 +584,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Vivaldi · Яндекс</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.6.0</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.7.0</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">
@@ -708,6 +721,18 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
             </form>
           </div>
 
+                    <!-- Applicant's Own Role Applications & Private Chat with Reviewers -->
+          <div id="myRoleRequestsCard" class="panel-card hidden" style="margin-bottom:16px;">
+            <div class="code-card-top" style="margin-bottom:10px;">
+              <div>
+                <div class="modal-kicker">МОИ ЗАЯВКИ · ПРИВАТНЫЙ ЧАТ</div>
+                <h2 class="card-h2">Мои заявки на получение роли</h2>
+              </div>
+              <span class="badge badge-gray">Видно только вам и проверяющим</span>
+            </div>
+            <div id="myRoleRequestsList" class="stack-cards"></div>
+          </div>
+
           <div id="publicRolesRoster" class="stack-cards"></div>
         </div>
       </section>
@@ -801,8 +826,11 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
                     <div class="check-stack">
                       <label class="check-item"><input id="newRoleCanDecide" type="checkbox" /><span>Выдача и снятие банов / разбанов</span></label>
                       <label class="check-item"><input id="newRoleCanManageCategories" type="checkbox" /><span>Управление категориями (<code>evidence/</code>)</span></label>
-                      <label class="check-item"><input id="newRoleCanApproveRoleReqs" type="checkbox" /><span>Просмотр и одобрение входящих заявок на роли</span></label>
-                      <label class="check-item"><input id="newRoleCanApproveSourceReqs" type="checkbox" /><span>Просмотр и одобрение заявок на внешние списки</span></label>
+                      <label class="check-item"><input id="newRoleCanApproveRoleReqs" type="checkbox" /><span>Входящие заявки на роли: одобрение, доработка и чат</span></label>
+                      <label class="check-item"><input id="newRoleCanApproveSourceReqs" type="checkbox" /><span>Входящие заявки на списки: проверка, одобрение и чат</span></label>
+                      <label class="check-item"><input id="newRoleCanDirectUnban" type="checkbox" /><span>Прямое снятие бана (без апелляции) и разбан в сторонних базах</span></label>
+                      <label class="check-item"><input id="newRoleCanBulkUnban" type="checkbox" /><span>Массовый разбан и чистка списков по обоснованиям</span></label>
+                      <label class="check-item"><input id="newRoleCanEditVerdict" type="checkbox" /><span>Редактирование комментария к принятому решению</span></label>
                       <label class="check-item"><input id="newRoleCanManageSources" type="checkbox" /><span>Подключение и управление внешними списками</span></label>
                       <label class="check-item"><input id="newRoleCanManageSettings" type="checkbox" /><span>Настройки форума и обязательных уведомлений</span></label>
                       <label class="check-item"><input id="newRoleCanManage" type="checkbox" /><span>Полное управление ролями и конструктором (Admin)</span></label>
@@ -896,7 +924,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
             </div>
           </div>
 
-          <!-- TAB 5: Enterprise Structured Settings (v6.6.0) -->
+          <!-- TAB 5: Enterprise Structured Settings (v6.7.0) -->
           <div id="rolesSettingsPanel" class="hidden">
             <form id="forumSettingsForm" class="stack-cards">
               <!-- 01: Core GitHub & Notification Bot -->
@@ -1218,18 +1246,23 @@ JWT_SECRET=&lt;Любая длинная случайная строка (32+ с
     </div>
   </div>
 
-  <!-- Personal Telegram Notification Preferences Modal -->
-  <div id="notifModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Уведомления в Telegram">
+  <!-- Personal Dual-Channel (Telegram + Chrome Extension) Notification Preferences Modal -->
+  <div id="notifModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Персональные уведомления">
     <div class="modal-backdrop" data-close-modal="notifModal"></div>
     <div class="modal-card modal-card-wide">
       <div class="modal-head">
-        <div><div class="modal-kicker">ПЕРСОНАЛЬНЫЕ УВЕДОМЛЕНИЯ</div><h3 class="modal-title">Уведомления в Telegram</h3></div>
+        <div>
+          <div class="modal-kicker">ПЕРСОНАЛЬНЫЕ УВЕДОМЛЕНИЯ</div>
+          <h3 class="modal-title">Уведомления в Telegram и расширение Chrome</h3>
+        </div>
         <button class="icon-btn icon-btn-sm" data-close-modal="notifModal" type="button">✕</button>
       </div>
       <div class="modal-body modal-body-scroll">
         <div class="bot-start-banner">
-          <div class="bot-start-title">Шаг 1 — Запустите Telegram-бота (команда /start)</div>
-          <p class="muted" style="font-size:12px;margin-bottom:8px;">Без запуска бота Telegram не позволит доставлять вам сообщения. Узнать свой числовой Chat ID можно через <code>@userinfobot</code>.</p>
+          <div class="bot-start-title">Единая доставка: Telegram-бот + расширение браузера</div>
+          <p class="muted" style="font-size:12px;margin-bottom:8px;">
+            Уведомления могут одновременно приходить в <strong>Telegram</strong> и в <strong>расширение Chrome</strong> — ниже выберите каналы отдельно для каждого события. Для получения сообщений в Telegram запустите бота командой <code>/start</code> и укажите Chat ID (узнать ID: <code>@userinfobot</code>).
+          </p>
           <div class="bot-start-row">
             <a id="notifBotLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-xs"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Запустить бота</span></a>
             <span id="notifSyncScopeHint" class="muted" style="font-size:11.5px;"></span>
@@ -1240,23 +1273,72 @@ JWT_SECRET=&lt;Любая длинная случайная строка (32+ с
 
         <form id="notifPrefsForm" class="form-stack">
           <div class="form-grid-2">
-            <label class="field"><span>Ваш Telegram Chat ID *</span><input id="notifChatId" class="input input-sm" type="text" inputmode="numeric" placeholder="Например: 123456789" required /></label>
+            <label class="field"><span>Ваш Telegram Chat ID (для доставки в Telegram)</span><input id="notifChatId" class="input input-sm" type="text" inputmode="numeric" placeholder="Например: 123456789" /></label>
             <div class="field">
-              <span>Статус подписки</span>
-              <label class="check-item" style="padding-top:6px;"><input id="notifEnabled" type="checkbox" checked /><span><strong>Включить уведомления</strong></span></label>
+              <span>Активные каналы доставки</span>
+              <div style="display:flex;gap:14px;flex-wrap:wrap;padding-top:6px;">
+                <label class="check-item"><input id="notifEnabled" type="checkbox" checked /><span><strong>Telegram</strong></span></label>
+                <label class="check-item"><input id="notifExtEnabled" type="checkbox" checked /><span><strong>Расширение Chrome</strong></span></label>
+              </div>
             </div>
           </div>
 
           <div class="field">
-            <span>Какие события присылать:</span>
-            <div class="notif-checks-grid">
-              <label class="check-item"><input id="evNewReport" type="checkbox" checked /><span>Новые жалобы</span><span class="mand-pill hidden" data-mand-pill="newReport">Обязательно</span></label>
-              <label class="check-item"><input id="evNewProof" type="checkbox" checked /><span>Новые пруфы в ветках</span><span class="mand-pill hidden" data-mand-pill="newProof">Обязательно</span></label>
-              <label class="check-item"><input id="evBanDecided" type="checkbox" checked /><span>Вынесен бан (в ЧС)</span><span class="mand-pill hidden" data-mand-pill="banDecided">Обязательно</span></label>
-              <label class="check-item"><input id="evNewAppeal" type="checkbox" checked /><span>Новые апелляции</span><span class="mand-pill hidden" data-mand-pill="newAppeal">Обязательно</span></label>
-              <label class="check-item"><input id="evUnbanDecided" type="checkbox" checked /><span>Снятие бана</span><span class="mand-pill hidden" data-mand-pill="unbanDecided">Обязательно</span></label>
-              <label class="check-item"><input id="evExternalSync" type="checkbox" /><span>Обновления внешних баз</span><span class="mand-pill hidden" data-mand-pill="externalSync">Обязательно</span></label>
-              <label id="evIncomingRequestWrap" class="check-item hidden"><input id="evIncomingRequest" type="checkbox" checked /><span>Входящие заявки (роли / списки)</span><span class="mand-pill hidden" data-mand-pill="incomingRequest">Обязательно</span></label>
+            <span>Гибкая настройка каналов по каждому типу событий:</span>
+            <div class="notif-dual-table">
+              <div class="notif-dual-head">
+                <span>Событие</span>
+                <span class="notif-col-ch">Telegram</span>
+                <span class="notif-col-ch">Расширение</span>
+              </div>
+
+              <div class="notif-dual-row">
+                <span class="notif-ev-name">Новые жалобы <span class="mand-pill hidden" data-mand-pill="newReport">Обязательно</span></span>
+                <label class="notif-col-ch"><input id="evNewReport" type="checkbox" checked /></label>
+                <label class="notif-col-ch"><input id="extEvNewReport" type="checkbox" checked /></label>
+              </div>
+
+              <div class="notif-dual-row">
+                <span class="notif-ev-name">Новые пруфы и дубли в ветках <span class="mand-pill hidden" data-mand-pill="newProof">Обязательно</span></span>
+                <label class="notif-col-ch"><input id="evNewProof" type="checkbox" checked /></label>
+                <label class="notif-col-ch"><input id="extEvNewProof" type="checkbox" checked /></label>
+              </div>
+
+              <div class="notif-dual-row">
+                <span class="notif-ev-name">Вынесен бан (в ЧС) <span class="mand-pill hidden" data-mand-pill="banDecided">Обязательно</span></span>
+                <label class="notif-col-ch"><input id="evBanDecided" type="checkbox" checked /></label>
+                <label class="notif-col-ch"><input id="extEvBanDecided" type="checkbox" checked /></label>
+              </div>
+
+              <div class="notif-dual-row">
+                <span class="notif-ev-name">Новые апелляции <span class="mand-pill hidden" data-mand-pill="newAppeal">Обязательно</span></span>
+                <label class="notif-col-ch"><input id="evNewAppeal" type="checkbox" checked /></label>
+                <label class="notif-col-ch"><input id="extEvNewAppeal" type="checkbox" checked /></label>
+              </div>
+
+              <div class="notif-dual-row">
+                <span class="notif-ev-name">Снятие бана (разбан) <span class="mand-pill hidden" data-mand-pill="unbanDecided">Обязательно</span></span>
+                <label class="notif-col-ch"><input id="evUnbanDecided" type="checkbox" checked /></label>
+                <label class="notif-col-ch"><input id="extEvUnbanDecided" type="checkbox" /></label>
+              </div>
+
+              <div class="notif-dual-row">
+                <span class="notif-ev-name">Обновления внешних баз <span class="mand-pill hidden" data-mand-pill="externalSync">Обязательно</span></span>
+                <label class="notif-col-ch"><input id="evExternalSync" type="checkbox" /></label>
+                <label class="notif-col-ch"><input id="extEvExternalSync" type="checkbox" disabled title="Обновляется автоматически в фоне" /></label>
+              </div>
+
+              <div id="evIncomingRequestWrap" class="notif-dual-row hidden">
+                <span class="notif-ev-name">Входящие заявки (роли / списки) <span class="mand-pill hidden" data-mand-pill="incomingRequest">Обязательно</span></span>
+                <label class="notif-col-ch"><input id="evIncomingRequest" type="checkbox" checked /></label>
+                <label class="notif-col-ch"><input id="extEvIncomingRequest" type="checkbox" checked /></label>
+              </div>
+
+              <div class="notif-dual-row notif-dual-row-always">
+                <span class="notif-ev-name">Чат по заявкам и личные сообщения <span class="badge badge-green" style="font-size:10px;padding:1px 6px;">Всегда в оба канала</span></span>
+                <label class="notif-col-ch"><input type="checkbox" checked disabled /></label>
+                <label class="notif-col-ch"><input type="checkbox" checked disabled /></label>
+              </div>
             </div>
           </div>
 
@@ -1279,7 +1361,7 @@ JWT_SECRET=&lt;Любая длинная случайная строка (32+ с
           <div id="notifSaveMsg" class="alert hidden"></div>
 
           <div class="form-footer" style="justify-content:space-between;">
-            <button id="notifTestBtn" class="btn btn-secondary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Отправить тест</span></button>
+            <button id="notifTestBtn" class="btn btn-secondary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Отправить тест в Telegram</span></button>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button id="notifResetBtn" class="btn btn-secondary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg><span>Сбросить</span></button>
               <button id="notifSaveBtn" class="btn btn-primary btn-sm" type="submit"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg><span>Сохранить настройки</span></button>
@@ -1290,7 +1372,7 @@ JWT_SECRET=&lt;Любая длинная случайная строка (32+ с
     </div>
   </div>
 
-    <!-- Account Profile & GitHub <-> Telegram Linking Modal -->
+  <!-- Account Profile & GitHub <-> Telegram Linking Modal -->
   <div id="accountModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Профиль и привязка аккаунтов">
     <div class="modal-backdrop" data-close-modal="accountModal"></div>
     <div class="modal-card modal-card-wide">
@@ -1452,6 +1534,6 @@ JWT_SECRET=&lt;Любая длинная случайная строка (32+ с
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="app.js?v=6.6.0"></script>
+  <script src="app.js?v=6.7.0"></script>
 </body>
 </html>

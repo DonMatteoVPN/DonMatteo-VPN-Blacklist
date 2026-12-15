@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.6.0
+ *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.7.0
  *  - 3-Layer Deduplication: NEVER re-sends old alerts after updates!
  *    1) State inside `data/cases/.tg-notified-state.json` (preserved across updates)
  *    2) Per-case `notifiedKeys[]` stored directly inside `data/cases/<id>.json`
@@ -49,7 +49,7 @@ async function ghApi(endpoint, options = {}) {
     ...options,
     headers: {
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.6.0',
+      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.7.0',
       ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
       ...(options.headers || {}),
     },
@@ -296,7 +296,7 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
   if (!subs.length) return false;
 
   const mandatoryMap = config?.mandatoryNotifications || {};
-  const cacheVer = String(config?.version || '6.6.0');
+  const cacheVer = String(config?.version || '6.7.0');
   const useMiniApp = Boolean(config?.telegramMiniAppEnabled);
 
   for (const label of ['role-request', 'source-request']) {
@@ -317,14 +317,22 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
       return sub.events?.incomingRequest !== false;
     });
 
-    if (!recipients.length) continue;
+    const allApproverSubs = subs.filter(([login, sub]) => {
+      if (!sub?.chatId || !/^-?\d{5,20}$/.test(String(sub.chatId).trim())) return false;
+      const roleDef = resolveUserRoleDef(rolesJson, login);
+      if (!roleDef) return false;
+      return isRoleReq
+        ? Boolean(roleDef.canManageRoles || roleDef.canApproveRoleRequests)
+        : Boolean(roleDef.canManageRoles || roleDef.canApproveSourceRequests);
+    });
+    if (!recipients.length && !allApproverSubs.length && !subs.length) continue;
 
     try {
-      const issues = await ghApi(`/repos/${REPOSITORY}/issues?state=open&labels=${label}&per_page=20`);
+      const issues = await ghApi(`/repos/${REPOSITORY}/issues?state=all&labels=${label}&per_page=25`);
       for (const iss of (Array.isArray(issues) ? issues : [])) {
         if (!iss || iss.pull_request) continue;
         const key = `${label}:${iss.number}`;
-        if (sentSet.has(key)) continue;
+        if (iss.state === 'open' && !sentSet.has(key)) {
 
         const title = isRoleReq ? 'Новая входящая заявка на роль' : 'Новая заявка на добавление внешнего списка';
         for (const [login, sub] of recipients) {
@@ -343,8 +351,72 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
             buttonText: 'Открыть панель управления ↗',
           }, useMiniApp, cacheVer);
         }
-        sentSet.add(key);
-        dirty = true;
+          sentSet.add(key);
+          dirty = true;
+        }
+
+        // Always deliver internal chat & status messages (`DM_APP_CHAT`) to applicant and approvers!
+        try {
+          const comments = await ghApi(`/repos/${REPOSITORY}/issues/${iss.number}/comments?per_page=100`);
+          const markerRx = isRoleReq ? /<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/ : /<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/;
+          const pm = String(iss.body || '').match(markerRx);
+          let applicantLogin = iss.user?.login || '';
+          if (pm) { try { const parsed = JSON.parse(pm[1]); if (parsed?.applicant) applicantLogin = String(parsed.applicant).trim(); } catch {} }
+
+          for (const cm of (Array.isArray(comments) ? comments : [])) {
+            const cmMatch = String(cm?.body || '').match(/<!--\s*DM_APP_CHAT\s*([\s\S]*?)\s*-->/);
+            if (!cmMatch) continue;
+            let chatObj = null;
+            try { chatObj = JSON.parse(cmMatch[1]); } catch {}
+            if (!chatObj) continue;
+
+            const cKey = `app-chat:${iss.number}:${cm.id}`;
+            if (sentSet.has(cKey)) continue;
+
+            const senderLogin = String(chatObj.actor || cm.user?.login || '').trim();
+            const isFromApplicant = senderLogin.toLowerCase() === applicantLogin.toLowerCase() && chatObj.role !== 'reviewer';
+            const actionLabels = {
+              approve: 'Заявка одобрена',
+              reject: 'Заявка отклонена',
+              needs_revision: 'Заявка отправлена на доработку',
+              clarification: 'Запрос пояснений по заявке',
+              message: 'Новое сообщение в чате заявки',
+            };
+            const headLabel = actionLabels[chatObj.action] || 'Новое сообщение по заявке';
+            const targetRoute = isRoleReq ? '#/rules' : '#/bedolaga';
+            const msgText = [
+              `<b>${headLabel} (#${iss.number})</b>`,
+              `━━━━━━━━━━━━━━━━━━━━`,
+              `<b>Заявка:</b> ${escapeHtml(iss.title || '')}`,
+              `<b>От:</b> @${escapeHtml(senderLogin)}`,
+              chatObj.message ? `\n<i>«${escapeHtml(String(chatObj.message).slice(0, 320))}»</i>` : '',
+              `\n<i>Личное сообщение по заявке (доставляется всегда)</i>`,
+            ].filter(Boolean).join('\n');
+
+            if (isFromApplicant) {
+              for (const [, sub] of allApproverSubs) {
+                await sendTelegramRich(sub.chatId, {
+                  text: msgText,
+                  eventUrl: `${pagesUrl}/#/roles`,
+                  buttonText: 'Ответить в чате заявки ↗',
+                }, useMiniApp, cacheVer);
+              }
+            } else if (applicantLogin) {
+              const appSubEntry = subs.find(([l]) => l.toLowerCase() === applicantLogin.toLowerCase());
+              if (appSubEntry && appSubEntry[1]?.chatId && /^-?\d{5,20}$/.test(String(appSubEntry[1].chatId).trim())) {
+                await sendTelegramRich(appSubEntry[1].chatId, {
+                  text: msgText,
+                  eventUrl: `${pagesUrl}/${targetRoute}`,
+                  buttonText: 'Открыть чат по заявке ↗',
+                }, useMiniApp, cacheVer);
+              }
+            }
+
+            sentSet.add(cKey);
+            dirty = true;
+          }
+        } catch {}
+
       }
     } catch {}
   }
@@ -376,7 +448,7 @@ async function run() {
       text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n${TEST_LOGIN ? `👤 Аккаунт: <code>@${escapeHtml(TEST_LOGIN)}</code>\n` : ''}🔔 Telegram-бот работает корректно!`,
       eventUrl: `${pagesUrl}/#/feed`,
       buttonText: 'Открыть форум ↗',
-    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.6.0'));
+    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.0'));
     console.log(`Sent direct workflow_dispatch test alert to ${TEST_CHAT_ID}`);
   }
 
@@ -454,7 +526,7 @@ async function run() {
         const decision = checkDeliveryForSubscriber(login, sub, ev, rolesJson, config);
         if (decision.send) {
           const rich = formatRichMessage(ev, config, pagesUrl, decision.mandatory);
-          await sendTelegramRich(sub.chatId, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.6.0'));
+          await sendTelegramRich(sub.chatId, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.0'));
           sentCount += 1;
         }
       }

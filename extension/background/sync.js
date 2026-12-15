@@ -6,6 +6,7 @@ const BL_SYNC = Object.freeze({
   rolesUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/roles.json',
   linksUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/links.json',
   unbansUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/unbans.json',
+  notificationsUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/notifications.json',
   externalUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/external-sources.json',
   externalTxtUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/external-merged.txt',
   bedolagaUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/bedolaga-upstream.json',
@@ -460,25 +461,33 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
 
   const prevSeenApps = Array.isArray(prevSnap?.__seenApps) ? prevSnap.__seenApps : [];
   const nextSeenApps = new Set(prevSeenApps);
-  if (canApproveRoleRequests || canApproveSourceRequests) {
-    const authRec = await getStoredAuth();
-    const ghHeaders = { Accept: 'application/vnd.github+json', ...(authRec?.token ? { Authorization: `Bearer ${authRec.token}` } : {}) };
-    const allowedLabels = [];
-    if (canApproveRoleRequests) allowedLabels.push('role-request');
-    if (canApproveSourceRequests) allowedLabels.push('source-request');
+  const authRec = await getStoredAuth();
+  const currentLoginLower = String(verifiedUser?.login || authRec?.user?.login || '').toLowerCase();
 
-    for (const lbl of allowedLabels) {
+  if (canApproveRoleRequests || canApproveSourceRequests || currentLoginLower) {
+    const ghHeaders = { Accept: 'application/vnd.github+json', ...(authRec?.token ? { Authorization: `Bearer ${authRec.token}` } : {}) };
+    for (const lbl of ['role-request', 'source-request']) {
+      const isRoleReq = lbl === 'role-request';
+      const isApproverForKind = isRoleReq ? canApproveRoleRequests : canApproveSourceRequests;
       try {
-        const res = await fetch(`https://api.github.com/repos/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues?state=open&labels=${lbl}&per_page=20`, { cache: 'no-store', headers: ghHeaders });
+        const res = await fetch(`https://api.github.com/repos/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues?state=all&labels=${lbl}&per_page=25`, { cache: 'no-store', headers: ghHeaders });
         if (!res.ok) continue;
         const issues = await res.json();
         for (const iss of (Array.isArray(issues) ? issues : [])) {
           if (!iss || iss.pull_request) continue;
+          const markerRx = isRoleReq ? /<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/ : /<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/;
+          const pm = String(iss.body || '').match(markerRx);
+          let applicantLower = String(iss.user?.login || '').toLowerCase();
+          if (pm) { try { const parsed = JSON.parse(pm[1]); if (parsed?.applicant) applicantLower = String(parsed.applicant).trim().toLowerCase(); } catch {} }
+          const isMyApplication = Boolean(currentLoginLower && applicantLower === currentLoginLower);
+
+          if (!isApproverForKind && !isMyApplication) continue;
+
+          const targetRoute = isRoleReq ? '#/rules' : '#/bedolaga';
           const aKey = `${lbl}:${iss.number}`;
           if (!nextSeenApps.has(aKey)) {
             nextSeenApps.add(aKey);
-            if (prevSnap) {
-              const isRoleReq = lbl === 'role-request';
+            if (prevSnap && iss.state === 'open' && isApproverForKind && !isMyApplication) {
               triggered.push({
                 eventKey: `incomingRequest:${aKey}`,
                 kind: 'incomingRequest',
@@ -489,11 +498,47 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
               });
             }
           }
+
+          const cmRes = await fetch(`https://api.github.com/repos/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/${iss.number}/comments?per_page=60`, { cache: 'no-store', headers: ghHeaders });
+          if (cmRes.ok) {
+            const comments = await cmRes.json();
+            for (const cm of (Array.isArray(comments) ? comments : [])) {
+              const cmMatch = String(cm?.body || '').match(/<!--\s*DM_APP_CHAT\s*([\s\S]*?)\s*-->/);
+              if (!cmMatch) continue;
+              let chatObj = null;
+              try { chatObj = JSON.parse(cmMatch[1]); } catch {}
+              if (!chatObj) continue;
+
+              const cKey = `appchat:${iss.number}:${cm.id}`;
+              if (!nextSeenApps.has(cKey)) {
+                nextSeenApps.add(cKey);
+                const senderLower = String(chatObj.actor || cm.user?.login || '').toLowerCase();
+                if (prevSnap && senderLower !== currentLoginLower) {
+                  const actionTitles = {
+                    approve: `Заявка #${iss.number} одобрена`,
+                    reject: `Заявка #${iss.number} отклонена`,
+                    needs_revision: `Заявка #${iss.number}: нужна доработка`,
+                    clarification: `Заявка #${iss.number}: запрос пояснений`,
+                    message: `Чат по заявке #${iss.number}`,
+                  };
+                  triggered.push({
+                    eventKey: `requestChat:${iss.number}:${cm.id}`,
+                    kind: 'requestChat',
+                    alwaysDeliver: true,
+                    icon: '',
+                    title: actionTitles[chatObj.action] || `Сообщение по заявке #${iss.number}`,
+                    body: `@${chatObj.actor || cm.user?.login || 'user'}: ${String(chatObj.message || iss.title || '').slice(0, 140)}`,
+                    url: `${BL_SYNC.portalUrl}/${isMyApplication ? targetRoute : '#/roles'}`,
+                  });
+                }
+              }
+            }
+          }
         }
       } catch (_) {}
     }
   }
-  nextSnap.__seenApps = Array.from(nextSeenApps).slice(-200);
+  nextSnap.__seenApps = Array.from(nextSeenApps).slice(-400);
 
   const existingKeys = new Set(alerts.map((a) => String(a.eventKey || '')));
 
@@ -501,7 +546,7 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
     const evKey = String(ev.eventKey || `${ev.kind}|${ev.title}`);
     if (dismissedSet.has(evKey) || existingKeys.has(evKey)) continue;
 
-    const isMandatory = mandatoryEvents.includes(ev.kind);
+    const isMandatory = Boolean(ev.alwaysDeliver || ev.kind === 'requestChat' || mandatoryEvents.includes(ev.kind));
     const wants = isMandatory || (prefs.desktopEnabled !== false && prefs.events?.[ev.kind] !== false);
     if (!wants) continue;
 
@@ -653,13 +698,14 @@ async function fetchDatabaseAndCheckUpdateInner() {
     const ghHeaders = { Accept: 'application/vnd.github+json', ...(authRec?.token ? { Authorization: `Bearer ${authRec.token}` } : {}) };
 
     const ghTok = authRec?.token || '';
-    const [indexData, liveIssRes, configData, rolesData, linksData, unbansData, extRes, bedRes, verInfo, pingRes, prefs, verifiedUser] = await Promise.all([
+    const [indexData, liveIssRes, configData, rolesData, linksData, unbansData, notifStoreData, extRes, bedRes, verInfo, pingRes, prefs, verifiedUser] = await Promise.all([
       fetchRepoJsonFresh('data/index.json', BL_SYNC.indexUrl, ts, ghTok),
       fetch(BL_SYNC.openIssuesApiUrl, { cache: 'no-store', headers: ghHeaders }).catch(() => ({ ok: false })),
       fetchRepoJsonFresh('data/config.json', BL_SYNC.configUrl, ts, ghTok),
       fetchRepoJsonFresh('data/roles.json', BL_SYNC.rolesUrl, ts, ghTok),
       fetchRepoJsonFresh('data/links.json', BL_SYNC.linksUrl, ts, ghTok),
       fetchRepoJsonFresh('data/unbans.json', BL_SYNC.unbansUrl, ts, ghTok),
+      fetchRepoJsonFresh('data/notifications.json', BL_SYNC.notificationsUrl, ts, ghTok),
       fetchRepoJsonFresh('feeds/external-sources.json', BL_SYNC.externalUrl, ts, ghTok),
       fetchRepoJsonFresh('feeds/bedolaga-upstream.json', BL_SYNC.bedolagaUrl, ts, ghTok),
       fetchLatestRemoteVersion(ts, localVersion),
@@ -673,6 +719,10 @@ async function fetchDatabaseAndCheckUpdateInner() {
     const config = configData || {};
     const rolesJson = rolesData || {};
     const linksJson = linksData || { byGithub: {}, byTelegram: {} };
+    const notifSubs = notifStoreData?.subscribers || {};
+    const vLoginLow = String(verifiedUser?.login || '').toLowerCase();
+    const userSubEntry = vLoginLow ? Object.entries(notifSubs).find(([k]) => k.toLowerCase() === vLoginLow)?.[1] : null;
+    const telegramConfigured = Boolean((userSubEntry && userSubEntry.enabled !== false && /^-?\d{5,20}$/.test(String(userSubEntry.chatId || ''))) || (vLoginLow && Object.keys(linksJson.byGithub || {}).some((k) => k.toLowerCase() === vLoginLow)));
     const unbannedIds = Object.keys(unbansData?.entries || {}).map((x) => String(x).replace(/\D/g, '')).filter((x) => /^\d{5,15}$/.test(x));
     let extJson = extRes || null;
     const bedRaw = bedRes || {};
@@ -733,7 +783,7 @@ async function fetchDatabaseAndCheckUpdateInner() {
       roleObj: notifState.roleObj, mandatoryEvents: notifState.mandatoryEvents,
       canApproveRoleRequests: Boolean(notifState.canApproveRoleRequests),
       canApproveSourceRequests: Boolean(notifState.canApproveSourceRequests),
-      unreadCount: notifState.unreadCount, notificationBotUrl: config?.notificationBotUrl || '',
+      unreadCount: notifState.unreadCount, notificationBotUrl: config?.notificationBotUrl || '', telegramConfigured,
     };
 
     await chrome.storage.local.set({ [BL_SYNC.storageKey]: db });

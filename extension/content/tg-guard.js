@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.6.0
+ * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.7.0
  * - Exact Obsidian/Zinc Enterprise Security Console design matching the main portal
  * - Zero intrusive popups: structured dossier card appears ONLY on hover over highlighted hits
  * - Accurate GitHub Device Flow autofill (filters hidden/readonly/hyphen separator inputs + self-verifies)
@@ -744,6 +744,8 @@
         white-space: pre-wrap;
         word-break: break-word;
       }
+      .dm-pop-link { color: #7dd3fc; text-decoration: underline; word-break: break-all; font-weight: 600; cursor: pointer; }
+      .dm-pop-link:hover { color: #bae6fd; }
       .dm-pop-verdict {
         margin-top: 7px;
         padding-top: 7px;
@@ -858,6 +860,31 @@
     popoverEl.style.top = `${Math.round(top)}px`;
   }
 
+
+  function appendLinkifiedText(parentEl, rawText) {
+    const str = String(rawText || '');
+    const urlRx = /(https?:\/\/[^\s<>"']+)/gi;
+    let lastIdx = 0;
+    let m;
+    while ((m = urlRx.exec(str)) !== null) {
+      if (m.index > lastIdx) parentEl.appendChild(document.createTextNode(str.slice(lastIdx, m.index)));
+      let href = m[1];
+      let trail = '';
+      while (/[.,;:!?)]$/.test(href)) { trail = href.slice(-1) + trail; href = href.slice(0, -1); }
+      const a = document.createElement('a');
+      a.className = 'dm-pop-link';
+      a.href = href;
+      a.textContent = href;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.addEventListener('click', (e) => { e.stopPropagation(); });
+      parentEl.appendChild(a);
+      if (trail) parentEl.appendChild(document.createTextNode(trail));
+      lastIdx = m.index + m[1].length;
+    }
+    if (lastIdx < str.length) parentEl.appendChild(document.createTextNode(str.slice(lastIdx)));
+  }
+
   function showHoverPopover(anchorEl, payload) {
     clearTimeout(hideTimer);
     ensurePopoverHost();
@@ -917,13 +944,13 @@
     descLbl.textContent = 'Описание / причина';
     const desc = document.createElement('div');
     desc.className = 'dm-pop-desc';
-    desc.textContent = payload.description;
+    appendLinkifiedText(desc, payload.description);
     descBox.appendChild(descLbl);
     descBox.appendChild(desc);
     if (payload.verdictNote) {
       const vn = document.createElement('div');
       vn.className = 'dm-pop-verdict';
-      vn.textContent = `Решение: ${payload.verdictNote}`;
+      appendLinkifiedText(vn, `Решение: ${payload.verdictNote}`);
       descBox.appendChild(vn);
     }
     inner.appendChild(descBox);

@@ -207,6 +207,7 @@
     const mandatory = Array.isArray(db?.mandatoryEvents) ? db.mandatoryEvents : [];
 
     $('extAuthLoggedOut').classList.toggle('dm-hidden', Boolean(user));
+    $('extTgBotSetupBanner')?.classList.toggle('dm-hidden', Boolean(db?.telegramConfigured));
     $('extAuthLoggedIn').classList.toggle('dm-hidden', !user);
     if (!user && pendingFlow && pendingFlow.userCode) {
       $('extDeviceCodeVal').textContent = pendingFlow.userCode;
@@ -488,6 +489,11 @@
     $(id).addEventListener('change', saveNotifToggles);
   }
   $('testDesktopBtn').addEventListener('click', () => chrome.runtime.sendMessage({ type: 'BL_TEST_DESKTOP_NOTIF' }));
+  $('extStartTgBotBtn')?.addEventListener('click', () => {
+    const botUrl = String(db?.notificationBotUrl || '').trim();
+    openTab(/^https?:\/\//i.test(botUrl) ? botUrl : `${PORTAL_URL}/#/feed`);
+  });
+  $('extOpenPortalNotifBtn')?.addEventListener('click', () => openTab(`${PORTAL_URL}/#/feed`));
   document.querySelectorAll('[data-url]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); openTab(el.getAttribute('data-url')); }));
   $('checkBtn').addEventListener('click', checkQuery);
   $('checkInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') checkQuery(); });

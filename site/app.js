@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.6.0
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.0
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -20,9 +20,9 @@
   const BEDOLAGA_PAGE_SIZE = 24;
 
   const DEFAULT_ROLE_DEFS = [
-    { id: 'admin', name: 'Главный управляющий', icon: '👑', color: '#ef4444', voteWeight: 3, canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, assignableRoles: [], system: true },
-    { id: 'moderator', name: 'Модератор / Судья', icon: '🛡', color: '#f97316', voteWeight: 2, canDecideBans: true, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, assignableRoles: ['trusted'], system: true },
-    { id: 'trusted', name: 'Верифицированный админ VPN', icon: '⭐', color: '#a855f7', voteWeight: 3, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, assignableRoles: [], system: true },
+    { id: 'admin', name: 'Главный управляющий', icon: '👑', color: '#ef4444', voteWeight: 3, canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, canDirectUnban: true, canBulkUnban: true, canEditVerdictComment: true, assignableRoles: [], system: true },
+    { id: 'moderator', name: 'Модератор / Судья', icon: '🛡', color: '#f97316', voteWeight: 2, canDecideBans: true, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, canDirectUnban: false, canBulkUnban: false, canEditVerdictComment: false, assignableRoles: ['trusted'], system: true },
+    { id: 'trusted', name: 'Верифицированный админ VPN', icon: '⭐', color: '#a855f7', voteWeight: 3, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, canDirectUnban: false, canBulkUnban: false, canEditVerdictComment: false, assignableRoles: [], system: true },
   ];
 
   const MANDATORY_EVENT_OPTIONS = [
@@ -137,6 +137,9 @@
     canManageSettings: false,
     canApproveRoleRequests: false,
     canApproveSourceRequests: false,
+    canDirectUnban: false,
+    canBulkUnban: false,
+    canEditVerdictComment: false,
     assignableRoles: [],
     activeManageTab: '',
     userRoleLabel: '',
@@ -188,6 +191,57 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+
+  function linkifySafeHtml(rawText) {
+    const str = String(rawText ?? '');
+    if (!str) return '';
+    const urlRx = /(https?:\/\/[^\s<>"']+)/gi;
+    let out = '';
+    let lastIdx = 0;
+    let m;
+    while ((m = urlRx.exec(str)) !== null) {
+      if (m.index > lastIdx) out += escapeHtml(str.slice(lastIdx, m.index));
+      let href = m[1];
+      let trail = '';
+      while (/[.,;:!?)]$/.test(href)) {
+        trail = href.slice(-1) + trail;
+        href = href.slice(0, -1);
+      }
+      const safeHref = escapeHtml(href);
+      out += `<a class="ext-inline-link" href="${safeHref}" target="_blank" rel="noopener noreferrer" data-stop-open="1">${safeHref}</a>`;
+      if (trail) out += escapeHtml(trail);
+      lastIdx = m.index + m[1].length;
+    }
+    if (lastIdx < str.length) out += escapeHtml(str.slice(lastIdx));
+    return out;
+  }
+
+  function getCaseExternalSourceNames(c) {
+    if (!c) return [];
+    const names = [];
+    const seen = new Set();
+    const pushName = (raw) => {
+      const s = String(raw || '').trim();
+      if (s && !seen.has(s.toLowerCase())) { seen.add(s.toLowerCase()); names.push(s); }
+    };
+    if (Array.isArray(c.externalSources)) {
+      for (const s of c.externalSources) pushName(typeof s === 'string' ? s : (s?.name || s?.id));
+    }
+    if (!names.length && state.externalMap) {
+      for (const oneId of getCaseTelegramIds(c)) {
+        const ext = state.externalMap.get(String(oneId));
+        if (ext && Array.isArray(ext.sources)) {
+          for (const s of ext.sources) pushName(s?.name || s?.id);
+        }
+      }
+    }
+    if (!names.length && c.inBedolagaUpstream) {
+      const bed = (state.externalSources || []).find((s) => s.id === 'bedolaga');
+      pushName(bed?.name || 'BEDOLAGA-DEV/VPN-BLACKLIST');
+    }
+    return names;
   }
 
   function formatDate(iso) {
@@ -854,6 +908,9 @@
           canManageSettings: Boolean(d.canManageSettings ?? prev.canManageSettings ?? d.canManageRoles),
           canApproveRoleRequests: Boolean(d.canApproveRoleRequests ?? prev.canApproveRoleRequests ?? d.canManageRoles),
           canApproveSourceRequests: Boolean(d.canApproveSourceRequests ?? prev.canApproveSourceRequests ?? d.canManageRoles),
+          canDirectUnban: Boolean(d.canDirectUnban ?? prev.canDirectUnban ?? d.canManageRoles),
+          canBulkUnban: Boolean(d.canBulkUnban ?? prev.canBulkUnban ?? d.canManageRoles),
+          canEditVerdictComment: Boolean(d.canEditVerdictComment ?? prev.canEditVerdictComment ?? d.canManageRoles),
           assignableRoles: Array.isArray(d.assignableRoles)
             ? Array.from(new Set(d.assignableRoles.map((x) => String(x).toLowerCase()).filter(Boolean)))
             : (Array.isArray(prev.assignableRoles) ? prev.assignableRoles.slice() : []),
@@ -1005,7 +1062,7 @@
     const bedItemMatch = pathPart.match(/^\/bedolaga\/(\d{5,15})$/);
     if (bedItemMatch) { activateView('view-thread', 'bedolaga', 'bedolaga'); await renderThreadPage(bedItemMatch[1], true); return; }
 
-    if (pathPart === '/bedolaga') { state.lastFeedRoute = '#/bedolaga'; activateView('view-bedolaga', 'bedolaga', 'bedolaga'); renderExternalDirectoryPage(); return; }
+    if (pathPart === '/bedolaga') { state.lastFeedRoute = '#/bedolaga'; activateView('view-bedolaga', 'bedolaga', 'bedolaga'); renderExternalDirectoryPage(); loadMyApplications('source-request'); return; }
 
     if (pathPart === '/create' || pathPart === '/report' || pathPart === '/appeal') {
       activateView('view-create', '', 'create');
@@ -1016,7 +1073,7 @@
 
     if (pathPart === '/integrate') { activateView('view-integrate', 'integrate', ''); return; }
     if (pathPart === '/extension') { activateView('view-extension', 'extension', ''); renderExtensionPage(); return; }
-    if (pathPart === '/rules' || pathPart === '/governance') { activateView('view-rules', 'rules', 'rules'); renderPublicRulesRoster(); return; }
+    if (pathPart === '/rules' || pathPart === '/governance') { activateView('view-rules', 'rules', 'rules'); renderPublicRulesRoster(); loadMyApplications('role-request'); return; }
     if (pathPart === '/roles') { activateView('view-roles', 'roles', ''); renderAdminRolesPage(); return; }
 
     const statusParam = (qs.get('status') || 'ALL').toUpperCase();
@@ -1035,7 +1092,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.6.0)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.0)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -1306,6 +1363,9 @@
         canManageSettings: Boolean(fullRoles || assigned.canManageSettings),
         canApproveRoleRequests: Boolean(fullRoles || assigned.canApproveRoleRequests),
         canApproveSourceRequests: Boolean(fullRoles || assigned.canApproveSourceRequests),
+        canDirectUnban: Boolean(fullRoles || assigned.canDirectUnban),
+        canBulkUnban: Boolean(fullRoles || assigned.canBulkUnban),
+        canEditVerdictComment: Boolean(fullRoles || assigned.canEditVerdictComment),
         assignableRoles: fullRoles
           ? (state.roles.roleDefinitions || []).map((d) => d.id)
           : (Array.isArray(assigned.assignableRoles) ? assigned.assignableRoles.slice() : []),
@@ -1327,6 +1387,9 @@
     state.canManageSettings = Boolean(perm.canManageSettings);
     state.canApproveRoleRequests = Boolean(perm.canApproveRoleRequests);
     state.canApproveSourceRequests = Boolean(perm.canApproveSourceRequests);
+    state.canDirectUnban = Boolean(perm.canDirectUnban);
+    state.canBulkUnban = Boolean(perm.canBulkUnban);
+    state.canEditVerdictComment = Boolean(perm.canEditVerdictComment);
     state.assignableRoles = Array.isArray(perm.assignableRoles) ? perm.assignableRoles : [];
     state.userRoleLabel = perm.label || '';
   }
@@ -1807,7 +1870,7 @@
     }
 
     const bannedInList = list.filter((c) => c.status === 'BANNED' || c.status === 'APPEALED');
-    const showFeedBulk = Boolean(state.canManageRoles && (state.feedStatus === 'BANNED' || state.selectedBulkFeedIds.size > 0 || (state.feedOnlyNoReason && bannedInList.length > 0)));
+    const showFeedBulk = Boolean(state.canBulkUnban && (state.feedStatus === 'BANNED' || state.selectedBulkFeedIds.size > 0 || (state.feedOnlyNoReason && bannedInList.length > 0)));
     if ($('feedBulkBar')) {
       $('feedBulkBar').classList.toggle('hidden', !showFeedBulk);
       if (showFeedBulk) {
@@ -1849,7 +1912,7 @@
           const thumbs = (c.previewImages || []).slice(0, 3);
           const extraFiles = Math.max(0, (c.evidenceCount || 0) - thumbs.length);
 
-          const canSelectFeedBulk = Boolean(state.canManageRoles && (c.status === 'BANNED' || c.status === 'APPEALED'));
+          const canSelectFeedBulk = Boolean(state.canBulkUnban && (c.status === 'BANNED' || c.status === 'APPEALED'));
           const isFeedSel = canSelectFeedBulk && state.selectedBulkFeedIds.has(String(c.telegramId));
           return `
             <article class="thread-card${isFeedSel ? ' bulk-selected' : ''}" data-open-thread="${escapeHtml(c.telegramId)}">
@@ -1871,11 +1934,11 @@
                     ${c.status === 'UNBANNED' && c.hadPastBan ? '<span class="badge badge-amber">Ранее в ЧС</span>' : ''}
                     <span class="badge badge-gray">${escapeHtml(cat.label)}</span>
                     ${(c.emails || []).length ? `<span class="badge badge-purple" title="${escapeHtml(c.emails.join(', '))}">Email: ${escapeHtml(c.emails[0])}${c.emails.length > 1 ? ` +${c.emails.length - 1}` : ''}</span>` : ''}
-                    ${(c.externalSources || []).length || c.inBedolagaUpstream ? '<span class="badge badge-blue">Внешняя база</span>' : ''}
+                    ${(() => { const sNames = getCaseExternalSourceNames(c); return sNames.length ? `<span class="badge badge-blue" title="Источник: ${escapeHtml(sNames.join(' + '))}">База: ${escapeHtml(sNames.join(' + '))}</span>` : ''; })()}
                   </div>
                 </div>
                 ${(() => { const ids = getCaseTelegramIds(c); const extraIds = ids.length > 1 ? ` <span class="badge badge-orange" title="Связанные ID: ${escapeHtml(ids.join(', '))}">+${ids.length - 1} ID</span>` : ''; return `<h3 class="thread-title">Telegram ID <span class="mono-id">${escapeHtml(c.telegramId)}</span>${extraIds}${escapeHtml(userLabel)}</h3>`; })()}
-                <p class="thread-excerpt">${escapeHtml(c.summary || 'Откройте карточку для просмотра доказательств и истории.')}</p>
+                <p class="thread-excerpt">${linkifySafeHtml(c.summary || 'Откройте карточку для просмотра доказательств и истории.')}</p>
                 ${c.lastVerdict ? `
                   <div class="verdict-history-banner ${c.status === 'BANNED' ? 'banned' : ''}">
                     <strong>Вердикт: ${escapeHtml(EVENT_LABELS[c.lastVerdict.type] || c.lastVerdict.type)}</strong> · @${escapeHtml(c.lastVerdict.actor || 'system')} · ${formatDate(c.lastVerdict.at)}${c.lastVerdict.note ? ` — «${escapeHtml(c.lastVerdict.note)}»` : ''}
@@ -1984,7 +2047,7 @@
           </div>
           <span class="muted" style="font-size:11.5px;">${formatDate(c.created_at)}</span>
         </div>
-        ${textOnly ? `<div class="comment-text">${escapeHtml(textOnly)}</div>` : ''}
+        ${textOnly ? `<div class="comment-text">${linkifySafeHtml(textOnly)}</div>` : ''}
         ${thumbsHtml}
       </div>
     `;
@@ -2169,7 +2232,7 @@
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">${srcListHtml}</div>
                 <h1 class="op-title">Telegram ID: <code>${escapeHtml(tgId)}</code></h1>
                 <div style="margin-top:10px;font-size:14.5px;color:#e6eaf5;">
-                  <strong>Причина бана:</strong> ${escapeHtml(extInfo.reason)}
+                  <strong>Причина бана:</strong> ${linkifySafeHtml(extInfo.reason)}
                 </div>
               </div>
               <div class="op-actions">
@@ -2192,9 +2255,23 @@
             <div class="verdict-closed-meta">
               <strong>@${escapeHtml(extUnbanRec.actor || 'admin')}</strong> · ${formatDate(extUnbanRec.at)}
             </div>
-            ${extUnbanRec.reason ? `<div class="verdict-closed-note">Причина: «${escapeHtml(extUnbanRec.reason)}»</div>` : ''}
+            <div class="verdict-note-row">
+              <div id="verdictNoteDisplay" class="verdict-closed-note" style="margin-top:0;">
+                ${extUnbanRec.reason ? `Комментарий к решению: «${linkifySafeHtml(extUnbanRec.reason)}»` : '<span class="muted">Комментарий к решению не указан</span>'}
+              </div>
+              ${state.canEditVerdictComment ? `<button id="toggleEditVerdictNoteBtn" class="btn btn-secondary btn-xs" type="button">${UI_ICONS.edit}<span>Изменить комментарий</span></button>` : ''}
+            </div>
+            ${state.canEditVerdictComment ? `
+            <div id="editVerdictNoteForm" class="verdict-edit-inline hidden">
+              <div class="quick-form">
+                <input id="editVerdictNoteInput" class="input input-sm" type="text" value="${escapeHtml(extUnbanRec.reason || '')}" placeholder="Введите новый комментарий к решению..." />
+                <button id="saveVerdictNoteBtn" class="btn btn-primary btn-xs" type="button">${UI_ICONS.check}<span>Сохранить</span></button>
+                <button id="cancelVerdictNoteBtn" class="btn btn-secondary btn-xs" type="button">Отмена</button>
+              </div>
+            </div>
+            ` : ''}
           </div>
-          ` : (state.canManageRoles ? `
+          ` : (state.canDirectUnban ? `
           <div class="panel-card admin-role-card">
             <span class="badge badge-orange" style="margin-bottom:6px;">${escapeHtml(staffExtName)} (@${escapeHtml(state.user.login)}) · Снятие бана из сторонних баз</span>
             <p class="muted" style="font-size:12.5px;margin:4px 0 10px;">
@@ -2211,6 +2288,7 @@
         </div>
       `;
       $('copyIdBtn')?.addEventListener('click', async () => { if (await copyTextReliable(tgId)) showToast(`ID ${tgId} скопирован`); });
+      bindVerdictNoteEditor(tgId, true, true);
       $('directUnbanExternalBtn')?.addEventListener('click', async () => {
         const note = ($('extUnbanReasonInput')?.value || '').trim();
         await executeDirectAdminUnban({
@@ -2345,7 +2423,7 @@
             ${reportersChipsHtml}
           </div>
 
-          <div class="op-body">${escapeHtml(fullCase.summary || '—')}</div>
+          <div class="op-body">${linkifySafeHtml(fullCase.summary || '—')}</div>
           ${isClosedDecision ? `
           <div class="verdict-closed-card verdict-${fullCase.status.toLowerCase()}">
             <div class="verdict-closed-head">
@@ -2357,7 +2435,21 @@
                 ? `<strong>${escapeHtml(EVENT_LABELS[finalVerdict.type] || finalVerdict.type)}</strong> · @${escapeHtml(finalVerdict.actor || 'system')} · ${formatDate(finalVerdict.at)}`
                 : `Итоговый статус: <strong>${escapeHtml(meta.label)}</strong>`}
             </div>
-            ${finalVerdict?.note ? `<div class="verdict-closed-note">Комментарий к решению: «${escapeHtml(finalVerdict.note)}»</div>` : ''}
+            <div class="verdict-note-row">
+              <div id="verdictNoteDisplay" class="verdict-closed-note" style="margin-top:0;">
+                ${finalVerdict?.note ? `Комментарий к решению: «${linkifySafeHtml(finalVerdict.note)}»` : '<span class="muted">Комментарий к решению не указан</span>'}
+              </div>
+              ${state.canEditVerdictComment ? `<button id="toggleEditVerdictNoteBtn" class="btn btn-secondary btn-xs" type="button">${UI_ICONS.edit}<span>Изменить комментарий</span></button>` : ''}
+            </div>
+            ${state.canEditVerdictComment ? `
+            <div id="editVerdictNoteForm" class="verdict-edit-inline hidden">
+              <div class="quick-form">
+                <input id="editVerdictNoteInput" class="input input-sm" type="text" value="${escapeHtml(finalVerdict?.note || '')}" placeholder="Введите новый комментарий к решению..." />
+                <button id="saveVerdictNoteBtn" class="btn btn-primary btn-xs" type="button">${UI_ICONS.check}<span>Сохранить</span></button>
+                <button id="cancelVerdictNoteBtn" class="btn btn-secondary btn-xs" type="button">Отмена</button>
+              </div>
+            </div>
+            ` : ''}
             <div class="muted" style="font-size:12px;margin-top:6px;">
               ${fullCase.status === 'BANNED'
                 ? 'Добавление комментариев и доказательств закрыто. Для пересмотра блокировки можно подать апелляцию.'
@@ -2365,7 +2457,7 @@
             </div>
           </div>
           ` : ''}
-          ${extInfo ? `<div class="alert" style="margin-bottom:12px;"><strong>Запись во внешних базах:</strong> ${escapeHtml(extInfo.reason)}</div>` : ''}
+          ${extInfo ? `<div class="alert" style="margin-bottom:12px;"><strong>Запись во внешних базах (${escapeHtml((extInfo.sources || []).map((s) => s.name).join(' + ') || 'внешняя')}):</strong> ${linkifySafeHtml(extInfo.reason)}</div>` : ''}
 
           <div class="folder-bar">
             <span>Папка доказательств:</span>
@@ -2435,14 +2527,14 @@
             <span class="badge badge-gray">${escapeHtml(staffRoleName)} (@${escapeHtml(state.user.login)}) · Обращение закрыто</span>
           </div>
           <p class="muted" style="font-size:12.5px;margin-bottom:10px;">
-            ${fullCase.status === 'BANNED' && state.canManageRoles
+            ${fullCase.status === 'BANNED' && state.canDirectUnban
               ? 'По этому обращению вынесен бан. Администратор может снять бан напрямую без апелляции (история и пруфы сохранятся в архиве) либо переоткрыть карточку.'
               : 'По этому обращению уже вынесено решение — кнопки бана и комментирование отключены. Вы можете переоткрыть карточку для повторного рассмотрения.'}
           </p>
           <div class="form-stack">
-            <input id="reopenReasonInput" class="input input-sm" type="text" placeholder="${fullCase.status === 'BANNED' && state.canManageRoles ? 'Причина снятия бана или переоткрытия (сохранится в хронологии)...' : 'Причина переоткрытия (сохранится в хронологии, необязательно)...'}" />
+            <input id="reopenReasonInput" class="input input-sm" type="text" placeholder="${fullCase.status === 'BANNED' && state.canDirectUnban ? 'Причина снятия бана или переоткрытия (сохранится в хронологии)...' : 'Причина переоткрытия (сохранится в хронологии, необязательно)...'}" />
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              ${fullCase.status === 'BANNED' && state.canManageRoles ? `<button class="btn btn-success btn-sm" id="directUnbanCaseBtn" type="button">${UI_ICONS.unlock}<span>Снять бан напрямую</span></button>` : ''}
+              ${fullCase.status === 'BANNED' && state.canDirectUnban ? `<button class="btn btn-success btn-sm" id="directUnbanCaseBtn" type="button">${UI_ICONS.unlock}<span>Снять бан напрямую</span></button>` : ''}
               <button class="btn btn-primary btn-sm" id="reopenCaseBtn" type="button">${UI_ICONS.reopen}<span>Переоткрыть обращение</span></button>
               ${state.canManageRoles ? `<button class="btn btn-danger btn-sm" id="adminDeleteCaseBtn" type="button" style="margin-left:auto;">${UI_ICONS.trash}<span>Удалить обращение</span></button>` : ''}
             </div>
@@ -2497,6 +2589,7 @@
     `;
 
     $('copyIdBtn')?.addEventListener('click', async () => { if (await copyTextReliable(fullCase.telegramId)) showToast(`ID ${fullCase.telegramId} скопирован`); });
+    bindVerdictNoteEditor(fullCase.telegramId, isExternalRoute, false);
     $('threadLoginBtn')?.addEventListener('click', () => openModal('authModal'));
     $('proofLoginBtn')?.addEventListener('click', () => openModal('authModal'));
 
@@ -3245,8 +3338,8 @@
 
     const bulkBar = $('extBulkBar');
     if (bulkBar) {
-      bulkBar.classList.toggle('hidden', !state.canManageRoles);
-      if (state.canManageRoles) {
+      bulkBar.classList.toggle('hidden', !state.canBulkUnban);
+      if (state.canBulkUnban) {
         const selCnt = state.selectedBulkExtIds.size;
         $('extBulkCountBadge').textContent = `Выбрано: ${selCnt}`;
         $('extBulkSelectFilteredBtn').innerHTML = `${UI_ICONS.check}<span>Выбрать отфильтрованные (${activeFilteredIds.length})</span>`;
@@ -3264,7 +3357,7 @@
     }
 
     const renderBedCardHtml = (rec, srcBadgeText, reasonText) => {
-      const canSelect = Boolean(state.canManageRoles && !rec.unbanned);
+      const canSelect = Boolean(state.canBulkUnban && !rec.unbanned);
       const isSel = canSelect && state.selectedBulkExtIds.has(rec.id);
       return `
         <div class="bed-card${isSel ? ' bulk-selected' : ''}" data-bed-id="${escapeHtml(rec.id)}">
@@ -3278,10 +3371,10 @@
               ${rec.unbanned ? '<span class="badge badge-green">Разбанен</span>' : `<span class="badge badge-blue">${escapeHtml(srcBadgeText)}</span>`}
             </div>
           </div>
-          <div class="muted" style="font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;" title="${escapeHtml(reasonText)}">${escapeHtml(reasonText || 'Причина не указана')}</div>
+          <div class="muted" style="font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;" title="${escapeHtml(reasonText)}">${linkifySafeHtml(reasonText || 'Причина не указана')}</div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:4px;">
             <span style="font-size:12px;color:var(--accent);font-weight:700;">Открыть карточку →</span>
-            ${state.canManageRoles && !rec.unbanned ? `<button class="btn btn-success btn-xs" data-quick-ext-unban="${escapeHtml(rec.id)}" type="button">${UI_ICONS.unlock}<span>Снять бан</span></button>` : ''}
+            ${state.canDirectUnban && !rec.unbanned ? `<button class="btn btn-success btn-xs" data-quick-ext-unban="${escapeHtml(rec.id)}" type="button">${UI_ICONS.unlock}<span>Снять бан</span></button>` : ''}
           </div>
         </div>
       `;
@@ -3358,7 +3451,7 @@
                 </div>
                 <span class="ext-acc-arrow">${isOpen ? '▴' : '▾'}</span>
               </button>
-              ${state.canManageRoles && g.activeIds.length > 0 ? `
+              ${state.canBulkUnban && g.activeIds.length > 0 ? `
                 <div class="reason-group-actions">
                   <button class="btn btn-secondary btn-xs" data-select-rg="${gIdx}" type="button">${UI_ICONS.check}<span>${allGroupSelected ? 'Снять группу' : 'Выбрать группу'}</span></button>
                   <button class="btn btn-success btn-xs" data-unban-rg="${gIdx}" type="button">${UI_ICONS.unlock}<span>Разбанить группу (${g.activeIds.length})</span></button>
@@ -3540,7 +3633,7 @@
     });
     container.querySelectorAll('[data-bed-id]').forEach((el) => {
       el.addEventListener('click', (e) => {
-        if (e.target.closest('[data-stop-bed]') || e.target.closest('[data-quick-ext-unban]')) return;
+        if (e.target.closest('[data-stop-bed]') || e.target.closest('[data-stop-open]') || e.target.closest('[data-quick-ext-unban]')) return;
         const id = el.getAttribute('data-bed-id');
         navigateTo(caseById.has(String(id)) ? `/case/${id}` : `/bedolaga/${id}`);
       });
@@ -3955,6 +4048,9 @@
         def.canManageCategories ? 'категории' : null,
         def.canApproveRoleRequests ? 'заявки на роли' : null,
         def.canApproveSourceRequests ? 'заявки на списки' : null,
+        def.canDirectUnban ? 'прямой разбан' : null,
+        def.canBulkUnban ? 'массовый разбан' : null,
+        def.canEditVerdictComment ? 'правка вердиктов' : null,
         def.canManageSources ? 'внешние списки' : null,
         def.canManageSettings ? 'настройки' : null,
       ].filter(Boolean).join(' · ');
@@ -4107,6 +4203,288 @@
     }
   }
 
+  async function inspectSubmittedSourceUrl(rawUrl) {
+    let fetchUrl = String(rawUrl || '').trim();
+    const blobM = fetchUrl.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/i);
+    if (blobM) fetchUrl = `https://raw.githubusercontent.com/${blobM[1]}/${blobM[2]}/${blobM[3]}`;
+    const res = await fetch(fetchUrl, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = (await res.text()).replace(/^\uFEFF/, '').trim();
+    const entries = [];
+    const seen = new Set();
+
+    if (text.startsWith('{') || text.startsWith('[')) {
+      const parsed = JSON.parse(text);
+      const addOne = (idRaw, rRaw) => {
+        const id = String(idRaw || '').replace(/\D/g, '');
+        if (/^\d{5,15}$/.test(id) && !seen.has(id)) {
+          seen.add(id);
+          entries.push({ id, reason: String(rRaw || '').trim() });
+        }
+      };
+      if (Array.isArray(parsed)) parsed.forEach((it) => typeof it === 'object' ? addOne(it?.telegramId || it?.telegram_id || it?.id, it?.reason) : addOne(it, ''));
+      else if (Array.isArray(parsed.entries)) parsed.entries.forEach((e) => addOne(e?.telegramId || e?.id, e?.reason));
+      else if (Array.isArray(parsed.ids)) parsed.ids.forEach((id) => addOne(id, ''));
+      else Object.entries(parsed).forEach(([k, v]) => /^\d{5,15}$/.test(k) && addOne(k, typeof v === 'string' ? v : v?.reason));
+    } else {
+      for (const line of text.split(/\r?\n/)) {
+        const t = line.trim();
+        if (!t || t.startsWith('#') || t.startsWith('//')) continue;
+        const m = t.match(/^["']?(\d{5,15})["']?(?:\s*(?:#|[-—|:;,]|\s)\s*(.*))?$/);
+        if (m && !seen.has(m[1])) {
+          seen.add(m[1]);
+          entries.push({ id: m[1], reason: String(m[2] || '').replace(/^#+\s*/, '').trim() });
+        }
+      }
+    }
+
+    let weakCount = 0;
+    const reasonCounts = new Map();
+    for (const e of entries) {
+      if (isWeakExternalReason(e.reason)) weakCount += 1;
+      const g = normalizeReasonForGroup(e.reason, true);
+      reasonCounts.set(g.label, (reasonCounts.get(g.label) || 0) + 1);
+    }
+    const justifiedCount = entries.length - weakCount;
+    const topReasons = Array.from(reasonCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    return {
+      total: entries.length,
+      justifiedCount,
+      weakCount,
+      justifiedPct: entries.length ? Math.round((justifiedCount / entries.length) * 100) : 0,
+      topReasons,
+      samples: entries.slice(0, 5),
+    };
+  }
+
+  function renderSourceAuditHtml(report) {
+    if (!report) return '<span class="muted">Нет данных проверки.</span>';
+    const topHtml = report.topReasons.length
+      ? `<div class="muted" style="font-size:11.5px;margin-bottom:6px;">Топ причин: ${report.topReasons.map(([lbl, cnt]) => `<strong>${escapeHtml(lbl)}</strong> (${cnt})`).join(' · ')}</div>`
+      : '';
+    const sampleHtml = report.samples.length
+      ? `<div class="src-audit-samples">${report.samples.map((s) => `<div><code>${escapeHtml(s.id)}</code> — ${s.reason ? linkifySafeHtml(s.reason.slice(0, 120)) : '<span class="badge badge-amber">без причины</span>'}</div>`).join('')}</div>`
+      : '<div class="muted">Подходящие Telegram ID не найдены в файле.</div>';
+    return `
+      <div class="src-audit-stats">
+        <span class="badge badge-blue">Всего ID: ${report.total}</span>
+        <span class="badge badge-green">С обоснованием: ${report.justifiedCount} (${report.justifiedPct}%)</span>
+        <span class="badge ${report.weakCount > 0 ? 'badge-amber' : 'badge-gray'}">Без обоснования: ${report.weakCount}</span>
+      </div>
+      ${topHtml}
+      ${sampleHtml}
+    `;
+  }
+
+  const APP_STAGE_BADGES = {
+    needs_revision: '<span class="badge badge-amber">На доработке</span>',
+    clarification: '<span class="badge badge-blue">Запрос пояснений</span>',
+    approve: '<span class="badge badge-green">Одобрена</span>',
+    reject: '<span class="badge badge-red">Отклонена</span>',
+  };
+
+  async function postApplicationChatMessage(issueNumber, { action = 'message', role = 'reviewer', message = '', updatedUrl = '' }) {
+    const actionPrefix = {
+      approve: 'Одобрено',
+      reject: 'Отклонено',
+      needs_revision: 'Отправлено на доработку',
+      clarification: 'Запрос пояснений',
+      message: role === 'reviewer' ? 'Ответ проверяющего' : 'Сообщение заявителя',
+    }[action] || 'Сообщение';
+
+    if (state.vpsMode) {
+      await vpsApi('/api/vps/requests/chat', {
+        method: 'POST',
+        body: JSON.stringify({ issueNumber: Number(issueNumber), action, message, updatedUrl }),
+      });
+      notifyExtensionDataChanged();
+      return;
+    }
+
+    const payload = { actor: state.user.login, role, action, message, updatedUrl: updatedUrl || undefined, at: new Date().toISOString() };
+    const body = `**${actionPrefix}** (@${state.user.login}):\n\n${message || '—'}${updatedUrl ? `\n\nОбновлённая ссылка: ${updatedUrl}` : ''}\n\n<!-- DM_APP_CHAT ${JSON.stringify(payload)} -->`;
+    await submitCommunityComment(Number(issueNumber), body);
+
+    if (state.canPushDirectly && (action === 'needs_revision' || action === 'clarification')) {
+      const lbl = action === 'needs_revision' ? 'status:needs-revision' : 'status:clarification';
+      await ghApi(`/repos/${state.repoFull}/issues/${issueNumber}/labels`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ labels: [lbl] }),
+      }).catch(() => {});
+    }
+    notifyExtensionDataChanged();
+  }
+
+  async function fetchApplicationChatMessages(iss) {
+    if (state.vpsMode) {
+      const arr = Array.isArray(iss?.payload?.chat) ? iss.payload.chat : [];
+      return arr;
+    }
+    try {
+      const comments = await ghApi(`/repos/${state.repoFull}/issues/${iss.number}/comments?per_page=80`);
+      const out = [];
+      for (const c of (Array.isArray(comments) ? comments : [])) {
+        const m = String(c?.body || '').match(/<!--\s*DM_APP_CHAT\s*([\s\S]*?)\s*-->/);
+        if (m) {
+          try {
+            const p = JSON.parse(m[1]);
+            out.push({ id: c.id, actor: p.actor || c.user?.login || 'user', role: p.role || 'reviewer', action: p.action || 'message', message: p.message || '', at: p.at || c.created_at });
+            continue;
+          } catch {}
+        }
+        const clean = String(c?.body || '').trim();
+        if (clean) out.push({ id: c.id, actor: c.user?.login || 'user', role: 'reviewer', action: 'message', message: clean, at: c.created_at });
+      }
+      return out;
+    } catch { return []; }
+  }
+
+  function renderApplicationChatHtml(messages) {
+    if (!Array.isArray(messages) || !messages.length) {
+      return '<div class="muted" style="font-size:11.5px;">Сообщений пока нет — напишите пояснение или вопрос здесь.</div>';
+    }
+    const actionLabel = { approve: 'Одобрено', reject: 'Отклонено', needs_revision: 'На доработку', clarification: 'Запрос пояснений', message: '' };
+    return messages.map((m) => `
+      <div class="app-chat-msg ${m.role === 'applicant' ? 'from-applicant' : 'from-reviewer'}">
+        <div class="app-chat-msg-top">
+          <span><strong>@${escapeHtml(m.actor)}</strong> ${m.role === 'applicant' ? '<span class="badge badge-blue" style="font-size:9.5px;padding:0 5px;">Заявитель</span>' : '<span class="badge badge-orange" style="font-size:9.5px;padding:0 5px;">Проверяющий</span>'} ${actionLabel[m.action] ? `<span class="badge badge-gray" style="font-size:9.5px;padding:0 5px;">${escapeHtml(actionLabel[m.action])}</span>` : ''}</span>
+          <span class="muted">${formatDate(m.at)}</span>
+        </div>
+        <div class="app-chat-msg-body">${linkifySafeHtml(m.message || '')}</div>
+      </div>
+    `).join('');
+  }
+
+  async function hydrateAndBindAppChat(containerEl, iss, viewerRole, onReload) {
+    const listBox = containerEl.querySelector(`[data-app-chat-list="${iss.number}"]`);
+    const stageSlot = containerEl.querySelector(`[data-app-stage-slot="${iss.number}"]`);
+    if (listBox) {
+      const msgs = await fetchApplicationChatMessages(iss);
+      listBox.innerHTML = renderApplicationChatHtml(msgs);
+      listBox.scrollTop = listBox.scrollHeight;
+      const latestStage = msgs.slice().reverse().find((m) => m.action && m.action !== 'message')?.action || '';
+      if (stageSlot && latestStage && APP_STAGE_BADGES[latestStage]) {
+        stageSlot.innerHTML = APP_STAGE_BADGES[latestStage];
+      }
+    }
+
+    const sendBtn = containerEl.querySelector(`[data-app-chat-send="${iss.number}"]`);
+    const inp = containerEl.querySelector(`[data-app-chat-input="${iss.number}"]`);
+    if (sendBtn && inp) {
+      sendBtn.addEventListener('click', async () => {
+        const text = inp.value.trim();
+        if (!text) { showToast('Введите сообщение'); return; }
+        sendBtn.disabled = true; sendBtn.textContent = '...';
+        try {
+          await postApplicationChatMessage(iss.number, { action: 'message', role: viewerRole, message: text });
+          inp.value = '';
+          showToast('Сообщение отправлено (уведомление доставится в Telegram и расширение)');
+          const updated = await fetchApplicationChatMessages(iss);
+          if (listBox) { listBox.innerHTML = renderApplicationChatHtml(updated); listBox.scrollTop = listBox.scrollHeight; }
+        } catch (err) { showToast(`Ошибка отправки: ${err.message}`); }
+        finally { sendBtn.disabled = false; sendBtn.innerHTML = `${UI_ICONS.send}<span>Отправить</span>`; }
+      });
+    }
+
+    // Reviewer status actions: needs_revision & clarification
+    for (const act of ['needs_revision', 'clarification']) {
+      const actBtn = containerEl.querySelector(`[data-app-act="${act}"][data-app-iss="${iss.number}"]`);
+      if (actBtn) {
+        actBtn.addEventListener('click', async () => {
+          const text = (inp?.value || '').trim();
+          if (!text) {
+            showToast(act === 'needs_revision' ? 'Напишите в поле чата ниже, что нужно доработать' : 'Напишите в поле чата ниже ваш вопрос заявителю');
+            inp?.focus();
+            return;
+          }
+          actBtn.disabled = true;
+          try {
+            await postApplicationChatMessage(iss.number, { action: act, role: 'reviewer', message: text });
+            if (inp) inp.value = '';
+            showToast(act === 'needs_revision' ? 'Отправлено на доработку! Заявитель получил уведомление.' : 'Запрос пояснений отправлен заявителю!');
+            if (typeof onReload === 'function') onReload();
+          } catch (err) { showToast(`Ошибка: ${err.message}`); }
+          finally { actBtn.disabled = false; }
+        });
+      }
+    }
+  }
+
+  async function loadMyApplications(kind) {
+    const isRole = kind === 'role-request';
+    const cardEl = $(isRole ? 'myRoleRequestsCard' : 'mySourceRequestsCard');
+    const listEl = $(isRole ? 'myRoleRequestsList' : 'mySourceRequestsList');
+    if (!cardEl || !listEl) return;
+    if (!state.token || !state.user) {
+      cardEl.classList.add('hidden');
+      listEl.innerHTML = '';
+      return;
+    }
+
+    try {
+      const rawIssues = state.vpsMode
+        ? await vpsApi(`/api/vps/requests?kind=${kind}&mine=1`)
+        : await ghApi(`/repos/${state.repoFull}/issues?state=all&labels=${kind}&per_page=40`);
+      const myLoginLow = String(state.user.login || '').toLowerCase();
+      const markerRx = isRole ? /<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/ : /<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/;
+
+      // STRICT PRIVACY: filter strictly to applications owned by the logged-in user!
+      const mine = (Array.isArray(rawIssues) ? rawIssues : []).filter((iss) => {
+        if (!iss || iss.pull_request) return false;
+        let applicant = String(iss.user?.login || '').toLowerCase();
+        const m = String(iss.body || '').match(markerRx);
+        if (m) { try { const p = JSON.parse(m[1]); if (p?.applicant) applicant = String(p.applicant).toLowerCase(); } catch {} }
+        return applicant === myLoginLow;
+      });
+
+      if (!mine.length) {
+        cardEl.classList.add('hidden');
+        listEl.innerHTML = '';
+        return;
+      }
+
+      cardEl.classList.remove('hidden');
+      listEl.innerHTML = mine.map((iss) => {
+        const m = String(iss.body || '').match(markerRx);
+        let p = iss.payload || {};
+        if (m) { try { p = { ...p, ...JSON.parse(m[1]) }; } catch {} }
+        const isClosed = iss.state === 'closed';
+        return `
+          <div class="req-item-card">
+            <div class="req-item-top">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong>${escapeHtml(isRole ? `Заявка на роль: ${p.roleId || ''}` : (p.name || iss.title))}</strong>
+                <span class="badge ${isClosed ? 'badge-gray' : 'badge-green'}">${isClosed ? 'Закрыта' : 'На рассмотрении'}</span>
+                <span data-app-stage-slot="${iss.number}"></span>
+              </div>
+              <span class="muted" style="font-size:11.5px;">#${iss.number} · ${formatDate(iss.created_at)}</span>
+            </div>
+            ${!isRole && p.url ? `<div class="muted" style="font-size:11.5px;word-break:break-all;">URL: ${linkifySafeHtml(p.url)}</div>` : ''}
+            <div class="app-chat-box">
+              <div class="app-chat-head">
+                <span>Приватный чат с администрацией</span>
+                <span class="muted">Уведомления приходят в Telegram и расширение</span>
+              </div>
+              <div class="app-chat-list" data-app-chat-list="${iss.number}"><div class="muted" style="font-size:11.5px;">Загрузка переписки...</div></div>
+              ${!isClosed ? `
+              <div class="app-chat-reply-row">
+                <input class="input input-sm" style="flex:1;min-width:180px;" type="text" data-app-chat-input="${iss.number}" placeholder="Напишите пояснение или ответ проверяющему..." />
+                <button class="btn btn-primary btn-xs" data-app-chat-send="${iss.number}" type="button">${UI_ICONS.send}<span>Отправить</span></button>
+              </div>
+              ` : '<div class="muted" style="font-size:11.5px;">Заявка закрыта — переписка доступна только для чтения.</div>'}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      for (const iss of mine) {
+        hydrateAndBindAppChat(listEl, iss, 'applicant', () => loadMyApplications(kind));
+      }
+    } catch {
+      cardEl.classList.add('hidden');
+    }
+  }
+
   async function loadPendingRoleRequests() {
     const cardEl = $('pendingRoleRequestsCard');
     const listEl = $('pendingRoleRequestsList');
@@ -4142,25 +4520,44 @@
                 <span class="muted">→</span>
                 ${def ? renderRoleBadgeHtml(def, true) : `<span class="badge badge-gray">${escapeHtml(p.roleId)}</span>`}
                 ${p.telegram ? `<span class="badge badge-blue">TG: ${escapeHtml(p.telegram)}</span>` : ''}
+                <span data-app-stage-slot="${iss.number}"></span>
               </div>
               <a class="link" style="font-size:11.5px;" href="${escapeHtml(iss.html_url)}" target="_blank" rel="noopener noreferrer">Issue #${iss.number} ↗</a>
             </div>
-            <div class="req-item-body">${escapeHtml(p.reason || '')}</div>
-            <div class="req-item-actions">
+            <div class="req-item-body">${linkifySafeHtml(p.reason || '')}</div>
+            <div class="req-item-actions" style="flex-wrap:wrap;">
               ${canApprove
                 ? `<button class="btn btn-success btn-xs" data-approve-role-iss="${iss.number}" data-req-user="${escapeHtml(p.applicant)}" data-req-role="${escapeHtml(p.roleId)}" type="button">${UI_ICONS.check}<span>Одобрить и выдать</span></button>
+                   <button class="btn btn-secondary btn-xs" data-app-act="clarification" data-app-iss="${iss.number}" type="button">Запросить пояснения</button>
+                   <button class="btn btn-secondary btn-xs" data-app-act="needs_revision" data-app-iss="${iss.number}" type="button">На доработку</button>
                    <button class="btn btn-danger btn-xs" data-reject-role-iss="${iss.number}" type="button">${UI_ICONS.xCircle}<span>Отклонить</span></button>`
                 : '<span class="badge badge-gray">Нет прав выдавать эту роль</span>'}
+            </div>
+            <div class="app-chat-box">
+              <div class="app-chat-head">
+                <span>Внутренний чат с @${escapeHtml(p.applicant)}</span>
+                <span class="muted">Приватно · уведомление уйдёт в Telegram и расширение</span>
+              </div>
+              <div class="app-chat-list" data-app-chat-list="${iss.number}"><div class="muted" style="font-size:11.5px;">Загрузка чата...</div></div>
+              <div class="app-chat-reply-row">
+                <input class="input input-sm" style="flex:1;min-width:180px;" type="text" data-app-chat-input="${iss.number}" placeholder="Комментарий, запрос пояснений или причина решения..." />
+                <button class="btn btn-primary btn-xs" data-app-chat-send="${iss.number}" type="button">${UI_ICONS.send}<span>Отправить</span></button>
+              </div>
             </div>
           </div>
         `;
       }).join('');
+
+      for (const iss of items) {
+        hydrateAndBindAppChat(listEl, iss, 'reviewer', loadPendingRoleRequests);
+      }
 
       listEl.querySelectorAll('[data-approve-role-iss]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const issNum = btn.getAttribute('data-approve-role-iss');
           const user = btn.getAttribute('data-req-user');
           const rId = btn.getAttribute('data-req-role');
+          const note = (listEl.querySelector(`[data-app-chat-input="${issNum}"]`)?.value || '').trim();
           btn.disabled = true; btn.textContent = 'Выдача...';
           try {
             const nextAssignments = { ...state.roles.assignments };
@@ -4171,9 +4568,10 @@
               nextRolesObj: { ...state.roles, assignments: nextAssignments },
               commitMsg: `chore(roles): approve role ${rId} for @${user} (issue #${issNum}) by @${state.user.login}`,
             });
-            await ghApi(`/repos/${state.repoFull}/issues/${issNum}/comments`, {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ body: `✅ **Заявка одобрена** (@${state.user.login}): пользователю @${user} выдана роль \`${rId}\`.` }),
+            await postApplicationChatMessage(issNum, {
+              action: 'approve',
+              role: 'reviewer',
+              message: note || `Заявка одобрена! Роль «${rId}» выдана пользователю @${user}.`,
             }).catch(() => {});
             if (state.vpsMode) {
               await vpsApi('/api/vps/requests/close', { method: 'POST', body: JSON.stringify({ issueNumber: Number(issNum) }) }).catch(() => {});
@@ -4182,11 +4580,11 @@
                 method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
               }).catch(() => {});
             }
-            showToast(`Роль выдана @${user}, заявка #${issNum} закрыта!`);
-            await loadPendingRoleRequests();
+            showToast(`Роль выдана @${user}! Уведомление отправлено заявителю.`);
+            loadPendingRoleRequests();
           } catch (err) {
             showToast(`Ошибка: ${err.message}`);
-            btn.disabled = false; btn.textContent = 'Одобрить и выдать';
+            btn.disabled = false; btn.innerHTML = `${UI_ICONS.check}<span>Одобрить и выдать</span>`;
           }
         });
       });
@@ -4194,11 +4592,13 @@
       listEl.querySelectorAll('[data-reject-role-iss]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const issNum = btn.getAttribute('data-reject-role-iss');
-          btn.disabled = true; btn.textContent = '...';
+          const note = (listEl.querySelector(`[data-app-chat-input="${issNum}"]`)?.value || '').trim();
+          btn.disabled = true;
           try {
-            await ghApi(`/repos/${state.repoFull}/issues/${issNum}/comments`, {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ body: `❌ **Заявка на роль отклонена** (@${state.user.login}).` }),
+            await postApplicationChatMessage(issNum, {
+              action: 'reject',
+              role: 'reviewer',
+              message: note || 'Заявка на роль отклонена проверяющим.',
             }).catch(() => {});
             if (state.vpsMode) {
               await vpsApi('/api/vps/requests/close', { method: 'POST', body: JSON.stringify({ issueNumber: Number(issNum) }) });
@@ -4207,13 +4607,13 @@
                 method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
               });
             }
-            showToast(`Заявка #${issNum} отклонена`);
-            await loadPendingRoleRequests();
-          } catch (err) { showToast(`Ошибка: ${err.message}`); }
+            showToast('Заявка отклонена, заявителю отправлено уведомление.');
+            loadPendingRoleRequests();
+          } catch (err) { showToast(`Ошибка: ${err.message}`); btn.disabled = false; }
         });
       });
-    } catch {
-      listEl.innerHTML = '<div class="muted">Не удалось загрузить заявки на роли.</div>';
+    } catch (err) {
+      listEl.innerHTML = `<div class="muted">Не удалось загрузить заявки: ${escapeHtml(err.message)}</div>`;
     }
   }
 
@@ -4227,7 +4627,7 @@
       return;
     }
     cardEl?.classList.remove('hidden');
-    listEl.innerHTML = '<div class="muted">Загрузка заявок...</div>';
+    listEl.innerHTML = '<div class="muted">Загрузка заявок и проверка предложенных списков...</div>';
     try {
       const issues = state.vpsMode ? await vpsApi('/api/vps/requests?kind=source-request') : await ghApi(`/repos/${state.repoFull}/issues?state=open&labels=source-request&per_page=50`);
       const items = (Array.isArray(issues) ? issues : []).filter((i) => !i.pull_request);
@@ -4236,35 +4636,83 @@
         return;
       }
 
-      listEl.innerHTML = items.map((iss) => {
+      const parsedItems = items.map((iss) => {
         const m = String(iss.body || '').match(/<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/);
         let p = { applicant: iss.user?.login || 'user', id: `ext_${iss.number}`, name: iss.title, url: '', repoUrl: '', contact: '', desc: '' };
         if (m) { try { p = { ...p, ...JSON.parse(m[1]) }; } catch {} }
-        return `
+        return { iss, p };
+      });
+
+      listEl.innerHTML = parsedItems.map(({ iss, p }) => `
           <div class="req-item-card">
             <div class="req-item-top">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <strong>🌐 ${escapeHtml(p.name)}</strong>
+                <strong>${escapeHtml(p.name)}</strong>
                 <code>${escapeHtml(p.id)}</code>
                 <span class="muted">от @${escapeHtml(p.applicant)}</span>
                 ${p.contact ? `<span class="badge badge-blue">TG: ${escapeHtml(p.contact)}</span>` : ''}
+                <span data-app-stage-slot="${iss.number}"></span>
               </div>
               <a class="link" style="font-size:11.5px;" href="${escapeHtml(iss.html_url)}" target="_blank" rel="noopener noreferrer">Issue #${iss.number} ↗</a>
             </div>
-            <div class="muted" style="font-size:11.5px;word-break:break-all;">URL: <a class="link" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.url)}</a></div>
-            <div class="req-item-body">${escapeHtml(p.desc || '')}</div>
-            <div class="req-item-actions">
+            <div class="muted" style="font-size:11.5px;word-break:break-all;">URL: ${linkifySafeHtml(p.url)}</div>
+            <div class="req-item-body">${linkifySafeHtml(p.desc || '')}</div>
+
+            <!-- Live Audit Box of Submitted External List -->
+            <div class="src-audit-box" data-src-audit-box="${iss.number}">
+              <span class="muted">Проверка файла списка (подсчёт записей с обоснованием и без)...</span>
+            </div>
+
+            <div class="req-item-actions" style="flex-wrap:wrap;">
               <button class="btn btn-success btn-xs" data-approve-src-iss="${iss.number}" data-src-payload="${escapeHtml(JSON.stringify(p))}" type="button">${UI_ICONS.check}<span>Подключить</span></button>
+              <button class="btn btn-secondary btn-xs" data-recheck-src-iss="${iss.number}" data-recheck-url="${escapeHtml(p.url)}" type="button">Перепроверить файл</button>
+              <button class="btn btn-secondary btn-xs" data-app-act="clarification" data-app-iss="${iss.number}" type="button">Запросить пояснения</button>
+              <button class="btn btn-secondary btn-xs" data-app-act="needs_revision" data-app-iss="${iss.number}" type="button">На доработку</button>
               <button class="btn btn-danger btn-xs" data-reject-src-iss="${iss.number}" type="button">${UI_ICONS.xCircle}<span>Отклонить</span></button>
             </div>
+
+            <div class="app-chat-box">
+              <div class="app-chat-head">
+                <span>Внутренний чат с @${escapeHtml(p.applicant)}</span>
+                <span class="muted">Приватно · уведомление уйдёт в Telegram и расширение</span>
+              </div>
+              <div class="app-chat-list" data-app-chat-list="${iss.number}"><div class="muted" style="font-size:11.5px;">Загрузка чата...</div></div>
+              <div class="app-chat-reply-row">
+                <input class="input input-sm" style="flex:1;min-width:180px;" type="text" data-app-chat-input="${iss.number}" placeholder="Комментарий, замечания по обоснованиям или причина решения..." />
+                <button class="btn btn-primary btn-xs" data-app-chat-send="${iss.number}" type="button">${UI_ICONS.send}<span>Отправить</span></button>
+              </div>
+            </div>
           </div>
-        `;
-      }).join('');
+        `).join('');
+
+      // Run automatic audit of every proposed list + hydrate private chat!
+      const runAuditFor = async (issNum, url) => {
+        const box = listEl.querySelector(`[data-src-audit-box="${issNum}"]`);
+        if (!box) return;
+        if (!url) { box.innerHTML = '<span class="badge badge-red">Ссылка не указана</span>'; return; }
+        box.innerHTML = '<span class="muted">Загрузка и анализ содержимого списка...</span>';
+        try {
+          const rep = await inspectSubmittedSourceUrl(url);
+          box.innerHTML = renderSourceAuditHtml(rep);
+        } catch (err) {
+          box.innerHTML = `<span class="badge badge-red">Ошибка загрузки файла: ${escapeHtml(err.message)}</span> <span class="muted">(убедитесь, что указана прямая RAW-ссылка с CORS)</span>`;
+        }
+      };
+
+      for (const { iss, p } of parsedItems) {
+        runAuditFor(iss.number, p.url);
+        hydrateAndBindAppChat(listEl, iss, 'reviewer', loadPendingSourceRequests);
+      }
+
+      listEl.querySelectorAll('[data-recheck-src-iss]').forEach((btn) => {
+        btn.addEventListener('click', () => runAuditFor(btn.getAttribute('data-recheck-src-iss'), btn.getAttribute('data-recheck-url')));
+      });
 
       listEl.querySelectorAll('[data-approve-src-iss]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const issNum = btn.getAttribute('data-approve-src-iss');
           const p = JSON.parse(btn.getAttribute('data-src-payload'));
+          const note = (listEl.querySelector(`[data-app-chat-input="${issNum}"]`)?.value || '').trim();
           btn.disabled = true; btn.textContent = 'Подключение...';
           try {
             const cur = Array.isArray(state.config?.externalSources) ? state.config.externalSources.map((s) => ({ ...s })) : [];
@@ -4277,9 +4725,10 @@
               fromSourceRequest: true,
               commitMsg: `chore(sources): approve external list "${p.name}" (issue #${issNum}) by @${state.user.login}`,
             });
-            await ghApi(`/repos/${state.repoFull}/issues/${issNum}/comments`, {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ body: `✅ **Список подключён** (@${state.user.login}) под ID \`${slug}\`! Синхронизация и объединение запустятся автоматически.` }),
+            await postApplicationChatMessage(issNum, {
+              action: 'approve',
+              role: 'reviewer',
+              message: note || `Список «${p.name}» подключён под ID ${slug}! Синхронизация и объединение запустятся автоматически.`,
             }).catch(() => {});
             if (state.vpsMode) {
               await vpsApi('/api/vps/requests/close', { method: 'POST', body: JSON.stringify({ issueNumber: Number(issNum) }) }).catch(() => {});
@@ -4288,11 +4737,12 @@
                 method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
               }).catch(() => {});
             }
-            showToast(`Список «${p.name}» подключён и начнёт синхронизацию!`);
-            await loadPendingSourceRequests();
+            showToast(`Список «${p.name}» подключён! Заявителю отправлено уведомление.`);
+            renderExternalSourcesManager();
+            loadPendingSourceRequests();
           } catch (err) {
             showToast(`Ошибка: ${err.message}`);
-            btn.disabled = false; btn.textContent = 'Подключить';
+            btn.disabled = false; btn.innerHTML = `${UI_ICONS.check}<span>Подключить</span>`;
           }
         });
       });
@@ -4300,11 +4750,13 @@
       listEl.querySelectorAll('[data-reject-src-iss]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const issNum = btn.getAttribute('data-reject-src-iss');
-          btn.disabled = true; btn.textContent = '...';
+          const note = (listEl.querySelector(`[data-app-chat-input="${issNum}"]`)?.value || '').trim();
+          btn.disabled = true;
           try {
-            await ghApi(`/repos/${state.repoFull}/issues/${issNum}/comments`, {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ body: `❌ **Заявка на подключение списка отклонена** (@${state.user.login}).` }),
+            await postApplicationChatMessage(issNum, {
+              action: 'reject',
+              role: 'reviewer',
+              message: note || 'Заявка на добавление списка отклонена проверяющим.',
             }).catch(() => {});
             if (state.vpsMode) {
               await vpsApi('/api/vps/requests/close', { method: 'POST', body: JSON.stringify({ issueNumber: Number(issNum) }) });
@@ -4313,165 +4765,14 @@
                 method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
               });
             }
-            showToast(`Заявка #${issNum} отклонена`);
-            await loadPendingSourceRequests();
-          } catch (err) { showToast(`Ошибка: ${err.message}`); }
+            showToast('Заявка отклонена, заявителю отправлено уведомление.');
+            loadPendingSourceRequests();
+          } catch (err) { showToast(`Ошибка: ${err.message}`); btn.disabled = false; }
         });
       });
-    } catch {
-      listEl.innerHTML = '<div class="muted">Не удалось загрузить заявки на списки.</div>';
+    } catch (err) {
+      listEl.innerHTML = `<div class="muted">Не удалось загрузить заявки: ${escapeHtml(err.message)}</div>`;
     }
-  }
-
-  // ---------------------------------------------------------------------------
-  // VIEW 8: 5-Tab Management Hub (Roles, Constructor, Categories, Sources, Settings)
-  // ---------------------------------------------------------------------------
-  function buildSyncedRolesPayload(nextRolesObj) {
-    const admins = []; const moderators = []; const trusted = [];
-    const defMap = new Map(nextRolesObj.roleDefinitions.map((d) => [d.id, d]));
-    for (const [u, rId] of Object.entries(nextRolesObj.assignments || {})) {
-      const def = defMap.get(rId);
-      if (!def) continue;
-      if (def.canManageRoles) { admins.push(u); trusted.push(u); }
-      else if (def.canDecideBans) { moderators.push(u); trusted.push(u); }
-      else if (def.voteWeight > 1) { trusted.push(u); }
-    }
-    return {
-      owner: nextRolesObj.owner || 'DonMatteoVPN',
-      roleDefinitions: nextRolesObj.roleDefinitions,
-      assignments: nextRolesObj.assignments,
-      admins: Array.from(new Set(admins)),
-      moderators: Array.from(new Set(moderators)),
-      trusted: Array.from(new Set(trusted)),
-    };
-  }
-
-  async function saveRolesChange({ op, targetLogin, roleId, fromRoleRequest = false, nextRolesObj, commitMsg }) {
-    if (state.vpsMode) {
-      const data = await vpsApi('/api/vps/admin/update-roles', {
-        method: 'POST',
-        body: JSON.stringify({ op, targetLogin, roleId, fromRoleRequest: Boolean(fromRoleRequest), rolesPayload: op === 'replace_full' ? buildSyncedRolesPayload(nextRolesObj) : undefined, commitMessage: commitMsg }),
-      });
-      state.roles = normalizeRolesData(data.roles);
-    } else if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
-      const data = await tgBackendApi('/api/admin/update-roles', {
-        method: 'POST',
-        body: JSON.stringify({ op, targetLogin, roleId, fromRoleRequest: Boolean(fromRoleRequest), rolesPayload: op === 'replace_full' ? buildSyncedRolesPayload(nextRolesObj) : undefined, commitMessage: commitMsg }),
-      });
-      state.roles = normalizeRolesData(data.roles);
-    } else if (state.canPushDirectly) {
-      const payload = buildSyncedRolesPayload(nextRolesObj);
-      const fileData = await ghApi(`/repos/${state.repoFull}/contents/data/roles.json`);
-      await ghApi(`/repos/${state.repoFull}/contents/data/roles.json`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: commitMsg, content: encodeUtf8Base64(JSON.stringify(payload, null, 2) + '\n'), sha: fileData.sha, branch: 'main' }),
-      });
-      state.roles = normalizeRolesData(payload);
-    } else {
-      const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
-      if (!worker) throw new Error('Для делегированных ролей нужен подключённый Cloudflare Worker.');
-      const res = await fetch(`${worker}/admin/update-roles`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
-        body: JSON.stringify({ op, targetLogin, roleId, fromRoleRequest: Boolean(fromRoleRequest), rolesPayload: op === 'replace_full' ? buildSyncedRolesPayload(nextRolesObj) : undefined, commitMessage: commitMsg }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      state.roles = normalizeRolesData(data.roles);
-    }
-    if (state.user) { applyResolvedPermissions(resolveCurrentUserPermissions(state.user.login, state.userAgeDays)); renderAuthUi(); }
-    renderPublicRulesRoster();
-    renderAdminRolesPage();
-  }
-
-  async function saveConfigChange({ categories, externalSources, fromSourceRequest = false, governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, ensureFolderSlug, commitMsg }) {
-    const nextCfg = {
-      ...state.config,
-      ...(categories !== undefined ? { categories } : {}),
-      ...(externalSources !== undefined ? { externalSources } : {}),
-      ...(notificationBotUrl !== undefined ? { notificationBotUrl } : {}),
-      ...(githubClientId !== undefined ? { githubClientId } : {}),
-      ...(oauthWorkerUrl !== undefined ? { oauthWorkerUrl } : {}),
-      ...(telegramAuthUrl !== undefined ? { telegramAuthUrl } : {}),
-      ...(telegramBotUsername !== undefined ? { telegramBotUsername } : {}),
-      ...(telegramMiniAppEnabled !== undefined ? { telegramMiniAppEnabled } : {}),
-      ...(mandatoryNotifications !== undefined ? { mandatoryNotifications } : {}),
-      ...(governance !== undefined ? { governance: { ...(state.config.governance || {}), ...governance } } : {}),
-    };
-
-    if (state.vpsMode) {
-      const data = await vpsApi('/api/vps/admin/update-config', {
-        method: 'POST',
-        body: JSON.stringify({ categories, externalSources, fromSourceRequest: Boolean(fromSourceRequest), governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, ensureFolderSlug, commitMessage: commitMsg }),
-      });
-      state.config = data.config || nextCfg;
-    } else if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
-      const data = await tgBackendApi('/api/admin/update-config', {
-        method: 'POST',
-        body: JSON.stringify({ categories, externalSources, fromSourceRequest: Boolean(fromSourceRequest), governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, ensureFolderSlug, commitMessage: commitMsg }),
-      });
-      state.config = data.config || nextCfg;
-    } else if (state.canPushDirectly) {
-      const cfgFile = await ghApi(`/repos/${state.repoFull}/contents/data/config.json`);
-      await ghApi(`/repos/${state.repoFull}/contents/data/config.json`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: commitMsg, content: encodeUtf8Base64(JSON.stringify(nextCfg, null, 2) + '\n'), sha: cfgFile.sha, branch: 'main' }),
-      });
-      if (ensureFolderSlug) {
-        const keepPath = `evidence/${ensureFolderSlug}/.gitkeep`;
-        try { await ghApi(`/repos/${state.repoFull}/contents/${keepPath}`); } catch {
-          await ghApi(`/repos/${state.repoFull}/contents/${keepPath}`, {
-            method: 'PUT', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ message: `chore(evidence): create folder evidence/${ensureFolderSlug}/`, content: '', branch: 'main' }),
-          });
-        }
-      }
-      state.config = nextCfg;
-    } else {
-      const worker = (state.config?.oauthWorkerUrl || '').replace(/\/$/, '');
-      if (!worker) throw new Error('Для сохранения без push-прав нужен подключённый Cloudflare Worker.');
-      const res = await fetch(`${worker}/admin/update-config`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
-        body: JSON.stringify({ categories, externalSources, fromSourceRequest: Boolean(fromSourceRequest), governance, notificationBotUrl, mandatoryNotifications, ensureFolderSlug, commitMessage: commitMsg }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      state.config = data.config || nextCfg;
-    }
-
-    renderSidebarAndStats();
-    renderCategoriesManager();
-    renderExternalSourcesManager();
-    renderSettingsForm();
-  }
-
-  function switchManageTab(tabKey) {
-    state.activeManageTab = tabKey;
-    const map = {
-      assign: ['rolesTabAssign', 'rolesAssignPanel'],
-      builder: ['rolesTabBuilder', 'rolesBuilderPanel'],
-      categories: ['rolesTabCategories', 'rolesCategoriesPanel'],
-      sources: ['rolesTabSources', 'rolesSourcesPanel'],
-      settings: ['rolesTabSettings', 'rolesSettingsPanel'],
-    };
-    for (const [k, [tabId, panelId]] of Object.entries(map)) {
-      $(tabId)?.classList.toggle('active', k === tabKey);
-      $(panelId)?.classList.toggle('hidden', k !== tabKey);
-    }
-  }
-
-  function renderAssignableRolesCheckboxes(selectedIds = [], excludeRoleId = '') {
-    const wrap = $('assignableRolesCheckboxes');
-    if (!wrap) return;
-    const selectedSet = new Set((selectedIds || []).map((x) => String(x).toLowerCase()));
-    wrap.innerHTML = (state.roles.roleDefinitions || []).map((def) => {
-      const disabled = def.id === 'admin' || def.id === excludeRoleId;
-      return `
-        <label class="delegation-pill" style="${disabled ? 'opacity:0.5;' : ''}">
-          <input type="checkbox" class="assignable-role-cb" value="${escapeHtml(def.id)}" ${selectedSet.has(def.id) ? 'checked' : ''} ${disabled ? 'disabled' : ''} />
-          <span>${escapeHtml(def.icon)} <strong>${escapeHtml(def.name)}</strong> (+${def.voteWeight})</span>
-        </label>
-      `;
-    }).join('');
   }
 
   function renderCategoriesManager() {
@@ -4832,6 +5133,9 @@
           def.canManageCategories ? '📁 Категории' : null,
           def.canApproveRoleRequests ? 'Заявки на роли' : null,
           def.canApproveSourceRequests ? 'Заявки на списки' : null,
+          def.canDirectUnban ? 'Прямой разбан' : null,
+          def.canBulkUnban ? 'Массовый разбан' : null,
+          def.canEditVerdictComment ? 'Правка вердикта' : null,
           def.canManageSources ? 'Внешние списки' : null,
           def.canManageSettings ? '⚙️ Настройки' : null,
         ].filter(Boolean);
@@ -4863,6 +5167,9 @@
           $('newRoleCanManageCategories').checked = Boolean(def.canManageCategories);
           $('newRoleCanApproveRoleReqs').checked = Boolean(def.canApproveRoleRequests);
           $('newRoleCanApproveSourceReqs').checked = Boolean(def.canApproveSourceRequests);
+          $('newRoleCanDirectUnban').checked = Boolean(def.canDirectUnban);
+          $('newRoleCanBulkUnban').checked = Boolean(def.canBulkUnban);
+          $('newRoleCanEditVerdict').checked = Boolean(def.canEditVerdictComment);
           $('newRoleCanManageSources').checked = Boolean(def.canManageSources);
           $('newRoleCanManageSettings').checked = Boolean(def.canManageSettings);
           $('newRoleCanManage').checked = Boolean(def.canManageRoles);
@@ -4903,6 +5210,7 @@
     $('newRoleName').value = ''; $('newRoleIcon').value = '⚡'; $('newRoleWeight').value = '2'; $('newRoleColor').value = '#38bdf8';
     $('newRoleCanDecide').checked = false; $('newRoleCanManageCategories').checked = false;
     $('newRoleCanApproveRoleReqs').checked = false; $('newRoleCanApproveSourceReqs').checked = false;
+    $('newRoleCanDirectUnban').checked = false; $('newRoleCanBulkUnban').checked = false; $('newRoleCanEditVerdict').checked = false;
     $('newRoleCanManageSources').checked = false; $('newRoleCanManageSettings').checked = false;
     $('newRoleCanManage').checked = false; $('newRoleCanManage').disabled = false;
     renderAssignableRolesCheckboxes([], '');
@@ -5002,8 +5310,10 @@
   function defaultNotifPrefs() {
     return {
       enabled: true,
+      extEnabled: true,
       chatId: '',
       events: { newReport: true, newProof: true, banDecided: true, newAppeal: true, unbanDecided: true, externalSync: false, incomingRequest: true },
+      extEvents: { newReport: true, newProof: true, banDecided: true, newAppeal: true, unbanDecided: false, incomingRequest: true },
       categories: [],
       watchedIds: [],
     };
@@ -5017,6 +5327,7 @@
         return {
           ...base, ...saved,
           events: { ...base.events, ...(saved.events || {}) },
+          extEvents: { ...base.extEvents, ...(saved.extEvents || {}) },
           categories: Array.isArray(saved.categories) ? saved.categories : [],
           watchedIds: Array.isArray(saved.watchedIds) ? saved.watchedIds : [],
         };
@@ -5080,24 +5391,32 @@
     $('notifChatId').value = prefs.chatId || (state.tgWebAppUser?.id ? String(state.tgWebAppUser.id) : (state.user?.telegramId ? String(state.user.telegramId) : ''));
     $('notifEnabled').checked = mandatory.length > 0 ? true : (prefs.enabled !== false);
     $('notifEnabled').disabled = mandatory.length > 0;
+    if ($('notifExtEnabled')) {
+      $('notifExtEnabled').checked = mandatory.length > 0 ? true : (prefs.extEnabled !== false);
+      $('notifExtEnabled').disabled = mandatory.length > 0;
+    }
 
     const evMap = [
-      ['newReport', 'evNewReport', true],
-      ['newProof', 'evNewProof', true],
-      ['banDecided', 'evBanDecided', true],
-      ['newAppeal', 'evNewAppeal', true],
-      ['unbanDecided', 'evUnbanDecided', true],
-      ['externalSync', 'evExternalSync', false],
-      ['incomingRequest', 'evIncomingRequest', true],
+      ['newReport', 'evNewReport', 'extEvNewReport', true, true],
+      ['newProof', 'evNewProof', 'extEvNewProof', true, true],
+      ['banDecided', 'evBanDecided', 'extEvBanDecided', true, true],
+      ['newAppeal', 'evNewAppeal', 'extEvNewAppeal', true, true],
+      ['unbanDecided', 'evUnbanDecided', 'extEvUnbanDecided', true, false],
+      ['externalSync', 'evExternalSync', null, false, false],
+      ['incomingRequest', 'evIncomingRequest', 'extEvIncomingRequest', true, true],
     ];
     const canSeeIncomingAlerts = Boolean(state.canApproveRoleRequests || state.canApproveSourceRequests);
     $('evIncomingRequestWrap')?.classList.toggle('hidden', !canSeeIncomingAlerts);
-    for (const [k, cbId, defVal] of evMap) {
+    for (const [k, tgCbId, extCbId, tgDef, extDef] of evMap) {
       const isMand = mandatory.includes(k);
-      const cb = $(cbId);
-      if (cb) {
-        cb.checked = isMand ? true : (prefs.events?.[k] !== undefined ? Boolean(prefs.events[k]) : defVal);
-        cb.disabled = isMand;
+      const tgCb = $(tgCbId);
+      if (tgCb) {
+        tgCb.checked = isMand ? true : (prefs.events?.[k] !== undefined ? Boolean(prefs.events[k]) : tgDef);
+        tgCb.disabled = isMand;
+      }
+      if (extCbId && $(extCbId)) {
+        $(extCbId).checked = isMand ? true : (prefs.extEvents?.[k] !== undefined ? Boolean(prefs.extEvents[k]) : extDef);
+        $(extCbId).disabled = isMand;
       }
       document.querySelector(`[data-mand-pill="${k}"]`)?.classList.toggle('hidden', !isMand);
     }
@@ -5122,9 +5441,10 @@
     const msgBox = $('notifSaveMsg');
     const mandatory = getCurrentUserMandatoryEvents();
     const enabled = mandatory.length > 0 ? true : $('notifEnabled').checked;
+    const extEnabled = mandatory.length > 0 ? true : ($('notifExtEnabled') ? $('notifExtEnabled').checked : true);
 
     if (enabled && !/^-?\d{5,20}$/.test(chatId)) {
-      msgBox.textContent = 'Укажите корректный числовой Telegram Chat ID (например, 123456789).';
+      msgBox.textContent = 'Укажите корректный числовой Telegram Chat ID (например, 123456789) или снимите галочку «Telegram», если нужны уведомления только в расширении.';
       msgBox.className = 'alert alert-err';
       return;
     }
@@ -5138,13 +5458,30 @@
       externalSync: mandatory.includes('externalSync') || $('evExternalSync').checked,
       incomingRequest: (state.canApproveRoleRequests || state.canApproveSourceRequests) ? (mandatory.includes('incomingRequest') || $('evIncomingRequest').checked) : false,
     };
+    const extEvents = {
+      newReport: mandatory.includes('newReport') || ($('extEvNewReport') ? $('extEvNewReport').checked : true),
+      newProof: mandatory.includes('newProof') || ($('extEvNewProof') ? $('extEvNewProof').checked : true),
+      banDecided: mandatory.includes('banDecided') || ($('extEvBanDecided') ? $('extEvBanDecided').checked : true),
+      newAppeal: mandatory.includes('newAppeal') || ($('extEvNewAppeal') ? $('extEvNewAppeal').checked : true),
+      unbanDecided: mandatory.includes('unbanDecided') || ($('extEvUnbanDecided') ? $('extEvUnbanDecided').checked : false),
+      incomingRequest: (state.canApproveRoleRequests || state.canApproveSourceRequests) ? (mandatory.includes('incomingRequest') || ($('extEvIncomingRequest') ? $('extEvIncomingRequest').checked : true)) : false,
+    };
 
     const prefs = {
-      enabled, chatId, events,
+      enabled, extEnabled, chatId, events, extEvents,
       categories: Array.from(document.querySelectorAll('.notif-cat-cb:checked')).map((el) => el.value),
       watchedIds: Array.from(new Set($('notifWatchedIds').value.split(/[\s,;]+/).map((x) => x.replace(/\D/g, '')).filter((x) => /^\d{5,15}$/.test(x)))),
       updatedAt: new Date().toISOString(),
     };
+
+    // Push per-event extension channel settings directly to the Chrome Extension bridge!
+    try {
+      window.postMessage({
+        source: 'dm-portal',
+        type: 'PORTAL_EXT_PREFS_SYNC',
+        prefs: { desktopEnabled: extEnabled, events: extEvents },
+      }, window.location.origin);
+    } catch {}
 
     const saveBtn = $('notifSaveBtn');
     saveBtn.disabled = true;
@@ -5460,8 +5797,8 @@
 
 
   async function executeDirectAdminUnban({ tgId, fullCase = null, extInfo = null, note = '', isExternalRoute = false, fromDirectory = false, triggerBtn = null }) {
-    if (!state.canManageRoles || !state.token) {
-      showToast('Снятие бана напрямую без апелляции доступно только администратору.');
+    if (!state.canDirectUnban || !state.token) {
+      showToast('Недостаточно прав для прямого снятия бана.');
       return false;
     }
     const cleanId = String(fullCase?.telegramId || tgId || '').replace(/\D/g, '');
@@ -5708,8 +6045,8 @@
 
 
   function openBulkUnbanModal(idList, defaultReason, scope) {
-    if (!state.canManageRoles || !state.token) {
-      showToast('Массовый разбан доступен только главному администратору.');
+    if (!state.canBulkUnban || !state.token) {
+      showToast('Недостаточно прав для массового разбана.');
       return;
     }
     const cleanIds = parseTelegramIdsInput(idList);
@@ -5729,7 +6066,7 @@
 
   async function executeBulkAdminUnban() {
     const job = state.pendingBulkUnban;
-    if (!job || !job.ids?.length || !state.canManageRoles || !state.token) return;
+    if (!job || !job.ids?.length || !state.canBulkUnban || !state.token) return;
     const btn = $('confirmBulkUnbanBtn');
     const prog = $('bulkUnbanProgressMsg');
     const reason = ($('bulkUnbanReasonInput')?.value || '').trim() || 'Массовый разбан администратором';
@@ -5857,6 +6194,150 @@
       btn.disabled = false;
       btn.innerHTML = origHtml;
     }
+  }
+
+
+  async function executeEditVerdictComment(tgId, newNote, isExternalOnly = false) {
+    if (!state.canEditVerdictComment || !state.token) {
+      showToast('Недостаточно прав для редактирования комментария к решению.');
+      return false;
+    }
+    const cleanId = String(tgId || '').replace(/\D/g, '');
+    const trimmed = String(newNote || '').trim();
+    const nowEdit = new Date().toISOString();
+
+    if (state.vpsMode) {
+      await vpsApi('/api/vps/staff/edit-verdict-comment', {
+        method: 'POST',
+        body: JSON.stringify({ telegramId: cleanId, note: trimmed }),
+      });
+      await loadAllData();
+      notifyExtensionDataChanged();
+      return true;
+    }
+
+    if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
+      await tgBackendApi('/api/staff/edit-verdict-comment', {
+        method: 'POST',
+        body: JSON.stringify({ telegramId: cleanId, note: trimmed }),
+      });
+      await loadAllData();
+      notifyExtensionDataChanged();
+      return true;
+    }
+
+    if (!state.canPushDirectly) {
+      throw new Error('Для редактирования комментария в GitHub-режиме нужен токен с правом записи в репозиторий (public_repo).');
+    }
+
+    let updatedCase = null;
+    try {
+      const casePath = `data/cases/${cleanId}.json`;
+      const fileObj = await ghApi(`/repos/${state.repoFull}/contents/${casePath}`);
+      const latestCase = JSON.parse(decodeUtf8Base64(fileObj.content).replace(/^\uFEFF/, ''));
+      const tl = Array.isArray(latestCase.timeline) ? latestCase.timeline : [];
+      let patchedEv = null;
+      for (let i = tl.length - 1; i >= 0; i -= 1) {
+        if (tl[i] && /^((ADMIN|MOD|AUTO)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED))$/.test(tl[i].type || '')) {
+          tl[i].note = trimmed;
+          tl[i].editedBy = state.user.login;
+          tl[i].editedAt = nowEdit;
+          patchedEv = tl[i];
+          break;
+        }
+      }
+      if (!patchedEv) {
+        patchedEv = { eventKey: `verdict-note-${Date.now()}`, type: latestCase.status === 'BANNED' ? 'ADMIN_BANNED' : (latestCase.status === 'UNBANNED' ? 'ADMIN_UNBANNED' : 'ADMIN_REJECTED'), at: nowEdit, actor: state.user.login, note: trimmed };
+        tl.push(patchedEv);
+      }
+      latestCase.lastVerdict = { ...patchedEv };
+      latestCase.updatedAt = nowEdit;
+      await ghApi(`/repos/${state.repoFull}/contents/${casePath}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: `chore(judge): edit verdict comment for ${cleanId} by @${state.user.login}`,
+          content: encodeUtf8Base64(JSON.stringify(latestCase, null, 2) + '\n'),
+          sha: fileObj.sha,
+          branch: 'main',
+        }),
+      });
+      updatedCase = latestCase;
+    } catch {}
+
+    // Also update data/unbans.json if this ID exists there
+    if (state.unbans?.entries?.[cleanId]) {
+      try {
+        const uf = await ghApi(`/repos/${state.repoFull}/contents/data/unbans.json`);
+        const store = JSON.parse(decodeUtf8Base64(uf.content).replace(/^\uFEFF/, ''));
+        if (store?.entries?.[cleanId]) {
+          store.entries[cleanId].reason = trimmed;
+          store.updatedAt = nowEdit;
+          await ghApi(`/repos/${state.repoFull}/contents/data/unbans.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              message: `chore(judge): edit unban comment for ${cleanId} by @${state.user.login}`,
+              content: encodeUtf8Base64(JSON.stringify(store, null, 2) + '\n'),
+              sha: uf.sha,
+              branch: 'main',
+            }),
+          });
+          state.unbans = store;
+        }
+      } catch {}
+    }
+
+    if (!updatedCase && !state.unbans?.entries?.[cleanId]) {
+      throw new Error('Файл кейса не найден в репозитории.');
+    }
+
+    await ghApi(`/repos/${state.repoFull}/actions/workflows/judge.yml/dispatches`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ref: 'main' }),
+    }).catch(() => {});
+
+    // Instant optimistic update in UI
+    if (updatedCase) {
+      saveOptimisticVerdict(cleanId, {
+        status: updatedCase.status,
+        activeIssue: null,
+        updatedAt: nowEdit,
+        lastVerdict: updatedCase.lastVerdict,
+      });
+      const nextCases = (state.index.cases || []).map((c) =>
+        String(c.telegramId) === cleanId
+          ? { ...c, lastVerdict: updatedCase.lastVerdict, updatedAt: nowEdit }
+          : c
+      );
+      recomputeIndexStatsFromCases(nextCases);
+    }
+    notifyExtensionDataChanged();
+    return true;
+  }
+
+  function bindVerdictNoteEditor(tgId, isExternalRoute, isExternalOnly) {
+    $('toggleEditVerdictNoteBtn')?.addEventListener('click', () => {
+      $('editVerdictNoteForm')?.classList.toggle('hidden');
+      $('editVerdictNoteInput')?.focus();
+    });
+    $('cancelVerdictNoteBtn')?.addEventListener('click', () => {
+      $('editVerdictNoteForm')?.classList.add('hidden');
+    });
+    $('saveVerdictNoteBtn')?.addEventListener('click', async () => {
+      const btn = $('saveVerdictNoteBtn');
+      const val = ($('editVerdictNoteInput')?.value || '').trim();
+      btn.disabled = true; btn.textContent = 'Сохранение...';
+      try {
+        await executeEditVerdictComment(tgId, val, isExternalOnly);
+        showToast('Комментарий к решению обновлён!');
+        await renderThreadPage(tgId, isExternalRoute);
+      } catch (err) {
+        showToast(`Ошибка: ${err.message}`);
+        btn.disabled = false; btn.innerHTML = `${UI_ICONS.check}<span>Сохранить</span>`;
+      }
+    });
   }
 
   function openModal(id) { $(id)?.classList.remove('hidden'); }
@@ -6378,6 +6859,9 @@
       const canManageCategories = canManageRoles || $('newRoleCanManageCategories').checked;
       const canApproveRoleRequests = canManageRoles || $('newRoleCanApproveRoleReqs').checked;
       const canApproveSourceRequests = canManageRoles || $('newRoleCanApproveSourceReqs').checked;
+      const canDirectUnban = canManageRoles || $('newRoleCanDirectUnban').checked;
+      const canBulkUnban = canManageRoles || $('newRoleCanBulkUnban').checked;
+      const canEditVerdictComment = canManageRoles || $('newRoleCanEditVerdict').checked;
       const canManageSources = canManageRoles || $('newRoleCanManageSources').checked;
       const canManageSettings = canManageRoles || $('newRoleCanManageSettings').checked;
       const assignableRoles = Array.from(document.querySelectorAll('.assignable-role-cb:checked')).map((el) => el.value);
@@ -6388,11 +6872,11 @@
         const nextDefs = state.roles.roleDefinitions.map((d) => ({ ...d }));
         if (editId) {
           const idx = nextDefs.findIndex((d) => d.id === editId);
-          if (idx >= 0) nextDefs[idx] = { ...nextDefs[idx], name, icon, voteWeight, color, canDecideBans, canManageRoles, canManageCategories, canManageSources, canManageSettings, canApproveRoleRequests, canApproveSourceRequests, assignableRoles };
+          if (idx >= 0) nextDefs[idx] = { ...nextDefs[idx], name, icon, voteWeight, color, canDecideBans, canManageRoles, canManageCategories, canManageSources, canManageSettings, canApproveRoleRequests, canApproveSourceRequests, canDirectUnban, canBulkUnban, canEditVerdictComment, assignableRoles };
         } else {
           const slugBase = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `role-${Date.now().toString(36)}`;
           const newId = nextDefs.some((d) => d.id === slugBase) ? `${slugBase}-${Date.now().toString(36).slice(-3)}` : slugBase;
-          nextDefs.push({ id: newId, name, icon, color, voteWeight, canDecideBans, canManageRoles, canManageCategories, canManageSources, canManageSettings, canApproveRoleRequests, canApproveSourceRequests, assignableRoles, system: false });
+          nextDefs.push({ id: newId, name, icon, color, voteWeight, canDecideBans, canManageRoles, canManageCategories, canManageSources, canManageSettings, canApproveRoleRequests, canApproveSourceRequests, canDirectUnban, canBulkUnban, canEditVerdictComment, assignableRoles, system: false });
         }
         await saveRolesChange({ op: 'replace_full', nextRolesObj: { ...state.roles, roleDefinitions: nextDefs }, commitMsg: `chore(roles): ${editId ? 'update' : 'create'} role "${name}" by @${state.user.login}` });
         resetRoleBuilderForm();

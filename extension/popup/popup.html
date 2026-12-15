@@ -11,7 +11,7 @@
       <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo VPN Blacklist" class="dm-logo" />
       <div class="dm-brand">
         <span class="dm-tag">DONMATTEO ECO SYSTEM</span>
-        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.6.0</span></h1>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.7.0</span></h1>
       </div>
       <div class="dm-head-actions">
         <button id="openAlertsWinHeadBtn" class="dm-icon-btn" type="button" title="Открыть входящие уведомления в отдельном окне">
@@ -149,6 +149,18 @@
           </div>
         </div>
 
+        <!-- Telegram Bot Setup Hint (shown when Telegram alerts are not configured yet) -->
+        <div id="extTgBotSetupBanner" class="dm-card-compact dm-hidden" style="border-color:rgba(56,189,248,0.36);background:rgba(56,189,248,0.06);">
+          <div style="font-size:11.5px;font-weight:700;color:#bae6fd;margin-bottom:3px;">Уведомления в Telegram не настроены</div>
+          <div style="font-size:10.8px;color:#98a2bb;line-height:1.38;margin-bottom:7px;">
+            Чтобы получать уведомления и личный чат по заявкам в Telegram, запустите бота (<code>/start</code>) и укажите Chat ID на портале.
+          </div>
+          <div style="display:flex;gap:5px;">
+            <button id="extStartTgBotBtn" class="dm-xs-btn dm-xs-btn-accent" type="button" style="flex:1;justify-content:center;">Запустить бота ↗</button>
+            <button id="extOpenPortalNotifBtn" class="dm-xs-btn" type="button">Настроить ↗</button>
+          </div>
+        </div>
+
         <!-- Collapsible Accordion 1: Notifications & Events -->
         <details id="accNotifSettings" class="dm-acc">
           <summary>
@@ -173,6 +185,7 @@
               <label class="dm-toggle-row"><input id="extEvBan" type="checkbox" checked /><span>Вынесенные баны</span><span class="dm-lock-tag dm-hidden" data-lock="banDecided">Обязат.</span></label>
               <label class="dm-toggle-row"><input id="extEvUnban" type="checkbox" /><span>Снятие бана</span><span class="dm-lock-tag dm-hidden" data-lock="unbanDecided">Обязат.</span></label>
               <label id="extEvIncomingWrap" class="dm-toggle-row dm-hidden"><input id="extEvIncoming" type="checkbox" checked /><span>Входящие заявки (роли/списки)</span><span class="dm-lock-tag dm-hidden" data-lock="incomingRequest">Обязат.</span></label>
+              <label class="dm-toggle-row"><input type="checkbox" checked disabled /><span>Чат по заявкам и ЛС</span><span class="dm-lock-tag">Всегда</span></label>
             </div>
             <div style="display:flex;gap:6px;margin-top:6px;">
               <button id="testDesktopBtn" class="dm-xs-btn" type="button" style="flex:1;justify-content:center;">

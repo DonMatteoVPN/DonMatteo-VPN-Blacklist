@@ -12,7 +12,7 @@
  */
 const REPO_FULL = 'DonMatteoVPN/DonMatteo-VPN-Blacklist';
 const DEFAULT_ROLE_DEFS = [
-  { id: 'admin', name: 'Главный управляющий', icon: '👑', color: '#ef4444', voteWeight: 3, canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, assignableRoles: [], system: true },
+  { id: 'admin', name: 'Главный управляющий', icon: '👑', color: '#ef4444', voteWeight: 3, canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, canDirectUnban: true, canBulkUnban: true, canEditVerdictComment: true, assignableRoles: [], system: true },
   { id: 'moderator', name: 'Модератор / Судья', icon: '🛡', color: '#f97316', voteWeight: 2, canDecideBans: true, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: ['trusted'], system: true },
   { id: 'trusted', name: 'Верифицированный админ VPN', icon: '⭐', color: '#a855f7', voteWeight: 3, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: [], system: true },
 ];
@@ -73,7 +73,7 @@ function resolveCallerRole(rolesJson, login) {
   if (lower === owner.toLowerCase()) {
     return {
       isOwner: true, roleId: 'admin',
-      canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true,
+      canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, canDirectUnban: true, canBulkUnban: true, canEditVerdictComment: true,
       assignableRoles: defs.map((d) => d.id),
     };
   }
@@ -102,6 +102,9 @@ function resolveCallerRole(rolesJson, login) {
     canManageSettings: Boolean(def.canManageSettings || def.canManageRoles),
     canApproveRoleRequests: Boolean(def.canApproveRoleRequests || def.canManageRoles),
     canApproveSourceRequests: Boolean(def.canApproveSourceRequests || def.canManageRoles),
+    canDirectUnban: Boolean(def.canDirectUnban || def.canManageRoles),
+    canBulkUnban: Boolean(def.canBulkUnban || def.canManageRoles),
+    canEditVerdictComment: Boolean(def.canEditVerdictComment || def.canManageRoles),
     assignableRoles: Array.isArray(def.assignableRoles) ? def.assignableRoles.map((x) => String(x).toLowerCase()) : [],
   };
 }

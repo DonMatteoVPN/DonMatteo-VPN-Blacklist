@@ -204,6 +204,9 @@ for (const def of (Array.isArray(rawRoles.roleDefinitions) && rawRoles.roleDefin
       voteWeight: Math.max(0, Number(def.voteWeight ?? 1)),
       canDecideBans: Boolean(def.canDecideBans),
       canManageRoles: Boolean(def.canManageRoles),
+      canDirectUnban: Boolean(def.canDirectUnban || def.canManageRoles),
+      canBulkUnban: Boolean(def.canBulkUnban || def.canManageRoles),
+      canEditVerdictComment: Boolean(def.canEditVerdictComment || def.canManageRoles),
     });
   }
 }

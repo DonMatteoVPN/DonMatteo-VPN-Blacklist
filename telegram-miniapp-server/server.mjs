@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.6.0
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.0
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
  *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
@@ -262,7 +262,7 @@ async function ghApiWithToken(endpoint, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.6.0',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.0',
       ...(options.headers || {}),
     },
   });
@@ -378,7 +378,7 @@ async function resolveLinkedGithubForTelegram(tgId) {
 }
 
 async function resolveGithubPermissions(githubLogin) {
-  const empty = { roleId: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, assignableRoles: [] };
+  const empty = { roleId: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, canDirectUnban: false, canBulkUnban: false, canEditVerdictComment: false, assignableRoles: [] };
   if (!githubLogin) return empty;
   const { data: rolesJson } = await readRepoJsonFile('data/roles.json', {});
   const lower = String(githubLogin).toLowerCase();
@@ -387,7 +387,7 @@ async function resolveGithubPermissions(githubLogin) {
   const defMap = new Map(defs.map((d) => [String(d.id).toLowerCase(), d]));
 
   if (lower === owner) {
-    return { roleId: 'admin', canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, assignableRoles: defs.map((d) => d.id) };
+    return { roleId: 'admin', canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, canDirectUnban: true, canBulkUnban: true, canEditVerdictComment: true, assignableRoles: defs.map((d) => d.id) };
   }
   let assignedId = null;
   for (const [u, rId] of Object.entries(rolesJson?.assignments || {})) {
@@ -404,6 +404,9 @@ async function resolveGithubPermissions(githubLogin) {
     canManageSettings: Boolean(def.canManageSettings || def.canManageRoles),
     canApproveRoleRequests: Boolean(def.canApproveRoleRequests || def.canManageRoles),
     canApproveSourceRequests: Boolean(def.canApproveSourceRequests || def.canManageRoles),
+    canDirectUnban: Boolean(def.canDirectUnban || def.canManageRoles),
+    canBulkUnban: Boolean(def.canBulkUnban || def.canManageRoles),
+    canEditVerdictComment: Boolean(def.canEditVerdictComment || def.canManageRoles),
     assignableRoles: Array.isArray(def.assignableRoles) ? def.assignableRoles.map((x) => String(x).toLowerCase()) : [],
   };
 }
@@ -480,9 +483,9 @@ async function configureBotMenuButton() {
   if (!BOT_TOKEN || !AUTO_SET_MENU_BUTTON) return;
   try {
     await tgBotApi('setChatMenuButton', {
-      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.6.0` } },
+      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.0` } },
     });
-    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.6.0`);
+    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.7.0`);
   } catch (err) { console.warn('[BOT] setChatMenuButton warning:', err.message); }
 }
 
@@ -511,7 +514,7 @@ async function startBotPollingLoop() {
               `Откройте портал прямо внутри Telegram:`,
             ].join('\n'),
             reply_markup: {
-              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.6.0` } }]],
+              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.0` } }]],
             },
           });
         }
@@ -548,7 +551,7 @@ export async function handleRequest(req, res) {
       return send(200, {
         ok: true,
         service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
-        version: '6.6.0',
+        version: '6.7.0',
         runtime: IS_SERVERLESS ? 'serverless' : 'server',
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
@@ -569,7 +572,7 @@ export async function handleRequest(req, res) {
           chat_id: cid,
           parse_mode: 'HTML',
           text: `<b>DonMatteo Eco System — VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Ваш Telegram Chat ID:</b> <code>${cid}</code>\nОткройте портал прямо внутри Telegram:`,
-          reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.6.0` } }]] },
+          reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.0` } }]] },
         }).catch(() => {});
       }
       return send(200, { ok: true });
@@ -780,7 +783,7 @@ export async function handleRequest(req, res) {
       let { data: latestCase, sha } = await readRepoJsonFile(casePath, null);
 
       if (!latestCase && cmd === '/unban') {
-        if (!perms.canManageRoles) return send(403, { ok: false, error: 'Снятие бана из сторонних баз напрямую доступно только администратору.' });
+        if (!perms.canDirectUnban) return send(403, { ok: false, error: 'Недостаточно прав для снятия бана из сторонних баз.' });
         const extInfo = body?.externalInfo || null;
         const nowExt = new Date().toISOString();
         const newCase = {
@@ -820,7 +823,7 @@ export async function handleRequest(req, res) {
       }
 
       if (!latestCase || !sha) return send(404, { ok: false, error: 'Кейс не найден' });
-      if (cmd === '/unban' && latestCase.status === 'BANNED' && !latestCase.activeIssue && !perms.canManageRoles) {
+      if (cmd === '/unban' && latestCase.status === 'BANNED' && !latestCase.activeIssue && !perms.canDirectUnban) {
         return send(403, { ok: false, error: 'Снятие бана напрямую без апелляции доступно только администратору.' });
       }
 
@@ -944,7 +947,7 @@ export async function handleRequest(req, res) {
     if (url.pathname === '/api/admin/bulk-unban' && req.method === 'POST') {
       if (!tgUser.linkedGithub) return send(403, { ok: false, error: 'Привяжите аккаунт GitHub главного администратора.' });
       const perms = await resolveGithubPermissions(tgUser.linkedGithub);
-      if (!perms.canManageRoles) return send(403, { ok: false, error: 'Массовый разбан доступен только главному администратору.' });
+      if (!perms.canBulkUnban) return send(403, { ok: false, error: 'Недостаточно прав для массового разбана.' });
       const body = await readJsonBody(req, 2 * 1024 * 1024);
       const items = Array.isArray(body?.items) ? body.items : (Array.isArray(body?.telegramIds) ? body.telegramIds.map((id) => ({ telegramId: id })) : []);
       const reason = String(body?.reason || '').trim() || 'Массовый разбан администратором';
@@ -972,6 +975,43 @@ export async function handleRequest(req, res) {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }),
       }).catch(() => {});
       return send(200, { ok: true, count, unbans: unbansStore });
+    }
+
+
+    if (url.pathname === '/api/staff/edit-verdict-comment' && req.method === 'POST') {
+      if (!tgUser.linkedGithub) return send(403, { ok: false, error: 'Привяжите GitHub.' });
+      const perms = await resolveGithubPermissions(tgUser.linkedGithub);
+      if (!perms.canEditVerdictComment) return send(403, { ok: false, error: 'Нет прав на редактирование комментария к решению.' });
+      const body = await readJsonBody(req, 32 * 1024);
+      const tgId = String(body?.telegramId || '').replace(/\D/g, '');
+      const newNote = String(body?.note || '').trim();
+      const nowEdit = new Date().toISOString();
+      const casePath = `data/cases/${tgId}.json`;
+      const { data: latestCase, sha } = await readRepoJsonFile(casePath, null);
+      if (latestCase && sha) {
+        const tl = Array.isArray(latestCase.timeline) ? latestCase.timeline : [];
+        for (let i = tl.length - 1; i >= 0; i -= 1) {
+          if (tl[i] && /^((ADMIN|MOD|AUTO)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED))$/.test(tl[i].type || '')) {
+            tl[i].note = newNote;
+            tl[i].editedBy = tgUser.linkedGithub;
+            tl[i].editedAt = nowEdit;
+            latestCase.lastVerdict = { ...tl[i] };
+            break;
+          }
+        }
+        latestCase.updatedAt = nowEdit;
+        await writeRepoJsonFile(casePath, latestCase, sha, `chore(judge): edit verdict note for ${tgId} by @${tgUser.linkedGithub}`);
+      }
+      const { data: unbansStore, sha: uSha } = await readRepoJsonFile('data/unbans.json', null);
+      if (unbansStore?.entries?.[tgId] && uSha) {
+        unbansStore.entries[tgId].reason = newNote;
+        unbansStore.updatedAt = nowEdit;
+        await writeRepoJsonFile('data/unbans.json', unbansStore, uSha, `chore(judge): edit unban note for ${tgId} by @${tgUser.linkedGithub}`);
+      }
+      await ghRepoApi(`/repos/${GITHUB_REPO}/actions/workflows/judge.yml/dispatches`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }),
+      }).catch(() => {});
+      return send(200, { ok: true });
     }
 
     // 11. Linked Admin Roles & Config Endpoints (verified against linked GitHub role!)
@@ -1076,7 +1116,7 @@ export async function handleRequest(req, res) {
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.6.0#/feed` } }]
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.0#/feed` } }]
               : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
@@ -1096,7 +1136,7 @@ export default handleRequest;
 if (!IS_SERVERLESS) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[DonMatteo TG OIDC + Mini App v6.6.0] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+    console.log(`[DonMatteo TG OIDC + Mini App v6.7.0] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
     configureBotMenuButton();
     startBotPollingLoop();
   });
