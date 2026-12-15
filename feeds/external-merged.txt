@@ -1,5 +1,5 @@
 # DonMatteo Eco System — VPN Blacklist — Объединённый реестр всех внешних источников (за вычетом разбаненных)
-# Подключено источников: 1 | Активных ID: 1214 (исключено разбанами: 1) | Обновлено (UTC): 2026-12-15T12:14:14.491Z
+# Подключено источников: 1 | Активных ID: 1211 (исключено разбанами: 4) | Обновлено (UTC): 2026-12-15T13:12:51.701Z
 # Формат: <telegram_id> # [Источник] <причина бана>
 79156181 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/121354 Багоюз (переход лимита трафика: 112 ГБ / 5 ГБ)
 85974946 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/289510 абуз триалки
@@ -367,7 +367,6 @@
 5846170690 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок
 5849641079 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок
 5850209584 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок
-5853933582 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/147420
 5860234592 # [BEDOLAGA-DEV/VPN-BLACKLIST] Шеринг/Абуз
 5862527853 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок
 5865118160 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок
@@ -582,7 +581,6 @@
 6942672571 # [BEDOLAGA-DEV/VPN-BLACKLIST] мульти-аккаунт атака
 6944108707 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок
 6946771555 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок
-6949395474 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/144968
 6954552235 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/241472 шаринг
 6954825126 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок
 6956352741 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/241460 абуз триалки
@@ -1163,7 +1161,6 @@
 8552854375 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок
 8553041194 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/241460 абуз триалки
 8553145990 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок
-8553301740 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/115796
 8553422232 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок
 8554565198 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/256345 абуз триалки
 8557502026 # [BEDOLAGA-DEV/VPN-BLACKLIST] https://t.me/c/2941121338/98424/241460 абуз триалки
