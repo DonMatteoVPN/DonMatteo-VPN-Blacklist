@@ -4,6 +4,7 @@
   let db = { cases: [], externalMap: {}, bedolagaMap: {}, stats: {} };
   let alerts = [];
   let verifiedUser = null;
+  let tgSessionAuth = null;
   let pendingFlow = null;
   let prefs = { autoInstall: true, desktopEnabled: true, pageRadar: true, events: {} };
   let nativeReady = false;
@@ -208,28 +209,54 @@
   }
 
   function renderNotificationControls() {
-    const user = verifiedUser || db?.verifiedUser || null;
+    const tgUser = tgSessionAuth?.user || null;
+    const activeAccount = verifiedUser || tgUser || null;
     const roleObj = db?.roleObj || null;
     const mandatory = Array.isArray(db?.mandatoryEvents) ? db.mandatoryEvents : [];
 
-    $('extAuthLoggedOut').classList.toggle('dm-hidden', Boolean(user));
-    $('authNeededBanner')?.classList.toggle('dm-hidden', Boolean(user));
-    $('settingsAuthDot')?.classList.toggle('dm-hidden', Boolean(user));
+    $('extAuthLoggedOut').classList.toggle('dm-hidden', Boolean(activeAccount));
+    $('authNeededBanner')?.classList.toggle('dm-hidden', Boolean(activeAccount));
+    $('settingsAuthDot')?.classList.toggle('dm-hidden', Boolean(activeAccount));
     $('extTgBotSetupBanner')?.classList.toggle('dm-hidden', Boolean(db?.telegramConfigured));
-    $('extAuthLoggedIn').classList.toggle('dm-hidden', !user);
-    if (!user && pendingFlow && pendingFlow.userCode) {
+    $('extAuthLoggedIn').classList.toggle('dm-hidden', !activeAccount);
+    if (!activeAccount && pendingFlow && pendingFlow.userCode) {
       $('extDeviceCodeVal').textContent = pendingFlow.userCode;
       $('extDeviceCodeBox').classList.remove('dm-hidden');
     } else {
       $('extDeviceCodeBox').classList.add('dm-hidden');
     }
-    if (user) {
-      $('extAuthAvatar').src = user.avatar_url || `https://github.com/${encodeURIComponent(user.login)}.png?size=64`;
-      $('extAuthLogin').textContent = `@${user.login} ✓`;
-      const tgPart = db?.linkedTelegram?.telegramId ? ` · TG ${db.linkedTelegram.telegramId}` : '';
-      $('extRoleLine').textContent = roleObj
-        ? `${roleObj.name}${mandatory.length ? ` · Обяз: ${mandatory.length}` : ''}${tgPart}`
-        : `Подтверждённый участник${tgPart}`;
+
+    if (activeAccount) {
+      const linkedGh = tgUser?.linkedGithub || (verifiedUser && !verifiedUser.viaTelegram ? verifiedUser.login : null);
+      const linkedTgId = db?.linkedTelegram?.telegramId || (tgUser?.id ? String(tgUser.id) : '');
+
+      if (verifiedUser && !verifiedUser.viaTelegram) {
+        $('extAuthAvatar').src = verifiedUser.avatar_url || `https://github.com/${encodeURIComponent(verifiedUser.login)}.png?size=64`;
+        $('extAuthLogin').textContent = `@${verifiedUser.login} ✓`;
+        const tgPart = linkedTgId ? ` · TG ${linkedTgId}` : '';
+        $('extRoleLine').textContent = roleObj
+          ? `${roleObj.name}${mandatory.length ? ` · Обяз: ${mandatory.length}` : ''}${tgPart}`
+          : `GitHub · Подтверждённый участник${tgPart}`;
+      } else if (tgUser) {
+        const tgLabel = tgUser.username ? `@${tgUser.username}` : (tgUser.displayName || `TG ${tgUser.id}`);
+        $('extAuthAvatar').src = tgUser.photoUrl || '../assets/icons/dm-blacklist-128.png';
+        $('extAuthLogin').textContent = `${tgLabel} (TG) ✓`;
+        const ghPart = linkedGh ? ` · GitHub @${linkedGh}` : ' · GitHub не привязан';
+        $('extRoleLine').textContent = roleObj
+          ? `${roleObj.name}${ghPart}`
+          : `Telegram вход${ghPart}`;
+      }
+
+      const hasLink = Boolean(linkedGh && linkedTgId);
+      if ($('extLinkStatusRow')) {
+        $('extLinkStatusRow').textContent = hasLink
+          ? `Связка активна: GitHub @${linkedGh} ↔ Telegram ${linkedTgId}`
+          : (tgUser ? 'Telegram вошёл · свяжите с GitHub для прав роли' : 'GitHub вошёл · можно привязать Telegram');
+      }
+      $('extLinkTgBtn')?.classList.toggle('dm-hidden', !(verifiedUser && !verifiedUser.viaTelegram && !linkedTgId));
+      $('extLinkGhToggleBtn')?.classList.toggle('dm-hidden', !(tgUser && !linkedGh));
+      if (linkedGh || !tgUser) $('extLinkGhForm')?.classList.add('dm-hidden');
+      $('extUnlinkBtn')?.classList.toggle('dm-hidden', !hasLink);
     }
 
     const pushOn = mandatory.length > 0 ? true : (prefs.desktopEnabled !== false);
@@ -462,6 +489,10 @@
       verifiedUser = changes.dm_vpn_blacklist_verified_auth_v53.newValue?.user || null;
       renderNotificationControls();
     }
+    if (changes.dm_vpn_blacklist_tg_auth_v6717) {
+      tgSessionAuth = changes.dm_vpn_blacklist_tg_auth_v6717.newValue || null;
+      renderNotificationControls();
+    }
     if (changes.dm_vpn_blacklist_device_flow_v55) {
       pendingFlow = changes.dm_vpn_blacklist_device_flow_v55.newValue || null;
       renderNotificationControls();
@@ -494,10 +525,85 @@
     });
   });
 
-  $('extLogoutBtn').addEventListener('click', () => {
-    chrome.runtime.sendMessage({ type: 'BL_LOGOUT_GITHUB' }, (res) => {
-      if (!chrome.runtime.lastError && res?.ok) renderDb(res.db || db, alerts, prefs, nativeReady, null);
+  $('extTgLoginBtn')?.addEventListener('click', () => {
+    const err = $('extAuthErr');
+    const btn = $('extTgLoginBtn');
+    btn.disabled = true;
+    btn.textContent = 'Открытие Telegram...';
+    chrome.runtime.sendMessage({ type: 'BL_TG_LOGIN_START', authUrl: db?.telegramAuthUrl || '' }, (res) => {
+      btn.disabled = false;
+      btn.textContent = 'Войти через Telegram ↗';
+      if (!res?.ok && err) {
+        err.textContent = res?.error || 'Не удалось запустить вход через Telegram';
+        err.classList.remove('dm-hidden');
+      }
     });
+  });
+
+  $('extLinkTgBtn')?.addEventListener('click', () => {
+    const lMsg = $('extLinkMsg');
+    chrome.runtime.sendMessage({ type: 'BL_LINK_TG_FROM_GITHUB', authUrl: db?.telegramAuthUrl || '' }, (res) => {
+      if (!lMsg) return;
+      lMsg.textContent = res?.ok ? 'Подтвердите вход в открывшейся вкладке Telegram...' : (res?.error || 'Не удалось открыть привязку Telegram');
+      lMsg.classList.remove('dm-hidden');
+    });
+  });
+
+  $('extLinkGhToggleBtn')?.addEventListener('click', () => {
+    $('extLinkGhForm')?.classList.toggle('dm-hidden');
+    $('extLinkGhPatInput')?.focus();
+  });
+
+  $('extLinkGhSubmitBtn')?.addEventListener('click', () => {
+    const pat = ($('extLinkGhPatInput')?.value || '').trim();
+    const lMsg = $('extLinkMsg');
+    const subBtn = $('extLinkGhSubmitBtn');
+    if (!pat) {
+      if (lMsg) { lMsg.textContent = 'Введите GitHub Token (PAT)'; lMsg.classList.remove('dm-hidden'); }
+      return;
+    }
+    subBtn.disabled = true;
+    subBtn.textContent = '...';
+    if (lMsg) lMsg.classList.add('dm-hidden');
+    chrome.runtime.sendMessage({ type: 'BL_LINK_GITHUB_FROM_TG', githubToken: pat, authUrl: db?.telegramAuthUrl || '' }, (res) => {
+      subBtn.disabled = false;
+      subBtn.textContent = 'Связать';
+      if (!res?.ok) {
+        if (lMsg) { lMsg.textContent = res?.error || 'Ошибка связки с GitHub'; lMsg.classList.remove('dm-hidden'); }
+        return;
+      }
+      if (res.tgAuth) tgSessionAuth = res.tgAuth;
+      if (res.db) db = res.db;
+      $('extLinkGhPatInput').value = '';
+      $('extLinkGhForm')?.classList.add('dm-hidden');
+      renderNotificationControls();
+    });
+  });
+
+  $('extUnlinkBtn')?.addEventListener('click', () => {
+    const lMsg = $('extLinkMsg');
+    chrome.runtime.sendMessage({ type: 'BL_UNLINK_ACCOUNT', authUrl: db?.telegramAuthUrl || '' }, (res) => {
+      if (!res?.ok) {
+        if (lMsg) { lMsg.textContent = res?.error || 'Ошибка отвязки'; lMsg.classList.remove('dm-hidden'); }
+        return;
+      }
+      if (tgSessionAuth?.user) tgSessionAuth = { ...tgSessionAuth, user: { ...tgSessionAuth.user, linkedGithub: null } };
+      if (res.db) db = res.db;
+      renderNotificationControls();
+    });
+  });
+
+  $('extLogoutBtn').addEventListener('click', () => {
+    const finishLogout = (res) => {
+      verifiedUser = null;
+      tgSessionAuth = null;
+      if (!chrome.runtime.lastError && res?.ok) renderDb(res.db || db, alerts, prefs, nativeReady, null);
+    };
+    if (tgSessionAuth && !verifiedUser) {
+      chrome.runtime.sendMessage({ type: 'BL_TG_LOGOUT' }, finishLogout);
+    } else {
+      chrome.runtime.sendMessage({ type: 'BL_LOGOUT_GITHUB' }, finishLogout);
+    }
   });
 
   for (const id of ['extDesktopEnabled', 'extPageRadar', 'extEvReport', 'extEvProof', 'extEvAppeal', 'extEvBan', 'extEvUnban', 'extEvIncoming']) {

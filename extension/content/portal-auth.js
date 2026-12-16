@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Bulletproof Portal Auth Bridge v6.7.15
+ * DonMatteo Eco System — VPN Blacklist — Bulletproof Portal Auth Bridge v6.7.17
  * - Case-insensitive path match (works for /DonMatteo-VPN-Blacklist AND /donmatteo-vpn-blacklist)
  * - Injects BOTH token AND cached user profile so portal never gets stuck in guest mode on reboot/offline
  * - Retries handshake on DOMContentLoaded / load / focus so extension auto-auth ALWAYS triggers
@@ -114,7 +114,30 @@
     }
   });
 
-  window.addEventListener('hashchange', () => setTimeout(syncPortalTokenToExtension, 250));
+  const PORTAL_TG_JWT_KEY = 'dm_vpn_blacklist_tg_jwt_v55';
+  let lastSyncedTgJwt = '';
+
+  function syncPortalTgSessionToExtension() {
+    try {
+      let tgJwt = localStorage.getItem(PORTAL_TG_JWT_KEY) || '';
+      const hash = window.location.hash || '';
+      const mTok = hash.match(/tg_token=([^&]+)/);
+      if (mTok) {
+        tgJwt = decodeURIComponent(mTok[1]);
+      }
+      if (tgJwt && tgJwt !== lastSyncedTgJwt) {
+        lastSyncedTgJwt = tgJwt;
+        sessionStorage.removeItem(MANUAL_LOGOUT_KEY);
+        chrome.runtime.sendMessage({ type: 'BL_TG_SET_SESSION', sessionToken: tgJwt }, () => {});
+      } else if (/tg_linked=/.test(hash)) {
+        chrome.runtime.sendMessage({ type: 'BL_FORCE_SYNC' }, () => {});
+      }
+    } catch (_) {}
+  }
+
+  syncPortalTgSessionToExtension();
+  window.addEventListener('hashchange', () => { setTimeout(syncPortalTokenToExtension, 250); setTimeout(syncPortalTgSessionToExtension, 250); });
+
   window.addEventListener('storage', (e) => {
     if (e.key === PORTAL_TOKEN_KEY) syncPortalTokenToExtension();
   });

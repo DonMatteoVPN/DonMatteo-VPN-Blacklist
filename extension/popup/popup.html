@@ -11,7 +11,7 @@
       <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo VPN Blacklist" class="dm-logo" />
       <div class="dm-brand">
         <span class="dm-tag">DONMATTEO ECO SYSTEM</span>
-        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.7.15</span></h1>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.7.17</span></h1>
       </div>
       <div class="dm-head-actions">
         <button id="openAlertsWinHeadBtn" class="dm-icon-btn" type="button" title="Открыть входящие уведомления в отдельном окне">
@@ -128,8 +128,9 @@
         <!-- Account Card (Always compact) -->
         <div class="dm-card-compact">
           <div id="extAuthLoggedOut">
-            <span class="dm-notif-lbl">Авторизация GitHub (роль и обязательные алерты):</span>
-            <button id="extOauthLoginBtn" class="dm-oauth-btn" type="button">Войти через GitHub ↗</button>
+            <span class="dm-notif-lbl">Вход в аккаунт (роль и уведомления):</span>
+            <button id="extTgLoginBtn" class="dm-tg-btn" type="button">Войти через Telegram ↗</button>
+            <button id="extOauthLoginBtn" class="dm-oauth-btn" type="button" style="margin-top:6px;">Войти через GitHub ↗</button>
             <div id="extDeviceCodeBox" class="dm-pat-box dm-hidden" style="text-align:center;padding:8px;border-radius:7px;background:#0c0d11;border:1px solid #323747;">
               <div style="font-size:10px;color:#98a2bb;margin-bottom:3px;">Код подтверждения GitHub:</div>
               <div id="extDeviceCodeVal" style="font-family:monospace;font-size:18px;font-weight:900;letter-spacing:3px;color:#7dd3fc;user-select:all;padding:2px 0;">XXXX-XXXX</div>
@@ -149,13 +150,28 @@
             </div>
           </div>
 
-          <div id="extAuthLoggedIn" class="dm-auth-chip dm-hidden">
-            <img id="extAuthAvatar" class="dm-auth-ava" alt="" />
-            <div class="dm-auth-meta">
-              <strong id="extAuthLogin">@user</strong>
-              <span id="extRoleLine" class="dm-role-line">Подтверждённый аккаунт</span>
+          <div id="extAuthLoggedIn" class="dm-hidden">
+            <div class="dm-auth-chip">
+              <img id="extAuthAvatar" class="dm-auth-ava" alt="" />
+              <div class="dm-auth-meta">
+                <strong id="extAuthLogin">@user</strong>
+                <span id="extRoleLine" class="dm-role-line">Подтверждённый аккаунт</span>
+              </div>
+              <button id="extLogoutBtn" class="dm-logout-btn" type="button" title="Выйти из аккаунта">Выйти</button>
             </div>
-            <button id="extLogoutBtn" class="dm-logout-btn" type="button" title="Выйти из аккаунта">Выйти</button>
+            <div id="extAccountLinkBox" class="dm-link-box">
+              <div id="extLinkStatusRow" class="dm-link-status">Аккаунты не связаны</div>
+              <div id="extLinkGhForm" class="dm-gh-bind dm-hidden" style="margin-top:6px;">
+                <input id="extLinkGhPatInput" type="password" placeholder="GitHub Token (ghp_...) для связки" autocomplete="off" />
+                <button id="extLinkGhSubmitBtn" type="button">Связать</button>
+              </div>
+              <div class="dm-link-actions">
+                <button id="extLinkTgBtn" class="dm-xs-btn dm-xs-btn-accent dm-hidden" type="button">Связать Telegram ↗</button>
+                <button id="extLinkGhToggleBtn" class="dm-xs-btn dm-xs-btn-accent dm-hidden" type="button">Связать с GitHub</button>
+                <button id="extUnlinkBtn" class="dm-xs-btn dm-hidden" type="button">Отвязать</button>
+              </div>
+              <div id="extLinkMsg" class="dm-auth-err dm-hidden"></div>
+            </div>
           </div>
         </div>
 

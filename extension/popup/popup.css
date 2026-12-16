@@ -1,4 +1,4 @@
-/* DonMatteo Eco System — VPN Blacklist Extension UI v6.7.15 (Enterprise Obsidian/Zinc) */
+/* DonMatteo Eco System — VPN Blacklist Extension UI v6.7.17 (Enterprise Obsidian/Zinc) */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
   --bg: #09090b;
@@ -428,3 +428,28 @@ body.dm-standalone .dm-alerts-scroll {
   background: var(--amb);
   flex-shrink: 0;
 }
+
+/* Telegram login button & account linking box in popup */
+.dm-tg-btn {
+  width: 100%;
+  height: 32px;
+  border-radius: 7px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(2, 132, 199, 0.22);
+  color: #e0f2fe;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.dm-tg-btn:hover { background: rgba(2, 132, 199, 0.36); border-color: #38bdf8; }
+.dm-link-box {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.dm-link-status { font-size: 10.8px; color: #98a2bb; line-height: 1.35; }
+.dm-link-actions { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }

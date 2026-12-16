@@ -1,10 +1,11 @@
 {
-  "version": "6.7.15",
-  "releasedAt": "2026-12-16T09:20:00.000Z",
+  "version": "6.7.17",
+  "releasedAt": "2026-12-16T09:35:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлен сбой маршрутизации на Vercel Serverless (GET 401 /api/index.mjs при запросе /health): server.mjs теперь корректно восстанавливает исходный путь запроса при вызове через /api/index.mjs"
+    "Убран хардкод конкретного проекта из server.mjs (домен и redirectUri определяются динамически через PUBLIC_BASE_URL / платформу / заголовки запроса)",
+    "В расширение Chrome добавлены вход через Telegram («Войти через Telegram ↗») и связка аккаунтов Telegram ↔ GitHub в обе стороны"
   ]
 }

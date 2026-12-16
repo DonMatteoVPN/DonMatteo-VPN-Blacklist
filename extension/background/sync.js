@@ -19,6 +19,8 @@ const BL_SYNC = Object.freeze({
   storageKey: 'dm_vpn_blacklist_db_v3',
   prefsKey: 'dm_vpn_blacklist_prefs_v50',
   authKey: 'dm_vpn_blacklist_verified_auth_v53',
+  tgAuthKey: 'dm_vpn_blacklist_tg_auth_v6717',
+  portalTgJwtKey: 'dm_vpn_blacklist_tg_jwt_v55',
   deviceFlowKey: 'dm_vpn_blacklist_device_flow_v55',
   snapshotKey: 'dm_vpn_blacklist_seen_v50',
   alertsKey: 'dm_vpn_blacklist_alerts_v50',
@@ -242,17 +244,121 @@ async function pollGitHubDeviceFlow(clientId, deviceCode) {
   }
 }
 
+async function getStoredTgAuth() {
+  const r = await chrome.storage.local.get(BL_SYNC.tgAuthKey);
+  const tg = r[BL_SYNC.tgAuthKey];
+  if (tg && tg.sessionToken && tg.user && tg.user.id) return tg;
+  return null;
+}
+
+async function setStoredTgAuth(sessionToken, user, authServerUrl) {
+  const cleanTok = String(sessionToken || '').trim();
+  if (!cleanTok || !user || !user.id) return null;
+  const record = {
+    sessionToken: cleanTok,
+    user,
+    authServerUrl: String(authServerUrl || '').trim().replace(/\/+$/, ''),
+    verifiedAt: Date.now(),
+  };
+  await chrome.storage.local.set({ [BL_SYNC.tgAuthKey]: record });
+  await refreshBadgeFromStorage();
+  return record;
+}
+
+async function clearStoredTgAuth() {
+  await chrome.storage.local.remove(BL_SYNC.tgAuthKey);
+  await refreshBadgeFromStorage();
+}
+
+async function resolveTelegramAuthServerUrl() {
+  const tgSaved = await getStoredTgAuth();
+  if (tgSaved?.authServerUrl) return tgSaved.authServerUrl;
+  const dbStored = (await chrome.storage.local.get(BL_SYNC.storageKey))[BL_SYNC.storageKey];
+  if (dbStored?.telegramAuthUrl) return String(dbStored.telegramAuthUrl).trim().replace(/\/+$/, '');
+  try {
+    const res = await fetch(`${BL_SYNC.configUrl}?t=${Date.now()}`, { cache: 'no-store' });
+    if (res.ok) {
+      const cfg = await res.json();
+      if (cfg?.telegramAuthUrl) return String(cfg.telegramAuthUrl).trim().replace(/\/+$/, '');
+    }
+  } catch (_) {}
+  return '';
+}
+
+async function verifyAndSaveTelegramSession(sessionToken, authServerUrl) {
+  const tok = String(sessionToken || '').trim();
+  if (!tok) return { ok: false, error: 'Токен сессии Telegram не указан' };
+  const baseUrl = String(authServerUrl || await resolveTelegramAuthServerUrl() || '').trim().replace(/\/+$/, '');
+  if (baseUrl) {
+    try {
+      const res = await fetch(`${baseUrl}/auth/me`, {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${tok}` },
+      });
+      if (res.status === 401) {
+        await clearStoredTgAuth();
+        return { ok: false, error: 'Сессия Telegram истекла или недействительна' };
+      }
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data?.ok && data?.user) {
+          const rec = await setStoredTgAuth(tok, data.user, baseUrl);
+          return { ok: true, tgAuth: rec, user: data.user };
+        }
+      }
+    } catch (_) {}
+  }
+
+  try {
+    const parts = tok.split('.');
+    if (parts.length === 3) {
+      const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+      const payload = JSON.parse(atob(b64 + pad));
+      if (payload && (payload.id || payload.sub)) {
+        const u = {
+          id: String(payload.id || payload.sub),
+          username: payload.username || '',
+          firstName: payload.firstName || payload.first_name || '',
+          lastName: payload.lastName || payload.last_name || '',
+          displayName: payload.displayName || payload.firstName || payload.username || `TG ${payload.id || payload.sub}`,
+          photoUrl: payload.photoUrl || payload.photo_url || '',
+          linkedGithub: payload.linkedGithub || null,
+        };
+        const rec = await setStoredTgAuth(tok, u, baseUrl);
+        return { ok: true, tgAuth: rec, user: u };
+      }
+    }
+  } catch (_) {}
+  return { ok: false, error: 'Некорректный токен сессии Telegram' };
+}
+
 async function getVerifiedUser() {
   const auth = await getStoredAuth();
-  if (!auth) return null;
-  // Re-validate silently in background every 24 hours without ever blocking or dropping session on offline/reboot!
-  if (!bgRevalidateInFlight && Date.now() - (auth.verifiedAt || 0) > 24 * 3600 * 1000) {
-    bgRevalidateInFlight = true;
-    verifyAndSaveGitHubToken(auth.token)
-      .catch(() => {})
-      .finally(() => { bgRevalidateInFlight = false; });
+  if (auth) {
+    if (!bgRevalidateInFlight && Date.now() - (auth.verifiedAt || 0) > 24 * 3600 * 1000) {
+      bgRevalidateInFlight = true;
+      verifyAndSaveGitHubToken(auth.token)
+        .catch(() => {})
+        .finally(() => { bgRevalidateInFlight = false; });
+    }
+    return auth.user;
   }
-  return auth.user;
+
+  const tgAuth = await getStoredTgAuth();
+  if (tgAuth?.user?.linkedGithub) {
+    const ghLogin = String(tgAuth.user.linkedGithub).replace(/^@+/, '').trim();
+    if (ghLogin) {
+      return {
+        login: ghLogin,
+        name: tgAuth.user.displayName || ghLogin,
+        avatar_url: tgAuth.user.photoUrl || `https://github.com/${encodeURIComponent(ghLogin)}.png?size=64`,
+        viaTelegram: true,
+        telegramId: String(tgAuth.user.id),
+      };
+    }
+  }
+  return null;
 }
 
 function resolveUserRole(rolesJson, login) {
@@ -314,14 +420,15 @@ async function updateBadge(hasUpdate, unreadCount, isAuthorized) {
 
 async function refreshBadgeFromStorage() {
   try {
-    const [r, auth] = await Promise.all([
+    const [r, auth, tgAuth] = await Promise.all([
       chrome.storage.local.get([BL_SYNC.storageKey, BL_SYNC.alertsKey]),
       getStoredAuth(),
+      getStoredTgAuth(),
     ]);
     const hasUpdate = Boolean(r[BL_SYNC.storageKey]?.hasUpdate);
     const alerts = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
     const unreadCount = alerts.filter((a) => !a.read).length;
-    await updateBadge(hasUpdate, unreadCount, Boolean(auth));
+    await updateBadge(hasUpdate, unreadCount, Boolean(auth || tgAuth));
   } catch (_) {}
 }
 
@@ -903,6 +1010,7 @@ async function fetchDatabaseAndCheckUpdateInner() {
       updateDownloadUrl: verInfo.downloadUrl, updateChangelog: verInfo.changelog,
       oauthWorkerUrl: String(config?.oauthWorkerUrl ?? '').trim(),
       githubClientId: String(config?.githubClientId ?? '').trim(),
+      telegramAuthUrl: String(config?.telegramAuthUrl ?? '').trim().replace(/\/+$/, ''),
       categories: Array.isArray(config?.categories) ? config.categories : [],
       stats: index.stats || {}, cases, unbannedIds, externalMap, externalSources,
       externalCount: activeExternalCount, rawExternalCount: Object.keys(externalMap).length, bedolagaMap, bedolagaCount: activeExternalCount,
@@ -962,7 +1070,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       sendNative({ action: 'ping' }),
       getVerifiedUser(),
       getPendingDeviceFlow(),
-    ]).then(async ([r, prefs, pingRes, verifiedUser, pendingDeviceFlow]) => {
+      getStoredTgAuth(),
+    ]).then(async ([r, prefs, pingRes, verifiedUser, pendingDeviceFlow, tgAuth]) => {
       const db = r[BL_SYNC.storageKey] || null;
       const dismissedSet = await getDismissedAlertKeys();
       const alerts = deduplicateAlertsList(r[BL_SYNC.alertsKey], dismissedSet);
@@ -973,16 +1082,16 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       if (pendingDeviceFlow && !bgDeviceFlowTimer) {
         scheduleBackgroundDevicePoll(2000);
       }
-      sendResponse({ ok: true, db, alerts, prefs, verifiedUser, pendingDeviceFlow, nativeUpdaterReady: Boolean(pingRes && pingRes.ok && pingRes.ready) });
+      sendResponse({ ok: true, db, tgAuth, alerts, prefs, verifiedUser, pendingDeviceFlow, nativeUpdaterReady: Boolean(pingRes && pingRes.ok && pingRes.ready) });
     });
     return true;
   }
 
   if (msg.type === 'BL_SYNC_NOW') {
     fetchDatabaseAndCheckUpdate().then(async (db) => {
-      const [prefs, al] = await Promise.all([getPrefs(), chrome.storage.local.get(BL_SYNC.alertsKey)]);
+      const [prefs, al, tgAuth] = await Promise.all([getPrefs(), chrome.storage.local.get(BL_SYNC.alertsKey), getStoredTgAuth()]);
       sendResponse({
-        ok: db.status === 'ok', db,
+        ok: db.status === 'ok', db, tgAuth,
         alerts: deduplicateAlertsList(al[BL_SYNC.alertsKey], await getDismissedAlertKeys()),
         prefs, verifiedUser: db.verifiedUser || null,
         nativeUpdaterReady: Boolean(db.nativeUpdaterReady),
@@ -1031,6 +1140,166 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       const db = await fetchDatabaseAndCheckUpdate();
       sendResponse({ ok: true, db });
     });
+    return true;
+  }
+
+  if (msg.type === 'BL_TG_LOGIN_START') {
+    resolveTelegramAuthServerUrl().then((baseUrl) => {
+      const cleanBase = String(msg.authUrl || baseUrl || '').trim().replace(/\/+$/, '');
+      if (!cleanBase) {
+        sendResponse({ ok: false, error: 'URL сервера Telegram Auth не настроен в настройках портала' });
+        return;
+      }
+      const startUrl = `${cleanBase}/auth/telegram/start`;
+      chrome.tabs.create({ url: startUrl }, (tab) => {
+        if (chrome.runtime.lastError || !tab) {
+          sendResponse({ ok: false, error: chrome.runtime.lastError?.message || 'Не удалось открыть окно Telegram OIDC' });
+          return;
+        }
+        sendResponse({ ok: true, startUrl, tabId: tab.id });
+      });
+    });
+    return true;
+  }
+
+  if (msg.type === 'BL_TG_SET_SESSION') {
+    verifyAndSaveTelegramSession(msg.sessionToken, msg.authUrl).then(async (res) => {
+      if (!res.ok) { sendResponse(res); return; }
+      const db = await fetchDatabaseAndCheckUpdate();
+      sendResponse({ ok: true, tgAuth: res.tgAuth, user: res.user, db });
+    });
+    return true;
+  }
+
+  if (msg.type === 'BL_TG_LOGOUT') {
+    clearStoredTgAuth().then(async () => {
+      const db = await fetchDatabaseAndCheckUpdate();
+      sendResponse({ ok: true, db });
+    });
+    return true;
+  }
+
+  if (msg.type === 'BL_LINK_GITHUB_FROM_TG') {
+    (async () => {
+      try {
+        const tgAuth = await getStoredTgAuth();
+        if (!tgAuth?.sessionToken) {
+          sendResponse({ ok: false, error: 'Сначала войдите в расширении через Telegram' });
+          return;
+        }
+        const baseUrl = String(msg.authUrl || tgAuth.authServerUrl || await resolveTelegramAuthServerUrl() || '').trim().replace(/\/+$/, '');
+        if (!baseUrl) {
+          sendResponse({ ok: false, error: 'URL сервера Telegram Auth не найден' });
+          return;
+        }
+        const ghTok = String(msg.githubToken || '').trim();
+        if (!ghTok) {
+          sendResponse({ ok: false, error: 'Введите GitHub Token (PAT)' });
+          return;
+        }
+        const res = await fetch(`${baseUrl}/auth/link/github`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${tgAuth.sessionToken}`,
+          },
+          body: JSON.stringify({ githubToken: ghTok }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          sendResponse({ ok: false, error: data.error || `HTTP ${res.status}` });
+          return;
+        }
+        const updatedUser = {
+          ...tgAuth.user,
+          linkedGithub: data.linkedGithub || ghTok,
+        };
+        await setStoredTgAuth(tgAuth.sessionToken, updatedUser, baseUrl);
+        const db = await fetchDatabaseAndCheckUpdate();
+        sendResponse({ ok: true, linkedGithub: data.linkedGithub, tgAuth: { ...tgAuth, user: updatedUser }, db });
+      } catch (err) {
+        sendResponse({ ok: false, error: err?.message || 'Ошибка привязки GitHub' });
+      }
+    })();
+    return true;
+  }
+
+  if (msg.type === 'BL_LINK_TG_FROM_GITHUB') {
+    (async () => {
+      try {
+        const ghAuth = await getStoredAuth();
+        const ghTok = String(msg.githubToken || ghAuth?.token || '').trim();
+        if (!ghTok) {
+          sendResponse({ ok: false, error: 'Сначала войдите в аккаунт GitHub в расширении' });
+          return;
+        }
+        const baseUrl = String(msg.authUrl || await resolveTelegramAuthServerUrl() || '').trim().replace(/\/+$/, '');
+        if (!baseUrl) {
+          sendResponse({ ok: false, error: 'URL сервера Telegram Auth не настроен в настройках портала' });
+          return;
+        }
+        const res = await fetch(`${baseUrl}/auth/link/start-from-github`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ githubToken: ghTok }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok || !data.authorizeUrl) {
+          sendResponse({ ok: false, error: data.error || `HTTP ${res.status}` });
+          return;
+        }
+        chrome.tabs.create({ url: data.authorizeUrl }, () => {});
+        sendResponse({ ok: true, authorizeUrl: data.authorizeUrl });
+      } catch (err) {
+        sendResponse({ ok: false, error: err?.message || 'Ошибка запуска привязки Telegram' });
+      }
+    })();
+    return true;
+  }
+
+  if (msg.type === 'BL_UNLINK_ACCOUNT') {
+    (async () => {
+      try {
+        const tgAuth = await getStoredTgAuth();
+        const ghAuth = await getStoredAuth();
+        const baseUrl = String(msg.authUrl || tgAuth?.authServerUrl || await resolveTelegramAuthServerUrl() || '').trim().replace(/\/+$/, '');
+        if (!baseUrl) {
+          sendResponse({ ok: false, error: 'URL сервера Telegram Auth не настроен' });
+          return;
+        }
+        if (tgAuth?.sessionToken) {
+          const res = await fetch(`${baseUrl}/auth/link/unlink`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${tgAuth.sessionToken}`,
+            },
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) {
+            sendResponse({ ok: false, error: data.error || `HTTP ${res.status}` });
+            return;
+          }
+          const updatedUser = { ...tgAuth.user, linkedGithub: null };
+          await setStoredTgAuth(tgAuth.sessionToken, updatedUser, baseUrl);
+        } else if (ghAuth?.token) {
+          const res = await fetch(`${baseUrl}/auth/link/unlink-github`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ githubToken: ghAuth.token }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) {
+            sendResponse({ ok: false, error: data.error || `HTTP ${res.status}` });
+            return;
+          }
+        }
+        const db = await fetchDatabaseAndCheckUpdate();
+        sendResponse({ ok: true, db });
+      } catch (err) {
+        sendResponse({ ok: false, error: err?.message || 'Ошибка отвязки аккаунта' });
+      }
+    })();
     return true;
   }
 
