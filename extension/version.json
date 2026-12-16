@@ -1,12 +1,10 @@
 {
-  "version": "6.7.38",
-  "releasedAt": "2026-12-16T15:25:00.000Z",
+  "version": "6.7.39",
+  "releasedAt": "2026-12-16T15:40:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Переработан блок активной связки GitHub ↔ Telegram в расширении (компактные плашки в одну строку + индикатор постоянной связки)",
-    "Усилена сохранность привязок в data/links.json (строгое чтение и авто-повтор при конфликте SHA — привязки никогда не отвалятся сами)",
-    "Добавлена вкладка «Пользователи» в Панели управления: список всех авторизованных пользователей (GitHub / Telegram / Объединённые), онлайн-счётчик гостей, поиск, фильтры, сортировка, блокировка/разблокировка доступа и новые права в конструкторе ролей (canManageUsers, canBanUsers)"
+    "Исправлено открытие карточек досье и ссылок из всплывающего окна расширения на sandbox-страницах (например, raw.githubusercontent.com): переходы теперь открываются через фоновый воркер (BL_OPEN_TAB -> chrome.tabs.create) в обход ограничения allow-popups"
   ]
 }

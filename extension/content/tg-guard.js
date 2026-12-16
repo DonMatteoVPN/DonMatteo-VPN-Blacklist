@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.7.38
+ * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.7.39
  * - Exact Obsidian/Zinc Enterprise Security Console design matching the main portal
  * - Zero intrusive popups: structured dossier card appears ONLY on hover over highlighted hits
  * - Accurate GitHub Device Flow autofill (filters hidden/readonly/hyphen separator inputs + self-verifies)
@@ -909,6 +909,21 @@
     if (lastIdx < str.length) parentEl.appendChild(document.createTextNode(str.slice(lastIdx)));
   }
 
+  function openUrlSafely(url) {
+    if (!url) return;
+    if (/^https?:\/\//i.test(url) && typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+      try {
+        chrome.runtime.sendMessage({ type: 'BL_OPEN_TAB', url }, (res) => {
+          if (chrome.runtime.lastError || !res?.ok) {
+            try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (_) {}
+          }
+        });
+        return;
+      } catch (_) {}
+    }
+    try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (_) {}
+  }
+
   function showHoverPopover(anchorEl, payload) {
     clearTimeout(hideTimer);
     ensurePopoverHost();
@@ -969,7 +984,7 @@
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
         a.textContent = `@${cleanU}`;
-        a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); window.open(a.href, '_blank', 'noopener,noreferrer'); });
+        a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openUrlSafely(a.href); });
         vEl.appendChild(a);
       });
       row.appendChild(kEl); row.appendChild(vEl); grid.appendChild(row);
@@ -1029,7 +1044,7 @@
     openLink.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      window.open(payload.url, '_blank', 'noopener,noreferrer');
+      openUrlSafely(payload.url);
     });
 
     const copyBtn = document.createElement('button');
@@ -1079,7 +1094,7 @@
         e.preventDefault();
         e.stopPropagation();
         if (tgProfileUrl.startsWith('https://')) {
-          window.open(tgProfileUrl, '_blank', 'noopener,noreferrer');
+          openUrlSafely(tgProfileUrl);
           return;
         }
         // Trigger tg:// protocol from a temporary light-DOM link so Shadow DOM / SPA handlers never swallow it!
@@ -1113,7 +1128,7 @@
     el.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      window.open(payload.url, '_blank', 'noopener,noreferrer');
+      openUrlSafely(payload.url);
     });
   }
 

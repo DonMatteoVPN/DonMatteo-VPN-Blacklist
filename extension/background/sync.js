@@ -1179,6 +1179,18 @@ chrome.alarms.onAlarm.addListener((alarm) => { if (alarm?.name === BL_SYNC.alarm
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!msg || typeof msg !== 'object') return false;
 
+  if (msg.type === 'BL_OPEN_TAB' && msg.url) {
+    const targetUrl = String(msg.url).trim();
+    if (/^https?:\/\//i.test(targetUrl)) {
+      chrome.tabs.create({ url: targetUrl }, () => {
+        sendResponse({ ok: !chrome.runtime.lastError });
+      });
+      return true;
+    }
+    sendResponse({ ok: false });
+    return false;
+  }
+
   if (msg.type === 'BL_GET_DB') {
     Promise.all([
       chrome.storage.local.get([BL_SYNC.storageKey, BL_SYNC.alertsKey]),
