@@ -27,6 +27,19 @@
       ],
       "firstSeenAt": "2026-12-16T11:20:03.010Z",
       "lastSeenAt": "2026-12-16T12:31:43.074Z"
+    },
+    "tg:1987617003": {
+      "key": "tg:1987617003",
+      "githubLogin": "",
+      "telegramId": "1987617003",
+      "username": "ZIMAKOLZI",
+      "displayName": "Николай",
+      "avatarUrl": "https://t.me/i/userpic/320/TOq-GglMUVPnhbbJszlRjXHLgY866k1xCI5xgQ7lkBo.svg",
+      "methods": [
+        "telegram"
+      ],
+      "firstSeenAt": "2026-12-16T14:02:27.050Z",
+      "lastSeenAt": "2026-12-16T14:02:27.050Z"
     }
   },
   "bans": {}
