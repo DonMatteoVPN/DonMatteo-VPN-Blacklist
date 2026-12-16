@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.37
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.38
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
  *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
@@ -307,7 +307,7 @@ async function ghApiWithToken(endpoint, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.37',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.38',
       ...(options.headers || {}),
     },
   });
@@ -354,6 +354,38 @@ async function writeRepoJsonFile(filePath, data, sha, message) {
   });
 }
 
+async function readRepoJsonFileStrict(filePath, fallback) {
+  try {
+    const f = await ghRepoApi(`/repos/${GITHUB_REPO}/contents/${filePath}?ref=main&_cb=${Date.now()}`);
+    const data = JSON.parse(Buffer.from(f.content, 'base64').toString('utf8').replace(/^\uFEFF/, ''));
+    return { data, sha: f.sha };
+  } catch (err) {
+    if (err && Number(err.status) === 404) {
+      return { data: JSON.parse(JSON.stringify(fallback)), sha: null };
+    }
+    throw err;
+  }
+}
+
+async function mutateRepoJsonFileSafe(filePath, fallback, mutateFn, commitMsg) {
+  let lastErr = null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const { data, sha } = await readRepoJsonFileStrict(filePath, fallback);
+    const nextData = await mutateFn(data);
+    if (nextData === null) return data;
+    try {
+      await writeRepoJsonFile(filePath, nextData, sha, commitMsg);
+      return nextData;
+    } catch (err) {
+      lastErr = err;
+      const isConflict = Number(err?.status) === 409 || Number(err?.status) === 422 || /does not match/i.test(String(err?.message || ''));
+      if (!isConflict || attempt >= 3) throw err;
+      await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+    }
+  }
+  throw lastErr;
+}
+
 async function readLinksStore() {
   const { data, sha } = await readRepoJsonFile('data/links.json', { version: 1, byGithub: {}, byTelegram: {} });
   return {
@@ -367,54 +399,168 @@ async function readLinksStore() {
 }
 
 async function saveAccountLink(githubLogin, tgUser) {
-  const { store, sha } = await readLinksStore();
   const cleanGh = String(githubLogin).trim();
   const cleanTgId = String(tgUser.id).replace(/\D/g, '');
   if (!cleanGh || !cleanTgId) throw new Error('Invalid link data');
 
-  // Remove stale mappings if either GitHub or Telegram was previously linked elsewhere
-  for (const [gh, rec] of Object.entries(store.byGithub)) {
-    if (gh.toLowerCase() === cleanGh.toLowerCase() || String(rec?.telegramId) === cleanTgId) {
-      if (rec?.telegramId) delete store.byTelegram[String(rec.telegramId)];
-      delete store.byGithub[gh];
-    }
-  }
-  delete store.byTelegram[cleanTgId];
+  return mutateRepoJsonFileSafe(
+    'data/links.json',
+    { version: 1, byGithub: {}, byTelegram: {} },
+    (raw) => {
+      const store = {
+        version: 1,
+        byGithub: raw?.byGithub && typeof raw.byGithub === 'object' ? { ...raw.byGithub } : {},
+        byTelegram: raw?.byTelegram && typeof raw.byTelegram === 'object' ? { ...raw.byTelegram } : {},
+      };
+      for (const [gh, rec] of Object.entries(store.byGithub)) {
+        if (gh.toLowerCase() === cleanGh.toLowerCase() || String(rec?.telegramId) === cleanTgId) {
+          if (rec?.telegramId) delete store.byTelegram[String(rec.telegramId)];
+          delete store.byGithub[gh];
+        }
+      }
+      delete store.byTelegram[cleanTgId];
 
-  store.byGithub[cleanGh] = {
-    telegramId: cleanTgId,
-    username: String(tgUser.username || '').replace(/^@+/, ''),
-    displayName: String(tgUser.displayName || ''),
-    linkedAt: new Date().toISOString(),
-  };
-  store.byTelegram[cleanTgId] = cleanGh;
-
-  await writeRepoJsonFile('data/links.json', store, sha, `chore(links): link @${cleanGh} <-> tg:${cleanTgId}`);
-  return store;
+      store.byGithub[cleanGh] = {
+        telegramId: cleanTgId,
+        username: String(tgUser.username || '').replace(/^@+/, ''),
+        displayName: String(tgUser.displayName || ''),
+        linkedAt: new Date().toISOString(),
+      };
+      store.byTelegram[cleanTgId] = cleanGh;
+      return store;
+    },
+    `chore(links): link @${cleanGh} <-> tg:${cleanTgId}`
+  );
 }
 
 async function unlinkAccount({ githubLogin, telegramId }) {
-  const { store, sha } = await readLinksStore();
-  let changed = false;
-  if (githubLogin) {
-    for (const [gh, rec] of Object.entries(store.byGithub)) {
-      if (gh.toLowerCase() === String(githubLogin).toLowerCase()) {
-        if (rec?.telegramId) delete store.byTelegram[String(rec.telegramId)];
-        delete store.byGithub[gh];
-        changed = true;
+  return mutateRepoJsonFileSafe(
+    'data/links.json',
+    { version: 1, byGithub: {}, byTelegram: {} },
+    (raw) => {
+      const store = {
+        version: 1,
+        byGithub: raw?.byGithub && typeof raw.byGithub === 'object' ? { ...raw.byGithub } : {},
+        byTelegram: raw?.byTelegram && typeof raw.byTelegram === 'object' ? { ...raw.byTelegram } : {},
+      };
+      let changed = false;
+      if (githubLogin) {
+        for (const [gh, rec] of Object.entries(store.byGithub)) {
+          if (gh.toLowerCase() === String(githubLogin).toLowerCase()) {
+            if (rec?.telegramId) delete store.byTelegram[String(rec.telegramId)];
+            delete store.byGithub[gh];
+            changed = true;
+          }
+        }
       }
+      if (telegramId) {
+        const tid = String(telegramId).replace(/\D/g, '');
+        const gh = store.byTelegram[tid];
+        if (gh) { delete store.byGithub[gh]; changed = true; }
+        if (store.byTelegram[tid]) { delete store.byTelegram[tid]; changed = true; }
+      }
+      return changed ? store : null;
+    },
+    `chore(links): unlink ${githubLogin || telegramId}`
+  );
+}
+
+// Live Presence (Online Guests & Users) + Persistent User Registry & Platform Bans
+const livePresenceMap = new Map();
+const PRESENCE_TTL_MS = 130_000;
+const recentUserRecordWrites = new Map();
+
+function pruneLivePresence() {
+  const cutoff = Date.now() - PRESENCE_TTL_MS;
+  for (const [k, v] of livePresenceMap.entries()) {
+    if (!v || v.lastSeen < cutoff) livePresenceMap.delete(k);
+  }
+}
+
+function getLivePresenceSnapshot() {
+  pruneLivePresence();
+  let onlineGuests = 0;
+  const onlineUserKeys = new Set();
+  for (const v of livePresenceMap.values()) {
+    if (v.kind === 'guest') onlineGuests += 1;
+    else if (v.kind === 'user' && v.userKey) onlineUserKeys.add(String(v.userKey).toLowerCase());
+  }
+  return { onlineGuests, onlineAuthed: onlineUserKeys.size, onlineUserKeys };
+}
+
+async function readUsersStore() {
+  const { data } = await readRepoJsonFile('data/users.json', { version: 1, users: {}, bans: {} });
+  return {
+    version: 1,
+    users: data?.users && typeof data.users === 'object' ? data.users : {},
+    bans: data?.bans && typeof data.bans === 'object' ? data.bans : {},
+  };
+}
+
+function findPlatformBanRecord(bansObj, candidates = []) {
+  if (!bansObj || typeof bansObj !== 'object') return null;
+  const set = new Set();
+  for (const c of candidates) {
+    const clean = String(c || '').replace(/^@+/, '').trim().toLowerCase();
+    if (!clean) continue;
+    set.add(clean);
+    const m = clean.match(/^(?:tg:)?(\d{5,15})$/);
+    if (m) { set.add(m[1]); set.add(`tg:${m[1]}`); }
+  }
+  for (const [k, rec] of Object.entries(bansObj)) {
+    if (!rec || rec.active === false) continue;
+    const kl = String(k || '').replace(/^@+/, '').trim().toLowerCase();
+    if (set.has(kl)) return rec;
+    if (rec.githubLogin && set.has(String(rec.githubLogin).toLowerCase())) return rec;
+    if (rec.telegramId) {
+      const tid = String(rec.telegramId).replace(/\D/g, '');
+      if (tid && (set.has(tid) || set.has(`tg:${tid}`))) return rec;
     }
   }
-  if (telegramId) {
-    const tid = String(telegramId).replace(/\D/g, '');
-    const gh = store.byTelegram[tid];
-    if (gh) { delete store.byGithub[gh]; changed = true; }
-    if (store.byTelegram[tid]) { delete store.byTelegram[tid]; changed = true; }
-  }
-  if (changed) {
-    await writeRepoJsonFile('data/links.json', store, sha, `chore(links): unlink ${githubLogin || `tg:${telegramId}`}`);
-  }
-  return store;
+  return null;
+}
+
+async function recordKnownPlatformUser({ githubLogin = '', telegramId = '', username = '', displayName = '', avatarUrl = '', authMethod = 'telegram' }) {
+  if (!GITHUB_REPO_TOKEN) return;
+  const cleanGh = String(githubLogin || '').trim();
+  const cleanTg = String(telegramId || '').replace(/\D/g, '');
+  const key = cleanGh ? cleanGh.toLowerCase() : (cleanTg ? `tg:${cleanTg}` : '');
+  if (!key) return;
+  const lastW = recentUserRecordWrites.get(key) || 0;
+  if (Date.now() - lastW < 10 * 60_000) return;
+  recentUserRecordWrites.set(key, Date.now());
+
+  try {
+    await mutateRepoJsonFileSafe(
+      'data/users.json',
+      { version: 1, users: {}, bans: {} },
+      (raw) => {
+        const store = {
+          version: 1,
+          users: raw?.users && typeof raw.users === 'object' ? { ...raw.users } : {},
+          bans: raw?.bans && typeof raw.bans === 'object' ? { ...raw.bans } : {},
+        };
+        const nowIso = new Date().toISOString();
+        const prev = store.users[key] || {};
+        const methodSet = new Set(Array.isArray(prev.methods) ? prev.methods : []);
+        if (cleanGh || authMethod === 'github') methodSet.add('github');
+        if (cleanTg || authMethod === 'telegram') methodSet.add('telegram');
+        store.users[key] = {
+          key,
+          githubLogin: cleanGh || prev.githubLogin || '',
+          telegramId: cleanTg || prev.telegramId || '',
+          username: String(username || prev.username || '').replace(/^@+/, ''),
+          displayName: String(displayName || prev.displayName || cleanGh || (cleanTg ? `TG ${cleanTg}` : key)),
+          avatarUrl: String(avatarUrl || prev.avatarUrl || ''),
+          methods: Array.from(methodSet),
+          firstSeenAt: prev.firstSeenAt || nowIso,
+          lastSeenAt: nowIso,
+        };
+        return store;
+      },
+      `chore(users): sync user ${key}`
+    );
+  } catch (_) {}
 }
 
 async function resolveLinkedGithubForTelegram(tgId) {
@@ -423,7 +569,7 @@ async function resolveLinkedGithubForTelegram(tgId) {
 }
 
 async function resolveAccountPermissions(tgUserOrLogin) {
-  const empty = { roleId: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, canDirectUnban: false, canBulkUnban: false, canEditVerdictComment: false, assignableRoles: [] };
+  const empty = { roleId: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, canDirectUnban: false, canBulkUnban: false, canEditVerdictComment: false, canManageUsers: false, canBanUsers: false, assignableRoles: [] };
   if (!tgUserOrLogin) return empty;
   const candidates = new Set();
   const addC = (v) => {
@@ -449,7 +595,7 @@ async function resolveAccountPermissions(tgUserOrLogin) {
   const defMap = new Map(defs.map((d) => [String(d.id).toLowerCase(), d]));
 
   if (candidates.has(owner)) {
-    return { roleId: 'admin', canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, canDirectUnban: true, canBulkUnban: true, canEditVerdictComment: true, assignableRoles: defs.map((d) => d.id) };
+    return { roleId: 'admin', canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, canDirectUnban: true, canBulkUnban: true, canEditVerdictComment: true, canManageUsers: true, canBanUsers: true, assignableRoles: defs.map((d) => d.id) };
   }
 
   let bestDef = null;
@@ -481,6 +627,8 @@ async function resolveAccountPermissions(tgUserOrLogin) {
     canDirectUnban: Boolean(bestDef.canDirectUnban || bestDef.canManageRoles),
     canBulkUnban: Boolean(bestDef.canBulkUnban || bestDef.canManageRoles),
     canEditVerdictComment: Boolean(bestDef.canEditVerdictComment || bestDef.canManageRoles),
+    canManageUsers: Boolean(bestDef.canManageUsers || bestDef.canBanUsers || bestDef.canManageRoles),
+    canBanUsers: Boolean(bestDef.canBanUsers || bestDef.canManageRoles),
     assignableRoles: Array.isArray(bestDef.assignableRoles) ? bestDef.assignableRoles.map((x) => String(x).toLowerCase()) : [],
   };
 }
@@ -572,7 +720,7 @@ async function sendBotStartWelcome(chatId) {
     reply_markup: {
       inline_keyboard: [
         isPrivate
-          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.37` } }]
+          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.38` } }]
           : [{ text: '🌐 Открыть VPN Blacklist ↗', url: `${PORTAL_URL}/#/feed` }],
       ],
     },
@@ -584,7 +732,7 @@ async function configureBotMenuButton() {
   try {
     await tgBotApi('setChatMenuButton', {
       menu_button: AUTO_SET_MENU_BUTTON
-        ? { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.37` } }
+        ? { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.38` } }
         : { type: 'default' },
     });
     await tgBotApi('setMyCommands', {
@@ -718,7 +866,7 @@ export async function handleRequest(req, res) {
       return send(200, {
         ok: true,
         service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
-        version: '6.7.37',
+        version: '6.7.38',
         runtime: IS_SERVERLESS ? 'serverless' : 'server',
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
@@ -916,6 +1064,211 @@ export async function handleRequest(req, res) {
       return send(200, { ok: true, links });
     }
 
+    // Live Presence Heartbeat (Guests & Authed Users) + Admin Users & Platform Bans
+    if (url.pathname === '/api/presence' && req.method === 'POST') {
+      const body = await readJsonBody(req, 16 * 1024).catch(() => ({}));
+      const sid = String(body?.sid || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+      const authHdr = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+      const now = Date.now();
+
+      if (authHdr) {
+        const tgS = verifySessionJwt(authHdr);
+        if (tgS) {
+          const linkedGh = await resolveLinkedGithubForTelegram(tgS.id).catch(() => null);
+          const actorKey = (linkedGh || tgS.login || `tg:${tgS.id}`).toLowerCase();
+          livePresenceMap.set(`u:${actorKey}`, { kind: 'user', userKey: actorKey, lastSeen: now });
+          recordKnownPlatformUser({
+            githubLogin: linkedGh || '',
+            telegramId: tgS.id,
+            username: tgS.username || '',
+            displayName: tgS.displayName || '',
+            avatarUrl: tgS.avatar_url || '',
+            authMethod: 'telegram',
+          }).catch(() => {});
+        } else {
+          try {
+            const ghU = await verifyCallerGithubToken(authHdr);
+            const actorKey = ghU.login.toLowerCase();
+            livePresenceMap.set(`u:${actorKey}`, { kind: 'user', userKey: actorKey, lastSeen: now });
+            const { store: links } = await readLinksStore().catch(() => ({ store: { byGithub: {} } }));
+            const linkedTgRec = Object.entries(links.byGithub || {}).find(([g]) => g.toLowerCase() === actorKey)?.[1] || null;
+            recordKnownPlatformUser({
+              githubLogin: ghU.login,
+              telegramId: linkedTgRec?.telegramId || '',
+              username: linkedTgRec?.username || '',
+              displayName: ghU.login,
+              avatarUrl: ghU.avatar_url || '',
+              authMethod: 'github',
+            }).catch(() => {});
+          } catch {
+            if (sid) livePresenceMap.set(`g:${sid}`, { kind: 'guest', userKey: '', lastSeen: now });
+          }
+        }
+      } else if (sid) {
+        livePresenceMap.set(`g:${sid}`, { kind: 'guest', userKey: '', lastSeen: now });
+      }
+
+      const snap = getLivePresenceSnapshot();
+      return send(200, { ok: true, onlineGuests: snap.onlineGuests, onlineAuthed: snap.onlineAuthed });
+    }
+
+    if ((url.pathname === '/api/admin/users' && req.method === 'GET') || (url.pathname === '/api/admin/users/ban' && req.method === 'POST')) {
+      const authHdr = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+      if (!authHdr) return send(401, { ok: false, error: 'Требуется авторизация' });
+
+      let callerObj = null;
+      let callerLabel = '';
+      const tgS = verifySessionJwt(authHdr);
+      if (tgS) {
+        const linkedGh = await resolveLinkedGithubForTelegram(tgS.id).catch(() => null);
+        callerObj = { ...tgS, linkedGithub: linkedGh || null };
+        callerLabel = linkedGh || tgS.login || `tg:${tgS.id}`;
+      } else {
+        try {
+          const ghU = await verifyCallerGithubToken(authHdr);
+          callerObj = ghU.login;
+          callerLabel = ghU.login;
+        } catch {
+          return send(401, { ok: false, error: 'Недействительный токен авторизации' });
+        }
+      }
+
+      const perms = await resolveAccountPermissions(callerObj);
+
+      if (url.pathname === '/api/admin/users' && req.method === 'GET') {
+        if (!perms.canManageUsers && !perms.canBanUsers && !perms.canManageRoles) {
+          return send(403, { ok: false, error: 'Нет прав на просмотр списка пользователей' });
+        }
+        const [usersStore, { store: linksStore }, { data: rolesJson }] = await Promise.all([
+          readUsersStore(),
+          readLinksStore(),
+          readRepoJsonFile('data/roles.json', {}),
+        ]);
+        const snap = getLivePresenceSnapshot();
+        const ownerLower = String(rolesJson?.owner || 'DonMatteoVPN').toLowerCase();
+        const mergedMap = new Map();
+
+        const upsertEntry = (key, patch) => {
+          const k = String(key || '').toLowerCase();
+          if (!k) return;
+          const prev = mergedMap.get(k) || { key: k, githubLogin: '', telegramId: '', username: '', displayName: '', avatarUrl: '', methods: [], firstSeenAt: '', lastSeenAt: '' };
+          const mSet = new Set([...(prev.methods || []), ...(patch.methods || [])]);
+          const gh = patch.githubLogin || prev.githubLogin || '';
+          const tg = patch.telegramId || prev.telegramId || '';
+          if (gh) mSet.add('github');
+          if (tg) mSet.add('telegram');
+          mergedMap.set(k, {
+            ...prev, ...patch, key: k, githubLogin: gh, telegramId: tg,
+            username: patch.username || prev.username || '',
+            displayName: patch.displayName || prev.displayName || gh || (tg ? `TG ${tg}` : k),
+            avatarUrl: patch.avatarUrl || prev.avatarUrl || (gh ? `https://github.com/${encodeURIComponent(gh)}.png?size=64` : ''),
+            methods: Array.from(mSet),
+            firstSeenAt: prev.firstSeenAt || patch.firstSeenAt || '',
+            lastSeenAt: patch.lastSeenAt || prev.lastSeenAt || '',
+          });
+        };
+
+        for (const [k, u] of Object.entries(usersStore.users || {})) upsertEntry(k, u);
+        for (const [gh, rec] of Object.entries(linksStore.byGithub || {})) {
+          upsertEntry(gh.toLowerCase(), {
+            githubLogin: gh, telegramId: String(rec?.telegramId || ''), username: rec?.username || '',
+            displayName: rec?.displayName || gh, methods: ['github', 'telegram'],
+            firstSeenAt: rec?.linkedAt || '', lastSeenAt: rec?.linkedAt || '',
+          });
+        }
+        upsertEntry(ownerLower, { githubLogin: rolesJson?.owner || 'DonMatteoVPN', methods: ['github'] });
+        for (const u of Object.keys(rolesJson?.assignments || {})) {
+          const m = String(u).match(/^(?:tg:)?(\d{5,15})$/i);
+          if (m) upsertEntry(`tg:${m[1]}`, { telegramId: m[1], methods: ['telegram'] });
+          else upsertEntry(u.toLowerCase(), { githubLogin: u, methods: ['github'] });
+        }
+
+        const defs = Array.isArray(rolesJson?.roleDefinitions) ? rolesJson.roleDefinitions : [];
+        const defMap = new Map(defs.map((d) => [String(d.id).toLowerCase(), d]));
+        const list = Array.from(mergedMap.values()).map((u) => {
+          const cands = [u.key, u.githubLogin, u.telegramId, u.telegramId ? `tg:${u.telegramId}` : ''].filter(Boolean);
+          const banRec = findPlatformBanRecord(usersStore.bans, cands);
+          let roleId = null;
+          if (u.githubLogin && u.githubLogin.toLowerCase() === ownerLower) roleId = 'admin';
+          else {
+            for (const [rk, rv] of Object.entries(rolesJson?.assignments || {})) {
+              if (cands.some((c) => c.toLowerCase() === rk.toLowerCase())) { roleId = String(rv).toLowerCase(); break; }
+            }
+          }
+          const roleDef = roleId ? defMap.get(roleId) : null;
+          const hasGh = u.methods.includes('github') || Boolean(u.githubLogin);
+          const hasTg = u.methods.includes('telegram') || Boolean(u.telegramId);
+          const regType = (hasGh && hasTg) ? 'both' : (hasTg ? 'telegram' : 'github');
+          const isOnline = cands.some((c) => snap.onlineUserKeys.has(c.toLowerCase()));
+          return {
+            ...u, regType, isOnline,
+            isOwner: Boolean(u.githubLogin && u.githubLogin.toLowerCase() === ownerLower),
+            roleId: roleDef?.id || roleId || null,
+            roleName: roleDef?.name || (roleId === 'admin' ? 'Главный управляющий' : null),
+            roleIcon: roleDef?.icon || (roleId === 'admin' ? '👑' : ''),
+            banned: Boolean(banRec),
+            banReason: banRec?.reason || '',
+            bannedBy: banRec?.bannedBy || '',
+            bannedAt: banRec?.bannedAt || '',
+          };
+        });
+
+        return send(200, { ok: true, onlineGuests: snap.onlineGuests, onlineAuthed: snap.onlineAuthed, users: list });
+      }
+
+      if (url.pathname === '/api/admin/users/ban' && req.method === 'POST') {
+        if (!perms.canBanUsers && !perms.canManageRoles) {
+          return send(403, { ok: false, error: 'Нет прав на блокировку пользователей платформы' });
+        }
+        const body = await readJsonBody(req, 32 * 1024);
+        const targetKey = String(body?.key || '').trim().toLowerCase();
+        const targetGh = String(body?.githubLogin || '').trim();
+        const targetTg = String(body?.telegramId || '').replace(/\D/g, '');
+        const action = String(body?.action || 'ban').toLowerCase();
+        const reason = String(body?.reason || '').trim().slice(0, 300);
+        if (!targetKey && !targetGh && !targetTg) return send(400, { ok: false, error: 'Не указан пользователь' });
+
+        const { data: rolesJson } = await readRepoJsonFile('data/roles.json', {});
+        const ownerLower = String(rolesJson?.owner || 'DonMatteoVPN').toLowerCase();
+        if (targetKey === ownerLower || targetGh.toLowerCase() === ownerLower) {
+          return send(403, { ok: false, error: 'Нельзя заблокировать главного управляющего' });
+        }
+
+        const banKey = targetKey || (targetGh ? targetGh.toLowerCase() : `tg:${targetTg}`);
+        const nextStore = await mutateRepoJsonFileSafe(
+          'data/users.json',
+          { version: 1, users: {}, bans: {} },
+          (raw) => {
+            const store = {
+              version: 1,
+              users: raw?.users && typeof raw.users === 'object' ? { ...raw.users } : {},
+              bans: raw?.bans && typeof raw.bans === 'object' ? { ...raw.bans } : {},
+            };
+            if (action === 'unban') {
+              for (const k of Object.keys(store.bans)) {
+                const rec = store.bans[k];
+                const kl = k.toLowerCase();
+                if (
+                  kl === banKey ||
+                  (targetGh && (kl === targetGh.toLowerCase() || String(rec?.githubLogin || '').toLowerCase() === targetGh.toLowerCase())) ||
+                  (targetTg && (kl === targetTg || kl === `tg:${targetTg}` || String(rec?.telegramId || '') === targetTg))
+                ) delete store.bans[k];
+              }
+            } else {
+              store.bans[banKey] = {
+                active: true, key: banKey, githubLogin: targetGh, telegramId: targetTg,
+                reason: reason || 'Доступ к форуму и инфраструктуре ограничен администрацией',
+                bannedBy: callerLabel, bannedAt: new Date().toISOString(),
+              };
+            }
+            return store;
+          },
+          `chore(users): ${action === 'unban' ? 'unban' : 'ban'} ${banKey} by @${callerLabel}`
+        );
+        return send(200, { ok: true, action, key: banKey, bans: nextStore.bans });
+      }
+    }
+
     // ---- Routes below require verified Telegram JWT Session ----
     const authHeader = String(req.headers.authorization || '');
     const tgSession = authHeader.startsWith('Bearer ') ? verifySessionJwt(authHeader.slice(7).trim()) : null;
@@ -925,8 +1278,14 @@ export async function handleRequest(req, res) {
     const linkedGithub = await resolveLinkedGithubForTelegram(tgSession.id);
     const tgUser = { ...tgSession, linkedGithub: linkedGithub || null };
 
+    const usersStoreForAuth = await readUsersStore().catch(() => ({ bans: {} }));
+    const activeBan = findPlatformBanRecord(usersStoreForAuth.bans, [tgUser.linkedGithub, tgUser.login, tgUser.id, `tg:${tgUser.id}`]);
+
     if (url.pathname === '/auth/me' && req.method === 'GET') {
-      return send(200, { ok: true, user: tgUser });
+      return send(200, { ok: true, user: { ...tgUser, platformBanned: Boolean(activeBan), banReason: activeBan?.reason || '' } });
+    }
+    if (activeBan) {
+      return send(403, { ok: false, error: `Ваш аккаунт заблокирован на платформе: ${activeBan.reason || 'доступ ограничен администрацией'}` });
     }
 
     // 7. Link GitHub Account from Active Telegram Session (verifies BOTH Telegram JWT & GitHub token!)
@@ -1347,7 +1706,7 @@ export async function handleRequest(req, res) {
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.37#/feed` } }]
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.38#/feed` } }]
               : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
@@ -1367,7 +1726,7 @@ export default handleRequest;
 if (!IS_SERVERLESS) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[DonMatteo TG OIDC + Mini App v6.7.37] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+    console.log(`[DonMatteo TG OIDC + Mini App v6.7.38] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
     configureBotMenuButton();
     startBotPollingLoop();
   });

@@ -271,9 +271,23 @@
 
       const hasLink = Boolean(linkedGh && linkedTgId);
       if ($('extLinkStatusRow')) {
-        $('extLinkStatusRow').textContent = hasLink
-          ? `Связка активна: GitHub @${linkedGh} ↔ Telegram ${linkedTgId}`
-          : (tgUser ? 'Вход через Telegram · можно объединить с GitHub' : 'Вход через GitHub · можно объединить с Telegram');
+        if (hasLink) {
+          $('extLinkStatusRow').innerHTML = `
+            <div class="dm-link-active-head">
+              <span class="dm-link-active-badge"><span class="dm-dot dm-dot-on"></span>Связка активна</span>
+              <span class="dm-link-perm-note" title="Сохранено в GitHub (data/links.json) — не сбрасывается при выходе">Постоянная</span>
+            </div>
+            <div class="dm-link-pair">
+              <span class="dm-link-pill dm-link-pill-gh" title="GitHub @${linkedGh.replace(/"/g, '&quot;')}">GH @${linkedGh.replace(/</g, '&lt;')}</span>
+              <span class="dm-link-arrow">↔</span>
+              <span class="dm-link-pill dm-link-pill-tg" title="Telegram ID ${linkedTgId}">TG ${linkedTgId}</span>
+            </div>
+          `;
+        } else {
+          $('extLinkStatusRow').textContent = tgUser
+            ? 'Вход через Telegram · можно объединить с GitHub'
+            : 'Вход через GitHub · можно объединить с Telegram';
+        }
       }
       const canLinkGhFromTg = Boolean(tgUser && !linkedGh);
       $('extLinkTgBtn')?.classList.toggle('dm-hidden', !(verifiedUser && !verifiedUser.viaTelegram && !linkedTgId));

@@ -1,11 +1,12 @@
 {
-  "version": "6.7.37",
-  "releasedAt": "2026-12-16T14:55:00.000Z",
+  "version": "6.7.38",
+  "releasedAt": "2026-12-16T15:25:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Кнопка перехода в профиль Telegram на форуме, во всплывающей карточке радара и в поиске расширения сделана компактной квадратной иконкой без подписи",
-    "Исправлено срабатывание нажатия во всплывающем окне расширения и на страницах (tg-guard.js + popup.js): переход по числовому Telegram ID использует tg://openmessage?user_id=<ID> (Desktop/Android) / tg://user?id=<ID> (iOS), работает даже без @username или при смене юзернейма"
+    "Переработан блок активной связки GitHub ↔ Telegram в расширении (компактные плашки в одну строку + индикатор постоянной связки)",
+    "Усилена сохранность привязок в data/links.json (строгое чтение и авто-повтор при конфликте SHA — привязки никогда не отвалятся сами)",
+    "Добавлена вкладка «Пользователи» в Панели управления: список всех авторизованных пользователей (GitHub / Telegram / Объединённые), онлайн-счётчик гостей, поиск, фильтры, сортировка, блокировка/разблокировка доступа и новые права в конструкторе ролей (canManageUsers, canBanUsers)"
   ]
 }
