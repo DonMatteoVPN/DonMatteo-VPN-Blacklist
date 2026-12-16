@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "DonMatteo Eco System — VPN Blacklist",
   "short_name": "DM VPN Blacklist",
-  "version": "6.7.11",
+  "version": "6.7.12",
   "description": "Реалтайм-подсветка нарушителей по Telegram ID, @username и Email в Telegram Web, почте и на любых сайтах + push-уведомления модераторов.",
   "homepage_url": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
   "permissions": [
@@ -13,7 +13,7 @@
   ],
   "host_permissions": [
     "https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/*",
-    "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/*",
+    "https://donmatteovpn.github.io/*",
     "https://api.github.com/repos/DonMatteoVPN/DonMatteo-VPN-Blacklist/*",
     "https://api.github.com/*",
     "https://github.com/*"
@@ -40,7 +40,7 @@
   "content_scripts": [
     {
       "matches": [
-        "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist*"
+        "https://donmatteovpn.github.io/*"
       ],
       "js": [
         "content/portal-auth.js"
@@ -53,7 +53,7 @@
         "http://*/*"
       ],
       "exclude_matches": [
-        "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist*"
+        "https://donmatteovpn.github.io/*"
       ],
       "js": [
         "content/tg-guard.js"

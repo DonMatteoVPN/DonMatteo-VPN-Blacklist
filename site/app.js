@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.11
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.12
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1151,7 +1151,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.11)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.12)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -1486,21 +1486,46 @@
 
   const USER_CACHE_KEY = 'dm_vpn_blacklist_gh_user_cache_v65';
 
-  async function hydrateAuth(token) {
+  let authHydrateSeq = 0;
+
+  async function hydrateAuth(token, fallbackUser = null) {
+    const mySeq = ++authHydrateSeq;
     state.token = token || null;
     state.authMode = token ? 'github' : null;
     state.canPushDirectly = false;
     if (!state.token) {
       state.user = null;
       localStorage.removeItem(USER_CACHE_KEY);
+      try { if (document.documentElement) delete document.documentElement.dataset.dmPortalAuthed; } catch {}
       applyResolvedPermissions({ roleObj: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: [], label: '' });
       renderAuthUi();
       return;
     }
+
+    // Immediate optimistic hydration from extension user or localStorage cache so UI never stalls in guest mode!
+    let seedUser = fallbackUser;
+    if (!seedUser || !seedUser.login) {
+      try { seedUser = JSON.parse(localStorage.getItem(USER_CACHE_KEY) || 'null'); } catch {}
+    }
+    if (seedUser && seedUser.login && !state.user) {
+      state.user = seedUser;
+      try { localStorage.setItem(USER_CACHE_KEY, JSON.stringify(seedUser)); } catch {}
+      const seedCreatedMs = Date.parse(seedUser.created_at || '');
+      state.userAgeDays = Number.isFinite(seedCreatedMs) ? Math.floor((Date.now() - seedCreatedMs) / 86400000) : 365;
+      applyResolvedPermissions(resolveCurrentUserPermissions(seedUser.login, state.userAgeDays));
+      state.canPushDirectly = state.canManageRoles;
+      try { if (document.documentElement) document.documentElement.dataset.dmPortalAuthed = '1'; } catch {}
+      renderAuthUi();
+    }
+
     try {
       const u = await ghApi('/user');
+      if (mySeq !== authHydrateSeq) return;
       state.user = u;
-      try { localStorage.setItem(USER_CACHE_KEY, JSON.stringify(u)); } catch {}
+      try {
+        localStorage.setItem(USER_CACHE_KEY, JSON.stringify(u));
+        if (document.documentElement) document.documentElement.dataset.dmPortalAuthed = '1';
+      } catch {}
       const createdMs = Date.parse(u.created_at || '');
       state.userAgeDays = Number.isFinite(createdMs) ? Math.floor((Date.now() - createdMs) / 86400000) : 0;
       applyResolvedPermissions(resolveCurrentUserPermissions(u.login, state.userAgeDays));
@@ -1518,29 +1543,58 @@
       await syncRemoteNotifPrefsOnLogin();
       await refreshPortalPriorityAlerts();
     } catch (err) {
+      if (mySeq !== authHydrateSeq) return;
       // Only wipe saved GitHub session on genuine HTTP 401 (revoked/invalid token).
-      // On offline/reboot/5xx errors, restore cached profile so the user stays logged in!
       if (err && err.status === 401) {
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(USER_CACHE_KEY);
         state.token = null;
         state.user = null;
+        try {
+          if (document.documentElement) {
+            delete document.documentElement.dataset.dmExtAuthed;
+            delete document.documentElement.dataset.dmPortalAuthed;
+          }
+          window.postMessage({ source: 'dm-portal', type: 'PORTAL_TOKEN_INVALID' }, window.location.origin);
+        } catch {}
         applyResolvedPermissions({ roleObj: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: [], label: '' });
         renderAuthUi();
+        showToast('Сессия GitHub истекла или отозвана — войдите заново.');
         return;
       }
-      let cachedUser = null;
-      try { cachedUser = JSON.parse(localStorage.getItem(USER_CACHE_KEY) || 'null'); } catch {}
+
+      // Transient network/VPN/5xx error (e.g. right after PC boot): keep user logged in from fallback/cache!
+      let cachedUser = seedUser;
+      if (!cachedUser || !cachedUser.login) {
+        try { cachedUser = JSON.parse(localStorage.getItem(USER_CACHE_KEY) || 'null'); } catch {}
+      }
       if (cachedUser && cachedUser.login) {
         state.user = cachedUser;
         const createdMs = Date.parse(cachedUser.created_at || '');
         state.userAgeDays = Number.isFinite(createdMs) ? Math.floor((Date.now() - createdMs) / 86400000) : 365;
         applyResolvedPermissions(resolveCurrentUserPermissions(cachedUser.login, state.userAgeDays));
         state.canPushDirectly = state.canManageRoles;
+        try { if (document.documentElement) document.documentElement.dataset.dmPortalAuthed = '1'; } catch {}
         renderAuthUi();
         renderPublicRulesRoster();
         renderAdminRolesPage();
+        // Silently retry live GitHub verification once network stabilizes
+        const retryTok = state.token;
+        setTimeout(() => {
+          if (state.token === retryTok && navigator.onLine) {
+            ghApi('/user').then((liveU) => {
+              if (!liveU || !liveU.login || state.token !== retryTok) return;
+              state.user = liveU;
+              try { localStorage.setItem(USER_CACHE_KEY, JSON.stringify(liveU)); } catch {}
+              const cm = Date.parse(liveU.created_at || '');
+              state.userAgeDays = Number.isFinite(cm) ? Math.floor((Date.now() - cm) / 86400000) : 365;
+              applyResolvedPermissions(resolveCurrentUserPermissions(liveU.login, state.userAgeDays));
+              renderAuthUi();
+            }).catch(() => {});
+          }
+        }, 12000);
       } else {
+        try { if (document.documentElement) delete document.documentElement.dataset.dmExtAuthed; } catch {}
         renderAuthUi();
       }
     }
@@ -7569,7 +7623,7 @@
 
     $('gateTelegramMiniAppBtn')?.addEventListener('click', () => loginWithTelegramMiniApp(false));
     $('modalTelegramMiniAppBtn')?.addEventListener('click', () => loginWithTelegramMiniApp(false));
-    $('createGuardLoginBtn')?.addEventListener('click', () => openModal('authModal'));
+    $('createGuardLoginBtn')?.addEventListener('click', () => { try { window.postMessage({ source: 'dm-portal', type: 'REQUEST_EXT_AUTH', force: true }, window.location.origin); } catch {} openModal('authModal'); });
     $('authLogoutBtn').addEventListener('click', () => {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(TG_SESSION_KEY);
@@ -7579,35 +7633,47 @@
       hydrateAuth(null);
       showToast('Вы вышли из аккаунта GitHub');
     });
-    async function handleExtensionAuthToken(incomingToken) {
+    async function handleExtensionAuthToken(incomingToken, incomingUser = null) {
       const tok = String(incomingToken || localStorage.getItem(TOKEN_KEY) || '').trim();
       if (!tok) return;
-      // Immediately hide auth gate & auth modal so user sees the authorized portal right away
       $('authGate')?.classList.add('hidden');
       closeModal('authModal');
       sessionStorage.removeItem(GUEST_KEY);
       sessionStorage.removeItem('dm_manual_logout_v53');
+      if (incomingUser && incomingUser.login) {
+        try { localStorage.setItem(USER_CACHE_KEY, JSON.stringify(incomingUser)); } catch {}
+      }
       if (tok === state.token && state.user) {
         syncAuthGateAndGuards();
         return;
       }
       localStorage.setItem(TOKEN_KEY, tok);
-      await hydrateAuth(tok);
+      const wasLoggedOut = !state.user;
+      await hydrateAuth(tok, incomingUser);
       $('authGate')?.classList.add('hidden');
       closeModal('authModal');
-      if (state.user) {
+      syncAuthGateAndGuards();
+      if (state.user && wasLoggedOut) {
         showToast(`Вход выполнен через расширение: @${state.user.login}`);
+        if (!$('view-roles')?.classList.contains('hidden')) renderAdminRolesPage();
+        if (!$('view-bedolaga')?.classList.contains('hidden')) { renderExternalDirectoryPage(); loadMyApplications('source-request'); }
+        if (!$('view-rules')?.classList.contains('hidden')) { renderPublicRulesRoster(); loadMyApplications('role-request'); }
       }
     }
 
     window.addEventListener('message', (ev) => {
       if (ev.origin !== window.location.origin || !ev.data || ev.data.source !== 'dm-ext-auth-bridge') return;
       if (ev.data.type === 'EXT_AUTH_READY') {
-        handleExtensionAuthToken(ev.data.token);
+        handleExtensionAuthToken(ev.data.token, ev.data.user || null);
       }
     });
     window.addEventListener('dm-ext-auth-ready', (ev) => {
-      handleExtensionAuthToken(ev?.detail?.token);
+      handleExtensionAuthToken(ev?.detail?.token, ev?.detail?.user || null);
+    });
+    window.addEventListener('focus', () => {
+      if (!state.user && sessionStorage.getItem('dm_manual_logout_v53') !== '1') {
+        try { window.postMessage({ source: 'dm-portal', type: 'REQUEST_EXT_AUTH' }, window.location.origin); } catch {}
+      }
     });
     $('gateOauthBtn')?.addEventListener('click', () => {
       if (state.vpsMode && state.vpsInfo?.githubOAuthConfigured) { window.location.href = '/auth/github/start'; return; }
@@ -8140,24 +8206,32 @@
         }
       }, 40000);
     }
-    if (!initialToken) initialToken = localStorage.getItem(TOKEN_KEY);
+    if (!initialToken) initialToken = state.token || localStorage.getItem(TOKEN_KEY);
     if (localStorage.getItem(TG_SESSION_KEY) && !initialToken && getTelegramBackendUrl()) {
       $('authGate')?.classList.add('hidden');
       closeModal('authModal');
       const ok = await hydrateTelegramSession(localStorage.getItem(TG_SESSION_KEY));
-      if (!ok) await hydrateAuth(null);
+      if (!ok && !state.token) await hydrateAuth(null);
     } else if (initialToken) {
       $('authGate')?.classList.add('hidden');
       closeModal('authModal');
       await hydrateAuth(initialToken);
     } else if (state.tgInitData && getTelegramBackendUrl()) {
       const ok = await loginWithTelegramMiniApp(true);
-      if (!ok) await hydrateAuth(null);
+      if (!ok && !state.token) await hydrateAuth(null);
     } else if (localStorage.getItem(TG_SESSION_KEY) && getTelegramBackendUrl()) {
       const ok = await hydrateTelegramSession(localStorage.getItem(TG_SESSION_KEY));
-      if (!ok) await hydrateAuth(null);
-    } else {
+      if (!ok && !state.token) await hydrateAuth(null);
+    } else if (!state.token) {
       await hydrateAuth(null);
+      // Retry handshake with extension bridge in case Chrome restored the tab before extension storage warmed up
+      for (const delay of [500, 1800]) {
+        setTimeout(() => {
+          if (!state.user && sessionStorage.getItem('dm_manual_logout_v53') !== '1') {
+            try { window.postMessage({ source: 'dm-portal', type: 'REQUEST_EXT_AUTH' }, window.location.origin); } catch {}
+          }
+        }, delay);
+      }
     }
     await handleRoute();
   })();

@@ -1,10 +1,11 @@
 {
-  "version": "6.7.11",
-  "releasedAt": "2026-12-16T07:30:00.000Z",
+  "version": "6.7.12",
+  "releasedAt": "2026-12-16T08:05:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Добавлено полноценное увеличение и перемещение изображений в лайтбоксе на телефонах и ПК: зум двумя пальцами (pinch-to-zoom), двойной тап / двойной клик, колёсико мыши к курсору, перетаскивание увеличенного скриншота и кнопки − / 100% / +"
+    "Исправлена автоавторизация форума из расширения Chrome после перезагрузки ПК: мост portal-auth.js теперь передаёт токен вместе с профилем пользователя, не зависит от регистра букв в URL и повторяет рукопожатие при старте/фокусе вкладки",
+    "Устранён баг зависания портала в гостевом режиме при временной ошибке сети на старте ПК + добавлена двусторонняя проверка отозванных токенов (HTTP 401)"
   ]
 }

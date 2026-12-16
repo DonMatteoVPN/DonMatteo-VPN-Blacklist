@@ -980,6 +980,16 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
 
+  if (msg.type === 'BL_REVALIDATE_AUTH') {
+    getStoredAuth().then(async (auth) => {
+      if (!auth || !auth.token) { sendResponse({ ok: false, user: null }); return; }
+      const check = await verifyAndSaveGitHubToken(auth.token);
+      const db = await fetchDatabaseAndCheckUpdate();
+      sendResponse({ ok: check.ok, invalidToken: Boolean(check.invalidToken), user: check.user || null, db });
+    });
+    return true;
+  }
+
   if (msg.type === 'BL_LOGOUT_GITHUB') {
     chrome.storage.local.remove(BL_SYNC.authKey).then(async () => {
       const db = await fetchDatabaseAndCheckUpdate();

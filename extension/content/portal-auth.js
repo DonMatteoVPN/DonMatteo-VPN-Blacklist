@@ -1,22 +1,26 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Zero-Flash Portal Auth Bridge v6.7.11
- * Runs at document_start on the portal to inject verified GitHub session BEFORE
- * the login gate renders, and immediately closes #authGate / #authModal when
- * auth completes in the extension.
+ * DonMatteo Eco System — VPN Blacklist — Bulletproof Portal Auth Bridge v6.7.12
+ * - Case-insensitive path match (works for /DonMatteo-VPN-Blacklist AND /donmatteo-vpn-blacklist)
+ * - Injects BOTH token AND cached user profile so portal never gets stuck in guest mode on reboot/offline
+ * - Retries handshake on DOMContentLoaded / load / focus so extension auto-auth ALWAYS triggers
+ * - Syncs token invalidation (HTTP 401) back to background worker
  */
 (function initDonMatteoPortalAuthBridge() {
   'use strict';
 
+  if (!/^\/donmatteo-vpn-blacklist(\/|$)/i.test(window.location.pathname || '')) return;
+
   const EXT_AUTH_KEY = 'dm_vpn_blacklist_verified_auth_v53';
   const PORTAL_TOKEN_KEY = 'dm_vpn_blacklist_gh_token_v3';
+  const PORTAL_USER_CACHE_KEY = 'dm_vpn_blacklist_gh_user_cache_v65';
   const MANUAL_LOGOUT_KEY = 'dm_manual_logout_v53';
   let lastSyncedToken = '';
 
-  function postTokenToMainWorld(token) {
+  function postAuthToMainWorld(token, user) {
     if (!token) return;
     try {
       window.postMessage(
-        { source: 'dm-ext-auth-bridge', type: 'EXT_AUTH_READY', token },
+        { source: 'dm-ext-auth-bridge', type: 'EXT_AUTH_READY', token, user: user || null },
         window.location.origin
       );
     } catch (_) {}
@@ -29,11 +33,26 @@
 
       lastSyncedToken = extAuth.token;
       localStorage.setItem(PORTAL_TOKEN_KEY, extAuth.token);
+      if (extAuth.user && extAuth.user.login) {
+        try { localStorage.setItem(PORTAL_USER_CACHE_KEY, JSON.stringify(extAuth.user)); } catch (_) {}
+      }
       sessionStorage.removeItem(MANUAL_LOGOUT_KEY);
       if (document.documentElement) {
         document.documentElement.dataset.dmExtAuthed = '1';
       }
-      postTokenToMainWorld(extAuth.token);
+      postAuthToMainWorld(extAuth.token, extAuth.user || null);
+    } catch (_) {}
+  }
+
+  function pullExtAuth(forceApply) {
+    try {
+      chrome.storage.local.get(EXT_AUTH_KEY, (r) => {
+        if (!chrome.runtime.lastError && r && r[EXT_AUTH_KEY]?.token) {
+          applyExtAuthToPortal(r[EXT_AUTH_KEY], forceApply);
+        } else if (!forceApply) {
+          syncPortalTokenToExtension();
+        }
+      });
     } catch (_) {}
   }
 
@@ -52,17 +71,19 @@
     } catch (_) {}
   }
 
-  // 1. Immediate document_start pull from chrome.storage.local
-  try {
-    chrome.storage.local.get(EXT_AUTH_KEY, (r) => {
-      if (!chrome.runtime.lastError && r && r[EXT_AUTH_KEY]?.token) {
-        applyExtAuthToPortal(r[EXT_AUTH_KEY], false);
-      } else {
-        syncPortalTokenToExtension();
-      }
-    });
+  // 1. Immediate document_start pull + DOMContentLoaded/load safety push (zero race with app.js!)
+  pullExtAuth(false);
+  window.addEventListener('DOMContentLoaded', () => {
+    if (document.documentElement?.dataset?.dmPortalAuthed !== '1') pullExtAuth(false);
+  });
+  window.addEventListener('load', () => {
+    setTimeout(() => {
+      if (document.documentElement?.dataset?.dmPortalAuthed !== '1') pullExtAuth(false);
+    }, 350);
+  });
 
-    // 2. Real-time push if user finishes Device Flow while portal tab is ALREADY open
+  // 2. Real-time push if user finishes Device Flow while portal tab is ALREADY open
+  try {
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'local') return;
       const nextVal = changes[EXT_AUTH_KEY]?.newValue;
@@ -72,24 +93,23 @@
     });
   } catch (_) {}
 
-  // 3. Handshake when site/app.js finishes loading and asks for extension session
+  // 3. Handshake when site/app.js asks for extension session (or reports logout / 401)
   window.addEventListener('message', (ev) => {
     if (ev.origin !== window.location.origin || !ev.data || ev.data.source !== 'dm-portal') return;
     if (ev.data.type === 'REQUEST_EXT_AUTH') {
-      try {
-        chrome.storage.local.get(EXT_AUTH_KEY, (r) => {
-          if (!chrome.runtime.lastError && r && r[EXT_AUTH_KEY]?.token) {
-            applyExtAuthToPortal(r[EXT_AUTH_KEY], false);
-          }
-        });
-      } catch (_) {}
+      pullExtAuth(Boolean(ev.data.force));
     } else if (ev.data.type === 'PORTAL_DATA_CHANGED') {
       try { chrome.runtime.sendMessage({ type: 'BL_FORCE_SYNC' }, () => {}); } catch (_) {}
     } else if (ev.data.type === 'PORTAL_EXT_PREFS_SYNC' && ev.data.prefs) {
       try { chrome.runtime.sendMessage({ type: 'BL_SET_PREFS', prefs: ev.data.prefs }, () => {}); } catch (_) {}
+    } else if (ev.data.type === 'PORTAL_TOKEN_INVALID') {
+      try { chrome.runtime.sendMessage({ type: 'BL_REVALIDATE_AUTH' }, () => {}); } catch (_) {}
     } else if (ev.data.type === 'PORTAL_LOGOUT') {
       try {
-        if (document.documentElement) delete document.documentElement.dataset.dmExtAuthed;
+        if (document.documentElement) {
+          delete document.documentElement.dataset.dmExtAuthed;
+          delete document.documentElement.dataset.dmPortalAuthed;
+        }
       } catch (_) {}
     }
   });
