@@ -215,7 +215,14 @@
     const mandatory = Array.isArray(db?.mandatoryEvents) ? db.mandatoryEvents : [];
 
     $('extAuthLoggedOut').classList.toggle('dm-hidden', Boolean(activeAccount));
+    const hasTgAuth = Boolean(db?.telegramAuthUrl);
     $('authNeededBanner')?.classList.toggle('dm-hidden', Boolean(activeAccount));
+    $('bannerTgLoginBtn')?.classList.toggle('dm-hidden', !hasTgAuth);
+    if ($('authNeededBannerText')) {
+      $('authNeededBannerText').innerHTML = hasTgAuth
+        ? '<strong>Не авторизован</strong> · GitHub или Telegram'
+        : '<strong>Не авторизован</strong> · войдите в GitHub';
+    }
     $('settingsAuthDot')?.classList.toggle('dm-hidden', Boolean(activeAccount));
     $('extTgBotSetupBanner')?.classList.toggle('dm-hidden', Boolean(db?.telegramConfigured));
     $('extAuthLoggedIn').classList.toggle('dm-hidden', !activeAccount);

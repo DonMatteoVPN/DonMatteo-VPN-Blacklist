@@ -11,7 +11,7 @@
       <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo VPN Blacklist" class="dm-logo" />
       <div class="dm-brand">
         <span class="dm-tag">DONMATTEO ECO SYSTEM</span>
-        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.7.26</span></h1>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.7.27</span></h1>
       </div>
       <div class="dm-head-actions">
         <button id="openAlertsWinHeadBtn" class="dm-icon-btn" type="button" title="Открыть входящие уведомления в отдельном окне">
@@ -40,9 +40,12 @@
     <div id="authNeededBanner" class="dm-auth-alert-bar dm-hidden">
       <div class="dm-auth-alert-txt">
         <span class="dm-dot dm-dot-off"></span>
-        <span><strong>Не авторизован</strong> · войдите в GitHub</span>
+        <span id="authNeededBannerText"><strong>Не авторизован</strong> · GitHub или Telegram</span>
       </div>
-      <button id="goLoginTabBtn" class="dm-xs-btn dm-xs-btn-accent" type="button">Войти →</button>
+      <div style="display:flex;gap:4px;">
+        <button id="bannerTgLoginBtn" class="dm-xs-btn dm-hidden" type="button">TG ↗</button>
+        <button id="goLoginTabBtn" class="dm-xs-btn dm-xs-btn-accent" type="button">Войти →</button>
+      </div>
     </div>
 
     <div class="dm-tabs" role="tablist">

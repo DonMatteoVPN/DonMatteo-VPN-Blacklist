@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.26
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.27
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1182,7 +1182,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.26)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.27)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -1362,6 +1362,12 @@
     $('modalTelegramMiniAppBtn')?.classList.toggle('hidden', !(base && inMiniApp));
     $('gateTelegramOidcBtn')?.classList.toggle('hidden', !(base && !inMiniApp));
     $('modalTelegramOidcBtn')?.classList.toggle('hidden', !(base && !inMiniApp));
+    $('createGuardTelegramBtn')?.classList.toggle('hidden', !showBox);
+    if ($('createAuthGuardDesc')) {
+      $('createAuthGuardDesc').textContent = showBox
+        ? 'В гостевом режиме доступен только просмотр и чтение. Чтобы подать жалобу на блокировку или открыть апелляцию с доказательствами, войдите через GitHub или Telegram.'
+        : 'В гостевом режиме доступен только просмотр и чтение. Чтобы подать жалобу на блокировку или открыть апелляцию с доказательствами, войдите через GitHub.';
+    }
   }
 
   function startTelegramOidcLogin() {
@@ -7774,6 +7780,13 @@
     $('gateTelegramMiniAppBtn')?.addEventListener('click', () => loginWithTelegramMiniApp(false));
     $('modalTelegramMiniAppBtn')?.addEventListener('click', () => loginWithTelegramMiniApp(false));
     $('createGuardLoginBtn')?.addEventListener('click', () => { try { window.postMessage({ source: 'dm-portal', type: 'REQUEST_EXT_AUTH', force: true }, window.location.origin); } catch {} openModal('authModal'); });
+    $('createGuardTelegramBtn')?.addEventListener('click', () => {
+      if (state.tgInitData && getTelegramBackendUrl()) {
+        loginWithTelegramMiniApp(false);
+      } else {
+        startTelegramOidcLogin();
+      }
+    });
     $('authLogoutBtn').addEventListener('click', () => {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(TG_SESSION_KEY);
