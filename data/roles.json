@@ -25,7 +25,7 @@
       "name": "Модератор / Судья",
       "icon": "🛡",
       "color": "#f97316",
-      "voteWeight": 2,
+      "voteWeight": 3,
       "canDecideBans": true,
       "canManageRoles": false,
       "canManageCategories": false,
