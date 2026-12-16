@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.23
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.24
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1175,7 +1175,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.23)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.24)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -1438,29 +1438,34 @@
   }
 
   function captureOAuthHashToken() {
-    const hash = window.location.hash || '';
-    const mErr = hash.match(/tg_error=([^&]+)/);
+    const combined = `${window.location.hash || ''}&${window.location.search || ''}`;
+    const mErr = combined.match(/tg_error=([^&#]+)/);
     if (mErr) {
       showToast(`Telegram OIDC: ${decodeURIComponent(mErr[1])}`, 5200);
-      history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/feed`);
+      history.replaceState(null, '', `${window.location.pathname}#/feed`);
     }
-    const mLinked = hash.match(/tg_linked=([^&]+)/);
+    const mLinked = combined.match(/tg_linked=([^&#]+)/);
     if (mLinked) {
       showToast(`Telegram ID ${decodeURIComponent(mLinked[1])} успешно привязан к вашему GitHub!`, 4800);
-      history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/feed`);
+      history.replaceState(null, '', `${window.location.pathname}#/feed`);
     }
-    const mTg = hash.match(/tg_token=([^&]+)/);
+    const mTg = combined.match(/tg_token=([^&#]+)/);
     if (mTg) {
       const tgJwt = decodeURIComponent(mTg[1]);
       localStorage.setItem(TG_SESSION_KEY, tgJwt);
-      history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/feed`);
+      setGuestModeEnabled(false);
+      history.replaceState(null, '', `${window.location.pathname}#/feed`);
+      try {
+        window.postMessage({ source: 'dm-portal', type: 'PORTAL_TG_SESSION', sessionToken: tgJwt }, window.location.origin);
+      } catch {}
       return null;
     }
-    const m = hash.match(/oauth_token=([^&]+)/);
+    const m = combined.match(/oauth_token=([^&#]+)/);
     if (m) {
       const token = decodeURIComponent(m[1]);
       localStorage.setItem(TOKEN_KEY, token);
-      history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/feed`);
+      setGuestModeEnabled(false);
+      history.replaceState(null, '', `${window.location.pathname}#/feed`);
       return token;
     }
     return localStorage.getItem(TOKEN_KEY);
@@ -8278,8 +8283,9 @@
         }
       }, 40000);
     }
+    const savedTgJwt = localStorage.getItem(TG_SESSION_KEY) || '';
     if (!initialToken) initialToken = state.token || localStorage.getItem(TOKEN_KEY);
-    if (localStorage.getItem(TG_SESSION_KEY) && !initialToken && getTelegramBackendUrl()) {
+    if (savedTgJwt && getTelegramBackendUrl() && (!initialToken || initialToken === localStorage.getItem(TOKEN_KEY))) {
       $('authGate')?.classList.add('hidden');
       closeModal('authModal');
       const ok = await hydrateTelegramSession(localStorage.getItem(TG_SESSION_KEY));

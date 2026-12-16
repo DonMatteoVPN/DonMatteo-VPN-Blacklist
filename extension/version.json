@@ -1,10 +1,10 @@
 {
-  "version": "6.7.23",
-  "releasedAt": "2026-12-16T10:45:00.000Z",
+  "version": "6.7.24",
+  "releasedAt": "2026-12-16T10:55:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлено возвращение окна входа при нажатии «Продолжить как гость» и синхронизация состояния авторизации Telegram/гостя при навигации по разделам форума (v6.7.23)"
+    "Улучшена обработка обратного вызова /auth/telegram/callback и синхронизация Telegram-сессии между порталом и расширением Chrome (v6.7.24)"
   ]
 }

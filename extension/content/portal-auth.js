@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Bulletproof Portal Auth Bridge v6.7.23
+ * DonMatteo Eco System — VPN Blacklist — Bulletproof Portal Auth Bridge v6.7.24
  * - Case-insensitive path match (works for /DonMatteo-VPN-Blacklist AND /donmatteo-vpn-blacklist)
  * - Injects BOTH token AND cached user profile so portal never gets stuck in guest mode on reboot/offline
  * - Retries handshake on DOMContentLoaded / load / focus so extension auto-auth ALWAYS triggers
@@ -8,7 +8,7 @@
 (function initDonMatteoPortalAuthBridge() {
   'use strict';
 
-  if (!/^\/donmatteo-vpn-blacklist(\/|$)/i.test(window.location.pathname || '')) return;
+  // Works for any deployment path or custom domain of the portal
 
   const EXT_AUTH_KEY = 'dm_vpn_blacklist_verified_auth_v53';
   const PORTAL_TOKEN_KEY = 'dm_vpn_blacklist_gh_token_v3';
@@ -104,6 +104,8 @@
       try { chrome.runtime.sendMessage({ type: 'BL_SET_PREFS', prefs: ev.data.prefs }, () => {}); } catch (_) {}
     } else if (ev.data.type === 'PORTAL_TOKEN_INVALID') {
       try { chrome.runtime.sendMessage({ type: 'BL_REVALIDATE_AUTH' }, () => {}); } catch (_) {}
+    } else if (ev.data.type === 'PORTAL_TG_SESSION' && ev.data.sessionToken) {
+      try { chrome.runtime.sendMessage({ type: 'BL_TG_SET_SESSION', sessionToken: ev.data.sessionToken }, () => {}); } catch (_) {}
     } else if (ev.data.type === 'PORTAL_LOGOUT') {
       try {
         if (document.documentElement) {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.23
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.24
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
  *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
@@ -304,7 +304,7 @@ async function ghApiWithToken(endpoint, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.23',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.24',
       ...(options.headers || {}),
     },
   });
@@ -525,9 +525,9 @@ async function configureBotMenuButton() {
   if (!BOT_TOKEN || !AUTO_SET_MENU_BUTTON) return;
   try {
     await tgBotApi('setChatMenuButton', {
-      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.23` } },
+      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.24` } },
     });
-    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.7.23`);
+    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.7.24`);
   } catch (err) { console.warn('[BOT] setChatMenuButton warning:', err.message); }
 }
 
@@ -556,7 +556,7 @@ async function startBotPollingLoop() {
               `Откройте портал прямо внутри Telegram:`,
             ].join('\n'),
             reply_markup: {
-              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.23` } }]],
+              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.24` } }]],
             },
           });
         }
@@ -635,7 +635,7 @@ export async function handleRequest(req, res) {
       return send(200, {
         ok: true,
         service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
-        version: '6.7.23',
+        version: '6.7.24',
         runtime: IS_SERVERLESS ? 'serverless' : 'server',
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
@@ -656,7 +656,7 @@ export async function handleRequest(req, res) {
           chat_id: cid,
           parse_mode: 'HTML',
           text: `<b>DonMatteo Eco System — VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Ваш Telegram Chat ID:</b> <code>${cid}</code>\nОткройте портал прямо внутри Telegram:`,
-          reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.23` } }]] },
+          reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.24` } }]] },
         }).catch(() => {});
       }
       return send(200, { ok: true });
@@ -684,36 +684,49 @@ export async function handleRequest(req, res) {
         return redirect(`${PORTAL_URL}/#tg_error=${encodeURIComponent(url.searchParams.get('error_description') || errParam)}`);
       }
       const code = url.searchParams.get('code') || '';
+      const directIdToken = url.searchParams.get('id_token') || '';
       const stateParam = url.searchParams.get('state') || '';
-      const saved = unsealOidcState(stateParam, resolveRedirectUri(req));
-      if (!code || !saved || Date.now() > Number(saved.e || 0)) {
+      const saved = stateParam ? unsealOidcState(stateParam, resolveRedirectUri(req)) : null;
+
+      if (saved && Date.now() > Number(saved.e || 0)) {
         return redirect(`${PORTAL_URL}/#tg_error=${encodeURIComponent('Сессия входа истекла, попробуйте снова')}`);
       }
 
-      const basicAuth = Buffer.from(`${OIDC_CLIENT_ID}:${OIDC_CLIENT_SECRET}`).toString('base64');
-      const tokenRes = await fetch(OIDC_TOKEN_URL, {
-        method: 'POST',
-        headers: {
-          Authorization: `Basic ${basicAuth}`,
-          'Content-Type': 'application/x-www-form-urlencoded',
-          Accept: 'application/json',
-        },
-        body: new URLSearchParams({
+      let idTokenToVerify = directIdToken;
+      if (code) {
+        const basicAuth = Buffer.from(`${OIDC_CLIENT_ID}:${OIDC_CLIENT_SECRET}`).toString('base64');
+        const tokenParams = new URLSearchParams({
           grant_type: 'authorization_code',
           code,
-          redirect_uri: saved.r || resolveRedirectUri(req),
+          redirect_uri: (saved && saved.r) || resolveRedirectUri(req),
           client_id: OIDC_CLIENT_ID,
-          code_verifier: saved.v,
-        }),
-      });
-      const tokenData = await tokenRes.json().catch(() => ({}));
-      if (!tokenRes.ok || !tokenData.id_token) {
-        return redirect(`${PORTAL_URL}/#tg_error=${encodeURIComponent(tokenData.error_description || tokenData.error || 'Не удалось обменять код Telegram OIDC')}`);
+        });
+        if (saved && saved.v) tokenParams.set('code_verifier', saved.v);
+
+        const tokenRes = await fetch(OIDC_TOKEN_URL, {
+          method: 'POST',
+          headers: {
+            Authorization: `Basic ${basicAuth}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
+            Accept: 'application/json',
+          },
+          body: tokenParams,
+        });
+        const tokenData = await tokenRes.json().catch(() => ({}));
+        if (tokenRes.ok && tokenData.id_token) {
+          idTokenToVerify = tokenData.id_token;
+        } else if (!idTokenToVerify) {
+          return redirect(`${PORTAL_URL}/#tg_error=${encodeURIComponent(tokenData.error_description || tokenData.error || 'Не удалось обменять код Telegram OIDC')}`);
+        }
       }
 
-      const tgUser = await verifyTelegramOidcIdToken(tokenData.id_token, saved.n);
+      if (!idTokenToVerify) {
+        return redirect(`${PORTAL_URL}/#tg_error=${encodeURIComponent('Telegram не вернул код или id_token авторизации')}`);
+      }
 
-      if (saved.m === 'link' && saved.g) {
+      const tgUser = await verifyTelegramOidcIdToken(idTokenToVerify, saved ? saved.n : '');
+
+      if (saved && saved.m === 'link' && saved.g) {
         await saveAccountLink(saved.g, tgUser);
         return redirect(`${PORTAL_URL}/#tg_linked=${encodeURIComponent(tgUser.id)}`);
       }
@@ -1183,7 +1196,7 @@ export async function handleRequest(req, res) {
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.23#/feed` } }]
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.24#/feed` } }]
               : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
@@ -1203,7 +1216,7 @@ export default handleRequest;
 if (!IS_SERVERLESS) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[DonMatteo TG OIDC + Mini App v6.7.23] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+    console.log(`[DonMatteo TG OIDC + Mini App v6.7.24] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
     configureBotMenuButton();
     startBotPollingLoop();
   });
