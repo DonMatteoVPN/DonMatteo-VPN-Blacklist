@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.21
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.22
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
  *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
@@ -74,26 +74,66 @@ function resolveRedirectUri(req) {
 }
 
 // Stateless AES-256-GCM sealed OIDC state (100% compatible with Vercel Serverless & multi-instance hosting!)
-function sealOidcState(payloadObj) {
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', STATE_AES_KEY, iv);
-  const plain = Buffer.from(JSON.stringify(payloadObj), 'utf8');
-  const enc = Buffer.concat([cipher.update(plain), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return b64urlEncode(Buffer.concat([iv, tag, enc]));
+function deriveCompactCodeVerifier(nonceStr, verifierSeedBuf) {
+  return b64urlEncode(
+    crypto.createHmac('sha256', STATE_AES_KEY).update('pkce:').update(String(nonceStr)).update(verifierSeedBuf).digest()
+  );
 }
 
-function unsealOidcState(tokenStr) {
+function sealOidcState(payloadObj) {
+  const modeByte = payloadObj?.m === 'link' ? 1 : 0;
+  const expSec = Math.floor(Number(payloadObj?.e || (Date.now() + 10 * 60_000)) / 1000);
+  const nonceBuf = crypto.randomBytes(12);
+  const nonceStr = b64urlEncode(nonceBuf);
+  const seedBuf = crypto.randomBytes(16);
+  const codeVerifier = deriveCompactCodeVerifier(nonceStr, seedBuf);
+  const ghLogin = String(payloadObj?.g || '').slice(0, 39);
+  const ghBuf = Buffer.from(ghLogin, 'utf8');
+  const ghLenByte = Buffer.from([Math.min(ghBuf.length, 39)]);
+  const ghPadded = ghBuf.subarray(0, 39);
+
+  const headerBuf = Buffer.concat([
+    Buffer.from([0x01, modeByte]),
+    Buffer.from([(expSec >>> 24) & 0xff, (expSec >>> 16) & 0xff, (expSec >>> 8) & 0xff, expSec & 0xff]),
+    nonceBuf,
+    seedBuf,
+    ghLenByte,
+    ghPadded,
+  ]);
+  const hmacTag = crypto.createHmac('sha256', STATE_AES_KEY).update(headerBuf).digest().subarray(0, 12);
+  // Short, compact `state` (~116 chars) so Telegram OAuth never rejects with `state too long`
+  return b64urlEncode(Buffer.concat([headerBuf, hmacTag]));
+}
+
+function unsealOidcState(tokenStr, fallbackRedirectUri = '') {
   try {
     const raw = b64urlDecodeBuf(tokenStr);
-    if (raw.length < 29) return null;
-    const iv = raw.subarray(0, 12);
-    const tag = raw.subarray(12, 28);
-    const enc = raw.subarray(28);
-    const decipher = crypto.createDecipheriv('aes-256-gcm', STATE_AES_KEY, iv);
-    decipher.setAuthTag(tag);
-    const plain = Buffer.concat([decipher.update(enc), decipher.final()]).toString('utf8');
-    return JSON.parse(plain);
+    // Minimum size: 2 (ver+mode) + 4 (exp) + 12 (nonce) + 16 (seed) + 1 (ghLen) + 12 (tag) = 47 bytes
+    if (raw.length < 47) return null;
+    if (raw[0] !== 0x01) return null;
+    const modeByte = raw[1];
+    const expSec = ((raw[2] << 24) | (raw[3] << 16) | (raw[4] << 8) | raw[5]) >>> 0;
+    const nonceBuf = raw.subarray(6, 18);
+    const seedBuf = raw.subarray(18, 34);
+    const ghLen = raw[34];
+    if (raw.length !== 47 + ghLen) return null;
+    const ghLogin = raw.subarray(35, 35 + ghLen).toString('utf8');
+    const tag = raw.subarray(35 + ghLen);
+
+    const bodyBuf = raw.subarray(0, 35 + ghLen);
+    const expectedTag = crypto.createHmac('sha256', STATE_AES_KEY).update(bodyBuf).digest().subarray(0, 12);
+    if (!crypto.timingSafeEqual(tag, expectedTag)) return null;
+
+    const nonceStr = b64urlEncode(nonceBuf);
+    const codeVerifier = deriveCompactCodeVerifier(nonceStr, seedBuf);
+    return {
+      m: modeByte === 1 ? 'link' : 'login',
+      g: ghLogin,
+      n: nonceStr,
+      v: codeVerifier,
+      r: fallbackRedirectUri,
+      e: expSec * 1000,
+    };
   } catch {
     return null;
   }
@@ -264,7 +304,7 @@ async function ghApiWithToken(endpoint, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.21',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.22',
       ...(options.headers || {}),
     },
   });
@@ -455,7 +495,7 @@ function buildOidcAuthorizeUrl(req, { mode = 'login', linkGithubLogin = '' } = {
   if (!OIDC_CLIENT_ID || !OIDC_CLIENT_SECRET) {
     throw new Error('TELEGRAM_OIDC_CLIENT_ID и TELEGRAM_OIDC_CLIENT_SECRET не настроены на сервере');
   }
-  const nonce = b64urlEncode(crypto.randomBytes(16));
+  const nonce = b64urlEncode(crypto.randomBytes(12));
   const codeVerifier = b64urlEncode(crypto.randomBytes(32));
   const codeChallenge = b64urlEncode(crypto.createHash('sha256').update(codeVerifier).digest());
   const redirectUri = resolveRedirectUri(req);
@@ -485,9 +525,9 @@ async function configureBotMenuButton() {
   if (!BOT_TOKEN || !AUTO_SET_MENU_BUTTON) return;
   try {
     await tgBotApi('setChatMenuButton', {
-      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.21` } },
+      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.22` } },
     });
-    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.7.21`);
+    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.7.22`);
   } catch (err) { console.warn('[BOT] setChatMenuButton warning:', err.message); }
 }
 
@@ -516,7 +556,7 @@ async function startBotPollingLoop() {
               `Откройте портал прямо внутри Telegram:`,
             ].join('\n'),
             reply_markup: {
-              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.21` } }]],
+              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.22` } }]],
             },
           });
         }
@@ -595,7 +635,7 @@ export async function handleRequest(req, res) {
       return send(200, {
         ok: true,
         service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
-        version: '6.7.21',
+        version: '6.7.22',
         runtime: IS_SERVERLESS ? 'serverless' : 'server',
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
@@ -616,7 +656,7 @@ export async function handleRequest(req, res) {
           chat_id: cid,
           parse_mode: 'HTML',
           text: `<b>DonMatteo Eco System — VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Ваш Telegram Chat ID:</b> <code>${cid}</code>\nОткройте портал прямо внутри Telegram:`,
-          reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.21` } }]] },
+          reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.22` } }]] },
         }).catch(() => {});
       }
       return send(200, { ok: true });
@@ -645,7 +685,7 @@ export async function handleRequest(req, res) {
       }
       const code = url.searchParams.get('code') || '';
       const stateParam = url.searchParams.get('state') || '';
-      const saved = unsealOidcState(stateParam);
+      const saved = unsealOidcState(stateParam, resolveRedirectUri(req));
       if (!code || !saved || Date.now() > Number(saved.e || 0)) {
         return redirect(`${PORTAL_URL}/#tg_error=${encodeURIComponent('Сессия входа истекла, попробуйте снова')}`);
       }
@@ -1143,7 +1183,7 @@ export async function handleRequest(req, res) {
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.21#/feed` } }]
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.22#/feed` } }]
               : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
@@ -1163,7 +1203,7 @@ export default handleRequest;
 if (!IS_SERVERLESS) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[DonMatteo TG OIDC + Mini App v6.7.21] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+    console.log(`[DonMatteo TG OIDC + Mini App v6.7.22] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
     configureBotMenuButton();
     startBotPollingLoop();
   });

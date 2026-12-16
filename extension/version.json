@@ -1,11 +1,10 @@
 {
-  "version": "6.7.21",
-  "releasedAt": "2026-12-16T10:25:00.000Z",
+  "version": "6.7.22",
+  "releasedAt": "2026-12-16T10:35:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлена передача пути запроса при rewrite на Vercel (vercel.json + server.mjs): /auth/telegram/start, /auth/telegram/callback, /auth/webapp и /auth/link/* больше не попадают в ветку /health",
-    "Улучшена автоавторизация и обработка ответов в Telegram Mini App (v6.7.21)"
+    "Исправлена ошибка Telegram OIDC «state too long» на форуме и в расширении: параметр state теперь формируется в компактном подписанном формате (~116 символов) с детерминированным PKCE code_verifier"
   ]
 }
