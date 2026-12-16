@@ -46,7 +46,7 @@
       "name": "Верифицированный админ VPN",
       "icon": "⭐",
       "color": "#a855f7",
-      "voteWeight": 3,
+      "voteWeight": 2,
       "canDecideBans": false,
       "canManageRoles": false,
       "canManageCategories": false,
