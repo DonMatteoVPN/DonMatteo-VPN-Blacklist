@@ -1,11 +1,11 @@
 {
-  "version": "6.7.36",
-  "releasedAt": "2026-12-16T14:30:00.000Z",
+  "version": "6.7.37",
+  "releasedAt": "2026-12-16T14:55:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Переработан раздел «Правила и роли»: роли оформлены в компактную адаптивную сетку с аккуратными бейджами прав и веса голоса без громоздких списков",
-    "Состав участников ролей теперь скрыт от гостей и обычных пользователей без роли — список участников отображается только тем, у кого назначена роль"
+    "Кнопка перехода в профиль Telegram на форуме, во всплывающей карточке радара и в поиске расширения сделана компактной квадратной иконкой без подписи",
+    "Исправлено срабатывание нажатия во всплывающем окне расширения и на страницах (tg-guard.js + popup.js): переход по числовому Telegram ID использует tg://openmessage?user_id=<ID> (Desktop/Android) / tg://user?id=<ID> (iOS), работает даже без @username или при смене юзернейма"
   ]
 }

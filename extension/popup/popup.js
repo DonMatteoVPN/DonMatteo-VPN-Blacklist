@@ -52,6 +52,20 @@
     return svg;
   }
 
+  function makeTelegramIconSvg() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', 'dm-ico dm-ico-xs');
+    const l = document.createElementNS(ns, 'line');
+    l.setAttribute('x1', '22'); l.setAttribute('y1', '2'); l.setAttribute('x2', '11'); l.setAttribute('y2', '13');
+    const p = document.createElementNS(ns, 'polygon');
+    p.setAttribute('points', '22 2 15 22 11 13 2 9 22 2');
+    svg.appendChild(l);
+    svg.appendChild(p);
+    return svg;
+  }
+
   function renderUpdaterStatus(isReady, curPrefs) {
     nativeReady = Boolean(isReady);
     const dotCls = nativeReady ? 'dm-dot dm-dot-on' : 'dm-dot dm-dot-off';
@@ -408,12 +422,24 @@
     const link = document.createElement('a'); link.href = '#'; link.className = 'dm-result-link';
 
     const buildTgUrl = (tgId, usernames = []) => {
+      const id = String(tgId || '').replace(/\D/g, '');
       const u = (Array.isArray(usernames) ? usernames : [])
         .map((x) => String(x || '').replace(/^@+/, '').trim())
         .find((x) => /^[A-Za-z0-9_]{3,64}$/.test(x));
-      if (u) return { url: `https://t.me/${encodeURIComponent(u)}`, label: `Telegram (@${u}) ↗` };
-      const id = String(tgId || '').replace(/\D/g, '');
-      if (/^\d{5,15}$/.test(id)) return { url: `tg://user?id=${id}`, label: 'Профиль Telegram ↗' };
+      if (/^\d{5,15}$/.test(id)) {
+        return {
+          url: `tg://openmessage?user_id=${id}`,
+          isDeepLink: true,
+          title: `Открыть в Telegram по ID ${id}`,
+        };
+      }
+      if (u) {
+        return {
+          url: `https://t.me/${encodeURIComponent(u)}`,
+          isDeepLink: false,
+          title: `Открыть @${u} в Telegram`,
+        };
+      }
       return null;
     };
 
@@ -421,8 +447,23 @@
     if (found) {
       const repCnt = found.reporterCount || (found.reporters || []).length || 1;
       title.textContent = `Статус: ${found.status}${found.status === 'UNBANNED' && found.hadPastBan ? ' (ранее в ЧС)' : ''} · ID ${found.telegramId}${repCnt > 1 ? ` · Жалоб: ${repCnt}` : ''}`;
-      const uLine = (found.usernames || []).length ? `Username: ${found.usernames.map((u) => `@${u}`).join(', ')}` : '';
-      desc.textContent = [uLine, (found.emails || []).length ? `Email: ${found.emails.join(', ')}` : '', found.summary || 'Найдена карточка на форуме DonMatteo.'].filter(Boolean).join(' · ');
+      const cleanUsers = (found.usernames || []).map((u) => String(u || '').replace(/^@+/, '').trim()).filter(Boolean);
+      if (cleanUsers.length) {
+        desc.appendChild(document.createTextNode('Username: '));
+        cleanUsers.forEach((u, idx) => {
+          if (idx > 0) desc.appendChild(document.createTextNode(', '));
+          const ua = document.createElement('a');
+          ua.href = `https://t.me/${encodeURIComponent(u)}`;
+          ua.textContent = `@${u}`;
+          ua.style.marginTop = '0';
+          ua.addEventListener('click', (e) => { e.preventDefault(); openTab(ua.href); });
+          desc.appendChild(ua);
+        });
+        const rest = [(found.emails || []).length ? `Email: ${found.emails.join(', ')}` : '', found.summary || ''].filter(Boolean).join(' · ');
+        if (rest) desc.appendChild(document.createTextNode(` · ${rest}`));
+      } else {
+        desc.textContent = [(found.emails || []).length ? `Email: ${found.emails.join(', ')}` : '', found.summary || 'Найдена карточка на форуме DonMatteo.'].filter(Boolean).join(' · ');
+      }
       link.textContent = 'Открыть карточку ↗';
       link.addEventListener('click', (e) => { e.preventDefault(); openTab(`${PORTAL_URL}/#/case/${found.telegramId}`); });
       tgTarget = buildTgUrl(found.telegramId, found.usernames);
@@ -450,11 +491,25 @@
       const tgLink = document.createElement('a');
       tgLink.href = tgTarget.url;
       tgLink.className = 'dm-result-tg';
-      tgLink.textContent = tgTarget.label;
-      tgLink.addEventListener('click', (e) => {
-        e.preventDefault();
-        openTab(tgTarget.url);
-      });
+      tgLink.title = tgTarget.title;
+      tgLink.setAttribute('aria-label', tgTarget.title);
+      tgLink.appendChild(makeTelegramIconSvg());
+      if (tgTarget.isDeepLink) {
+        // Trigger tg:// protocol directly from user gesture (chrome.tabs.create drops custom protocols!)
+        tgLink.addEventListener('click', (e) => {
+          e.preventDefault();
+          try {
+            window.location.href = tgTarget.url;
+          } catch (_) {
+            openTab(tgTarget.url);
+          }
+        });
+      } else {
+        tgLink.addEventListener('click', (e) => {
+          e.preventDefault();
+          openTab(tgTarget.url);
+        });
+      }
       actionsRow.appendChild(tgLink);
     }
     box.appendChild(title); box.appendChild(desc); box.appendChild(actionsRow);

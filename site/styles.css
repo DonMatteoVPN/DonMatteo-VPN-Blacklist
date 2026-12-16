@@ -1,5 +1,5 @@
 /* ============================================================================
-   DonMatteo Eco System — VPN Blacklist — Enterprise Security Console CSS v6.7.36
+   DonMatteo Eco System — VPN Blacklist — Enterprise Security Console CSS v6.7.37
    Clean Zinc/Obsidian Design System · Zero Legacy Conflicts · Full Responsive
    ============================================================================ */
 *, *::before, *::after {
@@ -463,6 +463,15 @@ code {
   color: #fff;
 }
 .btn-tg:hover:not(:disabled) { background: #2aabee; }
+.btn-tg-icon,
+.op-actions .btn-tg-icon {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0;
+  flex: 0 0 34px !important;
+  justify-content: center;
+}
 
 .icon-btn {
   width: 36px;
@@ -2608,7 +2617,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.36 ENTERPRISE FEEDS EXPORT WIDGET & IN-PORTAL FEED VIEWER MODAL
+   v6.7.37 ENTERPRISE FEEDS EXPORT WIDGET & IN-PORTAL FEED VIEWER MODAL
    ============================================================================ */
 .feeds-export-head {
   display: flex;
@@ -2739,7 +2748,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.36 ACCOUNT PROFILE & GITHUB <-> TELEGRAM LINKING MODAL
+   v6.7.37 ACCOUNT PROFILE & GITHUB <-> TELEGRAM LINKING MODAL
    ============================================================================ */
 .user-chip-main {
   display: flex;
@@ -2794,7 +2803,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 .acc-provider-title { font-size: 13.5px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
 
 /* ============================================================================
-   v6.7.36 ADMIN TELEGRAM OIDC SETUP & FREE HOSTING GUIDE BLOCK
+   v6.7.37 ADMIN TELEGRAM OIDC SETUP & FREE HOSTING GUIDE BLOCK
    ============================================================================ */
 .botfather-copy-grid {
   display: grid;
@@ -2900,7 +2909,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
   }
 }
 
-/* v6.7.36 Dual-segment FOR vs AGAINST Vote Percentage Bar */
+/* v6.7.37 Dual-segment FOR vs AGAINST Vote Percentage Bar */
 .progress-split {
   display: flex;
   gap: 2px;
@@ -2921,7 +2930,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 .vote-score-for { color: #6ee7b7 !important; }
 .vote-score-against { color: #fca5a5 !important; }
 
-/* v6.7.36 Read-Only Closed Case Verdict Banner */
+/* v6.7.37 Read-Only Closed Case Verdict Banner */
 .verdict-closed-card {
   padding: 13px 15px;
   border-radius: var(--radius);
@@ -2974,7 +2983,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.36 AUDIT FILTERS, REASON GROUPING & ADMIN MASS UNBAN UI
+   v6.7.37 AUDIT FILTERS, REASON GROUPING & ADMIN MASS UNBAN UI
    ============================================================================ */
 .ext-audit-bar {
   padding: 12px 14px;
@@ -3103,7 +3112,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.36 PRIVATE APPLICATION CHAT, SOURCE AUDIT BOX, DUAL NOTIF MATRIX & VERDICT EDIT
+   v6.7.37 PRIVATE APPLICATION CHAT, SOURCE AUDIT BOX, DUAL NOTIF MATRIX & VERDICT EDIT
    ============================================================================ */
 .ext-inline-link {
   color: #7dd3fc;
@@ -3246,7 +3255,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.36 FULL-READABILITY SIDEBAR CATEGORIES (ZERO TRUNCATION) & CLEAN FIT
+   v6.7.37 FULL-READABILITY SIDEBAR CATEGORIES (ZERO TRUNCATION) & CLEAN FIT
    ============================================================================ */
 .cat-nav-list {
   display: flex;
@@ -3318,7 +3327,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.36 IN-PORTAL PERSISTENT PRIORITY NOTIFICATION BAR & INBOX
+   v6.7.37 IN-PORTAL PERSISTENT PRIORITY NOTIFICATION BAR & INBOX
    ============================================================================ */
 .bell-count-badge {
   position: absolute;
@@ -3427,7 +3436,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.36 PER-DATABASE REASON GROUPING, SORTING & SELECTION CONTROLS
+   v6.7.37 PER-DATABASE REASON GROUPING, SORTING & SELECTION CONTROLS
    ============================================================================ */
 .ext-sort-select {
   width: auto;
@@ -3507,7 +3516,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.36 COMPACT ROLES GRID & PRIVATE ROLE-HOLDER ROSTER
+   v6.7.37 COMPACT ROLES GRID & PRIVATE ROLE-HOLDER ROSTER
    ============================================================================ */
 .roles-section-head {
   display: flex;

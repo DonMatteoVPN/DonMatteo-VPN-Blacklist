@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.7.36
+ * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.7.37
  * - Exact Obsidian/Zinc Enterprise Security Console design matching the main portal
  * - Zero intrusive popups: structured dossier card appears ONLY on hover over highlighted hits
  * - Accurate GitHub Device Flow autofill (filters hidden/readonly/hyphen separator inputs + self-verifies)
@@ -782,14 +782,14 @@
       }
 
       /* Enterprise Action Buttons (Matches .btn-primary & .btn-secondary in site/styles.css) */
-      .dm-pop-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+      .dm-pop-actions { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
       .dm-pop-tg {
+        width: 34px;
+        min-width: 34px;
         height: 34px;
-        padding: 0 11px;
+        padding: 0;
+        flex-shrink: 0;
         border-radius: 7px;
-        font-size: 12px;
-        font-weight: 600;
-        font-family: inherit;
         text-decoration: none;
         color: #fff;
         background: #229ed9;
@@ -798,8 +798,6 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 5px;
-        white-space: nowrap;
         transition: background 0.14s ease;
       }
       .dm-pop-tg:hover { background: #2aabee; color: #fff; }
@@ -848,6 +846,8 @@
     popoverEl.className = 'dm-pop';
     popoverEl.addEventListener('mouseenter', () => clearTimeout(hideTimer));
     popoverEl.addEventListener('mouseleave', () => scheduleHidePopover());
+    popoverEl.addEventListener('mousedown', (e) => e.stopPropagation());
+    popoverEl.addEventListener('click', (e) => e.stopPropagation());
     shadow.appendChild(popoverEl);
 
     (document.body || document.documentElement).appendChild(hostEl);
@@ -969,7 +969,7 @@
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
         a.textContent = `@${cleanU}`;
-        a.addEventListener('click', (e) => { e.stopPropagation(); });
+        a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); window.open(a.href, '_blank', 'noopener,noreferrer'); });
         vEl.appendChild(a);
       });
       row.appendChild(kEl); row.appendChild(vEl); grid.appendChild(row);
@@ -1026,6 +1026,11 @@
     const openSp = document.createElement('span');
     openSp.textContent = payload.btnText;
     openLink.appendChild(openSp);
+    openLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      window.open(payload.url, '_blank', 'noopener,noreferrer');
+    });
 
     const copyBtn = document.createElement('button');
     copyBtn.className = 'dm-pop-copy';
@@ -1050,9 +1055,10 @@
       .map((u) => String(u || '').replace(/^@+/, '').trim())
       .filter((u) => /^[A-Za-z0-9_]{3,64}$/.test(u));
     const cleanTgId = String(payload.telegramId || '').replace(/\D/g, '');
-    const tgProfileUrl = cleanUsers.length
-      ? `https://t.me/${encodeURIComponent(cleanUsers[0])}`
-      : (/^\d{5,15}$/.test(cleanTgId) ? `tg://user?id=${cleanTgId}` : '');
+    const isIosUa = /iPad|iPhone|iPod/i.test(navigator.userAgent || '');
+    const tgProfileUrl = /^\d{5,15}$/.test(cleanTgId)
+      ? (isIosUa ? `tg://user?id=${cleanTgId}` : `tg://openmessage?user_id=${cleanTgId}`)
+      : (cleanUsers.length ? `https://t.me/${encodeURIComponent(cleanUsers[0])}` : '');
 
     actions.appendChild(openLink);
     if (tgProfileUrl) {
@@ -1063,14 +1069,31 @@
         tgBtn.target = '_blank';
         tgBtn.rel = 'noopener noreferrer';
       }
-      tgBtn.title = cleanUsers.length
-        ? `Открыть @${cleanUsers[0]} в Telegram`
-        : `Открыть профиль ID ${cleanTgId} в Telegram`;
+      const tgTip = /^\d{5,15}$/.test(cleanTgId)
+        ? `Открыть в Telegram по ID ${cleanTgId}`
+        : `Открыть @${cleanUsers[0]} в Telegram`;
+      tgBtn.title = tgTip;
+      tgBtn.setAttribute('aria-label', tgTip);
       tgBtn.appendChild(SVG_TG());
-      const tgSp = document.createElement('span');
-      tgSp.textContent = 'Telegram';
-      tgBtn.appendChild(tgSp);
-      tgBtn.addEventListener('click', (e) => { e.stopPropagation(); });
+      tgBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (tgProfileUrl.startsWith('https://')) {
+          window.open(tgProfileUrl, '_blank', 'noopener,noreferrer');
+          return;
+        }
+        // Trigger tg:// protocol from a temporary light-DOM link so Shadow DOM / SPA handlers never swallow it!
+        try {
+          const tmpA = document.createElement('a');
+          tmpA.href = tgProfileUrl;
+          tmpA.style.display = 'none';
+          (document.body || document.documentElement).appendChild(tmpA);
+          tmpA.click();
+          setTimeout(() => tmpA.remove(), 120);
+        } catch (_) {
+          try { window.location.href = tgProfileUrl; } catch (__) {}
+        }
+      });
       actions.appendChild(tgBtn);
     }
     actions.appendChild(copyBtn);

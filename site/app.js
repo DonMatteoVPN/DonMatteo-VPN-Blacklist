@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.36
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.37
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1312,7 +1312,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.36)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.37)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -2971,23 +2971,34 @@
     } catch {}
   }
 
+  function isIosClient() {
+    const plat = String(window.Telegram?.WebApp?.platform || '').toLowerCase();
+    if (plat === 'ios') return true;
+    return /iPad|iPhone|iPod/i.test(navigator.userAgent || '');
+  }
+
   function buildTelegramProfileTarget(telegramId, usernames = []) {
+    const cleanId = String(telegramId || '').replace(/\D/g, '');
     const cleanUsers = (Array.isArray(usernames) ? usernames : [])
       .map((u) => String(u || '').replace(/^@+/, '').trim())
       .filter((u) => /^[A-Za-z0-9_]{3,64}$/.test(u));
-    const cleanId = String(telegramId || '').replace(/\D/g, '');
+    // Prefer opening by numeric Telegram ID (works even if @username is absent, deleted, or changed!)
+    // Telegram Desktop & Android support `tg://openmessage?user_id=<ID>`, iOS supports `tg://user?id=<ID>`.
+    if (/^\d{5,15}$/.test(cleanId)) {
+      const url = isIosClient()
+        ? `tg://user?id=${cleanId}`
+        : `tg://openmessage?user_id=${cleanId}`;
+      return {
+        url,
+        isDeepLink: true,
+        title: `Открыть в Telegram по ID ${cleanId}`,
+      };
+    }
     if (cleanUsers.length) {
       return {
         url: `https://t.me/${encodeURIComponent(cleanUsers[0])}`,
         isDeepLink: false,
         title: `Открыть @${cleanUsers[0]} в Telegram`,
-      };
-    }
-    if (/^\d{5,15}$/.test(cleanId)) {
-      return {
-        url: `tg://user?id=${cleanId}`,
-        isDeepLink: true,
-        title: `Открыть профиль ID ${cleanId} в приложении Telegram`,
       };
     }
     return null;
@@ -3070,7 +3081,7 @@
                 ${(() => {
                   const tgProf = buildTelegramProfileTarget(tgId, []);
                   return tgProf
-                    ? `<a href="${escapeHtml(tgProf.url)}" id="openTgProfileBtn" data-tg-deep="${tgProf.isDeepLink ? '1' : '0'}" class="btn btn-tg btn-sm" title="${escapeHtml(tgProf.title)}"${tgProf.isDeepLink ? '' : ' target="_blank" rel="noopener noreferrer"'}>${UI_ICONS.send}<span>Открыть в Telegram</span></a>`
+                    ? `<a href="${escapeHtml(tgProf.url)}" id="openTgProfileBtn" data-tg-deep="${tgProf.isDeepLink ? '1' : '0'}" class="btn btn-tg btn-sm btn-tg-icon" title="${escapeHtml(tgProf.title)}" aria-label="${escapeHtml(tgProf.title)}"${tgProf.isDeepLink ? '' : ' target="_blank" rel="noopener noreferrer"'}>${UI_ICONS.send}</a>`
                     : '';
                 })()}
                 <button class="btn btn-secondary btn-sm" id="copyIdBtn" type="button">${UI_ICONS.copy}<span>Копировать ID</span></button>
@@ -3263,7 +3274,7 @@
               ${(() => {
                 const tgProf = buildTelegramProfileTarget(fullCase.telegramId, fullCase.usernames);
                 return tgProf
-                  ? `<a href="${escapeHtml(tgProf.url)}" id="openTgProfileBtn" data-tg-deep="${tgProf.isDeepLink ? '1' : '0'}" class="btn btn-tg btn-sm" title="${escapeHtml(tgProf.title)}"${tgProf.isDeepLink ? '' : ' target="_blank" rel="noopener noreferrer"'}>${UI_ICONS.send}<span>Открыть в Telegram</span></a>`
+                  ? `<a href="${escapeHtml(tgProf.url)}" id="openTgProfileBtn" data-tg-deep="${tgProf.isDeepLink ? '1' : '0'}" class="btn btn-tg btn-sm btn-tg-icon" title="${escapeHtml(tgProf.title)}" aria-label="${escapeHtml(tgProf.title)}"${tgProf.isDeepLink ? '' : ' target="_blank" rel="noopener noreferrer"'}>${UI_ICONS.send}</a>`
                   : '';
               })()}
               <button class="btn btn-secondary btn-sm" id="copyIdBtn" type="button">${UI_ICONS.copy}<span>Копировать ID</span></button>
