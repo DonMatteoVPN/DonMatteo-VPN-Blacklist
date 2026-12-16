@@ -11,7 +11,7 @@
       <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo VPN Blacklist" class="dm-logo" />
       <div class="dm-brand">
         <span class="dm-tag">DONMATTEO ECO SYSTEM</span>
-        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.7.29</span></h1>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.7.30</span></h1>
       </div>
       <div class="dm-head-actions">
         <button id="openAlertsWinHeadBtn" class="dm-icon-btn" type="button" title="Открыть входящие уведомления в отдельном окне">
@@ -179,13 +179,23 @@
             </div>
             <div id="extAccountLinkBox" class="dm-link-box">
               <div id="extLinkStatusRow" class="dm-link-status">Аккаунты не связаны</div>
+              <div id="extLinkDeviceBox" class="dm-pat-box dm-hidden" style="text-align:center;padding:8px;margin-top:7px;border-radius:7px;background:#0c0d11;border:1px solid #323747;">
+                <div style="font-size:10px;color:#98a2bb;margin-bottom:3px;">Код привязки GitHub (без токена):</div>
+                <div id="extLinkDeviceCodeVal" style="font-family:monospace;font-size:18px;font-weight:900;letter-spacing:3px;color:#7dd3fc;user-select:all;padding:2px 0;">XXXX-XXXX</div>
+                <div id="extLinkDeviceStatus" style="font-size:10px;color:#fde68a;margin:3px 0 6px;">Нажмите кнопку ниже и подтвердите привязку</div>
+                <div style="display:flex;gap:5px;">
+                  <button id="extLinkDeviceOpenBtn" class="dm-oauth-btn" type="button" style="flex:1;height:28px;font-size:11px;">Копировать и открыть GitHub ↗</button>
+                  <button id="extLinkDeviceCancelBtn" class="dm-logout-btn" type="button" style="height:28px;">✕</button>
+                </div>
+              </div>
               <div id="extLinkGhForm" class="dm-gh-bind dm-hidden" style="margin-top:6px;">
                 <input id="extLinkGhPatInput" type="password" placeholder="GitHub Token (ghp_...) для связки" autocomplete="off" />
                 <button id="extLinkGhSubmitBtn" type="button">Связать</button>
               </div>
               <div class="dm-link-actions">
                 <button id="extLinkTgBtn" class="dm-xs-btn dm-xs-btn-accent dm-hidden" type="button">Связать Telegram ↗</button>
-                <button id="extLinkGhToggleBtn" class="dm-xs-btn dm-xs-btn-accent dm-hidden" type="button">Связать с GitHub</button>
+                <button id="extLinkGhToggleBtn" class="dm-xs-btn dm-xs-btn-accent dm-hidden" type="button">Связать с GitHub (код)</button>
+                <button id="extLinkGhPatToggleBtn" class="dm-xs-btn dm-hidden" type="button">По токену</button>
                 <button id="extUnlinkBtn" class="dm-xs-btn dm-hidden" type="button">Отвязать</button>
               </div>
               <div id="extLinkMsg" class="dm-auth-err dm-hidden"></div>

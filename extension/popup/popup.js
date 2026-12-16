@@ -259,11 +259,22 @@
       if ($('extLinkStatusRow')) {
         $('extLinkStatusRow').textContent = hasLink
           ? `Связка активна: GitHub @${linkedGh} ↔ Telegram ${linkedTgId}`
-          : (tgUser ? 'Telegram вошёл · свяжите с GitHub для прав роли' : 'GitHub вошёл · можно привязать Telegram');
+          : (tgUser ? 'Вход через Telegram · можно объединить с GitHub' : 'Вход через GitHub · можно объединить с Telegram');
       }
+      const canLinkGhFromTg = Boolean(tgUser && !linkedGh);
       $('extLinkTgBtn')?.classList.toggle('dm-hidden', !(verifiedUser && !verifiedUser.viaTelegram && !linkedTgId));
-      $('extLinkGhToggleBtn')?.classList.toggle('dm-hidden', !(tgUser && !linkedGh));
-      if (linkedGh || !tgUser) $('extLinkGhForm')?.classList.add('dm-hidden');
+      $('extLinkGhToggleBtn')?.classList.toggle('dm-hidden', !canLinkGhFromTg);
+      $('extLinkGhPatToggleBtn')?.classList.toggle('dm-hidden', !(canLinkGhFromTg && Boolean(db?.githubClientId)));
+      if ($('extLinkGhToggleBtn')) {
+        $('extLinkGhToggleBtn').textContent = db?.githubClientId ? 'Связать с GitHub (код)' : 'Связать с GitHub';
+      }
+      if (canLinkGhFromTg && pendingFlow && pendingFlow.userCode) {
+        $('extLinkDeviceCodeVal').textContent = pendingFlow.userCode;
+        $('extLinkDeviceBox')?.classList.remove('dm-hidden');
+      } else {
+        $('extLinkDeviceBox')?.classList.add('dm-hidden');
+      }
+      if (!canLinkGhFromTg) $('extLinkGhForm')?.classList.add('dm-hidden');
       $('extUnlinkBtn')?.classList.toggle('dm-hidden', !hasLink);
     }
 
@@ -575,8 +586,52 @@
   });
 
   $('extLinkGhToggleBtn')?.addEventListener('click', () => {
+    const cid = String(db?.githubClientId || '').trim();
+    const lMsg = $('extLinkMsg');
+    if (cid) {
+      const btn = $('extLinkGhToggleBtn');
+      btn.disabled = true;
+      btn.textContent = 'Получение кода...';
+      if (lMsg) lMsg.classList.add('dm-hidden');
+      chrome.runtime.sendMessage({ type: 'BL_DEVICE_FLOW_START', clientId: cid, mode: 'link' }, (res) => {
+        btn.disabled = false;
+        btn.textContent = 'Связать с GitHub (код)';
+        if (chrome.runtime.lastError || !res || !res.ok) {
+          $('extLinkGhForm')?.classList.remove('dm-hidden');
+          if (lMsg) {
+            lMsg.textContent = res?.error || 'Не удалось получить код — можно привязать по токену ниже';
+            lMsg.classList.remove('dm-hidden');
+          }
+          return;
+        }
+        pendingFlow = res;
+        $('extLinkDeviceCodeVal').textContent = res.userCode;
+        $('extLinkDeviceStatus').textContent = 'Код скопирован! Подтвердите на GitHub — связка сохранится автоматически.';
+        $('extLinkDeviceBox')?.classList.remove('dm-hidden');
+        $('extLinkGhForm')?.classList.add('dm-hidden');
+        navigator.clipboard?.writeText(res.userCode).catch(() => {});
+      });
+      return;
+    }
     $('extLinkGhForm')?.classList.toggle('dm-hidden');
     $('extLinkGhPatInput')?.focus();
+  });
+
+  $('extLinkGhPatToggleBtn')?.addEventListener('click', () => {
+    $('extLinkGhForm')?.classList.toggle('dm-hidden');
+    $('extLinkGhPatInput')?.focus();
+  });
+
+  $('extLinkDeviceOpenBtn')?.addEventListener('click', async () => {
+    if (!pendingFlow || !pendingFlow.userCode) return;
+    try { await navigator.clipboard.writeText(pendingFlow.userCode); } catch (_) {}
+    openTab(pendingFlow.verificationUri || 'https://github.com/login/device');
+  });
+
+  $('extLinkDeviceCancelBtn')?.addEventListener('click', () => {
+    pendingFlow = null;
+    $('extLinkDeviceBox')?.classList.add('dm-hidden');
+    chrome.runtime.sendMessage({ type: 'BL_DEVICE_FLOW_CANCEL' });
   });
 
   $('extLinkGhSubmitBtn')?.addEventListener('click', () => {

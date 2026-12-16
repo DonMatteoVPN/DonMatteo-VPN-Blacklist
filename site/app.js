@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.29
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.30
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1024,16 +1024,74 @@
     return (state.roles.roleDefinitions || []).find((d) => d.id === String(roleId || '').toLowerCase()) || null;
   }
 
-  function getAssignedRoleForLogin(login) {
-    const lower = String(login || '').toLowerCase();
-    if (!lower) return null;
-    if (lower === String(state.roles.owner || 'DonMatteoVPN').toLowerCase()) {
+  function collectIdentityCandidates(login, extraCandidates = []) {
+    const set = new Set();
+    const queue = [];
+    const pushCand = (raw) => {
+      const clean = String(raw || '').replace(/^@+/, '').trim().toLowerCase();
+      if (!clean || set.has(clean)) return;
+      set.add(clean);
+      queue.push(clean);
+    };
+    pushCand(login);
+    for (const ex of (Array.isArray(extraCandidates) ? extraCandidates : [])) pushCand(ex);
+
+    const curLogin = String(state.user?.login || '').replace(/^@+/, '').trim().toLowerCase();
+    const curRawTg = String(state.user?.rawTelegramLogin || '').replace(/^@+/, '').trim().toLowerCase();
+    const curTgId = String(state.user?.telegramId || '').replace(/\D/g, '');
+    if (state.user && (set.has(curLogin) || (curRawTg && set.has(curRawTg)) || (curTgId && (set.has(curTgId) || set.has(`tg:${curTgId}`))))) {
+      pushCand(state.user.login);
+      pushCand(state.user.rawTelegramLogin);
+      pushCand(state.user.linkedGithub);
+      if (curTgId) { pushCand(curTgId); pushCand(`tg:${curTgId}`); }
+    }
+
+    while (queue.length) {
+      const cand = queue.shift();
+      const tgMatch = cand.match(/^(?:tg:)?(\d{5,15})$/);
+      if (tgMatch) {
+        const tid = tgMatch[1];
+        pushCand(tid);
+        pushCand(`tg:${tid}`);
+        const linkedGh = state.links?.byTelegram?.[tid];
+        if (linkedGh) pushCand(linkedGh);
+      } else {
+        for (const [gh, rec] of Object.entries(state.links?.byGithub || {})) {
+          if (gh.toLowerCase() === cand && rec?.telegramId) {
+            const tid = String(rec.telegramId).replace(/\D/g, '');
+            if (tid) { pushCand(tid); pushCand(`tg:${tid}`); }
+          }
+        }
+      }
+    }
+    return Array.from(set);
+  }
+
+  function getAssignedRoleForLogin(login, extraCandidates = []) {
+    const candidates = collectIdentityCandidates(login, extraCandidates);
+    if (!candidates.length) return null;
+    const ownerLower = String(state.roles.owner || 'DonMatteoVPN').toLowerCase();
+    if (candidates.includes(ownerLower)) {
       return getRoleDefById('admin') || DEFAULT_ROLE_DEFS[0];
     }
+    const candSet = new Set(candidates);
+    let bestDef = null;
     for (const [u, rId] of Object.entries(state.roles.assignments || {})) {
-      if (u.toLowerCase() === lower) return getRoleDefById(rId);
+      const uLow = String(u || '').replace(/^@+/, '').trim().toLowerCase();
+      const uNorm = /^\d{5,15}$/.test(uLow) ? `tg:${uLow}` : uLow;
+      if (candSet.has(uLow) || candSet.has(uNorm)) {
+        const def = getRoleDefById(rId);
+        if (!def) continue;
+        if (
+          !bestDef ||
+          (def.canManageRoles && !bestDef.canManageRoles) ||
+          (Boolean(def.canManageRoles) === Boolean(bestDef.canManageRoles) && Number(def.voteWeight || 0) > Number(bestDef.voteWeight || 0))
+        ) {
+          bestDef = def;
+        }
+      }
     }
-    return null;
+    return bestDef;
   }
 
   function getCurrentUserMandatoryEvents() {
@@ -1182,7 +1240,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.29)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.30)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -1293,15 +1351,7 @@
     };
     state.userAgeDays = 365;
     state.canPushDirectly = false;
-    if (linkedGh) {
-      applyResolvedPermissions(resolveCurrentUserPermissions(linkedGh, 365));
-    } else {
-      applyResolvedPermissions({
-        roleObj: null, canDecideBans: false, canManageRoles: false,
-        canManageCategories: false, canManageSources: false, canManageSettings: false,
-        assignableRoles: [], label: 'Telegram · привяжите GitHub для роли',
-      });
-    }
+    applyResolvedPermissions(resolveCurrentUserPermissions(linkedGh || u.login, 365));
     try {
       window.postMessage({ source: 'dm-portal', type: 'PORTAL_TG_SESSION', sessionToken: jwtToken }, window.location.origin);
     } catch {}
@@ -1395,12 +1445,12 @@
 
     // GitHub Card
     if (ghLogin) {
-      $('accGithubState').textContent = `@${ghLogin}${isTgMode ? ' (привязан — роль наследуется)' : ' (текущая сессия)'}`;
+      $('accGithubState').textContent = `@${ghLogin}${isTgMode ? ' (объединён с Telegram)' : ' (текущая сессия)'}`;
       $('accGithubBadge').textContent = 'Подключён';
       $('accGithubBadge').className = 'badge badge-green';
       $('accLinkGithubFormWrap')?.classList.add('hidden');
     } else {
-      $('accGithubState').textContent = 'Не привязан — привяжите для наследования роли админа/модератора';
+      $('accGithubState').textContent = 'Не привязан — объедините с Telegram, чтобы входить любым способом под одним аккаунтом';
       $('accGithubBadge').textContent = 'Не привязан';
       $('accGithubBadge').className = 'badge badge-gray';
       $('accLinkGithubFormWrap')?.classList.toggle('hidden', !hasBackend);
@@ -1408,7 +1458,7 @@
 
     // Telegram Card (no technical details when disabled — simply show inactive status!)
     if (tgRec && tgRec.telegramId) {
-      $('accTelegramState').textContent = `ID ${tgRec.telegramId}${tgRec.username ? ` (@${tgRec.username})` : ''}${!isTgMode ? ' (привязан)' : ' (текущая сессия)'}`;
+      $('accTelegramState').textContent = `ID ${tgRec.telegramId}${tgRec.username ? ` (@${tgRec.username})` : ''}${!isTgMode ? ' (объединён с GitHub)' : ' (текущая сессия)'}`;
       $('accTelegramBadge').textContent = 'Подключён';
       $('accTelegramBadge').className = 'badge badge-blue';
       $('accLinkTelegramActions')?.classList.add('hidden');
@@ -1418,7 +1468,7 @@
       $('accTelegramBadge').className = 'badge badge-gray';
       $('accLinkTelegramActions')?.classList.add('hidden');
     } else {
-      $('accTelegramState').textContent = 'Не привязан — можно привязать для входа через Telegram с сохранением роли GitHub';
+      $('accTelegramState').textContent = 'Не привязан — объедините с GitHub, чтобы входить любым способом без потери прав';
       $('accTelegramBadge').textContent = 'Не привязан';
       $('accTelegramBadge').className = 'badge badge-gray';
       $('accLinkTelegramActions')?.classList.remove('hidden');
@@ -2353,8 +2403,13 @@
 
   const lbZoom = {
     scale: 1,
+    renderedScale: 1,
     minScale: 1,
-    maxScale: 6,
+    maxScale: 10,
+    baseW: 0,
+    baseH: 0,
+    naturalW: 0,
+    naturalH: 0,
     x: 0,
     y: 0,
     dragging: false,
@@ -2370,7 +2425,25 @@
     lastTapAt: 0,
     lastTapX: 0,
     lastTapY: 0,
+    settleTimer: null,
   };
+
+  function recomputeLightboxMetrics() {
+    const stage = $('lightboxStage');
+    const img = $('lightboxImg');
+    if (!stage || !img) return;
+    const sw = Math.max(120, stage.clientWidth || window.innerWidth - 16);
+    const sh = Math.max(120, stage.clientHeight || window.innerHeight - 120);
+    const nw = img.naturalWidth || img.offsetWidth || sw;
+    const nh = img.naturalHeight || img.offsetHeight || sh;
+    lbZoom.naturalW = nw;
+    lbZoom.naturalH = nh;
+    const fitRatio = Math.min(sw / nw, sh / nh, 1);
+    lbZoom.baseW = Math.max(1, Math.round(nw * fitRatio));
+    lbZoom.baseH = Math.max(1, Math.round(nh * fitRatio));
+    const nativeScale = Math.max(nw / lbZoom.baseW, nh / lbZoom.baseH, 1);
+    lbZoom.maxScale = Math.max(8, Math.min(20, Math.ceil(nativeScale * 2.5)));
+  }
 
   function clampLightboxPan() {
     if (lbZoom.scale <= 1.005) {
@@ -2382,24 +2455,52 @@
     const stage = $('lightboxStage');
     const img = $('lightboxImg');
     if (!stage || !img) return;
+    if (!lbZoom.baseW || !lbZoom.baseH) recomputeLightboxMetrics();
     const sw = stage.clientWidth || window.innerWidth;
     const sh = stage.clientHeight || window.innerHeight;
-    const iw = (img.offsetWidth || sw) * lbZoom.scale;
-    const ih = (img.offsetHeight || sh) * lbZoom.scale;
-    const maxX = Math.max(0, (iw - sw) / 2 + 24);
-    const maxY = Math.max(0, (ih - sh) / 2 + 24);
+    const iw = (lbZoom.baseW || img.offsetWidth || sw) * lbZoom.scale;
+    const ih = (lbZoom.baseH || img.offsetHeight || sh) * lbZoom.scale;
+    const maxX = Math.max(0, (iw - sw) / 2 + 28);
+    const maxY = Math.max(0, (ih - sh) / 2 + 28);
     lbZoom.x = Math.max(-maxX, Math.min(maxX, lbZoom.x));
     lbZoom.y = Math.max(-maxY, Math.min(maxY, lbZoom.y));
+  }
+
+  function commitCrispLightboxResolution() {
+    const img = $('lightboxImg');
+    if (!img) return;
+    if (!lbZoom.baseW || !lbZoom.baseH) recomputeLightboxMetrics();
+    if (!lbZoom.baseW || !lbZoom.baseH) return;
+    const w = Math.max(1, Math.round(lbZoom.baseW * lbZoom.scale));
+    const h = Math.max(1, Math.round(lbZoom.baseH * lbZoom.scale));
+    img.classList.add('is-sized');
+    img.style.width = `${w}px`;
+    img.style.height = `${h}px`;
+    lbZoom.renderedScale = lbZoom.scale;
+    img.style.transform = lbZoom.scale > 1.01
+      ? `translate(${lbZoom.x.toFixed(1)}px, ${lbZoom.y.toFixed(1)}px)`
+      : 'none';
   }
 
   function applyLightboxTransform(instant = false) {
     const img = $('lightboxImg');
     if (!img) return;
+    if (!lbZoom.baseW || !lbZoom.baseH) recomputeLightboxMetrics();
     clampLightboxPan();
     img.classList.toggle('is-zoomed', lbZoom.scale > 1.01);
     img.classList.toggle('is-dragging', lbZoom.dragging);
-    img.classList.toggle('is-pinching', instant || lbZoom.pinching);
-    img.style.transform = `translate3d(${lbZoom.x.toFixed(1)}px, ${lbZoom.y.toFixed(1)}px, 0) scale(${lbZoom.scale.toFixed(4)})`;
+    img.classList.toggle('is-pinching', lbZoom.pinching);
+
+    if (lbZoom.settleTimer) { clearTimeout(lbZoom.settleTimer); lbZoom.settleTimer = null; }
+
+    if (lbZoom.pinching && lbZoom.renderedScale > 0) {
+      const relScale = lbZoom.scale / lbZoom.renderedScale;
+      img.style.transform = `translate3d(${lbZoom.x.toFixed(1)}px, ${lbZoom.y.toFixed(1)}px, 0) scale(${relScale.toFixed(4)})`;
+    } else if (instant && lbZoom.dragging && Math.abs(lbZoom.scale - lbZoom.renderedScale) < 0.005) {
+      img.style.transform = `translate(${lbZoom.x.toFixed(1)}px, ${lbZoom.y.toFixed(1)}px)`;
+    } else {
+      commitCrispLightboxResolution();
+    }
 
     const pct = Math.round(lbZoom.scale * 100);
     if ($('lbZoomResetBtn')) $('lbZoomResetBtn').textContent = `${pct}%`;
@@ -2409,14 +2510,18 @@
 
   function resetLightboxZoom(instant = true) {
     lbZoom.scale = 1;
+    lbZoom.renderedScale = 1;
     lbZoom.x = 0;
     lbZoom.y = 0;
     lbZoom.dragging = false;
     lbZoom.pinching = false;
+    if (lbZoom.settleTimer) { clearTimeout(lbZoom.settleTimer); lbZoom.settleTimer = null; }
+    recomputeLightboxMetrics();
     applyLightboxTransform(instant);
   }
 
   function setLightboxZoom(targetScale, focalX, focalY, instant = false) {
+    if (!lbZoom.baseW || !lbZoom.baseH) recomputeLightboxMetrics();
     const oldScale = lbZoom.scale;
     const nextScale = Math.max(lbZoom.minScale, Math.min(lbZoom.maxScale, targetScale));
     if (Math.abs(nextScale - oldScale) < 0.001) {
@@ -2439,11 +2544,23 @@
   function openLightbox(url, name) {
     const img = $('lightboxImg');
     if (!img || !url) return;
-    resetLightboxZoom(true);
-    img.src = url;
+    lbZoom.baseW = 0;
+    lbZoom.baseH = 0;
+    lbZoom.scale = 1;
+    lbZoom.renderedScale = 1;
+    lbZoom.x = 0;
+    lbZoom.y = 0;
+    img.classList.remove('is-sized', 'is-zoomed', 'is-dragging', 'is-pinching');
+    img.style.width = '';
+    img.style.height = '';
+    img.style.transform = 'none';
     if ($('lightboxCaption')) $('lightboxCaption').textContent = name || '';
     if ($('lightboxOrigLink')) $('lightboxOrigLink').href = url;
     openModal('lightboxModal');
+    img.src = url;
+    if (img.complete && img.naturalWidth) {
+      requestAnimationFrame(() => resetLightboxZoom(true));
+    }
   }
 
   function bindLightboxZoomEvents() {
@@ -2452,20 +2569,33 @@
     if (!stage || !img || stage.dataset.zoomBound) return;
     stage.dataset.zoomBound = '1';
 
-    img.addEventListener('load', () => resetLightboxZoom(true));
+    img.addEventListener('load', () => {
+      requestAnimationFrame(() => resetLightboxZoom(true));
+    });
+    window.addEventListener('resize', () => {
+      if ($('lightboxModal')?.classList.contains('hidden')) return;
+      recomputeLightboxMetrics();
+      applyLightboxTransform(true);
+    });
 
-    // Toolbar buttons (+ / - / 100%)
     $('lbZoomInBtn')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      setLightboxZoom(lbZoom.scale * 1.4, NaN, NaN, false);
+      setLightboxZoom(lbZoom.scale * 1.45, NaN, NaN, false);
     });
     $('lbZoomOutBtn')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      setLightboxZoom(lbZoom.scale / 1.4, NaN, NaN, false);
+      setLightboxZoom(lbZoom.scale / 1.45, NaN, NaN, false);
     });
     $('lbZoomResetBtn')?.addEventListener('click', (e) => {
       e.stopPropagation();
       resetLightboxZoom(false);
+    });
+    $('lbZoomNativeBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!lbZoom.baseW || !lbZoom.baseH) recomputeLightboxMetrics();
+      const nativeScale = lbZoom.baseW ? Math.max(lbZoom.naturalW / lbZoom.baseW, 2) : 2.5;
+      if (Math.abs(lbZoom.scale - nativeScale) < 0.15) resetLightboxZoom(false);
+      else setLightboxZoom(nativeScale, NaN, NaN, false);
     });
 
     // Desktop: Mouse wheel & trackpad pinch zoom toward cursor
@@ -2481,7 +2611,7 @@
       if (e.target !== img) return;
       e.preventDefault();
       if (lbZoom.scale > 1.15) resetLightboxZoom(false);
-      else setLightboxZoom(2.5, e.clientX, e.clientY, false);
+      else setLightboxZoom(Math.min(lbZoom.maxScale, Math.max(2.6, lbZoom.baseW ? lbZoom.naturalW / lbZoom.baseW : 2.6)), e.clientX, e.clientY, false);
     });
 
     // Desktop: Click empty dark area outside image closes modal when not zoomed
@@ -2535,7 +2665,7 @@
           e.preventDefault();
           lbZoom.lastTapAt = 0;
           if (lbZoom.scale > 1.15) resetLightboxZoom(false);
-          else setLightboxZoom(2.5, t.clientX, t.clientY, false);
+          else setLightboxZoom(Math.min(lbZoom.maxScale, Math.max(2.8, lbZoom.baseW ? lbZoom.naturalW / lbZoom.baseW : 2.8)), t.clientX, t.clientY, false);
           return;
         }
         lbZoom.lastTapAt = now;
@@ -5951,11 +6081,17 @@
                   return `
                     <div class="member-row">
                       <div class="member-left">
-                        <img class="member-ava" src="https://github.com/${encodeURIComponent(u)}.png?size=64" alt="" />
-                        <div>
-                          <a class="link" style="color:#fff;font-weight:700;" href="https://github.com/${encodeURIComponent(u)}" target="_blank" rel="noopener noreferrer">@${escapeHtml(u)}</a>
-                          <div class="muted" style="font-size:11px;">${isOwner ? 'Владелец экосистемы' : `+${def.voteWeight} к голосу`}</div>
-                        </div>
+                        ${(() => {
+                          const tgMatch = String(u).match(/^(?:tg:)?(\d{5,15})$/i);
+                          if (tgMatch) {
+                            const tid = tgMatch[1];
+                            const linkedGh = getLinkedGithubForTelegramId(tid);
+                            const ava = linkedGh ? `https://github.com/${encodeURIComponent(linkedGh)}.png?size=64` : 'assets/dm-blacklist-128.png';
+                            return `<img class="member-ava" src="${ava}" alt="" /><div><span style="color:#fff;font-weight:700;">tg:${escapeHtml(tid)}</span> <span class="badge badge-blue" style="font-size:10px;padding:1px 5px;">TG</span>${linkedGh ? ` <span class="muted" style="font-size:11px;">↔ @${escapeHtml(linkedGh)}</span>` : ''}<div class="muted" style="font-size:11px;">+${def.voteWeight} к голосу</div></div>`;
+                          }
+                          const linkedTg = getLinkedTelegramForGithub(u);
+                          return `<img class="member-ava" src="https://github.com/${encodeURIComponent(u)}.png?size=64" alt="" /><div><a class="link" style="color:#fff;font-weight:700;" href="https://github.com/${encodeURIComponent(u)}" target="_blank" rel="noopener noreferrer">@${escapeHtml(u)}</a>${linkedTg?.telegramId ? ` <span class="muted" style="font-size:11px;">↔ tg:${escapeHtml(linkedTg.telegramId)}</span>` : ''}<div class="muted" style="font-size:11px;">${isOwner ? 'Владелец экосистемы' : `+${def.voteWeight} к голосу`}</div></div>`;
+                        })()}
                       </div>
                       ${isOwner ? '<span class="badge badge-red">Владелец</span>' : (canTouch ? `<button class="btn btn-danger btn-xs" data-unassign-user="${escapeHtml(u)}" type="button">Снять роль</button>` : '<span class="badge badge-gray">Только просмотр</span>')}
                     </div>
@@ -8164,14 +8300,23 @@
     });
 
     $('checkGhUserBtn')?.addEventListener('click', async () => {
-      const login = $('roleUsernameInput').value.replace(/^@+/, '').trim();
+      const raw = $('roleUsernameInput').value.replace(/^@+/, '').trim();
       const preview = $('roleUserPreview');
-      if (!login) return;
-      try {
-        const u = await ghApi(`/users/${encodeURIComponent(login)}`);
-        const days = Math.floor((Date.now() - Date.parse(u.created_at)) / 86400000);
+      if (!raw) return;
+      const tgM = raw.match(/^(?:tg:)?(\d{5,15})$/i);
+      if (tgM) {
+        const tid = tgM[1];
+        const linkedGh = getLinkedGithubForTelegramId(tid);
         preview.classList.remove('hidden');
-        preview.innerHTML = `<img class="member-ava" src="${escapeHtml(u.avatar_url)}" alt="" /><div><strong>@${escapeHtml(u.login)}</strong><div class="muted" style="font-size:12px;">Создан: ${formatDate(u.created_at)} (${days} дн.)</div></div>`;
+        preview.innerHTML = `<img class="member-ava" src="${linkedGh ? `https://github.com/${encodeURIComponent(linkedGh)}.png?size=64` : 'assets/dm-blacklist-128.png'}" alt="" /><div><strong>tg:${escapeHtml(tid)}</strong> <span class="badge badge-blue">Telegram</span><div class="muted" style="font-size:12px;">${linkedGh ? `Объединён с GitHub: @${escapeHtml(linkedGh)}` : 'Назначение роли напрямую по Telegram ID'}</div></div>`;
+        return;
+      }
+      try {
+        const u = await ghApi(`/users/${encodeURIComponent(raw)}`);
+        const days = Math.floor((Date.now() - Date.parse(u.created_at)) / 86400000);
+        const linkedTg = getLinkedTelegramForGithub(u.login);
+        preview.classList.remove('hidden');
+        preview.innerHTML = `<img class="member-ava" src="${escapeHtml(u.avatar_url)}" alt="" /><div><strong>@${escapeHtml(u.login)}</strong><div class="muted" style="font-size:12px;">Создан: ${formatDate(u.created_at)} (${days} дн.)${linkedTg?.telegramId ? ` · Telegram ID: ${escapeHtml(linkedTg.telegramId)}` : ''}</div></div>`;
       } catch (err) { preview.classList.remove('hidden'); preview.innerHTML = `<span style="color:#fca5a5;">Не найден: ${escapeHtml(err.message)}</span>`; }
     });
 
@@ -8184,14 +8329,23 @@
       if (!state.canManageRoles && !state.assignableRoles.includes(roleId)) { showToast('У вашей роли нет права выдавать эту роль'); return; }
       const btn = $('grantRoleBtn'); btn.disabled = true; btn.textContent = 'Сохранение...';
       try {
-        const ghUser = await ghApi(`/users/${encodeURIComponent(rawLogin)}`);
-        const canonical = ghUser.login;
+        let canonical = '';
+        const tgM = rawLogin.match(/^(?:tg:)?(\d{5,15})$/i);
+        if (tgM) {
+          canonical = `tg:${tgM[1]}`;
+        } else {
+          const ghUser = await ghApi(`/users/${encodeURIComponent(rawLogin)}`);
+          canonical = ghUser.login;
+        }
         const nextAssignments = { ...state.roles.assignments };
-        for (const k of Object.keys(nextAssignments)) { if (k.toLowerCase() === canonical.toLowerCase()) delete nextAssignments[k]; }
+        for (const k of Object.keys(nextAssignments)) {
+          const kl = k.toLowerCase();
+          if (kl === canonical.toLowerCase() || (tgM && kl === tgM[1])) delete nextAssignments[k];
+        }
         nextAssignments[canonical] = roleId;
-        await saveRolesChange({ op: 'assign', targetLogin: canonical, roleId, nextRolesObj: { ...state.roles, assignments: nextAssignments }, commitMsg: `chore(roles): assign ${roleId} to @${canonical} by @${state.user.login}` });
+        await saveRolesChange({ op: 'assign', targetLogin: canonical, roleId, nextRolesObj: { ...state.roles, assignments: nextAssignments }, commitMsg: `chore(roles): assign ${roleId} to ${canonical} by @${state.user.login}` });
         $('roleUsernameInput').value = ''; $('roleUserPreview').classList.add('hidden');
-        showToast(`Роль выдана пользователю @${canonical}!`);
+        showToast(`Роль выдана пользователю ${canonical.startsWith('tg:') ? canonical : '@' + canonical}!`);
       } catch (err) { showToast(`Ошибка: ${err.message}`); }
       finally { btn.disabled = false; btn.textContent = 'Выдать роль'; }
     });

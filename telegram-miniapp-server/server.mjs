@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.29
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.30
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
  *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
@@ -10,7 +10,7 @@
  *   - Live JWKS (https://oauth.telegram.org/.well-known/jwks.json) RS256/ES256 id_token verification
  *   - Telegram Mini App WebAppData HMAC-SHA256 verification
  *   - Cryptographically verified Bidirectional GitHub <-> Telegram Account Linking (data/links.json)
- *   - GitHub-Only Role Inheritance: Telegram users inherit roles strictly from their linked GitHub account!
+ *   - Unified Bidirectional Roles: Roles can be assigned to GitHub OR Telegram (tg:ID) and are shared across linked accounts!
  * ============================================================================
  */
 import http from 'node:http';
@@ -307,7 +307,7 @@ async function ghApiWithToken(endpoint, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.29',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.30',
       ...(options.headers || {}),
     },
   });
@@ -422,38 +422,71 @@ async function resolveLinkedGithubForTelegram(tgId) {
   return store.byTelegram[String(tgId).replace(/\D/g, '')] || null;
 }
 
-async function resolveGithubPermissions(githubLogin) {
+async function resolveAccountPermissions(tgUserOrLogin) {
   const empty = { roleId: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, canDirectUnban: false, canBulkUnban: false, canEditVerdictComment: false, assignableRoles: [] };
-  if (!githubLogin) return empty;
+  if (!tgUserOrLogin) return empty;
+  const candidates = new Set();
+  const addC = (v) => {
+    const clean = String(v || '').replace(/^@+/, '').trim().toLowerCase();
+    if (!clean) return;
+    candidates.add(clean);
+    const m = clean.match(/^(?:tg:)?(\d{5,15})$/);
+    if (m) { candidates.add(m[1]); candidates.add(`tg:${m[1]}`); }
+  };
+  if (typeof tgUserOrLogin === 'string') {
+    addC(tgUserOrLogin);
+  } else {
+    addC(tgUserOrLogin.linkedGithub);
+    addC(tgUserOrLogin.login);
+    addC(tgUserOrLogin.id);
+    if (tgUserOrLogin.id) addC(`tg:${tgUserOrLogin.id}`);
+  }
+  if (!candidates.size) return empty;
+
   const { data: rolesJson } = await readRepoJsonFile('data/roles.json', {});
-  const lower = String(githubLogin).toLowerCase();
   const owner = String(rolesJson?.owner || 'DonMatteoVPN').toLowerCase();
   const defs = Array.isArray(rolesJson?.roleDefinitions) ? rolesJson.roleDefinitions : [];
   const defMap = new Map(defs.map((d) => [String(d.id).toLowerCase(), d]));
 
-  if (lower === owner) {
+  if (candidates.has(owner)) {
     return { roleId: 'admin', canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, canDirectUnban: true, canBulkUnban: true, canEditVerdictComment: true, assignableRoles: defs.map((d) => d.id) };
   }
-  let assignedId = null;
+
+  let bestDef = null;
   for (const [u, rId] of Object.entries(rolesJson?.assignments || {})) {
-    if (u.toLowerCase() === lower) { assignedId = String(rId).toLowerCase(); break; }
+    const uLow = String(u || '').replace(/^@+/, '').trim().toLowerCase();
+    const uNorm = /^\d{5,15}$/.test(uLow) ? `tg:${uLow}` : uLow;
+    if (candidates.has(uLow) || candidates.has(uNorm)) {
+      const def = defMap.get(String(rId).toLowerCase());
+      if (!def) continue;
+      if (
+        !bestDef ||
+        (def.canManageRoles && !bestDef.canManageRoles) ||
+        (Boolean(def.canManageRoles) === Boolean(bestDef.canManageRoles) && Number(def.voteWeight || 0) > Number(bestDef.voteWeight || 0))
+      ) {
+        bestDef = def;
+      }
+    }
   }
-  const def = assignedId ? defMap.get(assignedId) : null;
-  if (!def) return empty;
+  if (!bestDef) return empty;
   return {
-    roleId: def.id,
-    canDecideBans: Boolean(def.canDecideBans),
-    canManageRoles: Boolean(def.canManageRoles),
-    canManageCategories: Boolean(def.canManageCategories || def.canManageRoles),
-    canManageSources: Boolean(def.canManageSources || def.canManageRoles),
-    canManageSettings: Boolean(def.canManageSettings || def.canManageRoles),
-    canApproveRoleRequests: Boolean(def.canApproveRoleRequests || def.canManageRoles),
-    canApproveSourceRequests: Boolean(def.canApproveSourceRequests || def.canManageRoles),
-    canDirectUnban: Boolean(def.canDirectUnban || def.canManageRoles),
-    canBulkUnban: Boolean(def.canBulkUnban || def.canManageRoles),
-    canEditVerdictComment: Boolean(def.canEditVerdictComment || def.canManageRoles),
-    assignableRoles: Array.isArray(def.assignableRoles) ? def.assignableRoles.map((x) => String(x).toLowerCase()) : [],
+    roleId: bestDef.id,
+    canDecideBans: Boolean(bestDef.canDecideBans),
+    canManageRoles: Boolean(bestDef.canManageRoles),
+    canManageCategories: Boolean(bestDef.canManageCategories || bestDef.canManageRoles),
+    canManageSources: Boolean(bestDef.canManageSources || bestDef.canManageRoles),
+    canManageSettings: Boolean(bestDef.canManageSettings || bestDef.canManageRoles),
+    canApproveRoleRequests: Boolean(bestDef.canApproveRoleRequests || bestDef.canManageRoles),
+    canApproveSourceRequests: Boolean(bestDef.canApproveSourceRequests || bestDef.canManageRoles),
+    canDirectUnban: Boolean(bestDef.canDirectUnban || bestDef.canManageRoles),
+    canBulkUnban: Boolean(bestDef.canBulkUnban || bestDef.canManageRoles),
+    canEditVerdictComment: Boolean(bestDef.canEditVerdictComment || bestDef.canManageRoles),
+    assignableRoles: Array.isArray(bestDef.assignableRoles) ? bestDef.assignableRoles.map((x) => String(x).toLowerCase()) : [],
   };
+}
+
+async function resolveGithubPermissions(githubLogin) {
+  return resolveAccountPermissions(githubLogin);
 }
 
 async function tgBotApi(method, body) {
@@ -521,9 +554,9 @@ async function configureBotMenuButton() {
   if (!BOT_TOKEN || !AUTO_SET_MENU_BUTTON) return;
   try {
     await tgBotApi('setChatMenuButton', {
-      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.29` } },
+      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.30` } },
     });
-    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.7.29`);
+    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.7.30`);
   } catch (err) { console.warn('[BOT] setChatMenuButton warning:', err.message); }
 }
 
@@ -552,7 +585,7 @@ async function startBotPollingLoop() {
               `Откройте портал прямо внутри Telegram:`,
             ].join('\n'),
             reply_markup: {
-              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.29` } }]],
+              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.30` } }]],
             },
           });
         }
@@ -638,7 +671,7 @@ export async function handleRequest(req, res) {
       return send(200, {
         ok: true,
         service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
-        version: '6.7.29',
+        version: '6.7.30',
         runtime: IS_SERVERLESS ? 'serverless' : 'server',
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
@@ -675,7 +708,7 @@ export async function handleRequest(req, res) {
           chat_id: cid,
           parse_mode: 'HTML',
           text: `<b>DonMatteo Eco System — VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Ваш Telegram Chat ID:</b> <code>${cid}</code>\nОткройте портал прямо внутри Telegram:`,
-          reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.29` } }]] },
+          reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.30` } }]] },
         }).catch(() => {});
       }
       return send(200, { ok: true });
@@ -887,9 +920,9 @@ export async function handleRequest(req, res) {
 
     // 10. Linked Staff Decision Endpoint (Ban / Unban / Reject — verified against linked GitHub role!)
     if (url.pathname === '/api/staff/decision' && req.method === 'POST') {
-      if (!tgUser.linkedGithub) return send(403, { ok: false, error: 'Привяжите ваш аккаунт GitHub в профиле для использования прав модератора/админа.' });
-      const perms = await resolveGithubPermissions(tgUser.linkedGithub);
-      if (!perms.canDecideBans) return send(403, { ok: false, error: 'У привязанного аккаунта GitHub нет прав на выдачу/снятие банов.' });
+      const actorId = tgUser.linkedGithub || tgUser.login;
+      const perms = await resolveAccountPermissions(tgUser);
+      if (!perms.canDecideBans) return send(403, { ok: false, error: 'У вашего аккаунта нет прав на выдачу/снятие банов.' });
 
       const body = await readJsonBody(req, 64 * 1024);
       const tgId = String(body?.telegramId || '').replace(/\D/g, '');
@@ -913,13 +946,13 @@ export async function handleRequest(req, res) {
         unbansStore.entries[tgId] = {
           telegramId: tgId,
           at: nowExt,
-          actor: tgUser.linkedGithub,
+          actor: actorId,
           reason: finalExtNote,
           originalReason: String(extInfo?.reason || '').slice(0, 260),
           sources: Array.isArray(extInfo?.sources) ? extInfo.sources.map((s) => s.name || s.id) : [],
         };
         unbansStore.updatedAt = nowExt;
-        await writeRepoJsonFile('data/unbans.json', unbansStore, uSha, `chore(judge): direct external /unban ${tgId} by @${tgUser.linkedGithub} (via Telegram)`);
+        await writeRepoJsonFile('data/unbans.json', unbansStore, uSha, `chore(judge): direct external /unban ${tgId} by @${actorId} (via Telegram)`);
         await ghRepoApi(`/repos/${GITHUB_REPO}/actions/workflows/judge.yml/dispatches`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }),
         }).catch(() => {});
@@ -941,14 +974,14 @@ export async function handleRequest(req, res) {
           number: issueNumber,
           type: wasBanned ? 'appeal' : 'report',
           url: `https://github.com/${GITHUB_REPO}/issues/${issueNumber}`,
-          author: latestCase.author || tgUser.linkedGithub,
+          author: latestCase.author || actorId,
           createdAt: nowIso,
           expiresAt: new Date(Date.now() + (wasBanned ? 48 : 24) * 3600_000).toISOString(),
         } : latestCase.activeIssue;
         latestCase.updatedAt = nowIso;
         latestCase.timeline = Array.isArray(latestCase.timeline) ? latestCase.timeline : [];
-        latestCase.timeline.push({ eventKey: `tg-reopen-${Date.now()}`, type: `${prefix}_REOPENED`, at: nowIso, actor: tgUser.linkedGithub, issueNumber: issueNumber || undefined, note: note || 'Обращение переоткрыто через Telegram' });
-        await writeRepoJsonFile(casePath, latestCase, sha, `chore(judge): /reopen ${tgId} by @${tgUser.linkedGithub} (via Telegram)`);
+        latestCase.timeline.push({ eventKey: `tg-reopen-${Date.now()}`, type: `${prefix}_REOPENED`, at: nowIso, actor: actorId, issueNumber: issueNumber || undefined, note: note || 'Обращение переоткрыто через Telegram' });
+        await writeRepoJsonFile(casePath, latestCase, sha, `chore(judge): /reopen ${tgId} by @${actorId} (via Telegram)`);
         if (issueNumber > 0) {
           await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'open' }) }).catch(() => {});
           await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}/comments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: `/reopen ${note || 'Переоткрыто через Telegram'}` }) }).catch(() => {});
@@ -968,11 +1001,11 @@ export async function handleRequest(req, res) {
         eventKey: `tg-staff-${Date.now()}`,
         type: evType,
         at: latestCase.updatedAt,
-        actor: tgUser.linkedGithub,
+        actor: actorId,
         note: note || (nextStatus === 'UNBANNED' ? 'Бан снят через Telegram-сессию' : 'Решение вынесено через Telegram-сессию'),
       });
 
-      await writeRepoJsonFile(casePath, latestCase, sha, `chore(judge): ${cmd} ${tgId} by @${tgUser.linkedGithub} (via Telegram)`);
+      await writeRepoJsonFile(casePath, latestCase, sha, `chore(judge): ${cmd} ${tgId} by @${actorId} (via Telegram)`);
       if (issueNumber > 0) {
         await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}/comments`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -992,8 +1025,8 @@ export async function handleRequest(req, res) {
 
     // 10b. Main Admin Complete Case Erasure (strictly perms.canManageRoles!)
     if (url.pathname === '/api/admin/delete-case' && req.method === 'POST') {
-      if (!tgUser.linkedGithub) return send(403, { ok: false, error: 'Привяжите аккаунт GitHub главного администратора.' });
-      const perms = await resolveGithubPermissions(tgUser.linkedGithub);
+      const actorId = tgUser.linkedGithub || tgUser.login;
+      const perms = await resolveAccountPermissions(tgUser);
       if (!perms.canManageRoles) return send(403, { ok: false, error: 'Полное удаление обращений доступно только главному администратору.' });
       const body = await readJsonBody(req, 32 * 1024);
       const tgId = String(body?.telegramId || '').replace(/\D/g, '');
@@ -1007,7 +1040,7 @@ export async function handleRequest(req, res) {
         if (cf?.sha) {
           await ghRepoApi(`/repos/${GITHUB_REPO}/contents/data/cases/${tgId}.json`, {
             method: 'DELETE', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ message: `chore(admin): delete case ${tgId} by @${tgUser.linkedGithub}`, sha: cf.sha, branch: 'main' }),
+            body: JSON.stringify({ message: `chore(admin): delete case ${tgId} by @${actorId}`, sha: cf.sha, branch: 'main' }),
           });
         }
       } catch {}
@@ -1031,7 +1064,7 @@ export async function handleRequest(req, res) {
       if (issueNumber > 0) {
         await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}/comments`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ body: `/delete Удалено главным администратором @${tgUser.linkedGithub} через Telegram` }),
+          body: JSON.stringify({ body: `/delete Удалено главным администратором @${actorId} через Telegram` }),
         }).catch(() => {});
         await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}`, {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' },
@@ -1049,8 +1082,8 @@ export async function handleRequest(req, res) {
 
     // 10c. Main Admin Atomic Mass Unban (`data/unbans.json` in 1 commit!)
     if (url.pathname === '/api/admin/bulk-unban' && req.method === 'POST') {
-      if (!tgUser.linkedGithub) return send(403, { ok: false, error: 'Привяжите аккаунт GitHub главного администратора.' });
-      const perms = await resolveGithubPermissions(tgUser.linkedGithub);
+      const actorId = tgUser.linkedGithub || tgUser.login;
+      const perms = await resolveAccountPermissions(tgUser);
       if (!perms.canBulkUnban) return send(403, { ok: false, error: 'Недостаточно прав для массового разбана.' });
       const body = await readJsonBody(req, 2 * 1024 * 1024);
       const items = Array.isArray(body?.items) ? body.items : (Array.isArray(body?.telegramIds) ? body.telegramIds.map((id) => ({ telegramId: id })) : []);
@@ -1066,7 +1099,7 @@ export async function handleRequest(req, res) {
         unbansStore.entries[cid] = {
           telegramId: cid,
           at: nowBulk,
-          actor: tgUser.linkedGithub,
+          actor: actorId,
           reason,
           originalReason: String(it?.originalReason || '').slice(0, 260),
           sources: Array.isArray(it?.sources) ? it.sources.slice(0, 8) : [],
@@ -1074,7 +1107,7 @@ export async function handleRequest(req, res) {
         count += 1;
       }
       unbansStore.updatedAt = nowBulk;
-      await writeRepoJsonFile('data/unbans.json', unbansStore, sha, `chore(judge): bulk /unban ${count} IDs by @${tgUser.linkedGithub}`);
+      await writeRepoJsonFile('data/unbans.json', unbansStore, sha, `chore(judge): bulk /unban ${count} IDs by @${actorId}`);
       await ghRepoApi(`/repos/${GITHUB_REPO}/actions/workflows/judge.yml/dispatches`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }),
       }).catch(() => {});
@@ -1083,8 +1116,8 @@ export async function handleRequest(req, res) {
 
 
     if (url.pathname === '/api/staff/edit-verdict-comment' && req.method === 'POST') {
-      if (!tgUser.linkedGithub) return send(403, { ok: false, error: 'Привяжите GitHub.' });
-      const perms = await resolveGithubPermissions(tgUser.linkedGithub);
+      const actorId = tgUser.linkedGithub || tgUser.login;
+      const perms = await resolveAccountPermissions(tgUser);
       if (!perms.canEditVerdictComment) return send(403, { ok: false, error: 'Нет прав на редактирование комментария к решению.' });
       const body = await readJsonBody(req, 32 * 1024);
       const tgId = String(body?.telegramId || '').replace(/\D/g, '');
@@ -1097,20 +1130,20 @@ export async function handleRequest(req, res) {
         for (let i = tl.length - 1; i >= 0; i -= 1) {
           if (tl[i] && /^((ADMIN|MOD|AUTO)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED))$/.test(tl[i].type || '')) {
             tl[i].note = newNote;
-            tl[i].editedBy = tgUser.linkedGithub;
+            tl[i].editedBy = actorId;
             tl[i].editedAt = nowEdit;
             latestCase.lastVerdict = { ...tl[i] };
             break;
           }
         }
         latestCase.updatedAt = nowEdit;
-        await writeRepoJsonFile(casePath, latestCase, sha, `chore(judge): edit verdict note for ${tgId} by @${tgUser.linkedGithub}`);
+        await writeRepoJsonFile(casePath, latestCase, sha, `chore(judge): edit verdict note for ${tgId} by @${actorId}`);
       }
       const { data: unbansStore, sha: uSha } = await readRepoJsonFile('data/unbans.json', null);
       if (unbansStore?.entries?.[tgId] && uSha) {
         unbansStore.entries[tgId].reason = newNote;
         unbansStore.updatedAt = nowEdit;
-        await writeRepoJsonFile('data/unbans.json', unbansStore, uSha, `chore(judge): edit unban note for ${tgId} by @${tgUser.linkedGithub}`);
+        await writeRepoJsonFile('data/unbans.json', unbansStore, uSha, `chore(judge): edit unban note for ${tgId} by @${actorId}`);
       }
       await ghRepoApi(`/repos/${GITHUB_REPO}/actions/workflows/judge.yml/dispatches`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }),
@@ -1120,8 +1153,8 @@ export async function handleRequest(req, res) {
 
     // 11. Linked Admin Roles & Config Endpoints (verified against linked GitHub role!)
     if (url.pathname === '/api/admin/update-roles' && req.method === 'POST') {
-      if (!tgUser.linkedGithub) return send(403, { ok: false, error: 'Привяжите GitHub для управления ролями' });
-      const perms = await resolveGithubPermissions(tgUser.linkedGithub);
+      const actorId = tgUser.linkedGithub || tgUser.login;
+      const perms = await resolveAccountPermissions(tgUser);
       const body = await readJsonBody(req, 128 * 1024);
       const { data: currentRoles, sha } = await readRepoJsonFile('data/roles.json', {});
       const op = String(body?.op || '');
@@ -1147,13 +1180,13 @@ export async function handleRequest(req, res) {
         return send(400, { ok: false, error: 'Неизвестная операция' });
       }
 
-      await writeRepoJsonFile('data/roles.json', nextRoles, sha, String(body?.commitMessage || `chore(roles): update by @${tgUser.linkedGithub} via Telegram`));
+      await writeRepoJsonFile('data/roles.json', nextRoles, sha, String(body?.commitMessage || `chore(roles): update by @${actorId} via Telegram`));
       return send(200, { ok: true, roles: nextRoles });
     }
 
     if (url.pathname === '/api/admin/update-config' && req.method === 'POST') {
-      if (!tgUser.linkedGithub) return send(403, { ok: false, error: 'Привяжите GitHub для изменения настроек' });
-      const perms = await resolveGithubPermissions(tgUser.linkedGithub);
+      const actorId = tgUser.linkedGithub || tgUser.login;
+      const perms = await resolveAccountPermissions(tgUser);
       const body = await readJsonBody(req, 128 * 1024);
       const { data: currentCfg, sha } = await readRepoJsonFile('data/config.json', {});
       const nextCfg = { ...currentCfg };
@@ -1173,7 +1206,7 @@ export async function handleRequest(req, res) {
         }
       }
 
-      await writeRepoJsonFile('data/config.json', nextCfg, sha, String(body?.commitMessage || `chore(config): update by @${tgUser.linkedGithub} via Telegram`));
+      await writeRepoJsonFile('data/config.json', nextCfg, sha, String(body?.commitMessage || `chore(config): update by @${actorId} via Telegram`));
       return send(200, { ok: true, config: nextCfg });
     }
 
@@ -1220,7 +1253,7 @@ export async function handleRequest(req, res) {
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.29#/feed` } }]
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.30#/feed` } }]
               : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
@@ -1240,7 +1273,7 @@ export default handleRequest;
 if (!IS_SERVERLESS) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[DonMatteo TG OIDC + Mini App v6.7.29] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+    console.log(`[DonMatteo TG OIDC + Mini App v6.7.30] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
     configureBotMenuButton();
     startBotPollingLoop();
   });

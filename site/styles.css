@@ -1,5 +1,5 @@
 /* ============================================================================
-   DonMatteo Eco System — VPN Blacklist — Enterprise Security Console CSS v6.7.29
+   DonMatteo Eco System — VPN Blacklist — Enterprise Security Console CSS v6.7.30
    Clean Zinc/Obsidian Design System · Zero Legacy Conflicts · Full Responsive
    ============================================================================ */
 *, *::before, *::after {
@@ -1158,7 +1158,7 @@ body.sidebar-collapsed .forum-main {
   display: flex;
   flex-direction: column;
 }
-.ev-img { width: 100%; height: 138px; object-fit: cover; display: block; cursor: zoom-in; }
+.ev-img { width: 100%; height: 176px; object-fit: contain; background: #09090b; display: block; cursor: zoom-in; image-rendering: auto; }
 .ev-cap {
   padding: 7px 9px;
   font-size: 11px;
@@ -2177,19 +2177,52 @@ body.sidebar-collapsed .forum-main {
 .lightbox-img {
   max-width: 100%;
   max-height: 100%;
+  width: auto;
+  height: auto;
+  flex-shrink: 0;
   object-fit: contain;
   border-radius: 10px;
   border: 1px solid var(--border-strong);
   transform-origin: center center;
-  will-change: transform;
+  image-rendering: auto;
   cursor: zoom-in;
-  transition: transform 0.14s ease-out;
   touch-action: none;
   -webkit-user-drag: none;
 }
-.lightbox-img.is-zoomed { cursor: grab; }
-.lightbox-img.is-dragging { cursor: grabbing; transition: none !important; }
-.lightbox-img.is-pinching { transition: none !important; }
+.lightbox-img.is-sized {
+  max-width: none;
+  max-height: none;
+}
+.lightbox-img.is-zoomed {
+  cursor: grab;
+  border-radius: 2px;
+  border-color: transparent;
+}
+.lightbox-img.is-dragging { cursor: grabbing; }
+.lightbox-img.is-pinching { will-change: transform; }
+
+@media (max-width: 760px) {
+  #lightboxModal {
+    padding: 4px;
+  }
+  .lightbox-inner {
+    width: 100%;
+    height: calc(100dvh - 8px);
+    max-height: calc(100dvh - 8px);
+    gap: 6px;
+  }
+  .lightbox-stage {
+    border-radius: 6px;
+  }
+  .ev-img {
+    height: auto;
+    max-height: 280px;
+    min-height: 140px;
+  }
+  .evidence-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+}
 .lightbox-bar {
   width: 100%;
   display: flex;
@@ -2514,7 +2547,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.29 ENTERPRISE FEEDS EXPORT WIDGET & IN-PORTAL FEED VIEWER MODAL
+   v6.7.30 ENTERPRISE FEEDS EXPORT WIDGET & IN-PORTAL FEED VIEWER MODAL
    ============================================================================ */
 .feeds-export-head {
   display: flex;
@@ -2645,7 +2678,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.29 ACCOUNT PROFILE & GITHUB <-> TELEGRAM LINKING MODAL
+   v6.7.30 ACCOUNT PROFILE & GITHUB <-> TELEGRAM LINKING MODAL
    ============================================================================ */
 .user-chip-main {
   display: flex;
@@ -2700,7 +2733,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 .acc-provider-title { font-size: 13.5px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
 
 /* ============================================================================
-   v6.7.29 ADMIN TELEGRAM OIDC SETUP & FREE HOSTING GUIDE BLOCK
+   v6.7.30 ADMIN TELEGRAM OIDC SETUP & FREE HOSTING GUIDE BLOCK
    ============================================================================ */
 .botfather-copy-grid {
   display: grid;
@@ -2806,7 +2839,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
   }
 }
 
-/* v6.7.29 Dual-segment FOR vs AGAINST Vote Percentage Bar */
+/* v6.7.30 Dual-segment FOR vs AGAINST Vote Percentage Bar */
 .progress-split {
   display: flex;
   gap: 2px;
@@ -2827,7 +2860,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 .vote-score-for { color: #6ee7b7 !important; }
 .vote-score-against { color: #fca5a5 !important; }
 
-/* v6.7.29 Read-Only Closed Case Verdict Banner */
+/* v6.7.30 Read-Only Closed Case Verdict Banner */
 .verdict-closed-card {
   padding: 13px 15px;
   border-radius: var(--radius);
@@ -2880,7 +2913,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.29 AUDIT FILTERS, REASON GROUPING & ADMIN MASS UNBAN UI
+   v6.7.30 AUDIT FILTERS, REASON GROUPING & ADMIN MASS UNBAN UI
    ============================================================================ */
 .ext-audit-bar {
   padding: 12px 14px;
@@ -3009,7 +3042,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.29 PRIVATE APPLICATION CHAT, SOURCE AUDIT BOX, DUAL NOTIF MATRIX & VERDICT EDIT
+   v6.7.30 PRIVATE APPLICATION CHAT, SOURCE AUDIT BOX, DUAL NOTIF MATRIX & VERDICT EDIT
    ============================================================================ */
 .ext-inline-link {
   color: #7dd3fc;
@@ -3152,7 +3185,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.29 FULL-READABILITY SIDEBAR CATEGORIES (ZERO TRUNCATION) & CLEAN FIT
+   v6.7.30 FULL-READABILITY SIDEBAR CATEGORIES (ZERO TRUNCATION) & CLEAN FIT
    ============================================================================ */
 .cat-nav-list {
   display: flex;
@@ -3224,7 +3257,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.29 IN-PORTAL PERSISTENT PRIORITY NOTIFICATION BAR & INBOX
+   v6.7.30 IN-PORTAL PERSISTENT PRIORITY NOTIFICATION BAR & INBOX
    ============================================================================ */
 .bell-count-badge {
   position: absolute;
@@ -3333,7 +3366,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.29 PER-DATABASE REASON GROUPING, SORTING & SELECTION CONTROLS
+   v6.7.30 PER-DATABASE REASON GROUPING, SORTING & SELECTION CONTROLS
    ============================================================================ */
 .ext-sort-select {
   width: auto;

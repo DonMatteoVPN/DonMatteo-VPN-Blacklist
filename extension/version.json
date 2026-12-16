@@ -1,12 +1,12 @@
 {
-  "version": "6.7.29",
-  "releasedAt": "2026-12-16T12:15:00.000Z",
+  "version": "6.7.30",
+  "releasedAt": "2026-12-16T12:45:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Баннер «Вход не выполнен» с кнопками Telegram и GitHub перенесён внутрь вкладки «Поиск» (не дублируется в «Настройках» и «Входящих»)",
-    "Починены кнопки Telegram и GitHub в баннере и в настройках расширения: обе сразу запускают авторизацию",
-    "Исправлена загрузка Telegram-сессии в окне расширения (popup.js + sync.js) и снятие бейджа AUTH при входе через Telegram"
+    "Привязка GitHub из расширения при входе через Telegram теперь работает по 8-значному коду Device Flow (github.com/login/device) без ручного ввода токена — связка сохраняется в data/links.json и автоматически синхронизируется с форумом",
+    "Единые роли для GitHub и Telegram: роли выдаются и работают как по логину GitHub, так и напрямую по Telegram ID (tg:ID), а объединение аккаунтов сохраняет права из любой авторизации",
+    "Исправлено размытие прикреплённых доказательств при просмотре и увеличении (включая мобильную версию): лайтбокс перерисовывает оригинал в нативном разрешении пиксель-в-пиксель + добавлена кнопка 1:1"
   ]
 }

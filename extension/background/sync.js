@@ -167,7 +167,32 @@ async function scheduleBackgroundDevicePoll(delayMs) {
   }, delayMs);
 }
 
-async function startGitHubDeviceFlow(clientId) {
+async function linkGithubTokenToActiveTelegram(ghToken, authUrlHint = '') {
+  const tgAuth = await getStoredTgAuth();
+  if (!tgAuth?.sessionToken) return { ok: false, skipped: true, error: 'Нет активной сессии Telegram' };
+  const baseUrl = String(authUrlHint || tgAuth.authServerUrl || await resolveTelegramAuthServerUrl() || '').trim().replace(/\/+$/, '');
+  if (!baseUrl) return { ok: false, error: 'URL сервера Telegram Auth не найден' };
+  const res = await fetch(`${baseUrl}/auth/link/github`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${tgAuth.sessionToken}`,
+    },
+    body: JSON.stringify({ githubToken: String(ghToken || '').trim() }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) {
+    return { ok: false, error: data.error || `HTTP ${res.status}` };
+  }
+  const nextSessionTok = data.sessionToken || tgAuth.sessionToken;
+  const nextUser = data.user
+    ? { ...tgAuth.user, ...data.user, linkedGithub: data.user.linkedGithub || data.linkedGithub || tgAuth.user.linkedGithub || null }
+    : { ...tgAuth.user, linkedGithub: data.linkedGithub || tgAuth.user.linkedGithub || null };
+  const rec = await setStoredTgAuth(nextSessionTok, nextUser, baseUrl);
+  return { ok: true, linkedGithub: nextUser.linkedGithub, tgAuth: rec };
+}
+
+async function startGitHubDeviceFlow(clientId, mode = 'login') {
   const cid = String(clientId || '').trim();
   if (!cid) return { ok: false, error: 'Не задан GitHub Client ID в настройках форума.' };
   await clearPendingDeviceFlow();
@@ -184,6 +209,7 @@ async function startGitHubDeviceFlow(clientId) {
     const interval = Math.max(5, Number(data.interval || 5));
     const expiresIn = Number(data.expires_in || 900);
     const flow = {
+      mode: mode === 'link' ? 'link' : 'login',
       clientId: cid,
       deviceCode: data.device_code,
       userCode: data.user_code,
@@ -223,17 +249,27 @@ async function pollGitHubDeviceFlow(clientId, deviceCode) {
       await clearPendingDeviceFlow();
       const check = await verifyAndSaveGitHubToken(data.access_token);
       if (!check.ok) return { ...check, done: true };
+      let linkResult = null;
+      try {
+        const activeTg = await getStoredTgAuth();
+        if (activeTg?.sessionToken) {
+          linkResult = await linkGithubTokenToActiveTelegram(data.access_token);
+        }
+      } catch (_) {}
       const db = await fetchDatabaseAndCheckUpdate();
       try {
+        const linkedNow = Boolean(linkResult?.ok);
         chrome.notifications.create(`dm_auth_ok_${Date.now()}`, {
           type: 'basic',
           iconUrl: chrome.runtime.getURL('assets/icons/dm-blacklist-128.png'),
-          title: `✅ Вход выполнен: @${check.user.login}`,
-          message: db?.roleObj ? `Роль подтверждена: ${db.roleObj.name}` : 'Аккаунт GitHub привязан к расширению и порталу.',
+          title: linkedNow ? `✅ Аккаунты объединены: @${check.user.login} ↔ TG` : `✅ Вход выполнен: @${check.user.login}`,
+          message: linkedNow
+            ? 'Связка GitHub ↔ Telegram сохранена на портале и в расширении.'
+            : (db?.roleObj ? `Роль подтверждена: ${db.roleObj.name}` : 'Аккаунт GitHub привязан к расширению и порталу.'),
           priority: 2,
         });
       } catch (_) {}
-      return { ok: true, done: true, user: check.user, db };
+      return { ok: true, done: true, user: check.user, linked: Boolean(linkResult?.ok), tgAuth: linkResult?.tgAuth || null, db };
     }
     if (data.error === 'authorization_pending' || data.error === 'slow_down') {
       return { ok: true, done: false, slowDown: data.error === 'slow_down' };
@@ -367,21 +403,59 @@ async function getVerifiedUser() {
   return null;
 }
 
-function resolveUserRole(rolesJson, login) {
-  const clean = String(login || '').replace(/^@+/, '').trim().toLowerCase();
-  if (!clean || !rolesJson) return null;
+function resolveUserRole(rolesJson, login, linksJson = null, extraIdentities = []) {
+  if (!rolesJson) return null;
+  const candSet = new Set();
+  const queue = [];
+  const addC = (v) => {
+    const clean = String(v || '').replace(/^@+/, '').trim().toLowerCase();
+    if (!clean || candSet.has(clean)) return;
+    candSet.add(clean);
+    queue.push(clean);
+  };
+  addC(login);
+  for (const ex of (Array.isArray(extraIdentities) ? extraIdentities : [])) addC(ex);
+  while (queue.length) {
+    const cur = queue.shift();
+    const m = cur.match(/^(?:tg:)?(\d{5,15})$/);
+    if (m) {
+      addC(m[1]);
+      addC(`tg:${m[1]}`);
+      const gh = linksJson?.byTelegram?.[m[1]];
+      if (gh) addC(gh);
+    } else if (linksJson?.byGithub) {
+      for (const [gh, rec] of Object.entries(linksJson.byGithub)) {
+        if (gh.toLowerCase() === cur && rec?.telegramId) {
+          const tid = String(rec.telegramId).replace(/\D/g, '');
+          if (tid) { addC(tid); addC(`tg:${tid}`); }
+        }
+      }
+    }
+  }
+  if (!candSet.size) return null;
+
   const defs = Array.isArray(rolesJson.roleDefinitions) ? rolesJson.roleDefinitions : [];
   const defMap = new Map(defs.map((d) => [String(d.id).toLowerCase(), d]));
-
-  if (clean === String(rolesJson.owner || 'DonMatteoVPN').toLowerCase()) {
+  const ownerLower = String(rolesJson.owner || 'DonMatteoVPN').toLowerCase();
+  if (candSet.has(ownerLower)) {
     return defMap.get('admin') || { id: 'admin', name: 'Главный управляющий', icon: '👑' };
   }
+  let bestDef = null;
   for (const [u, rId] of Object.entries(rolesJson.assignments || {})) {
-    if (u.toLowerCase() === clean) return defMap.get(String(rId).toLowerCase()) || null;
+    const uLow = String(u || '').replace(/^@+/, '').trim().toLowerCase();
+    const uNorm = /^\d{5,15}$/.test(uLow) ? `tg:${uLow}` : uLow;
+    if (candSet.has(uLow) || candSet.has(uNorm)) {
+      const def = defMap.get(String(rId).toLowerCase());
+      if (!def) continue;
+      if (!bestDef || (def.canManageRoles && !bestDef.canManageRoles) || Number(def.voteWeight || 0) > Number(bestDef.voteWeight || 0)) {
+        bestDef = def;
+      }
+    }
   }
-  if ((rolesJson.admins || []).some((u) => u.toLowerCase() === clean)) return defMap.get('admin') || null;
-  if ((rolesJson.moderators || []).some((u) => u.toLowerCase() === clean)) return defMap.get('moderator') || null;
-  if ((rolesJson.trusted || []).some((u) => u.toLowerCase() === clean)) return defMap.get('trusted') || null;
+  if (bestDef) return bestDef;
+  if ((rolesJson.admins || []).some((u) => candSet.has(u.toLowerCase()))) return defMap.get('admin') || null;
+  if ((rolesJson.moderators || []).some((u) => candSet.has(u.toLowerCase()))) return defMap.get('moderator') || null;
+  if ((rolesJson.trusted || []).some((u) => candSet.has(u.toLowerCase()))) return defMap.get('trusted') || null;
   return null;
 }
 
@@ -588,8 +662,10 @@ function getExtAppealStakeholder(login, caseObj, config, externalMap) {
   return { type: 'source_author', badge: 'ВАША БАЗА', prefix: '🚨 [ВАША БАЗА]', sourceNames: ownedSources };
 }
 
-async function processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser, externalMap = {}) {
-  const roleObj = verifiedUser ? resolveUserRole(rolesJson, verifiedUser.login) : null;
+async function processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser, externalMap = {}, linksJson = null, tgAuth = null) {
+  const extraIds = [verifiedUser?.telegramId, tgAuth?.user?.id, tgAuth?.user?.login, tgAuth?.user?.linkedGithub].filter(Boolean);
+  const primaryId = verifiedUser?.login || tgAuth?.user?.linkedGithub || tgAuth?.user?.login || (tgAuth?.user?.id ? `tg:${tgAuth.user.id}` : '');
+  const roleObj = primaryId ? resolveUserRole(rolesJson, primaryId, linksJson, extraIds) : null;
   const canApproveRoleRequests = Boolean(roleObj && (roleObj.canManageRoles || roleObj.canApproveRoleRequests || roleObj.id === 'admin'));
   const canApproveSourceRequests = Boolean(roleObj && (roleObj.canManageRoles || roleObj.canApproveSourceRequests || roleObj.id === 'admin'));
   const mandatoryEvents = getMandatoryEventsForRole(config, roleObj);
@@ -1007,7 +1083,7 @@ async function fetchDatabaseAndCheckUpdateInner() {
       activeExternalCount,
       rawExternalCount: Object.keys(externalMap).length,
     };
-    const notifState = await processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser, externalMap);
+    const notifState = await processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser, externalMap, linksJson, tgAuth);
 
     await updateBadge(verInfo.hasUpdate, notifState.unreadCount, Boolean(verifiedUser || tgAuth));
 
@@ -1110,7 +1186,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
 
   if (msg.type === 'BL_DEVICE_FLOW_START') {
-    startGitHubDeviceFlow(msg.clientId).then((res) => sendResponse(res));
+    startGitHubDeviceFlow(msg.clientId, msg.mode || 'login').then((res) => sendResponse(res));
     return true;
   }
 
@@ -1191,41 +1267,19 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg.type === 'BL_LINK_GITHUB_FROM_TG') {
     (async () => {
       try {
-        const tgAuth = await getStoredTgAuth();
-        if (!tgAuth?.sessionToken) {
-          sendResponse({ ok: false, error: 'Сначала войдите в расширении через Telegram' });
-          return;
-        }
-        const baseUrl = String(msg.authUrl || tgAuth.authServerUrl || await resolveTelegramAuthServerUrl() || '').trim().replace(/\/+$/, '');
-        if (!baseUrl) {
-          sendResponse({ ok: false, error: 'URL сервера Telegram Auth не найден' });
-          return;
-        }
         const ghTok = String(msg.githubToken || '').trim();
         if (!ghTok) {
           sendResponse({ ok: false, error: 'Введите GitHub Token (PAT)' });
           return;
         }
-        const res = await fetch(`${baseUrl}/auth/link/github`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${tgAuth.sessionToken}`,
-          },
-          body: JSON.stringify({ githubToken: ghTok }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) {
-          sendResponse({ ok: false, error: data.error || `HTTP ${res.status}` });
+        const linked = await linkGithubTokenToActiveTelegram(ghTok, msg.authUrl || '');
+        if (!linked.ok) {
+          sendResponse({ ok: false, error: linked.error || 'Ошибка привязки GitHub' });
           return;
         }
-        const updatedUser = {
-          ...tgAuth.user,
-          linkedGithub: data.linkedGithub || ghTok,
-        };
-        await setStoredTgAuth(tgAuth.sessionToken, updatedUser, baseUrl);
+        await verifyAndSaveGitHubToken(ghTok).catch(() => {});
         const db = await fetchDatabaseAndCheckUpdate();
-        sendResponse({ ok: true, linkedGithub: data.linkedGithub, tgAuth: { ...tgAuth, user: updatedUser }, db });
+        sendResponse({ ok: true, linkedGithub: linked.linkedGithub, tgAuth: linked.tgAuth, db });
       } catch (err) {
         sendResponse({ ok: false, error: err?.message || 'Ошибка привязки GitHub' });
       }
