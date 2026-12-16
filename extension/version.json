@@ -1,11 +1,10 @@
 {
-  "version": "6.7.9",
-  "releasedAt": "2026-12-15T17:15:00.000Z",
+  "version": "6.7.10",
+  "releasedAt": "2026-12-16T06:20:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Режим «По обоснованиям» во внешних базах теперь группирует, сортирует и позволяет выбирать/разбанивать записи строго внутри каждой отдельной базы, не склеивая разные списки в одну кучу",
-    "Добавлены сортировка внутри каждой базы (по кол-ву, сначала без обоснования, по алфавиту, по Telegram ID) и кнопка «Выбрать базу (N)» на каждой внешней базе"
+    "Исправлено отображение медиа в лайтбоксе на мобильной версии: изображения и скриншоты доказательств теперь строго центрируются по вертикали и горизонтали экрана, а кнопка закрытия не перекрывает картинку"
   ]
 }

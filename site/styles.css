@@ -1,5 +1,5 @@
 /* ============================================================================
-   DonMatteo Eco System — VPN Blacklist — Enterprise Security Console CSS v6.7.9
+   DonMatteo Eco System — VPN Blacklist — Enterprise Security Console CSS v6.7.10
    Clean Zinc/Obsidian Design System · Zero Legacy Conflicts · Full Responsive
    ============================================================================ */
 *, *::before, *::after {
@@ -2118,14 +2118,16 @@ body.sidebar-collapsed .forum-main {
   position: relative;
   z-index: 2;
   max-width: 92vw;
-  max-height: 92vh;
+  max-height: 92dvh;
+  margin: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 10px;
 }
 .lightbox-close { position: absolute; top: -10px; right: -10px; background: var(--surface-2); color: #fff; }
-.lightbox-img { max-width: 90vw; max-height: 80vh; border-radius: 10px; border: 1px solid var(--border-strong); }
+.lightbox-img { max-width: 90vw; max-height: 80dvh; object-fit: contain; border-radius: 10px; border: 1px solid var(--border-strong); }
 .lightbox-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; }
 
 .toast {
@@ -2411,10 +2413,31 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
     align-items: flex-start;
   }
 
-  /* Scrollable top-aligned modals so nothing EVER clips off top of mobile viewport */
+  /* Scrollable top-aligned modals so tall forms never clip off top of mobile viewport */
   .auth-gate, .modal {
     align-items: flex-start;
     padding: 12px;
+  }
+  /* Keep media lightbox strictly centered vertically & horizontally on mobile */
+  #lightboxModal {
+    align-items: center;
+    justify-content: center;
+    padding: max(18px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom));
+  }
+  #lightboxModal .lightbox-inner {
+    margin: auto;
+    max-width: calc(100vw - 28px);
+    max-height: calc(100dvh - 36px);
+    padding-top: 44px;
+  }
+  #lightboxModal .lightbox-close {
+    top: 0;
+    right: 0;
+  }
+  #lightboxModal .lightbox-img {
+    max-width: 100%;
+    max-height: 72dvh;
+    object-fit: contain;
   }
   .auth-gate-card { padding: 18px 14px; margin: 0 auto; }
   .modal-card { margin: 0 auto; }
@@ -2423,7 +2446,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.9 ENTERPRISE FEEDS EXPORT WIDGET & IN-PORTAL FEED VIEWER MODAL
+   v6.7.10 ENTERPRISE FEEDS EXPORT WIDGET & IN-PORTAL FEED VIEWER MODAL
    ============================================================================ */
 .feeds-export-head {
   display: flex;
@@ -2554,7 +2577,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.9 ACCOUNT PROFILE & GITHUB <-> TELEGRAM LINKING MODAL
+   v6.7.10 ACCOUNT PROFILE & GITHUB <-> TELEGRAM LINKING MODAL
    ============================================================================ */
 .user-chip-main {
   display: flex;
@@ -2609,7 +2632,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 .acc-provider-title { font-size: 13.5px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
 
 /* ============================================================================
-   v6.7.9 ADMIN TELEGRAM OIDC SETUP & FREE HOSTING GUIDE BLOCK
+   v6.7.10 ADMIN TELEGRAM OIDC SETUP & FREE HOSTING GUIDE BLOCK
    ============================================================================ */
 .botfather-copy-grid {
   display: grid;
@@ -2715,7 +2738,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
   }
 }
 
-/* v6.7.9 Dual-segment FOR vs AGAINST Vote Percentage Bar */
+/* v6.7.10 Dual-segment FOR vs AGAINST Vote Percentage Bar */
 .progress-split {
   display: flex;
   gap: 2px;
@@ -2736,7 +2759,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 .vote-score-for { color: #6ee7b7 !important; }
 .vote-score-against { color: #fca5a5 !important; }
 
-/* v6.7.9 Read-Only Closed Case Verdict Banner */
+/* v6.7.10 Read-Only Closed Case Verdict Banner */
 .verdict-closed-card {
   padding: 13px 15px;
   border-radius: var(--radius);
@@ -2789,7 +2812,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.9 AUDIT FILTERS, REASON GROUPING & ADMIN MASS UNBAN UI
+   v6.7.10 AUDIT FILTERS, REASON GROUPING & ADMIN MASS UNBAN UI
    ============================================================================ */
 .ext-audit-bar {
   padding: 12px 14px;
@@ -2918,7 +2941,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.9 PRIVATE APPLICATION CHAT, SOURCE AUDIT BOX, DUAL NOTIF MATRIX & VERDICT EDIT
+   v6.7.10 PRIVATE APPLICATION CHAT, SOURCE AUDIT BOX, DUAL NOTIF MATRIX & VERDICT EDIT
    ============================================================================ */
 .ext-inline-link {
   color: #7dd3fc;
@@ -3061,7 +3084,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.9 FULL-READABILITY SIDEBAR CATEGORIES (ZERO TRUNCATION) & CLEAN FIT
+   v6.7.10 FULL-READABILITY SIDEBAR CATEGORIES (ZERO TRUNCATION) & CLEAN FIT
    ============================================================================ */
 .cat-nav-list {
   display: flex;
@@ -3133,7 +3156,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.9 IN-PORTAL PERSISTENT PRIORITY NOTIFICATION BAR & INBOX
+   v6.7.10 IN-PORTAL PERSISTENT PRIORITY NOTIFICATION BAR & INBOX
    ============================================================================ */
 .bell-count-badge {
   position: absolute;
@@ -3242,7 +3265,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.9 PER-DATABASE REASON GROUPING, SORTING & SELECTION CONTROLS
+   v6.7.10 PER-DATABASE REASON GROUPING, SORTING & SELECTION CONTROLS
    ============================================================================ */
 .ext-sort-select {
   width: auto;
