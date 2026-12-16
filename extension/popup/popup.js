@@ -213,6 +213,8 @@
     const mandatory = Array.isArray(db?.mandatoryEvents) ? db.mandatoryEvents : [];
 
     $('extAuthLoggedOut').classList.toggle('dm-hidden', Boolean(user));
+    $('authNeededBanner')?.classList.toggle('dm-hidden', Boolean(user));
+    $('settingsAuthDot')?.classList.toggle('dm-hidden', Boolean(user));
     $('extTgBotSetupBanner')?.classList.toggle('dm-hidden', Boolean(db?.telegramConfigured));
     $('extAuthLoggedIn').classList.toggle('dm-hidden', !user);
     if (!user && pendingFlow && pendingFlow.userCode) {
@@ -383,6 +385,7 @@
   $('tabSearchBtn').addEventListener('click', () => switchTab('search'));
   $('tabAlertsBtn').addEventListener('click', () => switchTab('alerts'));
   $('tabSettingsBtn').addEventListener('click', () => switchTab('settings'));
+  $('goLoginTabBtn')?.addEventListener('click', () => switchTab('settings'));
 
   const openStandaloneAlerts = () => chrome.runtime.sendMessage({ type: 'BL_OPEN_ALERTS_WINDOW' });
   $('openAlertsWinBtn').addEventListener('click', openStandaloneAlerts);

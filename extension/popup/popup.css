@@ -1,4 +1,4 @@
-/* DonMatteo Eco System — VPN Blacklist Extension UI v6.7.12 (Enterprise Obsidian/Zinc) */
+/* DonMatteo Eco System — VPN Blacklist Extension UI v6.7.13 (Enterprise Obsidian/Zinc) */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
   --bg: #09090b;
@@ -400,3 +400,31 @@ body.dm-standalone .dm-alerts-scroll {
 .dm-chip-red strong { color: #f87171; }
 .dm-chip-grn strong { color: #34d399; }
 .dm-chip-blu strong { color: #7dd3fc; }
+
+/* Unauthorized indicator bar & Settings tab amber dot */
+.dm-auth-alert-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  margin-bottom: 9px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+}
+.dm-auth-alert-txt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.3px;
+  color: #fde68a;
+  min-width: 0;
+}
+.dm-tab-warn-dot {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  background: var(--amb);
+  flex-shrink: 0;
+}

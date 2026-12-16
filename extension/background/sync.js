@@ -106,6 +106,7 @@ async function verifyAndSaveGitHubToken(rawToken) {
       // Never wipe session on 403 rate-limit, 5xx, proxy or startup network hiccups!
       if (res.status === 401) {
         await chrome.storage.local.remove(BL_SYNC.authKey);
+        await refreshBadgeFromStorage();
         return { ok: false, invalidToken: true, error: 'Токен GitHub отозван или истёк (HTTP 401)' };
       }
       return { ok: false, invalidToken: false, error: `Временная ошибка GitHub (HTTP ${res.status})` };
@@ -123,6 +124,7 @@ async function verifyAndSaveGitHubToken(rawToken) {
       },
     };
     await chrome.storage.local.set({ [BL_SYNC.authKey]: authRecord });
+    await refreshBadgeFromStorage();
     return { ok: true, invalidToken: false, user: authRecord.user };
   } catch (err) {
     return { ok: false, invalidToken: false, error: err?.message || 'Ошибка сети при проверке GitHub' };
@@ -277,17 +279,49 @@ function getMandatoryEventsForRole(config, roleObj) {
   return Array.isArray(list) ? list : [];
 }
 
-async function updateBadge(hasUpdate, unreadCount) {
+async function updateBadge(hasUpdate, unreadCount, isAuthorized) {
   try {
+    const authed = typeof isAuthorized === 'boolean' ? isAuthorized : Boolean(await getStoredAuth());
     if (hasUpdate) {
       await chrome.action.setBadgeText({ text: 'UPD' });
       await chrome.action.setBadgeBackgroundColor({ color: '#ff7a18' });
+      if (chrome.action.setBadgeTextColor) await chrome.action.setBadgeTextColor({ color: '#ffffff' });
+      await chrome.action.setTitle({
+        title: authed
+          ? 'DonMatteo VPN Blacklist — Доступно обновление'
+          : 'DonMatteo VPN Blacklist — Доступно обновление · Требуется вход в GitHub',
+      });
+    } else if (!authed) {
+      await chrome.action.setBadgeText({ text: 'AUTH' });
+      await chrome.action.setBadgeBackgroundColor({ color: '#f59e0b' });
+      if (chrome.action.setBadgeTextColor) await chrome.action.setBadgeTextColor({ color: '#09090b' });
+      await chrome.action.setTitle({
+        title: 'DonMatteo VPN Blacklist — Не авторизован (нажмите, чтобы войти через GitHub)',
+      });
     } else if (unreadCount > 0) {
       await chrome.action.setBadgeText({ text: unreadCount > 99 ? '99+' : String(unreadCount) });
       await chrome.action.setBadgeBackgroundColor({ color: '#ef4444' });
+      if (chrome.action.setBadgeTextColor) await chrome.action.setBadgeTextColor({ color: '#ffffff' });
+      await chrome.action.setTitle({
+        title: `DonMatteo VPN Blacklist — Новых уведомлений: ${unreadCount}`,
+      });
     } else {
       await chrome.action.setBadgeText({ text: '' });
+      await chrome.action.setTitle({ title: 'DonMatteo Eco System — VPN Blacklist' });
     }
+  } catch (_) {}
+}
+
+async function refreshBadgeFromStorage() {
+  try {
+    const [r, auth] = await Promise.all([
+      chrome.storage.local.get([BL_SYNC.storageKey, BL_SYNC.alertsKey]),
+      getStoredAuth(),
+    ]);
+    const hasUpdate = Boolean(r[BL_SYNC.storageKey]?.hasUpdate);
+    const alerts = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
+    const unreadCount = alerts.filter((a) => !a.read).length;
+    await updateBadge(hasUpdate, unreadCount, Boolean(auth));
   } catch (_) {}
 }
 
@@ -861,7 +895,7 @@ async function fetchDatabaseAndCheckUpdateInner() {
     };
     const notifState = await processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser, externalMap);
 
-    await updateBadge(verInfo.hasUpdate, notifState.unreadCount);
+    await updateBadge(verInfo.hasUpdate, notifState.unreadCount, Boolean(verifiedUser));
 
     const db = {
       syncedAt: ts, status: 'ok', localVersion, latestVersion: verInfo.latestVersion,
@@ -913,8 +947,9 @@ chrome.notifications.onClicked.addListener(async (notifId) => {
   try { chrome.notifications.clear(notifId); } catch (_) {}
 });
 
-chrome.runtime.onInstalled.addListener(() => { scheduleSync(); fetchDatabaseAndCheckUpdate(); });
-chrome.runtime.onStartup.addListener(() => { scheduleSync(); setTimeout(() => fetchDatabaseAndCheckUpdate(), 4500); });
+chrome.runtime.onInstalled.addListener(() => { scheduleSync(); refreshBadgeFromStorage(); fetchDatabaseAndCheckUpdate(); });
+chrome.runtime.onStartup.addListener(() => { scheduleSync(); refreshBadgeFromStorage(); setTimeout(() => fetchDatabaseAndCheckUpdate(), 4500); });
+refreshBadgeFromStorage();
 chrome.alarms.onAlarm.addListener((alarm) => { if (alarm?.name === BL_SYNC.alarmName) fetchDatabaseAndCheckUpdate(); });
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
@@ -992,6 +1027,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 
   if (msg.type === 'BL_LOGOUT_GITHUB') {
     chrome.storage.local.remove(BL_SYNC.authKey).then(async () => {
+      await refreshBadgeFromStorage();
       const db = await fetchDatabaseAndCheckUpdate();
       sendResponse({ ok: true, db });
     });
