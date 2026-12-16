@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.27
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.28
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
  *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
@@ -80,49 +80,52 @@ function deriveCompactCodeVerifier(nonceStr, verifierSeedBuf) {
   );
 }
 
-function sealOidcState(payloadObj) {
-  const modeByte = payloadObj?.m === 'link' ? 1 : 0;
-  const expSec = Math.floor(Number(payloadObj?.e || (Date.now() + 10 * 60_000)) / 1000);
-  const nonceBuf = crypto.randomBytes(12);
-  const nonceStr = b64urlEncode(nonceBuf);
-  const seedBuf = crypto.randomBytes(16);
-  const codeVerifier = deriveCompactCodeVerifier(nonceStr, seedBuf);
-  const ghLogin = String(payloadObj?.g || '').slice(0, 39);
-  const ghBuf = Buffer.from(ghLogin, 'utf8');
-  const ghLenByte = Buffer.from([Math.min(ghBuf.length, 39)]);
-  const ghPadded = ghBuf.subarray(0, 39);
+// Single source of truth: creates ONE nonce, ONE PKCE code_verifier/code_challenge,
+// and packs them into a compact HMAC-signed `state` (50 chars login, <=102 chars link)
+// so Telegram OIDC `nonce` and PKCE `code_verifier` match 100% on callback!
+function createCompactOidcBundle({ mode = 'login', linkGithubLogin = '', expiresMs = Date.now() + 10 * 60_000 } = {}) {
+  const modeByte = mode === 'link' ? 1 : 0;
+  const expSec = Math.floor(Number(expiresMs) / 1000);
+  const nonceBuf = crypto.randomBytes(8);
+  const nonce = b64urlEncode(nonceBuf);
+  const seedBuf = crypto.randomBytes(12);
+  const codeVerifier = deriveCompactCodeVerifier(nonce, seedBuf);
+  const codeChallenge = b64urlEncode(crypto.createHash('sha256').update(codeVerifier).digest());
 
-  const headerBuf = Buffer.concat([
-    Buffer.from([0x01, modeByte]),
+  const ghLogin = String(linkGithubLogin || '').slice(0, 39);
+  const ghBuf = Buffer.from(ghLogin, 'utf8').subarray(0, 39);
+  const ghLenByte = Buffer.from([ghBuf.length]);
+
+  const bodyBuf = Buffer.concat([
+    Buffer.from([0x02, modeByte]),
     Buffer.from([(expSec >>> 24) & 0xff, (expSec >>> 16) & 0xff, (expSec >>> 8) & 0xff, expSec & 0xff]),
     nonceBuf,
     seedBuf,
     ghLenByte,
-    ghPadded,
+    ghBuf,
   ]);
-  const hmacTag = crypto.createHmac('sha256', STATE_AES_KEY).update(headerBuf).digest().subarray(0, 12);
-  // Short, compact `state` (~116 chars) so Telegram OAuth never rejects with `state too long`
-  return b64urlEncode(Buffer.concat([headerBuf, hmacTag]));
+  const hmacTag = crypto.createHmac('sha256', STATE_AES_KEY).update(bodyBuf).digest().subarray(0, 10);
+  const state = b64urlEncode(Buffer.concat([bodyBuf, hmacTag]));
+  return { state, nonce, codeVerifier, codeChallenge };
 }
 
 function unsealOidcState(tokenStr, fallbackRedirectUri = '') {
   try {
     const raw = b64urlDecodeBuf(tokenStr);
-    // Minimum size: 2 (ver+mode) + 4 (exp) + 12 (nonce) + 16 (seed) + 1 (ghLen) + 12 (tag) = 47 bytes
-    if (raw.length < 47) return null;
-    if (raw[0] !== 0x01) return null;
+    // Layout v2: 1 (ver=0x02) + 1 (mode) + 4 (exp) + 8 (nonce) + 12 (seed) + 1 (ghLen) + ghLen + 10 (tag) = 37 + ghLen
+    if (raw.length < 37 || raw[0] !== 0x02) return null;
     const modeByte = raw[1];
     const expSec = ((raw[2] << 24) | (raw[3] << 16) | (raw[4] << 8) | raw[5]) >>> 0;
-    const nonceBuf = raw.subarray(6, 18);
-    const seedBuf = raw.subarray(18, 34);
-    const ghLen = raw[34];
-    if (raw.length !== 47 + ghLen) return null;
-    const ghLogin = raw.subarray(35, 35 + ghLen).toString('utf8');
-    const tag = raw.subarray(35 + ghLen);
+    const nonceBuf = raw.subarray(6, 14);
+    const seedBuf = raw.subarray(14, 26);
+    const ghLen = raw[26];
+    if (raw.length !== 37 + ghLen) return null;
+    const ghLogin = raw.subarray(27, 27 + ghLen).toString('utf8');
+    const tag = raw.subarray(27 + ghLen);
 
-    const bodyBuf = raw.subarray(0, 35 + ghLen);
-    const expectedTag = crypto.createHmac('sha256', STATE_AES_KEY).update(bodyBuf).digest().subarray(0, 12);
-    if (!crypto.timingSafeEqual(tag, expectedTag)) return null;
+    const bodyBuf = raw.subarray(0, 27 + ghLen);
+    const expectedTag = crypto.createHmac('sha256', STATE_AES_KEY).update(bodyBuf).digest().subarray(0, 10);
+    if (tag.length !== expectedTag.length || !crypto.timingSafeEqual(tag, expectedTag)) return null;
 
     const nonceStr = b64urlEncode(nonceBuf);
     const codeVerifier = deriveCompactCodeVerifier(nonceStr, seedBuf);
@@ -209,7 +212,7 @@ async function verifyTelegramOidcIdToken(idToken, expectedNonce) {
   if (!verified) throw new Error('Telegram id_token signature verification failed');
 
   const now = Math.floor(Date.now() / 1000);
-  if (payload.iss !== OIDC_ISSUER) throw new Error(`Unexpected issuer: ${payload.iss}`);
+  if (String(payload.iss || '').replace(/\/+$/, '') !== OIDC_ISSUER) throw new Error(`Unexpected issuer: ${payload.iss}`);
   const audMatch = Array.isArray(payload.aud)
     ? payload.aud.map(String).includes(String(OIDC_CLIENT_ID))
     : String(payload.aud) === String(OIDC_CLIENT_ID);
@@ -304,7 +307,7 @@ async function ghApiWithToken(endpoint, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.27',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.28',
       ...(options.headers || {}),
     },
   });
@@ -495,18 +498,11 @@ function buildOidcAuthorizeUrl(req, { mode = 'login', linkGithubLogin = '' } = {
   if (!OIDC_CLIENT_ID || !OIDC_CLIENT_SECRET) {
     throw new Error('TELEGRAM_OIDC_CLIENT_ID и TELEGRAM_OIDC_CLIENT_SECRET не настроены на сервере');
   }
-  const nonce = b64urlEncode(crypto.randomBytes(12));
-  const codeVerifier = b64urlEncode(crypto.randomBytes(32));
-  const codeChallenge = b64urlEncode(crypto.createHash('sha256').update(codeVerifier).digest());
   const redirectUri = resolveRedirectUri(req);
-
-  const sealedState = sealOidcState({
-    m: mode,
-    g: linkGithubLogin || '',
-    n: nonce,
-    v: codeVerifier,
-    r: redirectUri,
-    e: Date.now() + 10 * 60_000,
+  const bundle = createCompactOidcBundle({
+    mode,
+    linkGithubLogin: linkGithubLogin || '',
+    expiresMs: Date.now() + 10 * 60_000,
   });
 
   const authUrl = new URL(OIDC_AUTH_URL);
@@ -514,9 +510,9 @@ function buildOidcAuthorizeUrl(req, { mode = 'login', linkGithubLogin = '' } = {
   authUrl.searchParams.set('redirect_uri', redirectUri);
   authUrl.searchParams.set('response_type', 'code');
   authUrl.searchParams.set('scope', 'openid profile telegram:bot_access');
-  authUrl.searchParams.set('state', sealedState);
-  authUrl.searchParams.set('nonce', nonce);
-  authUrl.searchParams.set('code_challenge', codeChallenge);
+  authUrl.searchParams.set('state', bundle.state);
+  authUrl.searchParams.set('nonce', bundle.nonce);
+  authUrl.searchParams.set('code_challenge', bundle.codeChallenge);
   authUrl.searchParams.set('code_challenge_method', 'S256');
   return authUrl.toString();
 }
@@ -525,9 +521,9 @@ async function configureBotMenuButton() {
   if (!BOT_TOKEN || !AUTO_SET_MENU_BUTTON) return;
   try {
     await tgBotApi('setChatMenuButton', {
-      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.27` } },
+      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.28` } },
     });
-    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.7.27`);
+    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.7.28`);
   } catch (err) { console.warn('[BOT] setChatMenuButton warning:', err.message); }
 }
 
@@ -556,7 +552,7 @@ async function startBotPollingLoop() {
               `Откройте портал прямо внутри Telegram:`,
             ].join('\n'),
             reply_markup: {
-              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.27` } }]],
+              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.28` } }]],
             },
           });
         }
@@ -571,8 +567,15 @@ async function startBotPollingLoop() {
 // HTTP API Server
 // ----------------------------------------------------------------------------
 export async function handleRequest(req, res) {
-  const reqOrigin = req.headers.origin || '';
-  const corsOrigin = (reqOrigin && reqOrigin === ALLOWED_CORS_ORIGIN) ? reqOrigin : ALLOWED_CORS_ORIGIN;
+  const reqOrigin = String(req.headers.origin || '').trim();
+  const isAllowedOrigin = Boolean(
+    reqOrigin && (
+      reqOrigin === ALLOWED_CORS_ORIGIN ||
+      reqOrigin.startsWith('chrome-extension://') ||
+      reqOrigin.startsWith('moz-extension://')
+    )
+  );
+  const corsOrigin = isAllowedOrigin ? reqOrigin : ALLOWED_CORS_ORIGIN;
   const headers = {
     'Access-Control-Allow-Origin': corsOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -635,7 +638,7 @@ export async function handleRequest(req, res) {
       return send(200, {
         ok: true,
         service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
-        version: '6.7.27',
+        version: '6.7.28',
         runtime: IS_SERVERLESS ? 'serverless' : 'server',
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
@@ -672,7 +675,7 @@ export async function handleRequest(req, res) {
           chat_id: cid,
           parse_mode: 'HTML',
           text: `<b>DonMatteo Eco System — VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Ваш Telegram Chat ID:</b> <code>${cid}</code>\nОткройте портал прямо внутри Telegram:`,
-          reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.27` } }]] },
+          reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.28` } }]] },
         }).catch(() => {});
       }
       return send(200, { ok: true });
@@ -695,6 +698,7 @@ export async function handleRequest(req, res) {
 
     // 3. Official Telegram OIDC Callback (Exchange Code -> Verify JWKS id_token -> Login or Link!)
     if (url.pathname === '/auth/telegram/callback' && req.method === 'GET') {
+      try {
       const errParam = url.searchParams.get('error');
       if (errParam) {
         return redirect(`${PORTAL_URL}/#tg_error=${encodeURIComponent(url.searchParams.get('error_description') || errParam)}`);
@@ -750,6 +754,10 @@ export async function handleRequest(req, res) {
       const linkedGithub = await resolveLinkedGithubForTelegram(tgUser.id);
       const sessionToken = signSessionJwt({ ...tgUser, linkedGithub: linkedGithub || null });
       return redirect(`${PORTAL_URL}/#tg_token=${encodeURIComponent(sessionToken)}`);
+      } catch (cbErr) {
+        console.error('[OIDC CALLBACK ERR]', cbErr);
+        return redirect(`${PORTAL_URL}/#tg_error=${encodeURIComponent(cbErr?.message || 'Ошибка проверки входа Telegram')}`);
+      }
     }
 
     // 4. Telegram Mini App initData Auth
@@ -1212,7 +1220,7 @@ export async function handleRequest(req, res) {
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.27#/feed` } }]
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.28#/feed` } }]
               : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
@@ -1232,7 +1240,7 @@ export default handleRequest;
 if (!IS_SERVERLESS) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[DonMatteo TG OIDC + Mini App v6.7.27] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+    console.log(`[DonMatteo TG OIDC + Mini App v6.7.28] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
     configureBotMenuButton();
     startBotPollingLoop();
   });

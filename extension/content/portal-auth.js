@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Bulletproof Portal Auth Bridge v6.7.27
+ * DonMatteo Eco System — VPN Blacklist — Bulletproof Portal Auth Bridge v6.7.28
  * - Case-insensitive path match (works for /DonMatteo-VPN-Blacklist AND /donmatteo-vpn-blacklist)
  * - Injects BOTH token AND cached user profile so portal never gets stuck in guest mode on reboot/offline
  * - Retries handshake on DOMContentLoaded / load / focus so extension auto-auth ALWAYS triggers
@@ -116,31 +116,72 @@
     }
   });
 
+  const EXT_TG_AUTH_KEY = 'dm_vpn_blacklist_tg_auth_v6725';
   const PORTAL_TG_JWT_KEY = 'dm_vpn_blacklist_tg_jwt_v55';
   let lastSyncedTgJwt = '';
+
+  function applyExtTgAuthToPortal(tgAuth, forceApply) {
+    try {
+      if (!tgAuth || !tgAuth.sessionToken) return;
+      if (!forceApply && sessionStorage.getItem(MANUAL_LOGOUT_KEY) === '1') return;
+      lastSyncedTgJwt = tgAuth.sessionToken;
+      localStorage.setItem(PORTAL_TG_JWT_KEY, tgAuth.sessionToken);
+      sessionStorage.removeItem(MANUAL_LOGOUT_KEY);
+      window.postMessage(
+        { source: 'dm-ext-auth-bridge', type: 'EXT_TG_AUTH_READY', sessionToken: tgAuth.sessionToken, user: tgAuth.user || null },
+        window.location.origin
+      );
+    } catch (_) {}
+  }
+
+  function pullExtTgAuth(forceApply) {
+    try {
+      chrome.storage.local.get(EXT_TG_AUTH_KEY, (r) => {
+        if (!chrome.runtime.lastError && r && r[EXT_TG_AUTH_KEY]?.sessionToken) {
+          applyExtTgAuthToPortal(r[EXT_TG_AUTH_KEY], forceApply);
+        }
+      });
+    } catch (_) {}
+  }
 
   function syncPortalTgSessionToExtension() {
     try {
       let tgJwt = localStorage.getItem(PORTAL_TG_JWT_KEY) || '';
-      const hash = window.location.hash || '';
-      const mTok = hash.match(/tg_token=([^&]+)/);
+      const combined = `${window.location.hash || ''}&${window.location.search || ''}`;
+      const mTok = combined.match(/tg_token=([^&#]+)/);
       if (mTok) {
         tgJwt = decodeURIComponent(mTok[1]);
+        try { localStorage.setItem(PORTAL_TG_JWT_KEY, tgJwt); } catch (_) {}
       }
       if (tgJwt && tgJwt !== lastSyncedTgJwt) {
         lastSyncedTgJwt = tgJwt;
         sessionStorage.removeItem(MANUAL_LOGOUT_KEY);
         chrome.runtime.sendMessage({ type: 'BL_TG_SET_SESSION', sessionToken: tgJwt }, () => {});
-      } else if (/tg_linked=/.test(hash)) {
+      } else if (/tg_linked=/.test(combined)) {
         chrome.runtime.sendMessage({ type: 'BL_FORCE_SYNC' }, () => {});
+      } else if (!tgJwt) {
+        pullExtTgAuth(false);
       }
     } catch (_) {}
   }
 
   syncPortalTgSessionToExtension();
+  window.addEventListener('DOMContentLoaded', () => { setTimeout(syncPortalTgSessionToExtension, 150); });
+  window.addEventListener('load', () => { setTimeout(syncPortalTgSessionToExtension, 400); });
   window.addEventListener('hashchange', () => { setTimeout(syncPortalTokenToExtension, 250); setTimeout(syncPortalTgSessionToExtension, 250); });
+
+  try {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local') return;
+      const nextTg = changes[EXT_TG_AUTH_KEY]?.newValue;
+      if (nextTg && nextTg.sessionToken && nextTg.sessionToken !== lastSyncedTgJwt) {
+        applyExtTgAuthToPortal(nextTg, true);
+      }
+    });
+  } catch (_) {}
 
   window.addEventListener('storage', (e) => {
     if (e.key === PORTAL_TOKEN_KEY) syncPortalTokenToExtension();
+    if (e.key === PORTAL_TG_JWT_KEY) syncPortalTgSessionToExtension();
   });
 })();

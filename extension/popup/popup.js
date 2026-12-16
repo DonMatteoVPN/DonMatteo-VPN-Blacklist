@@ -218,10 +218,11 @@
     const hasTgAuth = Boolean(db?.telegramAuthUrl);
     $('authNeededBanner')?.classList.toggle('dm-hidden', Boolean(activeAccount));
     $('bannerTgLoginBtn')?.classList.toggle('dm-hidden', !hasTgAuth);
+    $('extTgLoginBtn')?.classList.toggle('dm-hidden', !hasTgAuth);
     if ($('authNeededBannerText')) {
       $('authNeededBannerText').innerHTML = hasTgAuth
-        ? '<strong>Не авторизован</strong> · GitHub или Telegram'
-        : '<strong>Не авторизован</strong> · войдите в GitHub';
+        ? '<strong>Вход не выполнен</strong> · выберите способ'
+        : '<strong>Вход не выполнен</strong> · войдите в GitHub';
     }
     $('settingsAuthDot')?.classList.toggle('dm-hidden', Boolean(activeAccount));
     $('extTgBotSetupBanner')?.classList.toggle('dm-hidden', Boolean(db?.telegramConfigured));
@@ -451,11 +452,11 @@
 
     if (cid) {
       $('extOauthLoginBtn').disabled = true;
-      $('extOauthLoginBtn').textContent = 'Получение кода GitHub...';
+      const ghLbl = $('extOauthLoginBtn').querySelector('span'); if (ghLbl) ghLbl.textContent = 'Получение кода GitHub...';
       err.classList.add('dm-hidden');
       chrome.runtime.sendMessage({ type: 'BL_DEVICE_FLOW_START', clientId: cid }, (res) => {
         $('extOauthLoginBtn').disabled = false;
-        $('extOauthLoginBtn').textContent = 'Войти через GitHub ↗';
+        const ghLbl2 = $('extOauthLoginBtn').querySelector('span'); if (ghLbl2) ghLbl2.textContent = 'Войти через GitHub';
         if (chrome.runtime.lastError || !res || !res.ok) {
           if (worker) { openTab(`${worker}/login`); return; }
           $('extPatBox').classList.remove('dm-hidden');
@@ -536,10 +537,10 @@
     const err = $('extAuthErr');
     const btn = $('extTgLoginBtn');
     btn.disabled = true;
-    btn.textContent = 'Открытие Telegram...';
+    const lbl = btn.querySelector('span'); if (lbl) lbl.textContent = 'Открытие Telegram...';
     chrome.runtime.sendMessage({ type: 'BL_TG_LOGIN_START', authUrl: db?.telegramAuthUrl || '' }, (res) => {
       btn.disabled = false;
-      btn.textContent = 'Войти через Telegram ↗';
+      const lbl = btn.querySelector('span'); if (lbl) lbl.textContent = 'Войти через Telegram';
       if (!res?.ok && err) {
         err.textContent = res?.error || 'Не удалось запустить вход через Telegram';
         err.classList.remove('dm-hidden');

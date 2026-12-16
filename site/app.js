@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.27
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.28
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1182,7 +1182,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.27)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.28)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -1505,7 +1505,13 @@
     const combined = `${window.location.hash || ''}&${window.location.search || ''}`;
     const mErr = combined.match(/tg_error=([^&#]+)/);
     if (mErr) {
-      showToast(`Telegram OIDC: ${decodeURIComponent(mErr[1])}`, 5200);
+      const errMsg = decodeURIComponent(mErr[1]);
+      showToast(`Telegram OIDC: ${errMsg}`, 6000);
+      const errEl = $('gateTelegramError');
+      if (errEl) {
+        errEl.textContent = `Ошибка входа Telegram: ${errMsg}`;
+        errEl.classList.remove('hidden');
+      }
       history.replaceState(null, '', `${window.location.pathname}#/feed`);
     }
     const mLinked = combined.match(/tg_linked=([^&#]+)/);
@@ -7828,6 +7834,10 @@
       if (ev.origin !== window.location.origin || !ev.data || ev.data.source !== 'dm-ext-auth-bridge') return;
       if (ev.data.type === 'EXT_AUTH_READY') {
         handleExtensionAuthToken(ev.data.token, ev.data.user || null);
+      } else if (ev.data.type === 'EXT_TG_AUTH_READY' && ev.data.sessionToken) {
+        if (!state.user || state.authMode === 'telegram') {
+          hydrateTelegramSession(ev.data.sessionToken);
+        }
       }
     });
     window.addEventListener('dm-ext-auth-ready', (ev) => {

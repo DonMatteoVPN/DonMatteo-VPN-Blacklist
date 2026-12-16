@@ -1,4 +1,4 @@
-/* DonMatteo Eco System — VPN Blacklist Extension UI v6.7.27 (Enterprise Obsidian/Zinc) */
+/* DonMatteo Eco System — VPN Blacklist Extension UI v6.7.28 (Enterprise Obsidian/Zinc) */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
   --bg: #09090b;
@@ -401,25 +401,75 @@ body.dm-standalone .dm-alerts-scroll {
 .dm-chip-grn strong { color: #34d399; }
 .dm-chip-blu strong { color: #7dd3fc; }
 
-/* Unauthorized indicator bar & Settings tab amber dot */
+/* Sleek Unauthorized Banner & Auth Buttons (v6.7.28) */
 .dm-auth-alert-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 10px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.11) 0%, rgba(14, 165, 233, 0.07) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.36);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+}
+.dm-auth-alert-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 7px 10px;
-  margin-bottom: 9px;
-  border-radius: 8px;
-  background: rgba(245, 158, 11, 0.1);
-  border: 1px solid rgba(245, 158, 11, 0.42);
+  gap: 6px;
 }
 .dm-auth-alert-txt {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11.3px;
+  gap: 7px;
+  font-size: 11.4px;
   color: #fde68a;
-  min-width: 0;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dm-auth-alert-actions {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+.dm-banner-btn {
+  flex: 1;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+.dm-banner-btn:active { transform: translateY(1px); }
+.dm-banner-btn-tg {
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.28) 0%, rgba(2, 132, 199, 0.22) 100%);
+  color: #e0f2fe;
+}
+.dm-banner-btn-tg:hover {
+  border-color: #38bdf8;
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.42) 0%, rgba(2, 132, 199, 0.34) 100%);
+  color: #ffffff;
+}
+.dm-banner-btn-gh {
+  border: 1px solid rgba(232, 108, 28, 0.48);
+  background: linear-gradient(180deg, rgba(232, 108, 28, 0.22) 0%, rgba(232, 108, 28, 0.13) 100%);
+  color: #ffedd5;
+}
+.dm-banner-btn-gh:hover {
+  border-color: #fb923c;
+  background: linear-gradient(180deg, rgba(232, 108, 28, 0.34) 0%, rgba(232, 108, 28, 0.24) 100%);
+  color: #ffffff;
 }
 .dm-tab-warn-dot {
   width: 6.5px;
@@ -429,27 +479,50 @@ body.dm-standalone .dm-alerts-scroll {
   flex-shrink: 0;
 }
 
-/* Telegram login button & account linking box in popup */
+/* Account Card Auth Buttons & Linking Box */
+.dm-auth-btn-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 6px;
+}
 .dm-tg-btn {
   width: 100%;
-  height: 32px;
-  border-radius: 7px;
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  background: rgba(2, 132, 199, 0.22);
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.52);
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.3) 0%, rgba(2, 132, 199, 0.22) 100%);
   color: #e0f2fe;
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 7px;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
-.dm-tg-btn:hover { background: rgba(2, 132, 199, 0.36); border-color: #38bdf8; }
+.dm-tg-btn:hover {
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.44) 0%, rgba(2, 132, 199, 0.36) 100%);
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+.dm-auth-btn-stack .dm-oauth-btn {
+  height: 34px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
 .dm-link-box {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin-top: 9px;
+  padding: 8px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
-.dm-link-status { font-size: 10.8px; color: #98a2bb; line-height: 1.35; }
-.dm-link-actions { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+.dm-link-status { font-size: 10.8px; color: #cbd5e1; line-height: 1.38; }
+.dm-link-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
