@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.30
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.31
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1240,7 +1240,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.30)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.31)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -5963,16 +5963,17 @@
     box.className = 'alert';
 
     try {
-      const res = await fetch(`${rawUrl}/health`, { cache: 'no-store' });
+      const res = await fetch(`${rawUrl}/health?setup_bot=1`, { cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
 
       const oidcOk = data.oidcConfigured ? 'OIDC: готов' : 'OIDC: не заданы Client ID/Secret';
       const miniOk = data.miniAppConfigured ? 'Mini App: готов' : 'Mini App: не задан BOT_TOKEN';
       const ghOk = data.githubConfigured ? 'GitHub Token: готов' : 'GitHub Token: не задан';
+      const botOk = data.botWebhookConfigured ? 'Бот /start: готов' : 'Бот /start: не настроен';
       const allReady = Boolean(data.oidcConfigured && data.miniAppConfigured && data.githubConfigured);
 
-      box.textContent = `${allReady ? 'Сервер готов к работе' : 'Сервер доступен, но не все переменные заполнены'} (v${data.version || '?'}, ${data.runtime || 'server'}) · ${oidcOk} · ${miniOk} · ${ghOk}`;
+      box.textContent = `${allReady ? 'Сервер готов к работе' : 'Сервер доступен, но не все переменные заполнены'} (v${data.version || '?'}, ${data.runtime || 'server'}) · ${oidcOk} · ${miniOk} · ${ghOk} · ${botOk}`;
       box.className = allReady ? 'alert' : 'alert alert-warn';
       if (data.redirectUri && $('bfCallbackPreview')) $('bfCallbackPreview').textContent = data.redirectUri;
     } catch (err) {
@@ -6748,7 +6749,7 @@
     if ($('notifSyncScopeHint')) {
       $('notifSyncScopeHint').textContent = (state.user && state.token)
         ? `Аккаунт @${state.user.login} · Синхронизация с сервером`
-        : 'Войдите через GitHub для серверной доставки';
+        : 'Войдите через GitHub или Telegram для серверной доставки';
     }
 
     const mandBanner = $('notifMandatoryBanner');

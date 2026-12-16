@@ -225,7 +225,7 @@
         : '<strong>Вход не выполнен</strong> · войдите в GitHub';
     }
     $('settingsAuthDot')?.classList.toggle('dm-hidden', Boolean(activeAccount));
-    $('extTgBotSetupBanner')?.classList.toggle('dm-hidden', Boolean(db?.telegramConfigured));
+    $('extTgBotSetupBanner')?.classList.toggle('dm-hidden', !activeAccount || Boolean(db?.telegramConfigured) || Boolean(tgUser?.id));
     $('extAuthLoggedIn').classList.toggle('dm-hidden', !activeAccount);
     if (!activeAccount && pendingFlow && pendingFlow.userCode) {
       $('extDeviceCodeVal').textContent = pendingFlow.userCode;

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.30
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.31
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
  *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
@@ -307,7 +307,7 @@ async function ghApiWithToken(endpoint, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.30',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.31',
       ...(options.headers || {}),
     },
   });
@@ -550,14 +550,69 @@ function buildOidcAuthorizeUrl(req, { mode = 'login', linkGithubLogin = '' } = {
   return authUrl.toString();
 }
 
+let configuredWebhookUrl = '';
+
+async function sendBotStartWelcome(chatId) {
+  const cid = String(chatId || '').trim();
+  if (!BOT_TOKEN || !cid) return;
+  const isPrivate = /^\d+$/.test(cid);
+  const text = [
+    `<b>DonMatteo Eco System — VPN Blacklist</b>`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `Единая база нарушителей VPN-сообщества: пробивка по Telegram ID, @username и Email, жалобы с доказательствами, апелляции и уведомления.`,
+    ``,
+    `<b>Ваш Chat ID:</b> <code>${cid}</code>`,
+    isPrivate ? `Откройте Mini App по кнопке ниже:` : `Откройте портал по кнопке ниже:`,
+  ].join('\n');
+
+  await tgBotApi('sendMessage', {
+    chat_id: cid,
+    parse_mode: 'HTML',
+    text,
+    reply_markup: {
+      inline_keyboard: [
+        isPrivate
+          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.31` } }]
+          : [{ text: '🌐 Открыть VPN Blacklist ↗', url: `${PORTAL_URL}/#/feed` }],
+      ],
+    },
+  });
+}
+
 async function configureBotMenuButton() {
-  if (!BOT_TOKEN || !AUTO_SET_MENU_BUTTON) return;
+  if (!BOT_TOKEN) return;
   try {
     await tgBotApi('setChatMenuButton', {
-      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.30` } },
+      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.31` } },
     });
-    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.7.30`);
+    await tgBotApi('setMyCommands', {
+      commands: [
+        { command: 'start', description: 'Открыть VPN Blacklist (Mini App) и узнать Chat ID' },
+      ],
+    }).catch(() => {});
   } catch (err) { console.warn('[BOT] setChatMenuButton warning:', err.message); }
+}
+
+async function ensureServerlessBotWebhook(req, force = false) {
+  if (!BOT_TOKEN || !IS_SERVERLESS) return { ok: false, skipped: true };
+  const baseUrl = resolvePublicBaseUrl(req);
+  if (!baseUrl || !/^https:\/\//i.test(baseUrl)) return { ok: false, error: 'Non-HTTPS base URL' };
+  const targetWebhook = `${baseUrl}/bot/webhook`;
+  if (!force && configuredWebhookUrl === targetWebhook) {
+    return { ok: true, webhookUrl: targetWebhook, cached: true };
+  }
+  try {
+    await tgBotApi('setWebhook', {
+      url: targetWebhook,
+      allowed_updates: ['message'],
+      drop_pending_updates: false,
+    });
+    await configureBotMenuButton();
+    configuredWebhookUrl = targetWebhook;
+    return { ok: true, webhookUrl: targetWebhook };
+  } catch (err) {
+    return { ok: false, webhookUrl: targetWebhook, error: err?.message || 'setWebhook failed' };
+  }
 }
 
 async function startBotPollingLoop() {
@@ -572,22 +627,7 @@ async function startBotPollingLoop() {
         const msg = upd.message;
         if (!msg || !msg.chat || !msg.text) continue;
         if (/^\/(start|id|app)\b/i.test(String(msg.text).trim())) {
-          const cid = String(msg.chat.id);
-          await tgBotApi('sendMessage', {
-            chat_id: cid,
-            parse_mode: 'HTML',
-            text: [
-              `<b>DonMatteo Eco System — VPN Blacklist</b>`,
-              `━━━━━━━━━━━━━━━━━━━━`,
-              `Этот бот отправляет уведомления о жалобах, банах и апелляциях.`,
-              ``,
-              `<b>Ваш Telegram Chat ID:</b> <code>${cid}</code>`,
-              `Откройте портал прямо внутри Telegram:`,
-            ].join('\n'),
-            reply_markup: {
-              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.30` } }]],
-            },
-          });
+          await sendBotStartWelcome(msg.chat.id).catch(() => {});
         }
       }
     } catch (err) {
@@ -668,17 +708,31 @@ export async function handleRequest(req, res) {
 
   try {
     if (url.pathname === '/health' || url.pathname === '/') {
+      const forceSetup = url.searchParams.get('setup_bot') === '1';
+      let webhookRes = null;
+      if (IS_SERVERLESS && BOT_TOKEN && (forceSetup || !configuredWebhookUrl)) {
+        webhookRes = await ensureServerlessBotWebhook(req, forceSetup).catch(() => null);
+      }
       return send(200, {
         ok: true,
         service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
-        version: '6.7.30',
+        version: '6.7.31',
         runtime: IS_SERVERLESS ? 'serverless' : 'server',
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
         githubConfigured: Boolean(GITHUB_REPO_TOKEN),
+        botWebhookConfigured: IS_SERVERLESS ? Boolean(configuredWebhookUrl || webhookRes?.ok) : Boolean(BOT_TOKEN),
+        webhookUrl: IS_SERVERLESS ? (configuredWebhookUrl || `${resolvePublicBaseUrl(req)}/bot/webhook`) : null,
         redirectUri: resolveRedirectUri(req),
         allowedOrigin: ALLOWED_CORS_ORIGIN,
       });
+    }
+
+    if (url.pathname === '/bot/setup' && (req.method === 'GET' || req.method === 'POST')) {
+      const resSetup = IS_SERVERLESS
+        ? await ensureServerlessBotWebhook(req, true)
+        : (await configureBotMenuButton(), { ok: Boolean(BOT_TOKEN), mode: 'polling' });
+      return send(resSetup.ok ? 200 : 500, resSetup);
     }
 
     if (url.pathname === '/api/issues' && req.method === 'GET') {
@@ -698,18 +752,12 @@ export async function handleRequest(req, res) {
     }
 
     // ------------------------------------------------------------------------
-    // Optional Serverless Telegram Webhook (/start -> Chat ID + Mini App launcher)
+    // Serverless Telegram Webhook (/start -> concise info + Chat ID + Mini App button)
     if (url.pathname === '/bot/webhook' && req.method === 'POST') {
       const upd = await readJsonBody(req, 128 * 1024);
       const msg = upd?.message;
       if (msg && msg.chat && msg.text && /^\/(start|id|app)\b/i.test(String(msg.text).trim()) && BOT_TOKEN) {
-        const cid = String(msg.chat.id);
-        await tgBotApi('sendMessage', {
-          chat_id: cid,
-          parse_mode: 'HTML',
-          text: `<b>DonMatteo Eco System — VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Ваш Telegram Chat ID:</b> <code>${cid}</code>\nОткройте портал прямо внутри Telegram:`,
-          reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.30` } }]] },
-        }).catch(() => {});
+        await sendBotStartWelcome(msg.chat.id).catch(() => {});
       }
       return send(200, { ok: true });
     }
@@ -1253,7 +1301,7 @@ export async function handleRequest(req, res) {
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.30#/feed` } }]
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.31#/feed` } }]
               : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
@@ -1273,7 +1321,7 @@ export default handleRequest;
 if (!IS_SERVERLESS) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[DonMatteo TG OIDC + Mini App v6.7.30] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+    console.log(`[DonMatteo TG OIDC + Mini App v6.7.31] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
     configureBotMenuButton();
     startBotPollingLoop();
   });

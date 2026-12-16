@@ -1013,9 +1013,41 @@ async function fetchDatabaseAndCheckUpdateInner() {
     const rolesJson = rolesData || {};
     const linksJson = linksData || { byGithub: {}, byTelegram: {} };
     const notifSubs = notifStoreData?.subscribers || {};
-    const vLoginLow = String(verifiedUser?.login || '').toLowerCase();
-    const userSubEntry = vLoginLow ? Object.entries(notifSubs).find(([k]) => k.toLowerCase() === vLoginLow)?.[1] : null;
-    const telegramConfigured = Boolean((userSubEntry && userSubEntry.enabled !== false && /^-?\d{5,20}$/.test(String(userSubEntry.chatId || ''))) || (vLoginLow && Object.keys(linksJson.byGithub || {}).some((k) => k.toLowerCase() === vLoginLow)));
+    const tgAuthId = String(tgAuth?.user?.id || verifiedUser?.telegramId || '').replace(/\D/g, '');
+    const idCandidates = new Set();
+    const addIdCand = (raw) => {
+      const c = String(raw || '').replace(/^@+/, '').trim().toLowerCase();
+      if (!c) return;
+      idCandidates.add(c);
+      const m = c.match(/^(?:tg:)?(\d{5,15})$/);
+      if (m) { idCandidates.add(m[1]); idCandidates.add(`tg:${m[1]}`); }
+    };
+    addIdCand(verifiedUser?.login);
+    addIdCand(tgAuth?.user?.linkedGithub);
+    addIdCand(tgAuth?.user?.login);
+    if (tgAuthId) {
+      addIdCand(tgAuthId);
+      addIdCand(`tg:${tgAuthId}`);
+      if (linksJson?.byTelegram?.[tgAuthId]) addIdCand(linksJson.byTelegram[tgAuthId]);
+    }
+    for (const [gh, rec] of Object.entries(linksJson?.byGithub || {})) {
+      if (idCandidates.has(gh.toLowerCase()) && rec?.telegramId) {
+        addIdCand(rec.telegramId);
+      }
+    }
+    const userSubEntry = Object.entries(notifSubs).find(([k, v]) => {
+      const kl = String(k || '').replace(/^@+/, '').trim().toLowerCase();
+      if (idCandidates.has(kl)) return true;
+      if (tgAuthId && String(v?.chatId || '').trim() === tgAuthId) return true;
+      return false;
+    })?.[1] || null;
+    const isLinkedAccount = Boolean(
+      (tgAuthId && linksJson?.byTelegram?.[tgAuthId]) ||
+      Object.keys(linksJson?.byGithub || {}).some((k) => idCandidates.has(k.toLowerCase()))
+    );
+    const hasActiveSub = Boolean(userSubEntry && userSubEntry.enabled !== false && /^-?\d{5,20}$/.test(String(userSubEntry.chatId || '')));
+    const explicitlyDisabled = Boolean(userSubEntry && userSubEntry.enabled === false);
+    const telegramConfigured = !explicitlyDisabled && (hasActiveSub || isLinkedAccount || Boolean(tgAuthId));
     const unbannedIds = Object.keys(unbansData?.entries || {}).map((x) => String(x).replace(/\D/g, '')).filter((x) => /^\d{5,15}$/.test(x));
     let extJson = extRes || null;
     const bedRaw = bedRes || {};
