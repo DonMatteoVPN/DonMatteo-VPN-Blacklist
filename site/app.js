@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.34
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.35
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1312,7 +1312,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.34)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.35)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -2965,6 +2965,41 @@
     } catch {}
   }
 
+  function buildTelegramProfileTarget(telegramId, usernames = []) {
+    const cleanUsers = (Array.isArray(usernames) ? usernames : [])
+      .map((u) => String(u || '').replace(/^@+/, '').trim())
+      .filter((u) => /^[A-Za-z0-9_]{3,64}$/.test(u));
+    const cleanId = String(telegramId || '').replace(/\D/g, '');
+    if (cleanUsers.length) {
+      return {
+        url: `https://t.me/${encodeURIComponent(cleanUsers[0])}`,
+        isDeepLink: false,
+        title: `Открыть @${cleanUsers[0]} в Telegram`,
+      };
+    }
+    if (/^\d{5,15}$/.test(cleanId)) {
+      return {
+        url: `tg://user?id=${cleanId}`,
+        isDeepLink: true,
+        title: `Открыть профиль ID ${cleanId} в приложении Telegram`,
+      };
+    }
+    return null;
+  }
+
+  function openTelegramProfileUrl(url, isDeepLink = false) {
+    if (!url) return;
+    const tg = window.Telegram?.WebApp;
+    if (!isDeepLink && /^https:\/\/t\.me\//i.test(url) && typeof tg?.openTelegramLink === 'function') {
+      try { tg.openTelegramLink(url); return; } catch {}
+    }
+    if (isDeepLink || /^tg:\/\//i.test(url)) {
+      window.location.href = url;
+      return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
   async function renderThreadPage(tgId, isExternalRoute) {
     const wrap = $('threadContainer');
     state.inlineProofFiles = [];
@@ -3026,6 +3061,12 @@
                 </div>
               </div>
               <div class="op-actions">
+                ${(() => {
+                  const tgProf = buildTelegramProfileTarget(tgId, []);
+                  return tgProf
+                    ? `<a href="${escapeHtml(tgProf.url)}" id="openTgProfileBtn" data-tg-deep="${tgProf.isDeepLink ? '1' : '0'}" class="btn btn-tg btn-sm" title="${escapeHtml(tgProf.title)}"${tgProf.isDeepLink ? '' : ' target="_blank" rel="noopener noreferrer"'}>${UI_ICONS.send}<span>Открыть в Telegram</span></a>`
+                    : '';
+                })()}
                 <button class="btn btn-secondary btn-sm" id="copyIdBtn" type="button">${UI_ICONS.copy}<span>Копировать ID</span></button>
                 <a href="#/create?id=${escapeHtml(tgId)}" class="btn btn-primary btn-sm">${UI_ICONS.shieldAlert}<span>Подать жалобу / Пруфы</span></a>
                 <a href="#/create?mode=appeal&id=${escapeHtml(tgId)}" class="btn btn-purple btn-sm">${UI_ICONS.scale}<span>Подать апелляцию</span></a>
@@ -3078,6 +3119,11 @@
         </div>
       `;
       $('copyIdBtn')?.addEventListener('click', async () => { if (await copyTextReliable(tgId)) showToast(`ID ${tgId} скопирован`); });
+      $('openTgProfileBtn')?.addEventListener('click', (e) => {
+        const href = $('openTgProfileBtn').getAttribute('href');
+        const isDeep = $('openTgProfileBtn').getAttribute('data-tg-deep') === '1';
+        if (window.Telegram?.WebApp && !isDeep) { e.preventDefault(); openTelegramProfileUrl(href, false); }
+      });
       bindVerdictNoteEditor(tgId, true, true);
       $('directUnbanExternalBtn')?.addEventListener('click', async () => {
         const note = ($('extUnbanReasonInput')?.value || '').trim();
@@ -3196,14 +3242,25 @@
               </div>
               <h1 class="op-title">Telegram ID: ${allCaseIds.map((id) => `<code>${escapeHtml(id)}</code>`).join(' ')}${allCaseIds.length > 1 ? ` <span class="badge badge-orange" style="vertical-align:middle;">Аккаунтов: ${allCaseIds.length}</span>` : ''}</h1>
               <div class="muted" style="margin-top:4px;">
-                Username: <strong style="color:#7dd3fc;">${(fullCase.usernames || []).length ? fullCase.usernames.map((u) => `@${escapeHtml(u)}`).join(', ') : 'не указан'}</strong>
+                Username: ${(fullCase.usernames || []).length
+                  ? fullCase.usernames.map((u) => {
+                      const clean = String(u || '').replace(/^@+/, '').trim();
+                      return `<a class="link tg-inline-profile-link" href="https://t.me/${encodeURIComponent(clean)}" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc;font-weight:700;" title="Открыть @${escapeHtml(clean)} в Telegram">@${escapeHtml(clean)}</a>`;
+                    }).join(', ')
+                  : '<strong style="color:#7dd3fc;">не указан</strong>'}
                 <span id="threadEmailsInline" data-base-emails="${escapeHtml(JSON.stringify(fullCase.emails || []))}">${(fullCase.emails || []).length ? ` · Email: <strong style="color:#d8b4fe;">${fullCase.emails.map((e) => escapeHtml(e)).join(', ')}</strong>` : ''}</span>
                 · Создано: ${formatDate(fullCase.createdAt)}
               </div>
             </div>
 
             <div class="op-actions">
-              <button class="btn btn-secondary btn-sm" id="copyIdBtn" type="button">Копировать ID</button>
+              ${(() => {
+                const tgProf = buildTelegramProfileTarget(fullCase.telegramId, fullCase.usernames);
+                return tgProf
+                  ? `<a href="${escapeHtml(tgProf.url)}" id="openTgProfileBtn" data-tg-deep="${tgProf.isDeepLink ? '1' : '0'}" class="btn btn-tg btn-sm" title="${escapeHtml(tgProf.title)}"${tgProf.isDeepLink ? '' : ' target="_blank" rel="noopener noreferrer"'}>${UI_ICONS.send}<span>Открыть в Telegram</span></a>`
+                  : '';
+              })()}
+              <button class="btn btn-secondary btn-sm" id="copyIdBtn" type="button">${UI_ICONS.copy}<span>Копировать ID</span></button>
               <a href="${escapeHtml(githubFolderUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">${UI_ICONS.folder}<span>Папка в GitHub</span></a>
               ${fullCase.status === 'BANNED'
                 ? `<a href="#/create?mode=appeal&id=${escapeHtml(fullCase.telegramId)}&user=${escapeHtml((fullCase.usernames || [])[0] || '')}" class="btn btn-purple btn-sm">Подать апелляцию</a>`
@@ -3383,6 +3440,19 @@
     `;
 
     $('copyIdBtn')?.addEventListener('click', async () => { if (await copyTextReliable(fullCase.telegramId)) showToast(`ID ${fullCase.telegramId} скопирован`); });
+    $('openTgProfileBtn')?.addEventListener('click', (e) => {
+      const href = $('openTgProfileBtn').getAttribute('href');
+      const isDeep = $('openTgProfileBtn').getAttribute('data-tg-deep') === '1';
+      if (window.Telegram?.WebApp && !isDeep) { e.preventDefault(); openTelegramProfileUrl(href, false); }
+    });
+    wrap.querySelectorAll('.tg-inline-profile-link').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        if (window.Telegram?.WebApp) {
+          e.preventDefault();
+          openTelegramProfileUrl(el.getAttribute('href'), false);
+        }
+      });
+    });
     bindVerdictNoteEditor(fullCase.telegramId, isExternalRoute, false);
     $('threadLoginBtn')?.addEventListener('click', () => openModal('authModal'));
     $('proofLoginBtn')?.addEventListener('click', () => openModal('authModal'));

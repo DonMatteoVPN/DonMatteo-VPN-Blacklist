@@ -1,11 +1,11 @@
 {
-  "version": "6.7.34",
-  "releasedAt": "2026-12-16T14:00:00.000Z",
+  "version": "6.7.35",
+  "releasedAt": "2026-12-16T14:15:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "В окне профиля («Аккаунты GitHub и Telegram») привязка GitHub оформлена двумя чёткими способами в едином стиле с окном входа: Способ 1 — через расширение Chrome по коду без токена, Способ 2 — напрямую на форуме по GitHub Token (PAT)",
-    "Уточнено название вкладки «Настройки» в инструкциях входа через расширение"
+    "Добавлена кнопка быстрого открытия профиля нарушителя в Telegram (по @username через t.me или по ID через tg://user?id=...) прямо в карточке досье на форуме (включая внешние базы), во всплывающем окне радара на страницах и в окне поиска расширения Chrome",
+    "Все @username в карточке жалобы на форуме и во всплывающей карточке расширения сделаны кликабельными для мгновенного перехода в Telegram"
   ]
 }

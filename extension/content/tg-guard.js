@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.7.34
+ * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.7.35
  * - Exact Obsidian/Zinc Enterprise Security Console design matching the main portal
  * - Zero intrusive popups: structured dossier card appears ONLY on hover over highlighted hits
  * - Accurate GitHub Device Flow autofill (filters hidden/readonly/hyphen separator inputs + self-verifies)
@@ -48,6 +48,10 @@
   ], 13);
   const SVG_KEY = () => createSvgEl([
     { tag: 'path', attrs: { d: 'M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4' } },
+  ], 13);
+  const SVG_TG = () => createSvgEl([
+    { tag: 'line', attrs: { x1: '22', y1: '2', x2: '11', y2: '13' } },
+    { tag: 'polygon', attrs: { points: '22 2 15 22 11 13 2 9 22 2' } },
   ], 13);
 
   // ==========================================================================
@@ -778,7 +782,27 @@
       }
 
       /* Enterprise Action Buttons (Matches .btn-primary & .btn-secondary in site/styles.css) */
-      .dm-pop-actions { display: flex; gap: 7px; align-items: center; }
+      .dm-pop-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+      .dm-pop-tg {
+        height: 34px;
+        padding: 0 11px;
+        border-radius: 7px;
+        font-size: 12px;
+        font-weight: 600;
+        font-family: inherit;
+        text-decoration: none;
+        color: #fff;
+        background: #229ed9;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        white-space: nowrap;
+        transition: background 0.14s ease;
+      }
+      .dm-pop-tg:hover { background: #2aabee; color: #fff; }
       .dm-pop-btn {
         flex: 1;
         height: 34px;
@@ -931,7 +955,25 @@
     };
     const idsText = (Array.isArray(payload.telegramIds) && payload.telegramIds.length > 1) ? payload.telegramIds.join(', ') : payload.telegramId;
     addRow(Array.isArray(payload.telegramIds) && payload.telegramIds.length > 1 ? 'Telegram IDs' : 'Telegram ID', idsText, 'dm-pop-mono');
-    if (payload.usernames.length) addRow('Username', payload.usernames.map((u) => `@${u}`).join(', '));
+    if (payload.usernames.length) {
+      const row = document.createElement('div'); row.className = 'dm-pop-kv';
+      const kEl = document.createElement('span'); kEl.className = 'dm-pop-k'; kEl.textContent = 'Username';
+      const vEl = document.createElement('span'); vEl.className = 'dm-pop-v';
+      payload.usernames.forEach((rawU, idx) => {
+        const cleanU = String(rawU || '').replace(/^@+/, '').trim();
+        if (!cleanU) return;
+        if (idx > 0) vEl.appendChild(document.createTextNode(', '));
+        const a = document.createElement('a');
+        a.className = 'dm-pop-link';
+        a.href = `https://t.me/${encodeURIComponent(cleanU)}`;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = `@${cleanU}`;
+        a.addEventListener('click', (e) => { e.stopPropagation(); });
+        vEl.appendChild(a);
+      });
+      row.appendChild(kEl); row.appendChild(vEl); grid.appendChild(row);
+    }
     if (payload.emails.length) addRow('Email', payload.emails.join(', '), 'dm-pop-email');
     addRow('Категория / База', payload.categoryLabel);
     inner.appendChild(grid);
@@ -1004,7 +1046,33 @@
       }).catch(() => {});
     });
 
+    const cleanUsers = (Array.isArray(payload.usernames) ? payload.usernames : [])
+      .map((u) => String(u || '').replace(/^@+/, '').trim())
+      .filter((u) => /^[A-Za-z0-9_]{3,64}$/.test(u));
+    const cleanTgId = String(payload.telegramId || '').replace(/\D/g, '');
+    const tgProfileUrl = cleanUsers.length
+      ? `https://t.me/${encodeURIComponent(cleanUsers[0])}`
+      : (/^\d{5,15}$/.test(cleanTgId) ? `tg://user?id=${cleanTgId}` : '');
+
     actions.appendChild(openLink);
+    if (tgProfileUrl) {
+      const tgBtn = document.createElement('a');
+      tgBtn.className = 'dm-pop-tg';
+      tgBtn.href = tgProfileUrl;
+      if (tgProfileUrl.startsWith('https://')) {
+        tgBtn.target = '_blank';
+        tgBtn.rel = 'noopener noreferrer';
+      }
+      tgBtn.title = cleanUsers.length
+        ? `Открыть @${cleanUsers[0]} в Telegram`
+        : `Открыть профиль ID ${cleanTgId} в Telegram`;
+      tgBtn.appendChild(SVG_TG());
+      const tgSp = document.createElement('span');
+      tgSp.textContent = 'Telegram';
+      tgBtn.appendChild(tgSp);
+      tgBtn.addEventListener('click', (e) => { e.stopPropagation(); });
+      actions.appendChild(tgBtn);
+    }
     actions.appendChild(copyBtn);
     inner.appendChild(actions);
 

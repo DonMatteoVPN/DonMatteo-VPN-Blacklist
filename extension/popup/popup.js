@@ -404,20 +404,35 @@
     while (box.firstChild) box.removeChild(box.firstChild);
     const title = document.createElement('div'); title.style.fontWeight = '700';
     const desc = document.createElement('div'); desc.style.color = '#aeb4c6'; desc.style.marginTop = '3px';
-    const link = document.createElement('a'); link.href = '#';
+    const actionsRow = document.createElement('div'); actionsRow.className = 'dm-result-actions';
+    const link = document.createElement('a'); link.href = '#'; link.className = 'dm-result-link';
 
+    const buildTgUrl = (tgId, usernames = []) => {
+      const u = (Array.isArray(usernames) ? usernames : [])
+        .map((x) => String(x || '').replace(/^@+/, '').trim())
+        .find((x) => /^[A-Za-z0-9_]{3,64}$/.test(x));
+      if (u) return { url: `https://t.me/${encodeURIComponent(u)}`, label: `Telegram (@${u}) ↗` };
+      const id = String(tgId || '').replace(/\D/g, '');
+      if (/^\d{5,15}$/.test(id)) return { url: `tg://user?id=${id}`, label: 'Профиль Telegram ↗' };
+      return null;
+    };
+
+    let tgTarget = null;
     if (found) {
       const repCnt = found.reporterCount || (found.reporters || []).length || 1;
       title.textContent = `Статус: ${found.status}${found.status === 'UNBANNED' && found.hadPastBan ? ' (ранее в ЧС)' : ''} · ID ${found.telegramId}${repCnt > 1 ? ` · Жалоб: ${repCnt}` : ''}`;
-      desc.textContent = [(found.emails || []).length ? `Email: ${found.emails.join(', ')}` : '', found.summary || 'Найдена карточка на форуме DonMatteo.'].filter(Boolean).join(' · ');
-      link.textContent = 'Открыть карточку и историю ↗';
+      const uLine = (found.usernames || []).length ? `Username: ${found.usernames.map((u) => `@${u}`).join(', ')}` : '';
+      desc.textContent = [uLine, (found.emails || []).length ? `Email: ${found.emails.join(', ')}` : '', found.summary || 'Найдена карточка на форуме DonMatteo.'].filter(Boolean).join(' · ');
+      link.textContent = 'Открыть карточку ↗';
       link.addEventListener('click', (e) => { e.preventDefault(); openTab(`${PORTAL_URL}/#/case/${found.telegramId}`); });
+      tgTarget = buildTgUrl(found.telegramId, found.usernames);
     } else if (extEntry) {
       const srcLabel = (extEntry.sources || []).map((s) => s.name).join(' + ') || 'Внешняя база';
       title.textContent = `Внешний ЧС: ${srcLabel} (ID ${raw})`;
       desc.textContent = `Причина: ${extEntry.reason}`;
       link.textContent = 'Открыть карточку ↗';
       link.addEventListener('click', (e) => { e.preventDefault(); openTab(`${PORTAL_URL}/#/bedolaga/${encodeURIComponent(raw)}`); });
+      tgTarget = buildTgUrl(raw, []);
     } else {
       title.textContent = `Не найден в ЧС (${raw})`;
       desc.textContent = 'Совпадений в DonMatteo и подключённых внешних базах нет.';
@@ -426,8 +441,23 @@
         e.preventDefault();
         openTab(`${PORTAL_URL}/#/create?${/^\d{5,15}$/.test(raw) ? `id=${raw}` : `user=${encodeURIComponent(raw)}`}`);
       });
+      if (/^\d{5,15}$/.test(raw)) tgTarget = buildTgUrl(raw, []);
+      else if (/^[A-Za-z0-9_]{3,64}$/.test(raw) && !raw.includes('@')) tgTarget = buildTgUrl('', [raw]);
     }
-    box.appendChild(title); box.appendChild(desc); box.appendChild(link);
+
+    actionsRow.appendChild(link);
+    if (tgTarget) {
+      const tgLink = document.createElement('a');
+      tgLink.href = tgTarget.url;
+      tgLink.className = 'dm-result-tg';
+      tgLink.textContent = tgTarget.label;
+      tgLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        openTab(tgTarget.url);
+      });
+      actionsRow.appendChild(tgLink);
+    }
+    box.appendChild(title); box.appendChild(desc); box.appendChild(actionsRow);
   }
 
   $('tabSearchBtn').addEventListener('click', () => switchTab('search'));
