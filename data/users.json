@@ -1,5 +1,20 @@
 {
   "version": 1,
-  "users": {},
+  "users": {
+    "donmatteovpn": {
+      "key": "donmatteovpn",
+      "githubLogin": "DonMatteoVPN",
+      "telegramId": "447355632",
+      "username": "DonMatteoRU",
+      "displayName": "Дмитрий",
+      "avatarUrl": "https://t.me/i/userpic/320/wULwXLwJceTXVCmsauLaB0UKxUCdODozW50LpLNzf6E.jpg",
+      "methods": [
+        "github",
+        "telegram"
+      ],
+      "firstSeenAt": "2026-12-16T11:19:55.625Z",
+      "lastSeenAt": "2026-12-16T11:19:55.625Z"
+    }
+  },
   "bans": {}
 }
