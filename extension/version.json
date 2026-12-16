@@ -1,10 +1,10 @@
 {
-  "version": "6.7.41",
-  "releasedAt": "2026-12-16T16:05:00.000Z",
+  "version": "6.7.42",
+  "releasedAt": "2026-12-16T16:20:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлена синтаксическая ошибка SyntaxError: Identifier 'pBan' has already been declared в site/app.js при проверке node --check в CI"
+    "Исправлена загрузка data/index.json и статистики реестра в loadAllData() (убран дубликат fetchJsonSafe('data/users.json'), из-за которого сдвигалась деструктуризация)"
   ]
 }

@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.41
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.42
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1318,7 +1318,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.41)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.42)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -2077,7 +2077,6 @@
       fetchJsonSafe('data/links.json', 'data/links.json'),
       fetchJsonSafe('data/unbans.json', 'data/unbans.json'),
       fetchJsonSafe('data/users.json', 'data/users.json'),
-      fetchJsonSafe('data/users.json', 'data/users.json'),
       fetchJsonSafe('data/index.json', 'data/index.json'),
       fetchJsonSafe('extension/version.json', 'extension/version.json'),
     ]);
@@ -2113,9 +2112,6 @@
         if (!existingIds.has(String(oc.telegramId))) { merged.unshift(oc); added = true; }
       }
       if (added) recomputeIndexStatsFromCases(merged);
-    }
-    if (rawUsersStore && typeof rawUsersStore === 'object') {
-      state.usersStore = { version: 1, users: rawUsersStore.users || {}, bans: rawUsersStore.bans || {} };
     }
     if (rawUsersStore && typeof rawUsersStore === 'object') {
       state.usersStore = { version: 1, users: rawUsersStore.users || {}, bans: rawUsersStore.bans || {} };
