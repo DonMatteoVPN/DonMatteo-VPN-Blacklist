@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.40
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.41
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1318,7 +1318,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.40)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.41)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -1605,8 +1605,6 @@
   async function submitCommunityIssue({ title, body, labels }) {
     const pBan = getCurrentUserPlatformBan();
     if (pBan) throw new Error(`Ваш аккаунт заблокирован на платформе: ${pBan.reason || 'доступ ограничен'}`);
-    const pBan = getCurrentUserPlatformBan();
-    if (pBan) throw new Error(`Ваш аккаунт заблокирован на платформе: ${pBan.reason || 'доступ ограничен'}`);
     if (state.vpsMode) {
       return vpsApi('/api/vps/issues', { method: 'POST', body: JSON.stringify({ title, body, labels }) });
     }
@@ -1624,8 +1622,6 @@
   }
 
   async function submitCommunityComment(issueNumber, body) {
-    const pBan = getCurrentUserPlatformBan();
-    if (pBan) throw new Error(`Ваш аккаунт заблокирован на платформе: ${pBan.reason || 'доступ ограничен'}`);
     const pBan = getCurrentUserPlatformBan();
     if (pBan) throw new Error(`Ваш аккаунт заблокирован на платформе: ${pBan.reason || 'доступ ограничен'}`);
     if (state.vpsMode) {

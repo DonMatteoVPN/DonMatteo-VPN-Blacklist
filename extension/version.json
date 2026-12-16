@@ -1,11 +1,10 @@
 {
-  "version": "6.7.40",
-  "releasedAt": "2026-12-16T15:50:00.000Z",
+  "version": "6.7.41",
+  "releasedAt": "2026-12-16T16:05:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Подключена вкладка «Пользователи» в переключении вкладок Панели управления (switchManageTab) + права canManageUsers/canBanUsers, счётчик гостей онлайн и блокировка доступа",
-    "Исправлено нажатие на кнопку профиля Telegram внутри Telegram Mini App (openTelegramProfileUrl через Telegram.WebApp)"
+    "Исправлена синтаксическая ошибка SyntaxError: Identifier 'pBan' has already been declared в site/app.js при проверке node --check в CI"
   ]
 }
