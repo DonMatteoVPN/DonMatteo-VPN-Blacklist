@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.25
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.26
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -614,7 +614,14 @@
     const text = await res.text();
     let json = null;
     try { json = text ? JSON.parse(text) : null; } catch {}
-    if (!res.ok) { const e = new Error(json?.message || `GitHub API HTTP ${res.status}`); e.status = res.status; throw e; }
+    if (!res.ok) {
+      if (res.status === 403 && method === 'GET' && /\/issues(\?|$)/.test(url) && !(state.token && state.authMode !== 'telegram')) {
+        return [];
+      }
+      const e = new Error(json?.message || `GitHub API HTTP ${res.status}`);
+      e.status = res.status;
+      throw e;
+    }
     return json;
   }
 
@@ -1175,7 +1182,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.25)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.26)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -1958,8 +1965,25 @@
 
     if (!state.vpsMode) {
       try {
-        const liveIssues = await ghApi(`/repos/${state.repoFull}/issues?state=open&per_page=100`);
-        mergeLiveIssuesIntoIndex(liveIssues);
+        let liveIssues = null;
+        const tgBase = getTelegramBackendUrl();
+        const hasGhAuth = Boolean(state.token && state.authMode !== 'telegram');
+        if (tgBase && !hasGhAuth) {
+          try {
+            const proxyRes = await fetch(`${tgBase}/api/issues`, { cache: 'no-store' });
+            if (proxyRes.ok) {
+              const proxyData = await proxyRes.json().catch(() => null);
+              if (Array.isArray(proxyData?.issues)) liveIssues = proxyData.issues;
+              else if (Array.isArray(proxyData)) liveIssues = proxyData;
+            }
+          } catch {}
+        }
+        if (!liveIssues && hasGhAuth) {
+          liveIssues = await ghApi(`/repos/${state.repoFull}/issues?state=open&per_page=100`);
+        }
+        if (Array.isArray(liveIssues)) {
+          mergeLiveIssuesIntoIndex(liveIssues);
+        }
       } catch {}
     }
 
