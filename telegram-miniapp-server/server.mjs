@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.14
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.15
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
  *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
@@ -262,7 +262,7 @@ async function ghApiWithToken(endpoint, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.14',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.15',
       ...(options.headers || {}),
     },
   });
@@ -483,9 +483,9 @@ async function configureBotMenuButton() {
   if (!BOT_TOKEN || !AUTO_SET_MENU_BUTTON) return;
   try {
     await tgBotApi('setChatMenuButton', {
-      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.14` } },
+      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.15` } },
     });
-    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.7.14`);
+    console.log(`[BOT] Menu button configured -> ${PORTAL_URL}/?v=6.7.15`);
   } catch (err) { console.warn('[BOT] setChatMenuButton warning:', err.message); }
 }
 
@@ -514,7 +514,7 @@ async function startBotPollingLoop() {
               `Откройте портал прямо внутри Telegram:`,
             ].join('\n'),
             reply_markup: {
-              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.14` } }]],
+              inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.15` } }]],
             },
           });
         }
@@ -536,6 +536,7 @@ export async function handleRequest(req, res) {
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Vary': 'Origin',
+    'X-Content-Type-Options': 'nosniff',
     'Content-Type': 'application/json; charset=utf-8',
   };
 
@@ -544,14 +545,38 @@ export async function handleRequest(req, res) {
 
   if (req.method === 'OPTIONS') { res.writeHead(204, headers); res.end(); return; }
 
-  const url = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
+  const rawReqUrl = req.url || '/';
+  const url = new URL(rawReqUrl, `http://127.0.0.1:${PORT}`);
+  // Recover original public path if Vercel rewrote/invoked /api/index.mjs
+  const forwardedOriginalPath =
+    req.headers?.['x-matched-path'] ||
+    req.headers?.['x-now-route-matches'] ||
+    url.searchParams.get('__path') ||
+    '';
+  if (url.pathname === '/api/index.mjs' || url.pathname === '/api/index') {
+    const qPath = url.searchParams.get('path') || url.searchParams.get('route') || '';
+    if (qPath && qPath.startsWith('/')) {
+      const recovered = new URL(qPath, `http://127.0.0.1:${PORT}`);
+      for (const [k, v] of url.searchParams.entries()) {
+        if (k !== 'path' && k !== 'route' && !recovered.searchParams.has(k)) {
+          recovered.searchParams.set(k, v);
+        }
+      }
+      url.pathname = recovered.pathname;
+      url.search = recovered.search;
+    } else if (typeof forwardedOriginalPath === 'string' && forwardedOriginalPath.startsWith('/')) {
+      url.pathname = forwardedOriginalPath.split('?')[0] || '/';
+    } else {
+      url.pathname = '/health';
+    }
+  }
 
   try {
     if (url.pathname === '/health' || url.pathname === '/') {
       return send(200, {
         ok: true,
         service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
-        version: '6.7.14',
+        version: '6.7.15',
         runtime: IS_SERVERLESS ? 'serverless' : 'server',
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
@@ -572,7 +597,7 @@ export async function handleRequest(req, res) {
           chat_id: cid,
           parse_mode: 'HTML',
           text: `<b>DonMatteo Eco System — VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Ваш Telegram Chat ID:</b> <code>${cid}</code>\nОткройте портал прямо внутри Telegram:`,
-          reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.14` } }]] },
+          reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.15` } }]] },
         }).catch(() => {});
       }
       return send(200, { ok: true });
@@ -1099,7 +1124,7 @@ export async function handleRequest(req, res) {
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.14#/feed` } }]
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.15#/feed` } }]
               : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
@@ -1119,7 +1144,7 @@ export default handleRequest;
 if (!IS_SERVERLESS) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[DonMatteo TG OIDC + Mini App v6.7.14] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+    console.log(`[DonMatteo TG OIDC + Mini App v6.7.15] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
     configureBotMenuButton();
     startBotPollingLoop();
   });
