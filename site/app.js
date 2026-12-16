@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.22
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.23
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -15,6 +15,29 @@
   const TOKEN_KEY = 'dm_vpn_blacklist_gh_token_v3';
   const TG_SESSION_KEY = 'dm_vpn_blacklist_tg_jwt_v55';
   const GUEST_KEY = 'dm_forum_guest_mode_v41';
+  const GUEST_LOCAL_KEY = 'dm_forum_guest_mode_local_v6723';
+
+  function setGuestModeEnabled(enabled) {
+    try {
+      if (enabled) {
+        sessionStorage.setItem(GUEST_KEY, '1');
+        localStorage.setItem(GUEST_LOCAL_KEY, '1');
+      } else {
+        sessionStorage.removeItem(GUEST_KEY);
+        localStorage.removeItem(GUEST_LOCAL_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function isGuestModeEnabled() {
+    try {
+      if (sessionStorage.getItem('dm_manual_logout_v53') === '1') return false;
+      return sessionStorage.getItem(GUEST_KEY) === '1' || localStorage.getItem(GUEST_LOCAL_KEY) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
   const SIDEBAR_PREF_KEY = 'dm_forum_sidebar_collapsed_v4';
   const NOTIF_PREF_KEY = 'dm_tg_notif_prefs_v50';
   const BEDOLAGA_PAGE_SIZE = 24;
@@ -1106,6 +1129,7 @@
       try { renderFeed(); } catch {}
       showToast(`Ошибка отображения: ${err?.message || 'попробуйте обновить'}`);
     }
+    syncAuthGateAndGuards();
   }
 
   async function handleRouteInner() {
@@ -1151,7 +1175,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.22)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.23)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -1218,7 +1242,7 @@
         });
       }
       localStorage.setItem(TG_SESSION_KEY, jwtToken);
-      sessionStorage.removeItem(GUEST_KEY);
+      setGuestModeEnabled(false);
       renderAuthUi();
       renderPublicRulesRoster();
       renderAdminRolesPage();
@@ -1635,8 +1659,8 @@
   }
 
   function syncAuthGateAndGuards() {
-    const isAuthed = Boolean(state.user && state.token);
-    const isGuestChosen = sessionStorage.getItem(GUEST_KEY) === '1';
+    const isAuthed = Boolean(state.user);
+    const isGuestChosen = !isAuthed && isGuestModeEnabled();
     const extHydrating = document.documentElement?.dataset?.dmExtAuthed === '1' && Boolean(localStorage.getItem(TOKEN_KEY));
     $('authGate')?.classList.toggle('hidden', isAuthed || isGuestChosen || extHydrating);
     if (isAuthed) closeModal('authModal');
@@ -7672,7 +7696,7 @@
     $('authLogoutBtn').addEventListener('click', () => {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(TG_SESSION_KEY);
-      sessionStorage.removeItem(GUEST_KEY);
+      setGuestModeEnabled(false);
       sessionStorage.setItem('dm_manual_logout_v53', '1');
       try { delete document.documentElement.dataset.dmExtAuthed; window.postMessage({ source: 'dm-portal', type: 'PORTAL_LOGOUT' }, window.location.origin); } catch {}
       hydrateAuth(null);
@@ -7683,7 +7707,7 @@
       if (!tok) return;
       $('authGate')?.classList.add('hidden');
       closeModal('authModal');
-      sessionStorage.removeItem(GUEST_KEY);
+      setGuestModeEnabled(false);
       sessionStorage.removeItem('dm_manual_logout_v53');
       if (incomingUser && incomingUser.login) {
         try { localStorage.setItem(USER_CACHE_KEY, JSON.stringify(incomingUser)); } catch {}
@@ -7727,7 +7751,8 @@
       window.location.href = `${worker}/login`;
     });
     $('gateGuestBtn')?.addEventListener('click', () => {
-      sessionStorage.setItem(GUEST_KEY, '1');
+      setGuestModeEnabled(true);
+      closeModal('authModal');
       syncAuthGateAndGuards();
       showToast('Вы вошли в гостевом режиме (только просмотр и чтение)');
     });
@@ -7739,7 +7764,7 @@
       errBox.classList.add('hidden');
       try {
         state.token = pat; await ghApi('/user');
-        localStorage.setItem(TOKEN_KEY, pat); sessionStorage.removeItem(GUEST_KEY);
+        localStorage.setItem(TOKEN_KEY, pat); setGuestModeEnabled(false);
         await hydrateAuth(pat);
         showToast(`Добро пожаловать, @${state.user.login}!`);
       } catch (err) { state.token = null; errBox.textContent = `Неверный токен: ${err.message}`; errBox.classList.remove('hidden'); }
@@ -7757,7 +7782,7 @@
       errBox.classList.add('hidden');
       try {
         state.token = pat; await ghApi('/user');
-        localStorage.setItem(TOKEN_KEY, pat); sessionStorage.removeItem(GUEST_KEY);
+        localStorage.setItem(TOKEN_KEY, pat); setGuestModeEnabled(false);
         await hydrateAuth(pat); closeModal('authModal');
         showToast(`Добро пожаловать, @${state.user.login}!`);
       } catch (err) { state.token = null; errBox.textContent = `Неверный токен: ${err.message}`; errBox.classList.remove('hidden'); }
@@ -8292,5 +8317,6 @@
     syncAuthGateAndGuards();
     renderAuthUi();
     await handleRoute();
+    syncAuthGateAndGuards();
   })();
 })();
