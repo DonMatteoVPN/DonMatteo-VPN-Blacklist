@@ -1,10 +1,11 @@
 {
-  "version": "6.7.20",
-  "releasedAt": "2026-12-16T10:05:00.000Z",
+  "version": "6.7.21",
+  "releasedAt": "2026-12-16T10:25:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Улучшена обработка ответа сервера при привязке Telegram (/auth/link/start-from-github и /auth/link/webapp): добавлен разбор текстового/HTML-ответа и понятное сообщение при отсутствии authorizeUrl вместо «HTTP 200»"
+    "Исправлена передача пути запроса при rewrite на Vercel (vercel.json + server.mjs): /auth/telegram/start, /auth/telegram/callback, /auth/webapp и /auth/link/* больше не попадают в ветку /health",
+    "Улучшена автоавторизация и обработка ответов в Telegram Mini App (v6.7.21)"
   ]
 }

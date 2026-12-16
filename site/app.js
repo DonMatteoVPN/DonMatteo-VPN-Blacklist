@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.20
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.21
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1151,7 +1151,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.20)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.21)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -1234,15 +1234,31 @@
 
   async function loginWithTelegramMiniApp(silent = false) {
     const base = getTelegramBackendUrl();
-    if (!base || !state.tgInitData) return false;
+    if (!base) {
+      if (!silent) showToast('Ошибка входа через Telegram: не указан URL сервера Auth в настройках');
+      return false;
+    }
+    const initData = state.tgInitData || extractTelegramWebAppInitData();
+    if (initData) state.tgInitData = initData;
+    if (!initData) {
+      if (!silent) showToast('Ошибка входа через Telegram: Telegram не передал initData в Mini App (откройте бота заново через меню / кнопку Mini App)');
+      return false;
+    }
     try {
       const res = await fetch(`${base}/auth/webapp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ initData: state.tgInitData }),
+        body: JSON.stringify({ initData }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok || !data.sessionToken) throw new Error(data.error || `HTTP ${res.status}`);
+      const rawText = await res.text().catch(() => '');
+      let data = {};
+      try { data = rawText ? JSON.parse(rawText) : {}; } catch {}
+      if (!res.ok) {
+        throw new Error(data.error || rawText.slice(0, 140) || `HTTP ${res.status}`);
+      }
+      if (!data.ok || !data.sessionToken) {
+        throw new Error(data.error || `Сервер вернул некорректный ответ (${rawText.slice(0, 120) || 'пустой ответ'})`);
+      }
       await hydrateTelegramSession(data.sessionToken);
       closeModal('authModal');
       if (!silent) showToast(`✈️ Вход через Telegram выполнен: ${state.user?.displayName || state.user?.login}`);
@@ -8250,10 +8266,15 @@
       $('authGate')?.classList.add('hidden');
       closeModal('authModal');
       await hydrateAuth(initialToken);
-    } else if (state.tgInitData && getTelegramBackendUrl()) {
+    } else if ((state.tgInitData || state.tgWebAppUser) && getTelegramBackendUrl()) {
       $('authGate')?.classList.add('hidden');
       closeModal('authModal');
-      const ok = await loginWithTelegramMiniApp(true);
+      let ok = await loginWithTelegramMiniApp(true);
+      if (!ok) {
+        await new Promise((r) => setTimeout(r, 400));
+        initTelegramMiniAppEnvironment();
+        ok = await loginWithTelegramMiniApp(true);
+      }
       if (!ok && !state.token) await hydrateAuth(null);
     } else if (localStorage.getItem(TG_SESSION_KEY) && getTelegramBackendUrl()) {
       const ok = await hydrateTelegramSession(localStorage.getItem(TG_SESSION_KEY));
