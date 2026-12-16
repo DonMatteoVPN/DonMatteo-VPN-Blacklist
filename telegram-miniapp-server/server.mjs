@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.31
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.32
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
  *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
@@ -307,7 +307,7 @@ async function ghApiWithToken(endpoint, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.31',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.32',
       ...(options.headers || {}),
     },
   });
@@ -572,7 +572,7 @@ async function sendBotStartWelcome(chatId) {
     reply_markup: {
       inline_keyboard: [
         isPrivate
-          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.31` } }]
+          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.32` } }]
           : [{ text: '🌐 Открыть VPN Blacklist ↗', url: `${PORTAL_URL}/#/feed` }],
       ],
     },
@@ -583,7 +583,7 @@ async function configureBotMenuButton() {
   if (!BOT_TOKEN) return;
   try {
     await tgBotApi('setChatMenuButton', {
-      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.31` } },
+      menu_button: { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.32` } },
     });
     await tgBotApi('setMyCommands', {
       commands: [
@@ -716,7 +716,7 @@ export async function handleRequest(req, res) {
       return send(200, {
         ok: true,
         service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
-        version: '6.7.31',
+        version: '6.7.32',
         runtime: IS_SERVERLESS ? 'serverless' : 'server',
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
@@ -737,17 +737,61 @@ export async function handleRequest(req, res) {
 
     if (url.pathname === '/api/issues' && req.method === 'GET') {
       try {
+        const stRaw = String(url.searchParams.get('state') || 'open').toLowerCase();
+        const st = ['open', 'closed', 'all'].includes(stRaw) ? stRaw : 'open';
+        const labels = String(url.searchParams.get('labels') || '').replace(/[^a-zA-Z0-9_:,.-]/g, '').slice(0, 120);
+        const perPage = Math.max(1, Math.min(100, parseInt(url.searchParams.get('per_page') || '100', 10) || 100));
+        const qs = new URLSearchParams({ state: st, per_page: String(perPage) });
+        if (labels) qs.set('labels', labels);
         const ghHeaders = {
           Accept: 'application/vnd.github+json',
           'User-Agent': 'DonMatteo-VPN-Blacklist-Auth',
           ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
         };
-        const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues?state=open&per_page=100`, { headers: ghHeaders });
+        const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues?${qs.toString()}`, { headers: ghHeaders });
         if (!r.ok) return send(200, { ok: true, issues: [] });
         const list = await r.json().catch(() => []);
         return send(200, { ok: true, issues: Array.isArray(list) ? list : [] });
       } catch {
         return send(200, { ok: true, issues: [] });
+      }
+    }
+
+    if (url.pathname === '/api/issue-comments' && req.method === 'GET') {
+      try {
+        const num = parseInt(url.searchParams.get('issue') || '0', 10);
+        if (!Number.isFinite(num) || num <= 0) return send(200, { ok: true, items: [] });
+        const perPage = Math.max(1, Math.min(100, parseInt(url.searchParams.get('per_page') || '50', 10) || 50));
+        const ghHeaders = {
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'DonMatteo-VPN-Blacklist-Auth',
+          ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
+        };
+        const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues/${num}/comments?per_page=${perPage}`, { headers: ghHeaders });
+        if (!r.ok) return send(200, { ok: true, items: [] });
+        const list = await r.json().catch(() => []);
+        return send(200, { ok: true, items: Array.isArray(list) ? list : [] });
+      } catch {
+        return send(200, { ok: true, items: [] });
+      }
+    }
+
+    if (url.pathname === '/api/issue-reactions' && req.method === 'GET') {
+      try {
+        const num = parseInt(url.searchParams.get('issue') || '0', 10);
+        if (!Number.isFinite(num) || num <= 0) return send(200, { ok: true, items: [] });
+        const perPage = Math.max(1, Math.min(100, parseInt(url.searchParams.get('per_page') || '100', 10) || 100));
+        const ghHeaders = {
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'DonMatteo-VPN-Blacklist-Auth',
+          ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
+        };
+        const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues/${num}/reactions?per_page=${perPage}`, { headers: ghHeaders });
+        if (!r.ok) return send(200, { ok: true, items: [] });
+        const list = await r.json().catch(() => []);
+        return send(200, { ok: true, items: Array.isArray(list) ? list : [] });
+      } catch {
+        return send(200, { ok: true, items: [] });
       }
     }
 
@@ -1301,7 +1345,7 @@ export async function handleRequest(req, res) {
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.31#/feed` } }]
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.32#/feed` } }]
               : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
@@ -1321,7 +1365,7 @@ export default handleRequest;
 if (!IS_SERVERLESS) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[DonMatteo TG OIDC + Mini App v6.7.31] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+    console.log(`[DonMatteo TG OIDC + Mini App v6.7.32] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
     configureBotMenuButton();
     startBotPollingLoop();
   });

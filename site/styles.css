@@ -1,5 +1,5 @@
 /* ============================================================================
-   DonMatteo Eco System — VPN Blacklist — Enterprise Security Console CSS v6.7.31
+   DonMatteo Eco System — VPN Blacklist — Enterprise Security Console CSS v6.7.32
    Clean Zinc/Obsidian Design System · Zero Legacy Conflicts · Full Responsive
    ============================================================================ */
 *, *::before, *::after {
@@ -2189,9 +2189,10 @@ body.sidebar-collapsed .forum-main {
   touch-action: none;
   -webkit-user-drag: none;
 }
-.lightbox-img.is-sized {
-  max-width: none;
-  max-height: none;
+.lightbox-img.is-sized,
+#lightboxModal .lightbox-img.is-sized {
+  max-width: none !important;
+  max-height: none !important;
 }
 .lightbox-img.is-zoomed {
   cursor: grab;
@@ -2441,14 +2442,70 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 
 /* Phones (<= 640px): Strict single-column grids, zero overflow down to 320px */
 @media (max-width: 640px) {
+  .topbar-inner {
+    padding: 7px 10px 9px;
+    column-gap: 6px;
+    row-gap: 7px;
+  }
+  .topbar-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 6px;
+  }
+  .brand {
+    gap: 6px;
+    min-width: 0;
+  }
+  .brand-logo {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+  }
   .brand-eco { display: none; }
-  .brand-name { font-size: 13.5px; }
+  .brand-name {
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .forum-pill { display: none; }
   .guest-pill { display: none; }
 
-  /* Compact avatar-only user chip on small phones so topbar NEVER overflows */
+  .topbar-right {
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .topbar .icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
+  }
+  .topbar .icon-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  /* Compact single-row user chip on phones so topbar NEVER wraps onto 2 rows */
   .user-info { display: none; }
-  .user-chip { padding: 3px; gap: 4px; }
+  .user-chip {
+    height: 32px;
+    padding: 2px 3px;
+    gap: 3px;
+    border-radius: 7px;
+  }
+  .user-avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+  }
+  .user-chip .icon-btn-sm {
+    width: 26px;
+    height: 26px;
+  }
+  .topbar-right #authLoginBtn {
+    height: 32px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
 
   .panel-card, .create-card-modern { padding: 14px; }
   .form-section-card { padding: 13px 12px; }
@@ -2535,10 +2592,14 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
     max-height: none;
     margin: auto;
   }
-  #lightboxModal .lightbox-img {
+  #lightboxModal .lightbox-img:not(.is-sized) {
     max-width: 100%;
     max-height: 100%;
     object-fit: contain;
+  }
+  #lightboxModal .lightbox-img.is-sized {
+    max-width: none !important;
+    max-height: none !important;
   }
   .auth-gate-card { padding: 18px 14px; margin: 0 auto; }
   .modal-card { margin: 0 auto; }
@@ -2547,7 +2608,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.31 ENTERPRISE FEEDS EXPORT WIDGET & IN-PORTAL FEED VIEWER MODAL
+   v6.7.32 ENTERPRISE FEEDS EXPORT WIDGET & IN-PORTAL FEED VIEWER MODAL
    ============================================================================ */
 .feeds-export-head {
   display: flex;
@@ -2678,7 +2739,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.31 ACCOUNT PROFILE & GITHUB <-> TELEGRAM LINKING MODAL
+   v6.7.32 ACCOUNT PROFILE & GITHUB <-> TELEGRAM LINKING MODAL
    ============================================================================ */
 .user-chip-main {
   display: flex;
@@ -2733,7 +2794,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 .acc-provider-title { font-size: 13.5px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
 
 /* ============================================================================
-   v6.7.31 ADMIN TELEGRAM OIDC SETUP & FREE HOSTING GUIDE BLOCK
+   v6.7.32 ADMIN TELEGRAM OIDC SETUP & FREE HOSTING GUIDE BLOCK
    ============================================================================ */
 .botfather-copy-grid {
   display: grid;
@@ -2839,7 +2900,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
   }
 }
 
-/* v6.7.31 Dual-segment FOR vs AGAINST Vote Percentage Bar */
+/* v6.7.32 Dual-segment FOR vs AGAINST Vote Percentage Bar */
 .progress-split {
   display: flex;
   gap: 2px;
@@ -2860,7 +2921,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 .vote-score-for { color: #6ee7b7 !important; }
 .vote-score-against { color: #fca5a5 !important; }
 
-/* v6.7.31 Read-Only Closed Case Verdict Banner */
+/* v6.7.32 Read-Only Closed Case Verdict Banner */
 .verdict-closed-card {
   padding: 13px 15px;
   border-radius: var(--radius);
@@ -2913,7 +2974,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.31 AUDIT FILTERS, REASON GROUPING & ADMIN MASS UNBAN UI
+   v6.7.32 AUDIT FILTERS, REASON GROUPING & ADMIN MASS UNBAN UI
    ============================================================================ */
 .ext-audit-bar {
   padding: 12px 14px;
@@ -3042,7 +3103,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.31 PRIVATE APPLICATION CHAT, SOURCE AUDIT BOX, DUAL NOTIF MATRIX & VERDICT EDIT
+   v6.7.32 PRIVATE APPLICATION CHAT, SOURCE AUDIT BOX, DUAL NOTIF MATRIX & VERDICT EDIT
    ============================================================================ */
 .ext-inline-link {
   color: #7dd3fc;
@@ -3185,7 +3246,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.31 FULL-READABILITY SIDEBAR CATEGORIES (ZERO TRUNCATION) & CLEAN FIT
+   v6.7.32 FULL-READABILITY SIDEBAR CATEGORIES (ZERO TRUNCATION) & CLEAN FIT
    ============================================================================ */
 .cat-nav-list {
   display: flex;
@@ -3257,7 +3318,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.31 IN-PORTAL PERSISTENT PRIORITY NOTIFICATION BAR & INBOX
+   v6.7.32 IN-PORTAL PERSISTENT PRIORITY NOTIFICATION BAR & INBOX
    ============================================================================ */
 .bell-count-badge {
   position: absolute;
@@ -3366,7 +3427,7 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* ============================================================================
-   v6.7.31 PER-DATABASE REASON GROUPING, SORTING & SELECTION CONTROLS
+   v6.7.32 PER-DATABASE REASON GROUPING, SORTING & SELECTION CONTROLS
    ============================================================================ */
 .ext-sort-select {
   width: auto;
@@ -3423,4 +3484,24 @@ body.tg-miniapp { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 .ext-nested-reasons .ext-acc-body {
   background: var(--surface);
   border-top: 1px solid var(--border-subtle);
+}
+
+/* Extra-narrow phones (<= 400px): scale topbar elements slightly so row 1 stays strictly single-line */
+@media (max-width: 400px) {
+  .topbar-inner {
+    padding: 6px 8px 8px;
+    column-gap: 4px;
+  }
+  .topbar-left { gap: 5px; }
+  .brand { gap: 5px; }
+  .brand-logo { width: 24px; height: 24px; border-radius: 6px; }
+  .brand-name { font-size: 12px; }
+  .topbar-right { gap: 4px; }
+  .topbar .icon-btn { width: 29px; height: 29px; border-radius: 6px; }
+  .topbar .icon-btn svg { width: 14px; height: 14px; }
+  .user-chip { height: 29px; padding: 2px; gap: 2px; }
+  .user-avatar { width: 22px; height: 22px; }
+  .user-chip .icon-btn-sm { width: 23px; height: 23px; }
+  .topbar-right #authLoginBtn { height: 29px; padding: 0 7px; font-size: 11.5px; }
+  .topbar-search input { height: 34px; font-size: 12.5px; }
 }

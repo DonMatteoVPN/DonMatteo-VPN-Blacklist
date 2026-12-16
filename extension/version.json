@@ -1,11 +1,12 @@
 {
-  "version": "6.7.31",
-  "releasedAt": "2026-12-16T13:05:00.000Z",
+  "version": "6.7.32",
+  "releasedAt": "2026-12-16T13:30:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлено ложное уведомление «Уведомления в Telegram не настроены» в расширении при входе через Telegram (sync.js теперь учитывает Telegram-сессию, Chat ID и привязанные аккаунты)",
-    "Настроена команда /start в Telegram-боте (краткая информация, Chat ID и кнопка открытия Mini App) + автоматическая регистрация Telegram Webhook и кнопки меню на Vercel при проверке сервера (/health)"
+    "Исправлен сброс масштаба при отпускании пальцев в мобильном лайтбоксе (убран конфликт специфичности CSS #lightboxModal .lightbox-img) — увеличение фиксируется в оригинальном чётком качестве",
+    "Верхняя шапка на узких экранах телефонов (до 320px) теперь компактно масштабируется и держится в одну аккуратную строку без переноса кнопок",
+    "Устранены ошибки 403 Forbidden в консоли при работе через Telegram: фоновые запросы списков заявок, комментариев и реакций проксируются через сервер (/api/issues, /api/issue-comments, /api/issue-reactions)"
   ]
 }

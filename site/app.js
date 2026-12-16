@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.31
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.32
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -601,6 +601,11 @@
   async function ghApi(endpoint, options = {}) {
     let url = endpoint.startsWith('https://') ? endpoint : `https://api.github.com${endpoint}`;
     const method = String(options.method || 'GET').toUpperCase();
+    if (method === 'GET' && !(state.token && state.authMode !== 'telegram')) {
+      const proxied = await tryProxyReadOnlyGithubEndpoint(endpoint).catch(() => null);
+      if (proxied !== null) return proxied;
+      if (Date.now() < ghAnonRateLimitedUntil && /\/issues(\?|\/|$)/.test(url)) return [];
+    }
     // Bust GitHub Contents API 60s edge cache on all GET /contents/ calls so SHA is always live!
     if (method === 'GET' && /\/contents\//.test(url) && !/[?&](_|_cb)=/.test(url)) {
       url += `${url.includes('?') ? '&' : '?'}ref=main&_=${Date.now()}`;
@@ -615,7 +620,8 @@
     let json = null;
     try { json = text ? JSON.parse(text) : null; } catch {}
     if (!res.ok) {
-      if (res.status === 403 && method === 'GET' && /\/issues(\?|$)/.test(url) && !(state.token && state.authMode !== 'telegram')) {
+      if (res.status === 403 && method === 'GET' && /\/issues(\?|\/|$)/.test(url) && !(state.token && state.authMode !== 'telegram')) {
+        ghAnonRateLimitedUntil = Date.now() + 10 * 60_000;
         return [];
       }
       const e = new Error(json?.message || `GitHub API HTTP ${res.status}`);
@@ -666,18 +672,84 @@
     throw lastErr;
   }
 
-  // ETag-aware GET for background live polling: 304 Not Modified costs ZERO GitHub API rate limit!
+  let ghAnonRateLimitedUntil = 0;
+
+  async function tryProxyReadOnlyGithubEndpoint(endpoint) {
+    const hasGhToken = Boolean(state.token && state.authMode !== 'telegram');
+    if (hasGhToken) return null;
+    const tgBase = getTelegramBackendUrl();
+    if (!tgBase) return null;
+    const ep = String(endpoint || '');
+
+    // 1. /repos/<owner>/<repo>/issues?state=...&labels=...&per_page=...
+    const mIss = ep.match(/\/issues(?:\?([^#]*))?$/);
+    if (mIss && !/\/issues\/\d+/.test(ep)) {
+      const qs = mIss[1] ? `?${mIss[1]}` : '';
+      const r = await fetch(`${tgBase}/api/issues${qs}`, { cache: 'no-store' });
+      if (r.ok) {
+        const d = await r.json().catch(() => null);
+        if (Array.isArray(d?.issues)) return d.issues;
+        if (Array.isArray(d)) return d;
+      }
+      return [];
+    }
+
+    // 2. /repos/<owner>/<repo>/issues/<num>/comments?...
+    const mCom = ep.match(/\/issues\/(\d+)\/comments(?:\?([^#]*))?$/);
+    if (mCom) {
+      const p = new URLSearchParams(mCom[2] || '');
+      p.set('issue', mCom[1]);
+      const r = await fetch(`${tgBase}/api/issue-comments?${p.toString()}`, { cache: 'no-store' });
+      if (r.ok) {
+        const d = await r.json().catch(() => null);
+        if (Array.isArray(d?.items)) return d.items;
+      }
+      return [];
+    }
+
+    // 3. /repos/<owner>/<repo>/issues/<num>/reactions?...
+    const mRea = ep.match(/\/issues\/(\d+)\/reactions(?:\?([^#]*))?$/);
+    if (mRea) {
+      const p = new URLSearchParams(mRea[2] || '');
+      p.set('issue', mRea[1]);
+      const r = await fetch(`${tgBase}/api/issue-reactions?${p.toString()}`, { cache: 'no-store' });
+      if (r.ok) {
+        const d = await r.json().catch(() => null);
+        if (Array.isArray(d?.items)) return d.items;
+      }
+      return [];
+    }
+    return null;
+  }
+
+  // ETag-aware GET for background live polling: proxies via Telegram Auth server when no GitHub token is active!
   async function ghApiConditional(endpoint) {
+    const proxied = await tryProxyReadOnlyGithubEndpoint(endpoint).catch(() => null);
+    if (proxied !== null) {
+      const prevJson = state.etagCache.get(`proxy:${endpoint}`)?.json || '';
+      const nextJson = JSON.stringify(proxied);
+      state.etagCache.set(`proxy:${endpoint}`, { json: nextJson, data: proxied });
+      return { modified: nextJson !== prevJson, data: proxied };
+    }
+
+    const hasGhToken = Boolean(state.token && state.authMode !== 'telegram');
     const url = endpoint.startsWith('https://') ? endpoint : `https://api.github.com${endpoint}`;
     const cached = state.etagCache.get(url);
+    if (!hasGhToken && Date.now() < ghAnonRateLimitedUntil) {
+      return { modified: false, data: cached?.data || [] };
+    }
     const headers = {
       Accept: 'application/vnd.github+json',
-      ...(state.token && state.authMode !== 'telegram' ? { Authorization: `Bearer ${state.token}` } : {}),
-      ...(cached?.etag ? { 'If-None-Match': cached.etag } : {}),
+      ...(hasGhToken ? { Authorization: `Bearer ${state.token}` } : {}),
+      ...(hasGhToken && cached?.etag ? { 'If-None-Match': cached.etag } : {}),
     };
     const res = await fetch(url, { cache: 'no-store', headers });
     if (res.status === 304 && cached) {
       return { modified: false, data: cached.data };
+    }
+    if (res.status === 403 && !hasGhToken) {
+      ghAnonRateLimitedUntil = Date.now() + 10 * 60_000;
+      return { modified: false, data: cached?.data || [] };
     }
     if (!res.ok) throw new Error(`GitHub API HTTP ${res.status}`);
     const data = await res.json();
@@ -1240,7 +1312,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.31)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.32)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -2650,6 +2722,7 @@
     stage.addEventListener('touchstart', (e) => {
       if (e.touches.length === 2) {
         e.preventDefault();
+        lbZoom.lastTapAt = 0;
         lbZoom.dragging = false;
         lbZoom.pinching = true;
         lbZoom.pinchStartDist = Math.max(10, getTouchDist(e.touches[0], e.touches[1]));
@@ -2722,6 +2795,12 @@
         lbZoom.pinching = false;
         applyLightboxTransform(false);
       }
+    });
+
+    stage.addEventListener('touchcancel', () => {
+      lbZoom.dragging = false;
+      lbZoom.pinching = false;
+      applyLightboxTransform(false);
     });
   }
 
