@@ -14,6 +14,19 @@
       ],
       "firstSeenAt": "2026-12-16T11:19:55.625Z",
       "lastSeenAt": "2026-12-16T11:19:55.625Z"
+    },
+    "tg:5367956099": {
+      "key": "tg:5367956099",
+      "githubLogin": "",
+      "telegramId": "5367956099",
+      "username": "EcoTGmos",
+      "displayName": "ЭкоТГ-Дмитрий",
+      "avatarUrl": "https://t.me/i/userpic/320/uKWWo2hQVvidQvgqNQpdBJWIKnBAIQW4wLSiJmcNVqI26iTGHEMbNJvHPoB2yRnV.svg",
+      "methods": [
+        "telegram"
+      ],
+      "firstSeenAt": "2026-12-16T11:20:03.010Z",
+      "lastSeenAt": "2026-12-16T11:20:03.010Z"
     }
   },
   "bans": {}
