@@ -12,7 +12,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=6.7.13" />
+  <link rel="stylesheet" href="styles.css?v=6.7.14" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -105,7 +105,7 @@
           <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
           <div class="brand-meta">
             <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
-            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.7.13</span></span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.7.14</span></span>
           </div>
         </a>
       </div>
@@ -184,7 +184,7 @@
       <div class="nav-group">
         <div class="nav-group-title">Инструменты</div>
         <a href="#/integrate" data-nav="integrate" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg></span><span class="nav-txt">Подключение к боту</span></span></a>
-        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.7.13</span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.7.14</span></a>
         <a href="#/rules" data-nav="rules" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="nav-txt">Правила и роли</span></span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
           <span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span><span id="navRolesLabel" class="nav-txt">Управление</span></span>
@@ -594,7 +594,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Vivaldi · Яндекс</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.7.13</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.7.14</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">
@@ -938,7 +938,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
             </div>
           </div>
 
-          <!-- TAB 5: Enterprise Structured Settings (v6.7.13) -->
+          <!-- TAB 5: Enterprise Structured Settings (v6.7.14) -->
           <div id="rolesSettingsPanel" class="hidden">
             <form id="forumSettingsForm" class="stack-cards">
               <!-- 01: Core GitHub & Notification Bot -->
@@ -1024,7 +1024,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
                     <summary>Инструкция: почему Client Secret нельзя держать в GitHub Pages и как запустить сервер за 0 ₽ (Vercel / Render)</summary>
                     <div class="tg-deploy-body">
                       <p class="muted" style="margin-bottom:10px;">
-                        <strong>Почему не GitHub Secrets:</strong> секреты репозитория (как <code>TELEGRAM_BOT_TOKEN</code>) доступны только фоновым задачам <em>GitHub Actions</em>. Статический сайт <em>GitHub Pages</em> не имеет серверной среды и не может безопасно хранить <code>TELEGRAM_OIDC_CLIENT_SECRET</code> или принимать HTTP-редирект <code>/auth/telegram/callback</code> от Telegram.
+                        <strong>Почему не GitHub Secrets:</strong> секреты репозитория доступны только фоновым задачам <em>GitHub Actions</em>. Статический сайт на <em>GitHub Pages</em> не имеет серверной среды, поэтому не может безопасно хранить <code>TELEGRAM_OIDC_CLIENT_SECRET</code> и принимать HTTP-редирект <code>/auth/telegram/callback</code> от Telegram.
                       </p>
                       <div class="tg-host-cards">
                         <div class="tg-host-card">
@@ -1033,10 +1033,10 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
                             <span class="badge badge-green">0 ₽ · без карты · без засыпания</span>
                           </div>
                           <ol class="bullet-list" style="margin-top:6px;font-size:12px;">
-                            <li>Зайдите на <code>vercel.com</code> через GitHub → <strong>Add New Project</strong> → выберите <code>DonMatteo-VPN-Blacklist</code>.</li>
-                            <li>Укажите <strong>Root Directory:</strong> <code>telegram-miniapp-server</code> (файл <code>vercel.json</code> подхватится сам).</li>
-                            <li>Добавьте 5 переменных окружения ниже и нажмите <strong>Deploy</strong>.</li>
-                            <li>Скопируйте выданный <code>https://...vercel.app</code> в поле выше и в <code>@BotFather → Web Login</code>.</li>
+                            <li>Нажмите <strong>GitHub</strong> в блоке <em>Import Git Repository</em> на <code>vercel.com</code>, выберите репозиторий <code>DonMatteo-VPN-Blacklist</code> и нажмите <strong>Import</strong>.</li>
+                            <li>На экране репозитория нажмите <strong>Import single project →</strong> напротив <code>telegram-miniapp-server</code> (поле <strong>Root Directory</strong> подставится автоматически; <em>Import multi-service project</em> использовать не нужно).</li>
+                            <li>Откройте <strong>Environment Variables</strong>, вставьте 5 переменных ниже (или вбейте через <strong>+ Add More</strong>) и нажмите <strong>Deploy</strong>.</li>
+                            <li>После деплоя проверьте <code>/health</code>, скопируйте адрес <code>https://...vercel.app</code> в поле выше, в <strong>Settings → Environment Variables</strong> при необходимости задайте постоянный <code>PUBLIC_BASE_URL</code> и пропишите <strong>Allowed Origin</strong> + <strong>Redirect URI</strong> в <code>@BotFather → Bot Settings → Web Login</code>.</li>
                           </ol>
                         </div>
                         <div class="tg-host-card">
@@ -1054,11 +1054,11 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
                       </div>
                       <div class="tg-env-box">
                         <div style="font-size:11.5px;font-weight:700;color:var(--text);margin-bottom:6px;">5 переменных окружения (Environment Variables) для Vercel / Render:</div>
-                        <pre class="code-block" style="font-size:11.5px;">TELEGRAM_OIDC_CLIENT_ID=&lt;Client ID из @BotFather → Web Login&gt;
-TELEGRAM_OIDC_CLIENT_SECRET=&lt;Client Secret из @BotFather → Web Login&gt;
-TELEGRAM_BOT_TOKEN=&lt;Токен вашего бота уведомлений&gt;
-GITHUB_REPO_TOKEN=&lt;GitHub PAT с правами Contents + Issues: Read &amp; Write&gt;
-JWT_SECRET=&lt;Любая длинная случайная строка (32+ символа)&gt;</pre>
+                        <pre class="code-block" style="font-size:11.5px;">TELEGRAM_OIDC_CLIENT_ID=&lt;Client ID из @BotFather → Bot Settings → Web Login&gt;
+TELEGRAM_OIDC_CLIENT_SECRET=&lt;Client Secret из @BotFather → Bot Settings → Web Login&gt;
+TELEGRAM_BOT_TOKEN=&lt;Токен вашего бота уведомлений от @BotFather&gt;
+GITHUB_REPO_TOKEN=&lt;GitHub PAT (Settings → Developer settings → Personal access tokens → Tokens (classic) со scope repo)&gt;
+JWT_SECRET=&lt;Случайная строка 32+ символов, например: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"&gt;</pre>
                       </div>
                     </div>
                   </details>
@@ -1600,6 +1600,6 @@ JWT_SECRET=&lt;Любая длинная случайная строка (32+ с
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="app.js?v=6.7.13"></script>
+  <script src="app.js?v=6.7.14"></script>
 </body>
 </html>

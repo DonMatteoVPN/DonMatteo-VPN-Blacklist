@@ -1,11 +1,10 @@
 {
-  "version": "6.7.13",
-  "releasedAt": "2026-12-16T08:56:00.000Z",
+  "version": "6.7.14",
+  "releasedAt": "2026-12-16T08:46:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Добавлена жёлтая метка «AUTH» на значке расширения в панели браузера и всплывающая подсказка, если пользователь не авторизован в GitHub (появляется мгновенно при старте, выходе или сбросе токена и сразу исчезает после входа)",
-    "В окне расширения добавлен компактный индикатор «Не авторизован» с кнопкой «Войти →» и янтарная точка на вкладке «Настройки»"
+    "Обновлена встроенная инструкция по подключению Telegram OIDC на Vercel (учтены реальные шаги через Import single project → telegram-miniapp-server, создание Classic PAT со scope repo и генерация JWT_SECRET)"
   ]
 }
