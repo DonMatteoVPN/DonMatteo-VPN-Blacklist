@@ -1,5 +1,14 @@
 {
   "version": 1,
-  "byGithub": {},
-  "byTelegram": {}
+  "byGithub": {
+    "DonMatteoVPN": {
+      "telegramId": "447355632",
+      "username": "DonMatteoRU",
+      "displayName": "Дмитрий",
+      "linkedAt": "2026-12-16T10:47:55.857Z"
+    }
+  },
+  "byTelegram": {
+    "447355632": "DonMatteoVPN"
+  }
 }
