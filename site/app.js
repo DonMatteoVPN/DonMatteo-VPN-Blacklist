@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.39
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.40
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1318,7 +1318,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.39)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.40)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -1605,6 +1605,8 @@
   async function submitCommunityIssue({ title, body, labels }) {
     const pBan = getCurrentUserPlatformBan();
     if (pBan) throw new Error(`Ваш аккаунт заблокирован на платформе: ${pBan.reason || 'доступ ограничен'}`);
+    const pBan = getCurrentUserPlatformBan();
+    if (pBan) throw new Error(`Ваш аккаунт заблокирован на платформе: ${pBan.reason || 'доступ ограничен'}`);
     if (state.vpsMode) {
       return vpsApi('/api/vps/issues', { method: 'POST', body: JSON.stringify({ title, body, labels }) });
     }
@@ -1622,6 +1624,8 @@
   }
 
   async function submitCommunityComment(issueNumber, body) {
+    const pBan = getCurrentUserPlatformBan();
+    if (pBan) throw new Error(`Ваш аккаунт заблокирован на платформе: ${pBan.reason || 'доступ ограничен'}`);
     const pBan = getCurrentUserPlatformBan();
     if (pBan) throw new Error(`Ваш аккаунт заблокирован на платформе: ${pBan.reason || 'доступ ограничен'}`);
     if (state.vpsMode) {
@@ -1722,6 +1726,8 @@
     state.canDirectUnban = Boolean(perm.canDirectUnban);
     state.canBulkUnban = Boolean(perm.canBulkUnban);
     state.canEditVerdictComment = Boolean(perm.canEditVerdictComment);
+    state.canManageUsers = Boolean(perm.canManageUsers || perm.canBanUsers || perm.canManageRoles);
+    state.canBanUsers = Boolean(perm.canBanUsers || perm.canManageRoles);
     state.canManageUsers = Boolean(perm.canManageUsers || perm.canBanUsers || perm.canManageRoles);
     state.canBanUsers = Boolean(perm.canBanUsers || perm.canManageRoles);
     state.assignableRoles = Array.isArray(perm.assignableRoles) ? perm.assignableRoles : [];
@@ -2075,6 +2081,7 @@
       fetchJsonSafe('data/links.json', 'data/links.json'),
       fetchJsonSafe('data/unbans.json', 'data/unbans.json'),
       fetchJsonSafe('data/users.json', 'data/users.json'),
+      fetchJsonSafe('data/users.json', 'data/users.json'),
       fetchJsonSafe('data/index.json', 'data/index.json'),
       fetchJsonSafe('extension/version.json', 'extension/version.json'),
     ]);
@@ -2110,6 +2117,9 @@
         if (!existingIds.has(String(oc.telegramId))) { merged.unshift(oc); added = true; }
       }
       if (added) recomputeIndexStatsFromCases(merged);
+    }
+    if (rawUsersStore && typeof rawUsersStore === 'object') {
+      state.usersStore = { version: 1, users: rawUsersStore.users || {}, bans: rawUsersStore.bans || {} };
     }
     if (rawUsersStore && typeof rawUsersStore === 'object') {
       state.usersStore = { version: 1, users: rawUsersStore.users || {}, bans: rawUsersStore.bans || {} };
@@ -3024,12 +3034,29 @@
     return null;
   }
 
-  function openTelegramProfileUrl(url, isDeepLink = false) {
+  function openTelegramProfileUrl(url, isDeepLink = false, fallbackUsername = '', fallbackTgId = '') {
     if (!url) return;
     const tg = window.Telegram?.WebApp;
-    if (!isDeepLink && /^https:\/\/t\.me\//i.test(url) && typeof tg?.openTelegramLink === 'function') {
-      try { tg.openTelegramLink(url); return; } catch {}
+    const cleanU = String(fallbackUsername || '').replace(/^@+/, '').trim();
+    const cleanId = String(fallbackTgId || '').replace(/\D/g, '');
+    const tmeUrl = cleanU
+      ? `https://t.me/${encodeURIComponent(cleanU)}`
+      : (/^\d{5,15}$/.test(cleanId) ? `https://t.me/c/${cleanId}` : '');
+
+    if (tg) {
+      if (/^https:\/\/t\.me\//i.test(url) && typeof tg.openTelegramLink === 'function') {
+        try { tg.openTelegramLink(url); return; } catch {}
+      }
+      if (isDeepLink || /^tg:\/\//i.test(url)) {
+        if (tmeUrl && /^https:\/\/t\.me\/[A-Za-z0-9_]+$/i.test(tmeUrl) && typeof tg.openTelegramLink === 'function') {
+          try { tg.openTelegramLink(tmeUrl); return; } catch {}
+        }
+        if (typeof tg.openLink === 'function') {
+          try { tg.openLink(url); return; } catch {}
+        }
+      }
     }
+
     if (isDeepLink || /^tg:\/\//i.test(url)) {
       window.location.href = url;
       return;
@@ -3159,7 +3186,10 @@
       $('openTgProfileBtn')?.addEventListener('click', (e) => {
         const href = $('openTgProfileBtn').getAttribute('href');
         const isDeep = $('openTgProfileBtn').getAttribute('data-tg-deep') === '1';
-        if (window.Telegram?.WebApp && !isDeep) { e.preventDefault(); openTelegramProfileUrl(href, false); }
+        if (window.Telegram?.WebApp) {
+          e.preventDefault();
+          openTelegramProfileUrl(href, isDeep, '', tgId);
+        }
       });
       bindVerdictNoteEditor(tgId, true, true);
       $('directUnbanExternalBtn')?.addEventListener('click', async () => {
@@ -3480,7 +3510,11 @@
     $('openTgProfileBtn')?.addEventListener('click', (e) => {
       const href = $('openTgProfileBtn').getAttribute('href');
       const isDeep = $('openTgProfileBtn').getAttribute('data-tg-deep') === '1';
-      if (window.Telegram?.WebApp && !isDeep) { e.preventDefault(); openTelegramProfileUrl(href, false); }
+      const firstU = (fullCase.usernames || [])[0] || '';
+      if (window.Telegram?.WebApp) {
+        e.preventDefault();
+        openTelegramProfileUrl(href, isDeep, firstU, fullCase.telegramId);
+      }
     });
     wrap.querySelectorAll('.tg-inline-profile-link').forEach((el) => {
       el.addEventListener('click', (e) => {
@@ -5959,6 +5993,7 @@
       builder: ['rolesTabBuilder', 'rolesBuilderPanel'],
       categories: ['rolesTabCategories', 'rolesCategoriesPanel'],
       sources: ['rolesTabSources', 'rolesSourcesPanel'],
+      users: ['rolesTabUsers', 'rolesUsersPanel'],
       settings: ['rolesTabSettings', 'rolesSettingsPanel'],
     };
     for (const [k, [tabId, panelId]] of Object.entries(map)) {
@@ -6396,6 +6431,171 @@
     } catch (err) { wrap.innerHTML = `<div class="muted" style="color:#fca5a5;">Не удалось загрузить пользователей: ${escapeHtml(err.message)}</div>`; }
   }
 
+
+  function getCurrentUserPlatformBan() {
+    if (!state.user) return null;
+    if (state.user.platformBanned) return { reason: state.user.banReason || 'Доступ к форуму ограничен администрацией' };
+    const bans = state.usersStore?.bans || {};
+    const cands = new Set(collectIdentityCandidates(state.user.login, [state.user.rawTelegramLogin, state.user.linkedGithub, state.user.telegramId]));
+    for (const [k, rec] of Object.entries(bans)) {
+      if (!rec || rec.active === false) continue;
+      const kl = String(k || '').replace(/^@+/, '').trim().toLowerCase();
+      if (cands.has(kl)) return rec;
+      if (rec.githubLogin && cands.has(String(rec.githubLogin).toLowerCase())) return rec;
+      if (rec.telegramId) {
+        const tid = String(rec.telegramId).replace(/\D/g, '');
+        if (tid && (cands.has(tid) || cands.has(`tg:${tid}`))) return rec;
+      }
+    }
+    return null;
+  }
+
+  function syncPlatformBanUi() {
+    const ban = getCurrentUserPlatformBan();
+    const banner = $('platformBannedBanner');
+    if (banner) {
+      if (ban) {
+        banner.textContent = `⛔ Ваш аккаунт заблокирован на платформе (${ban.reason || 'доступ ограничен администрацией'}). Подача жалоб, комментарии и голосование отключены.`;
+        banner.classList.remove('hidden');
+      } else banner.classList.add('hidden');
+    }
+  }
+
+  function getOrCreatePresenceSid() {
+    try {
+      let sid = sessionStorage.getItem('dm_presence_sid_v6740');
+      if (!sid) { sid = `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`; sessionStorage.setItem('dm_presence_sid_v6740', sid); }
+      return sid;
+    } catch { return `s_${Date.now().toString(36)}`; }
+  }
+
+  async function sendPresenceHeartbeat() {
+    const base = getTelegramBackendUrl();
+    if (!base) return;
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (state.token) headers.Authorization = `Bearer ${state.token}`;
+      const res = await fetch(`${base}/api/presence`, { method: 'POST', headers, body: JSON.stringify({ sid: getOrCreatePresenceSid() }) });
+      if (res.ok) {
+        const data = await res.json().catch(() => null);
+        if (data && data.ok) {
+          state.onlineGuests = Number(data.onlineGuests || 0);
+          state.onlineAuthed = Number(data.onlineAuthed || 0);
+          if ($('usersOnlineGuestsVal')) $('usersOnlineGuestsVal').textContent = String(state.onlineGuests);
+          if ($('usersOnlineAuthedVal')) $('usersOnlineAuthedVal').textContent = String(state.onlineAuthed);
+        }
+      }
+    } catch {}
+  }
+
+  function renderAdminUsersList() {
+    const wrap = $('usersListContainer');
+    if (!wrap) return;
+    const q = ($('usersSearchInput')?.value || '').trim().toLowerCase();
+    const regF = $('usersRegFilter')?.value || 'all';
+    const stF = $('usersStatusFilter')?.value || 'all';
+    const sortBy = $('usersSortSelect')?.value || 'lastSeen';
+
+    const all = Array.isArray(state.adminUsersList) ? state.adminUsersList : [];
+    if ($('usersOnlineGuestsVal')) $('usersOnlineGuestsVal').textContent = String(state.onlineGuests || 0);
+    if ($('usersOnlineAuthedVal')) $('usersOnlineAuthedVal').textContent = String(state.onlineAuthed || 0);
+    if ($('usersTotalVal')) $('usersTotalVal').textContent = String(all.length);
+    if ($('usersBannedVal')) $('usersBannedVal').textContent = String(all.filter((u) => u.banned).length);
+
+    const list = all.filter((u) => {
+      if (regF !== 'all' && u.regType !== regF) return false;
+      if (stF === 'active' && u.banned) return false;
+      if (stF === 'banned' && !u.banned) return false;
+      if (q) {
+        const hay = `${u.githubLogin || ''} ${u.telegramId || ''} ${u.username || ''} ${u.displayName || ''} ${u.roleName || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }).sort((a, b) => {
+      if (sortBy === 'banned' && a.banned !== b.banned) return a.banned ? -1 : 1;
+      if (sortBy === 'name') return String(a.displayName || a.githubLogin || a.key).localeCompare(String(b.displayName || b.githubLogin || b.key), 'ru');
+      if (sortBy === 'firstSeen') return (Date.parse(b.firstSeenAt || '') || 0) - (Date.parse(a.firstSeenAt || '') || 0);
+      return (Date.parse(b.lastSeenAt || '') || 0) - (Date.parse(a.lastSeenAt || '') || 0);
+    });
+
+    if (!list.length) { wrap.innerHTML = '<div class="muted">Пользователи по выбранному фильтру не найдены.</div>'; return; }
+
+    const canBan = Boolean(state.canBanUsers || state.canManageRoles);
+    wrap.innerHTML = list.map((u) => {
+      const regBadge = u.regType === 'both'
+        ? '<span class="badge badge-green">GitHub + Telegram</span>'
+        : (u.regType === 'telegram' ? '<span class="badge badge-blue">Telegram</span>' : '<span class="badge badge-gray">GitHub</span>');
+      const roleBadge = u.roleName ? `<span class="badge badge-orange">${escapeHtml(u.roleIcon || '')} ${escapeHtml(u.roleName)}</span>` : '';
+      const banBadge = u.banned ? '<span class="badge badge-red">Заблокирован</span>' : '';
+      const ava = u.avatarUrl || 'assets/dm-blacklist-128.png';
+      const title = u.githubLogin ? `@${u.githubLogin}` : (u.displayName || u.key);
+      const subParts = [u.telegramId ? `TG ID: ${u.telegramId}` : null, u.username ? `@${u.username}` : null, u.lastSeenAt ? `Вход: ${formatDate(u.lastSeenAt)}` : null].filter(Boolean).join(' · ');
+      return `
+        <div class="user-admin-row ${u.banned ? 'is-banned' : ''}">
+          <div class="member-left">
+            <img class="member-ava" src="${escapeHtml(ava)}" alt="" />
+            <div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                ${u.isOnline ? '<span class="user-online-dot" title="Онлайн"></span>' : ''}
+                <strong style="color:#fff;">${escapeHtml(title)}</strong>${regBadge}${roleBadge}${banBadge}
+              </div>
+              <div class="user-admin-meta">
+                <span>${escapeHtml(subParts || 'Зарегистрирован на платформе')}</span>
+                ${u.banned && u.banReason ? `<span style="color:#fca5a5;">· Причина: ${escapeHtml(u.banReason)}</span>` : ''}
+              </div>
+            </div>
+          </div>
+          ${canBan && !u.isOwner ? `<button class="btn ${u.banned ? 'btn-success' : 'btn-danger'} btn-xs" type="button" data-user-ban-action="${u.banned ? 'unban' : 'ban'}" data-user-key="${escapeHtml(u.key)}" data-user-gh="${escapeHtml(u.githubLogin || '')}" data-user-tg="${escapeHtml(u.telegramId || '')}">${u.banned ? 'Разблокировать' : 'Заблокировать'}</button>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    wrap.querySelectorAll('[data-user-ban-action]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const action = btn.getAttribute('data-user-ban-action');
+        const key = btn.getAttribute('data-user-key');
+        const githubLogin = btn.getAttribute('data-user-gh');
+        const telegramId = btn.getAttribute('data-user-tg');
+        let reason = '';
+        if (action === 'ban') {
+          const inp = window.prompt('Укажите причину блокировки доступа к форуму и инфраструктуре (необязательно):', '');
+          if (inp === null) return;
+          reason = inp.trim();
+        }
+        btn.disabled = true;
+        try {
+          const base = getTelegramBackendUrl();
+          if (!base) throw new Error('Не настроен URL сервера Auth');
+          const res = await fetch(`${base}/api/admin/users/ban`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
+            body: JSON.stringify({ action, key, githubLogin, telegramId, reason }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          showToast(action === 'ban' ? 'Пользователь заблокирован на платформе' : 'Блокировка снята');
+          await loadAdminUsersPanel();
+        } catch (err) { showToast(`Ошибка: ${err.message}`); btn.disabled = false; }
+      });
+    });
+  }
+
+  async function loadAdminUsersPanel() {
+    const wrap = $('usersListContainer');
+    if (!wrap || !(state.canManageUsers || state.canBanUsers || state.canManageRoles)) return;
+    const base = getTelegramBackendUrl();
+    if (!base) { wrap.innerHTML = '<div class="muted">Укажите URL сервера Telegram Auth в Настройках.</div>'; return; }
+    try {
+      const res = await fetch(`${base}/api/admin/users`, { cache: 'no-store', headers: { Authorization: `Bearer ${state.token}` } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      state.onlineGuests = Number(data.onlineGuests || 0);
+      state.onlineAuthed = Number(data.onlineAuthed || 0);
+      state.adminUsersList = Array.isArray(data.users) ? data.users : [];
+      renderAdminUsersList();
+    } catch (err) { wrap.innerHTML = `<div class="muted" style="color:#fca5a5;">Не удалось загрузить пользователей: ${escapeHtml(err.message)}</div>`; }
+  }
+
   function renderAdminRolesPage() {
     const denied = $('rolesDeniedCard');
     const content = $('rolesAdminContent');
@@ -6419,7 +6619,9 @@
     $('rolesTabAssign').classList.toggle('hidden', !canSeeAssignTab);
     $('rolesTabBuilder').classList.toggle('hidden', !state.canManageRoles);
     $('rolesTabCategories').classList.toggle('hidden', !state.canManageCategories);
+    const canUsersTab = Boolean(state.canManageUsers || state.canBanUsers || state.canManageRoles);
     $('rolesTabSources').classList.toggle('hidden', !canSeeSourcesTab);
+    $('rolesTabUsers')?.classList.toggle('hidden', !canUsersTab);
     $('rolesTabSettings').classList.toggle('hidden', !state.canManageSettings);
 
     // Strictly scope sub-cards inside Assign & Sources tabs!
@@ -6433,6 +6635,7 @@
       state.canManageRoles ? 'builder' : null,
       state.canManageCategories ? 'categories' : null,
       canSeeSourcesTab ? 'sources' : null,
+      canUsersTab ? 'users' : null,
       state.canManageSettings ? 'settings' : null,
     ].filter(Boolean);
 
@@ -8682,7 +8885,13 @@
     $('rolesTabBuilder')?.addEventListener('click', () => switchManageTab('builder'));
     $('rolesTabCategories')?.addEventListener('click', () => switchManageTab('categories'));
     $('rolesTabSources')?.addEventListener('click', () => switchManageTab('sources'));
+    $('rolesTabUsers')?.addEventListener('click', () => { switchManageTab('users'); loadAdminUsersPanel(); });
     $('rolesTabSettings')?.addEventListener('click', () => switchManageTab('settings'));
+    $('refreshUsersBtn')?.addEventListener('click', loadAdminUsersPanel);
+    $('usersSearchInput')?.addEventListener('input', renderAdminUsersList);
+    $('usersRegFilter')?.addEventListener('change', renderAdminUsersList);
+    $('usersStatusFilter')?.addEventListener('change', renderAdminUsersList);
+    $('usersSortSelect')?.addEventListener('change', renderAdminUsersList);
 
     document.querySelectorAll('.preset-dot').forEach((dot) => dot.addEventListener('click', () => { $('newRoleColor').value = dot.getAttribute('data-color'); }));
     $('cancelEditRoleBtn')?.addEventListener('click', resetRoleBuilderForm);

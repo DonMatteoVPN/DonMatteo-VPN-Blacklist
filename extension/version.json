@@ -1,10 +1,11 @@
 {
-  "version": "6.7.39",
-  "releasedAt": "2026-12-16T15:40:00.000Z",
+  "version": "6.7.40",
+  "releasedAt": "2026-12-16T15:50:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлено открытие карточек досье и ссылок из всплывающего окна расширения на sandbox-страницах (например, raw.githubusercontent.com): переходы теперь открываются через фоновый воркер (BL_OPEN_TAB -> chrome.tabs.create) в обход ограничения allow-popups"
+    "Подключена вкладка «Пользователи» в переключении вкладок Панели управления (switchManageTab) + права canManageUsers/canBanUsers, счётчик гостей онлайн и блокировка доступа",
+    "Исправлено нажатие на кнопку профиля Telegram внутри Telegram Mini App (openTelegramProfileUrl через Telegram.WebApp)"
   ]
 }
