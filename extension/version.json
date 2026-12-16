@@ -1,11 +1,10 @@
 {
-  "version": "6.7.17",
-  "releasedAt": "2026-12-16T09:35:00.000Z",
+  "version": "6.7.18",
+  "releasedAt": "2026-12-16T09:45:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Убран хардкод конкретного проекта из server.mjs (домен и redirectUri определяются динамически через PUBLIC_BASE_URL / платформу / заголовки запроса)",
-    "В расширение Chrome добавлены вход через Telegram («Войти через Telegram ↗») и связка аккаунтов Telegram ↔ GitHub в обе стороны"
+    "Исправлен переход на страницу входа Telegram OIDC (/auth/telegram/start и /auth/telegram/callback): при вызове через /api/index.mjs на Vercel сервер теперь корректно распознаёт маршрут входа и делает редирект на авторизацию Telegram вместо вывода статуса /health"
   ]
 }
