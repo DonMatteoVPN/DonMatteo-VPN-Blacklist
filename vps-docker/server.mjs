@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.28
+ *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.29
  *  Zero external npm dependencies! Pure Node.js 24 (`node:sqlite`, `node:http`, `node:crypto`).
  *
  *  Provides:
@@ -40,7 +40,7 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-const APP_VERSION = '6.7.28';
+const APP_VERSION = '6.7.29';
 const APP_ROOT = process.cwd();
 const SITE_DIR = path.join(APP_ROOT, 'site');
 const ASSETS_DIR = path.join(APP_ROOT, 'assets');
@@ -261,7 +261,7 @@ async function verifyGithubTokenCached(rawToken) {
   if (cached && Date.now() < cached.expiresAt) return cached.user;
   try {
     const res = await fetch('https://api.github.com/user', {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.28' },
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.29' },
     });
     if (!res.ok) return null;
     const u = await res.json();
@@ -1083,7 +1083,7 @@ async function syncExternalSourcesNow() {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 25000);
-      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.28' } });
+      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.29' } });
       clearTimeout(t);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const map = parsePayload(await res.text(), name);
@@ -1138,7 +1138,7 @@ function scheduleGitHubMirrorSync() {
       for (const [repoPath, content] of files) {
         let sha = null;
         const getRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.28' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.29' },
         });
         if (getRes.ok) {
           const prev = await getRes.json();
@@ -1148,7 +1148,7 @@ function scheduleGitHubMirrorSync() {
         }
         await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
           method: 'PUT',
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.28' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.29' },
           body: JSON.stringify({
             message: `chore(vps-mirror): sync ${repoPath}`,
             content: Buffer.from(content, 'utf8').toString('base64'),
@@ -1220,7 +1220,7 @@ async function importFromSeedAndGitHub(forceGitHub = false) {
     try {
       const ghHeaders = {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'DonMatteo-VPS-Importer/6.7.28',
+        'User-Agent': 'DonMatteo-VPS-Importer/6.7.29',
         ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
       };
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues?state=open&per_page=100`, { headers: ghHeaders });

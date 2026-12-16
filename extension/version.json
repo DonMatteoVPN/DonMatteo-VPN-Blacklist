@@ -1,12 +1,12 @@
 {
-  "version": "6.7.28",
-  "releasedAt": "2026-12-16T11:55:00.000Z",
+  "version": "6.7.29",
+  "releasedAt": "2026-12-16T12:15:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлен критический сбой Telegram OIDC на сервере (server.mjs): nonce и PKCE code_verifier/code_challenge теперь едины при отправке в Telegram и при проверке в /auth/telegram/callback (ранее sealOidcState генерировал другой nonce/seed)",
-    "Разрешён CORS для chrome-extension:// на сервере Telegram Auth и добавлена двусторонняя синхронизация Telegram-сессии в portal-auth.js",
-    "Переработан дизайн баннера и блока авторизации в расширении Chrome (без переноса кнопок, иконки Telegram и GitHub)"
+    "Баннер «Вход не выполнен» с кнопками Telegram и GitHub перенесён внутрь вкладки «Поиск» (не дублируется в «Настройках» и «Входящих»)",
+    "Починены кнопки Telegram и GitHub в баннере и в настройках расширения: обе сразу запускают авторизацию",
+    "Исправлена загрузка Telegram-сессии в окне расширения (popup.js + sync.js) и снятие бейджа AUTH при входе через Telegram"
   ]
 }

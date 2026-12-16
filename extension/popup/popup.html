@@ -11,7 +11,7 @@
       <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo VPN Blacklist" class="dm-logo" />
       <div class="dm-brand">
         <span class="dm-tag">DONMATTEO ECO SYSTEM</span>
-        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.7.28</span></h1>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.7.29</span></h1>
       </div>
       <div class="dm-head-actions">
         <button id="openAlertsWinHeadBtn" class="dm-icon-btn" type="button" title="Открыть входящие уведомления в отдельном окне">
@@ -37,25 +37,6 @@
       <div id="updStatusMsg" class="dm-upd-status dm-hidden"></div>
     </div>
 
-    <div id="authNeededBanner" class="dm-auth-alert-bar dm-hidden">
-      <div class="dm-auth-alert-head">
-        <div class="dm-auth-alert-txt">
-          <span class="dm-dot dm-dot-off"></span>
-          <span id="authNeededBannerText"><strong>Вход не выполнен</strong> · выберите способ</span>
-        </div>
-      </div>
-      <div class="dm-auth-alert-actions">
-        <button id="bannerTgLoginBtn" class="dm-banner-btn dm-banner-btn-tg dm-hidden" type="button">
-          <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-          <span>Telegram</span>
-        </button>
-        <button id="goLoginTabBtn" class="dm-banner-btn dm-banner-btn-gh" type="button">
-          <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.475 2 2 6.588 2 12.253c0 4.53 2.863 8.374 6.838 9.73.5.095.687-.222.687-.494 0-.244-.012-1.053-.012-1.91-2.513.475-3.163-.628-3.363-1.203-.112-.294-.6-1.203-1.025-1.445-.35-.193-.85-.669-.012-.681.787-.013 1.35.744 1.537 1.052.9 1.55 2.338 1.115 2.913.846.087-.668.35-1.115.637-1.371-2.225-.257-4.55-1.142-4.55-5.067 0-1.115.388-2.037 1.025-2.755-.1-.256-.45-1.307.1-2.716 0 0 .837-.27 2.75 1.051A9.38 9.38 0 0 1 12 6.844c.85.004 1.705.118 2.504.346 1.909-1.334 2.746-1.051 2.746-1.051.55 1.409.2 2.46.1 2.716.637.718 1.025 1.627 1.025 2.755 0 3.938-2.337 4.81-4.562 5.067.362.32.675.936.675 1.896 0 1.372-.013 2.474-.013 2.82 0 .272.188.59.688.494C19.138 20.627 22 16.77 22 12.253 22 6.588 17.525 2 12 2Z"/></svg>
-          <span>GitHub</span>
-        </button>
-      </div>
-    </div>
-
     <div class="dm-tabs" role="tablist">
       <button id="tabSearchBtn" class="dm-tab active" type="button">
         <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -75,6 +56,24 @@
 
     <!-- TAB 1: SEARCH -->
     <div id="panelSearch">
+  <div id="authNeededBanner" class="dm-auth-alert-bar dm-hidden">
+        <div class="dm-auth-alert-head">
+          <div class="dm-auth-alert-txt">
+            <span class="dm-dot dm-dot-off"></span>
+            <span id="authNeededBannerText"><strong>Вход не выполнен</strong> · выберите способ</span>
+          </div>
+        </div>
+        <div class="dm-auth-alert-actions">
+          <button id="bannerTgLoginBtn" class="dm-banner-btn dm-banner-btn-tg dm-hidden" type="button">
+            <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            <span>Telegram</span>
+          </button>
+          <button id="goLoginTabBtn" class="dm-banner-btn dm-banner-btn-gh" type="button">
+            <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.475 2 2 6.588 2 12.253c0 4.53 2.863 8.374 6.838 9.73.5.095.687-.222.687-.494 0-.244-.012-1.053-.012-1.91-2.513.475-3.163-.628-3.363-1.203-.112-.294-.6-1.203-1.025-1.445-.35-.193-.85-.669-.012-.681.787-.013 1.35.744 1.537 1.052.9 1.55 2.338 1.115 2.913.846.087-.668.35-1.115.637-1.371-2.225-.257-4.55-1.142-4.55-5.067 0-1.115.388-2.037 1.025-2.755-.1-.256-.45-1.307.1-2.716 0 0 .837-.27 2.75 1.051A9.38 9.38 0 0 1 12 6.844c.85.004 1.705.118 2.504.346 1.909-1.334 2.746-1.051 2.746-1.051.55 1.409.2 2.46.1 2.716.637.718 1.025 1.627 1.025 2.755 0 3.938-2.337 4.81-4.562 5.067.362.32.675.936.675 1.896 0 1.372-.013 2.474-.013 2.82 0 .272.188.59.688.494C19.138 20.627 22 16.77 22 12.253 22 6.588 17.525 2 12 2Z"/></svg>
+            <span>GitHub</span>
+          </button>
+        </div>
+      </div>
       <section class="dm-search-box">
         <input id="checkInput" type="text" placeholder="Telegram ID, @username или email..." autocomplete="off" />
         <button id="checkBtn" type="button">
@@ -165,8 +164,8 @@
                 <input id="extPatInput" type="password" placeholder="ghp_... или github_pat_..." autocomplete="off" />
                 <button id="extPatVerifyBtn" type="button">Войти</button>
               </div>
-              <div id="extAuthErr" class="dm-auth-err dm-hidden"></div>
             </div>
+            <div id="extAuthErr" class="dm-auth-err dm-hidden"></div>
           </div>
 
           <div id="extAuthLoggedIn" class="dm-hidden">

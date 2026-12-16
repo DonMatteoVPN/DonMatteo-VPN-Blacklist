@@ -247,7 +247,7 @@
           : `GitHub · Подтверждённый участник${tgPart}`;
       } else if (tgUser) {
         const tgLabel = tgUser.username ? `@${tgUser.username}` : (tgUser.displayName || `TG ${tgUser.id}`);
-        $('extAuthAvatar').src = tgUser.photoUrl || '../assets/icons/dm-blacklist-128.png';
+        $('extAuthAvatar').src = tgUser.avatar_url || tgUser.photoUrl || '../assets/icons/dm-blacklist-128.png';
         $('extAuthLogin').textContent = `${tgLabel} (TG) ✓`;
         const ghPart = linkedGh ? ` · GitHub @${linkedGh}` : ' · GitHub не привязан';
         $('extRoleLine').textContent = roleObj
@@ -298,14 +298,16 @@
     renderAlertsInbox();
   }
 
-  function renderDb(nextDb, nextAlerts, nextPrefs, isReady, nextVerified) {
+  function renderDb(nextDb, nextAlerts, nextPrefs, isReady, nextVerified, nextTgAuth) {
     if (nextPrefs) prefs = nextPrefs;
     if (Array.isArray(nextAlerts)) alerts = nextAlerts;
     if (nextVerified !== undefined) verifiedUser = nextVerified;
+    if (nextTgAuth !== undefined) tgSessionAuth = nextTgAuth;
     if (typeof isReady === 'boolean') renderUpdaterStatus(isReady, prefs);
     if (nextDb) {
       db = nextDb;
       if (nextVerified === undefined && db.verifiedUser) verifiedUser = db.verifiedUser;
+      if (nextTgAuth === undefined && db.tgAuth !== undefined) tgSessionAuth = db.tgAuth || null;
       if (typeof db.nativeUpdaterReady === 'boolean') renderUpdaterStatus(db.nativeUpdaterReady, prefs);
       const totalActiveBanned = db.stats?.totalActiveBanned ?? ((db.stats?.banned ?? 0) + (db.externalCount ?? 0));
       const totalUnbanned = db.stats?.totalUnbanned ?? (db.stats?.unbanned ?? 0);
@@ -420,7 +422,35 @@
   $('tabSearchBtn').addEventListener('click', () => switchTab('search'));
   $('tabAlertsBtn').addEventListener('click', () => switchTab('alerts'));
   $('tabSettingsBtn').addEventListener('click', () => switchTab('settings'));
-  $('goLoginTabBtn')?.addEventListener('click', () => switchTab('settings'));
+  function startTelegramLogin(btnEl) {
+    const err = $('extAuthErr');
+    const directBase = String(db?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
+    if (directBase) {
+      openTab(`${directBase}/auth/telegram/start`);
+      return;
+    }
+    const lbl = btnEl?.querySelector('span');
+    const prevTxt = lbl ? lbl.textContent : '';
+    if (btnEl) btnEl.disabled = true;
+    if (lbl) lbl.textContent = 'Открытие...';
+    chrome.runtime.sendMessage({ type: 'BL_TG_LOGIN_START', authUrl: '' }, (res) => {
+      if (btnEl) btnEl.disabled = false;
+      if (lbl && prevTxt) lbl.textContent = prevTxt;
+      if (!res?.ok) {
+        switchTab('settings');
+        if (err) {
+          err.textContent = res?.error || 'Не удалось запустить вход через Telegram';
+          err.classList.remove('dm-hidden');
+        }
+      }
+    });
+  }
+
+  $('bannerTgLoginBtn')?.addEventListener('click', () => startTelegramLogin($('bannerTgLoginBtn')));
+  $('goLoginTabBtn')?.addEventListener('click', () => {
+    switchTab('settings');
+    $('extOauthLoginBtn')?.click();
+  });
 
   const openStandaloneAlerts = () => chrome.runtime.sendMessage({ type: 'BL_OPEN_ALERTS_WINDOW' });
   $('openAlertsWinBtn').addEventListener('click', openStandaloneAlerts);
@@ -533,20 +563,7 @@
     });
   });
 
-  $('extTgLoginBtn')?.addEventListener('click', () => {
-    const err = $('extAuthErr');
-    const btn = $('extTgLoginBtn');
-    btn.disabled = true;
-    const lbl = btn.querySelector('span'); if (lbl) lbl.textContent = 'Открытие Telegram...';
-    chrome.runtime.sendMessage({ type: 'BL_TG_LOGIN_START', authUrl: db?.telegramAuthUrl || '' }, (res) => {
-      btn.disabled = false;
-      const lbl = btn.querySelector('span'); if (lbl) lbl.textContent = 'Войти через Telegram';
-      if (!res?.ok && err) {
-        err.textContent = res?.error || 'Не удалось запустить вход через Telegram';
-        err.classList.remove('dm-hidden');
-      }
-    });
-  });
+  $('extTgLoginBtn')?.addEventListener('click', () => startTelegramLogin($('extTgLoginBtn')));
 
   $('extLinkTgBtn')?.addEventListener('click', () => {
     const lMsg = $('extLinkMsg');
@@ -605,7 +622,7 @@
     const finishLogout = (res) => {
       verifiedUser = null;
       tgSessionAuth = null;
-      if (!chrome.runtime.lastError && res?.ok) renderDb(res.db || db, alerts, prefs, nativeReady, null);
+      if (!chrome.runtime.lastError && res?.ok) renderDb(res.db || db, alerts, prefs, nativeReady, null, null);
     };
     if (tgSessionAuth && !verifiedUser) {
       chrome.runtime.sendMessage({ type: 'BL_TG_LOGOUT' }, finishLogout);
@@ -631,18 +648,25 @@
     chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (res) => {
       if (!chrome.runtime.lastError && res?.db) {
         pendingFlow = res.pendingDeviceFlow || null;
-        renderDb(res.db, res.alerts, res.prefs, res.nativeUpdaterReady, res.verifiedUser);
+        renderDb(res.db, res.alerts, res.prefs, res.nativeUpdaterReady, res.verifiedUser, res.tgAuth ?? res.db?.tgAuth ?? null);
       }
     });
+  });
+
+  chrome.storage.local.get('dm_vpn_blacklist_tg_auth_v6725', (sr) => {
+    if (!chrome.runtime.lastError && sr?.dm_vpn_blacklist_tg_auth_v6725?.sessionToken) {
+      tgSessionAuth = sr.dm_vpn_blacklist_tg_auth_v6725;
+      renderNotificationControls();
+    }
   });
 
   chrome.runtime.sendMessage({ type: 'BL_GET_DB' }, (res) => {
     if (!chrome.runtime.lastError && res?.db) {
       pendingFlow = res.pendingDeviceFlow || null;
-      renderDb(res.db, res.alerts, res.prefs, res.nativeUpdaterReady, res.verifiedUser);
+      renderDb(res.db, res.alerts, res.prefs, res.nativeUpdaterReady, res.verifiedUser, res.tgAuth ?? res.db?.tgAuth ?? null);
     } else {
       chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (r2) => {
-        if (!chrome.runtime.lastError && r2?.db) renderDb(r2.db, r2.alerts, r2.prefs, r2.nativeUpdaterReady, r2.verifiedUser);
+        if (!chrome.runtime.lastError && r2?.db) renderDb(r2.db, r2.alerts, r2.prefs, r2.nativeUpdaterReady, r2.verifiedUser, r2.tgAuth ?? r2.db?.tgAuth ?? null);
       });
     }
   });

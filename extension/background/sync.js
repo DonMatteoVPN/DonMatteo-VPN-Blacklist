@@ -393,7 +393,7 @@ function getMandatoryEventsForRole(config, roleObj) {
 
 async function updateBadge(hasUpdate, unreadCount, isAuthorized) {
   try {
-    const authed = typeof isAuthorized === 'boolean' ? isAuthorized : Boolean(await getStoredAuth());
+    const authed = typeof isAuthorized === 'boolean' ? isAuthorized : Boolean((await getStoredAuth()) || (await getStoredTgAuth()));
     if (hasUpdate) {
       await chrome.action.setBadgeText({ text: 'UPD' });
       await chrome.action.setBadgeBackgroundColor({ color: '#ff7a18' });
@@ -401,14 +401,14 @@ async function updateBadge(hasUpdate, unreadCount, isAuthorized) {
       await chrome.action.setTitle({
         title: authed
           ? 'DonMatteo VPN Blacklist — Доступно обновление'
-          : 'DonMatteo VPN Blacklist — Доступно обновление · Требуется вход в GitHub',
+          : 'DonMatteo VPN Blacklist — Доступно обновление · Требуется вход',
       });
     } else if (!authed) {
       await chrome.action.setBadgeText({ text: 'AUTH' });
       await chrome.action.setBadgeBackgroundColor({ color: '#f59e0b' });
       if (chrome.action.setBadgeTextColor) await chrome.action.setBadgeTextColor({ color: '#09090b' });
       await chrome.action.setTitle({
-        title: 'DonMatteo VPN Blacklist — Не авторизован (нажмите, чтобы войти через GitHub)',
+        title: 'DonMatteo VPN Blacklist — Не авторизован (нажмите, чтобы войти через Telegram или GitHub)',
       });
     } else if (unreadCount > 0) {
       await chrome.action.setBadgeText({ text: unreadCount > 99 ? '99+' : String(unreadCount) });
@@ -914,7 +914,7 @@ async function fetchDatabaseAndCheckUpdateInner() {
     const ghHeaders = { Accept: 'application/vnd.github+json', ...(authRec?.token ? { Authorization: `Bearer ${authRec.token}` } : {}) };
 
     const ghTok = authRec?.token || '';
-    const [indexData, liveIssRes, configData, rolesData, linksData, unbansData, notifStoreData, extRes, bedRes, verInfo, pingRes, prefs, verifiedUser] = await Promise.all([
+    const [indexData, liveIssRes, configData, rolesData, linksData, unbansData, notifStoreData, extRes, bedRes, verInfo, pingRes, prefs, verifiedUser, tgAuth] = await Promise.all([
       fetchRepoJsonFresh('data/index.json', BL_SYNC.indexUrl, ts, ghTok),
       fetch(BL_SYNC.openIssuesApiUrl, { cache: 'no-store', headers: ghHeaders }).catch(() => ({ ok: false })),
       fetchRepoJsonFresh('data/config.json', BL_SYNC.configUrl, ts, ghTok),
@@ -928,6 +928,7 @@ async function fetchDatabaseAndCheckUpdateInner() {
       sendNative({ action: 'ping' }),
       getPrefs(),
       getVerifiedUser(),
+      getStoredTgAuth(),
     ]);
 
     const index = indexData || { stats: {}, cases: [] };
@@ -1008,7 +1009,7 @@ async function fetchDatabaseAndCheckUpdateInner() {
     };
     const notifState = await processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser, externalMap);
 
-    await updateBadge(verInfo.hasUpdate, notifState.unreadCount, Boolean(verifiedUser));
+    await updateBadge(verInfo.hasUpdate, notifState.unreadCount, Boolean(verifiedUser || tgAuth));
 
     const db = {
       syncedAt: ts, status: 'ok', localVersion, latestVersion: verInfo.latestVersion,
@@ -1021,6 +1022,7 @@ async function fetchDatabaseAndCheckUpdateInner() {
       stats: index.stats || {}, cases, unbannedIds, externalMap, externalSources,
       externalCount: activeExternalCount, rawExternalCount: Object.keys(externalMap).length, bedolagaMap, bedolagaCount: activeExternalCount,
       verifiedUser,
+      tgAuth,
       linkedTelegram: verifiedUser ? (Object.entries(linksJson?.byGithub || {}).find(([gh]) => gh.toLowerCase() === verifiedUser.login.toLowerCase())?.[1] || null) : null,
       roleObj: notifState.roleObj, mandatoryEvents: notifState.mandatoryEvents,
       canApproveRoleRequests: Boolean(notifState.canApproveRoleRequests),
@@ -1084,6 +1086,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       if (db) {
         db.nativeUpdaterReady = Boolean(pingRes && pingRes.ok && pingRes.ready);
         db.verifiedUser = verifiedUser;
+        db.tgAuth = tgAuth;
       }
       if (pendingDeviceFlow && !bgDeviceFlowTimer) {
         scheduleBackgroundDevicePoll(2000);
@@ -1141,7 +1144,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
 
   if (msg.type === 'BL_LOGOUT_GITHUB') {
-    chrome.storage.local.remove(BL_SYNC.authKey).then(async () => {
+    chrome.storage.local.remove([BL_SYNC.authKey, BL_SYNC.tgAuthKey]).then(async () => {
       await refreshBadgeFromStorage();
       const db = await fetchDatabaseAndCheckUpdate();
       sendResponse({ ok: true, db });
