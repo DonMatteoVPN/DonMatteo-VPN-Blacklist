@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.18
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.20
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1151,7 +1151,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.18)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.20)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -1255,7 +1255,7 @@
 
   function mountTelegramLoginWidgets() {
     const base = getTelegramBackendUrl();
-    const inMiniApp = Boolean(state.tgInitData);
+    const inMiniApp = Boolean(state.tgInitData || state.tgWebAppUser);
     const showBox = Boolean(base);
 
     $('gateTelegramAuthBox')?.classList.toggle('hidden', !showBox);
@@ -1327,19 +1327,37 @@
     openModal('accountModal');
   }
 
+  function extractTelegramWebAppInitData() {
+    const tg = window.Telegram?.WebApp;
+    if (tg && typeof tg.initData === 'string' && tg.initData.trim()) {
+      return tg.initData.trim();
+    }
+    // Fallback: extract `tgWebAppData` from URL hash or query string if Telegram launched Mini App with hash params
+    const combined = `${window.location.search || ''}&${window.location.hash || ''}`;
+    const m = combined.match(/tgWebAppData=([^&#]+)/);
+    if (m && m[1]) {
+      try {
+        const decoded = decodeURIComponent(m[1]);
+        if (/hash=/.test(decoded)) return decoded;
+      } catch {}
+    }
+    return '';
+  }
+
   function initTelegramMiniAppEnvironment() {
     const tg = window.Telegram?.WebApp;
-    if (!tg || !tg.initData) return;
-    state.tgInitData = tg.initData;
-    state.tgWebAppUser = tg.initDataUnsafe?.user || null;
+    const initData = extractTelegramWebAppInitData();
+    const unsafeUser = tg?.initDataUnsafe?.user || null;
+    if (!initData && !unsafeUser) return;
+    state.tgInitData = initData;
+    state.tgWebAppUser = unsafeUser;
     document.body.classList.add('tg-miniapp');
     try {
-      tg.ready();
-      tg.expand();
-      if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#09090b');
-      if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor('#09090b');
+      tg?.ready?.();
+      tg?.expand?.();
+      if (typeof tg?.setHeaderColor === 'function') tg.setHeaderColor('#09090b');
+      if (typeof tg?.setBackgroundColor === 'function') tg.setBackgroundColor('#09090b');
     } catch {}
-    // Inside Mini App, default to seamless entry instead of blocking welcome modal if backend isn't deployed yet
     if (!getTelegramBackendUrl() && !localStorage.getItem(TOKEN_KEY)) {
       sessionStorage.setItem(GUEST_KEY, '1');
     }
@@ -7541,8 +7559,15 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ githubToken: state.token }),
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok || !data.authorizeUrl) throw new Error(data.error || `HTTP ${res.status}`);
+        const rawText = await res.text().catch(() => '');
+        let data = {};
+        try { data = rawText ? JSON.parse(rawText) : {}; } catch {}
+        if (!res.ok) {
+          throw new Error(data.error || rawText.slice(0, 120) || `HTTP ${res.status}`);
+        }
+        if (!data.ok || !data.authorizeUrl) {
+          throw new Error(data.error || 'Сервер вернул ответ без authorizeUrl (проверьте деплой telegram-miniapp-server на Vercel)');
+        }
         window.location.href = data.authorizeUrl;
       } catch (err) {
         $('accLinkMsg').textContent = `Ошибка привязки Telegram: ${err.message}`;
@@ -7561,8 +7586,12 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ githubToken: state.token, initData: state.tgInitData }),
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        const rawText = await res.text().catch(() => '');
+        let data = {};
+        try { data = rawText ? JSON.parse(rawText) : {}; } catch {}
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || rawText.slice(0, 120) || `HTTP ${res.status}`);
+        }
         if (data.links) state.links = data.links;
         $('accLinkMsg').textContent = 'Аккаунт Telegram успешно привязан к вашему GitHub!';
         $('accLinkMsg').className = 'alert';
@@ -8198,6 +8227,8 @@
     try { window.postMessage({ source: 'dm-portal', type: 'REQUEST_EXT_AUTH' }, window.location.origin); } catch {}
     let initialToken = captureOAuthHashToken();
     await loadAllData();
+    initTelegramMiniAppEnvironment();
+    mountTelegramLoginWidgets();
     if (state.vpsMode) connectVpsRealtimeStream();
     if (!state.vpsMode) {
       state.portalAlertsTimer = setInterval(() => {
@@ -8211,12 +8242,17 @@
       $('authGate')?.classList.add('hidden');
       closeModal('authModal');
       const ok = await hydrateTelegramSession(localStorage.getItem(TG_SESSION_KEY));
-      if (!ok && !state.token) await hydrateAuth(null);
+      if (!ok && state.tgInitData) {
+        await loginWithTelegramMiniApp(true);
+      }
+      if (!state.user && !state.token) await hydrateAuth(null);
     } else if (initialToken) {
       $('authGate')?.classList.add('hidden');
       closeModal('authModal');
       await hydrateAuth(initialToken);
     } else if (state.tgInitData && getTelegramBackendUrl()) {
+      $('authGate')?.classList.add('hidden');
+      closeModal('authModal');
       const ok = await loginWithTelegramMiniApp(true);
       if (!ok && !state.token) await hydrateAuth(null);
     } else if (localStorage.getItem(TG_SESSION_KEY) && getTelegramBackendUrl()) {
@@ -8224,7 +8260,6 @@
       if (!ok && !state.token) await hydrateAuth(null);
     } else if (!state.token) {
       await hydrateAuth(null);
-      // Retry handshake with extension bridge in case Chrome restored the tab before extension storage warmed up
       for (const delay of [500, 1800]) {
         setTimeout(() => {
           if (!state.user && sessionStorage.getItem('dm_manual_logout_v53') !== '1') {
@@ -8233,6 +8268,8 @@
         }, delay);
       }
     }
+    syncAuthGateAndGuards();
+    renderAuthUi();
     await handleRoute();
   })();
 })();

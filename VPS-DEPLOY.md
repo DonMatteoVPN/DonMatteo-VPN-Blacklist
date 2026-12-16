@@ -1,4 +1,4 @@
-# Перенос и запуск «DonMatteo Eco System — VPN Blacklist» на вашем VPS в одном Docker Compose (v6.7.18)
+# Перенос и запуск «DonMatteo Eco System — VPN Blacklist» на вашем VPS в одном Docker Compose (v6.7.20)
 
 Платформа поддерживает **два полноценных режима работы из одного и того же репозитория**:
 

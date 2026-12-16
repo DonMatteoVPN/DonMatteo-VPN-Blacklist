@@ -1,10 +1,10 @@
 {
-  "version": "6.7.18",
-  "releasedAt": "2026-12-16T09:45:00.000Z",
+  "version": "6.7.20",
+  "releasedAt": "2026-12-16T10:05:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлен переход на страницу входа Telegram OIDC (/auth/telegram/start и /auth/telegram/callback): при вызове через /api/index.mjs на Vercel сервер теперь корректно распознаёт маршрут входа и делает редирект на авторизацию Telegram вместо вывода статуса /health"
+    "Улучшена обработка ответа сервера при привязке Telegram (/auth/link/start-from-github и /auth/link/webapp): добавлен разбор текстового/HTML-ответа и понятное сообщение при отсутствии authorizeUrl вместо «HTTP 200»"
   ]
 }

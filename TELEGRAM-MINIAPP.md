@@ -1,4 +1,4 @@
-# Авторизация через Telegram (OIDC + Mini App), объединение аккаунтов и бесплатный хостинг (v6.7.18)
+# Авторизация через Telegram (OIDC + Mini App), объединение аккаунтов и бесплатный хостинг (v6.7.20)
 
 Портал реализует **Telegram OpenID Connect (OIDC)** с **Client ID + Client Secret + PKCE (S256) + проверкой `id_token` через JWKS**, работу внутри **Telegram Mini App** и **объединение аккаунтов GitHub ↔ Telegram** (`data/links.json`).
 
