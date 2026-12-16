@@ -93,7 +93,7 @@
     "memberVoteWeight": 1,
     "banQuorumScore": 12,
     "banMinApprovalRatio": 0.75,
-    "banVotingWindowHours": 24,
+    "banVotingWindowHours": 48,
     "appealQuorumScore": 12,
     "appealMinApprovalRatio": 0.75,
     "appealVotingWindowHours": 48,
