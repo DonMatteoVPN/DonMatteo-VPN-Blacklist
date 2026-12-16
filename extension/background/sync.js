@@ -19,7 +19,8 @@ const BL_SYNC = Object.freeze({
   storageKey: 'dm_vpn_blacklist_db_v3',
   prefsKey: 'dm_vpn_blacklist_prefs_v50',
   authKey: 'dm_vpn_blacklist_verified_auth_v53',
-  tgAuthKey: 'dm_vpn_blacklist_tg_auth_v6717',
+  tgAuthKey: 'dm_vpn_blacklist_tg_auth_v6725',
+  tgAuthUrlKey: 'dm_vpn_blacklist_tg_auth_url_v6725',
   portalTgJwtKey: 'dm_vpn_blacklist_tg_jwt_v55',
   deviceFlowKey: 'dm_vpn_blacklist_device_flow_v55',
   snapshotKey: 'dm_vpn_blacklist_seen_v50',
@@ -314,15 +315,20 @@ async function verifyAndSaveTelegramSession(sessionToken, authServerUrl) {
     if (parts.length === 3) {
       const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
       const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
-      const payload = JSON.parse(atob(b64 + pad));
-      if (payload && (payload.id || payload.sub)) {
+      const raw = atob(b64 + pad);
+      const bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+      const payload = JSON.parse(new TextDecoder('utf-8').decode(bytes));
+      if (payload && (payload.id || payload.sub || payload.login)) {
+        const uid = String(payload.id || payload.sub || payload.login);
         const u = {
-          id: String(payload.id || payload.sub),
-          username: payload.username || '',
+          id: uid,
+          login: payload.login || `tg:${uid}`,
+          username: payload.username || payload.preferred_username || '',
           firstName: payload.firstName || payload.first_name || '',
           lastName: payload.lastName || payload.last_name || '',
-          displayName: payload.displayName || payload.firstName || payload.username || `TG ${payload.id || payload.sub}`,
-          photoUrl: payload.photoUrl || payload.photo_url || '',
+          displayName: payload.displayName || payload.name || payload.firstName || payload.username || `TG ${uid}`,
+          photoUrl: payload.photoUrl || payload.photo_url || payload.avatar_url || payload.picture || '',
           linkedGithub: payload.linkedGithub || null,
         };
         const rec = await setStoredTgAuth(tok, u, baseUrl);

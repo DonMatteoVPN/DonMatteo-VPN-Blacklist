@@ -1,10 +1,10 @@
 {
-  "version": "6.7.24",
-  "releasedAt": "2026-12-16T10:55:00.000Z",
+  "version": "6.7.25",
+  "releasedAt": "2026-12-16T11:10:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Улучшена обработка обратного вызова /auth/telegram/callback и синхронизация Telegram-сессии между порталом и расширением Chrome (v6.7.24)"
+    "Исправлен вход на форум и в расширение после подтверждения Telegram OIDC: сессия Telegram сохраняется и гидратируется сразу при возврате с #tg_token= даже если сервер /auth/me отвечает медленно или конфиг ещё не перезагружен"
   ]
 }

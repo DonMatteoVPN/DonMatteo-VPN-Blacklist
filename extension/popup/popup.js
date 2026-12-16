@@ -489,8 +489,8 @@
       verifiedUser = changes.dm_vpn_blacklist_verified_auth_v53.newValue?.user || null;
       renderNotificationControls();
     }
-    if (changes.dm_vpn_blacklist_tg_auth_v6717) {
-      tgSessionAuth = changes.dm_vpn_blacklist_tg_auth_v6717.newValue || null;
+    if (changes.dm_vpn_blacklist_tg_auth_v6725) {
+      tgSessionAuth = changes.dm_vpn_blacklist_tg_auth_v6725.newValue || null;
       renderNotificationControls();
     }
     if (changes.dm_vpn_blacklist_device_flow_v55) {
