@@ -12,7 +12,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=6.7.10" />
+  <link rel="stylesheet" href="styles.css?v=6.7.11" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -105,7 +105,7 @@
           <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
           <div class="brand-meta">
             <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
-            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.7.10</span></span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.7.11</span></span>
           </div>
         </a>
       </div>
@@ -184,7 +184,7 @@
       <div class="nav-group">
         <div class="nav-group-title">Инструменты</div>
         <a href="#/integrate" data-nav="integrate" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg></span><span class="nav-txt">Подключение к боту</span></span></a>
-        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.7.10</span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.7.11</span></a>
         <a href="#/rules" data-nav="rules" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="nav-txt">Правила и роли</span></span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
           <span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span><span id="navRolesLabel" class="nav-txt">Управление</span></span>
@@ -594,7 +594,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Vivaldi · Яндекс</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.7.10</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.7.11</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">
@@ -938,7 +938,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
             </div>
           </div>
 
-          <!-- TAB 5: Enterprise Structured Settings (v6.7.10) -->
+          <!-- TAB 5: Enterprise Structured Settings (v6.7.11) -->
           <div id="rolesSettingsPanel" class="hidden">
             <form id="forumSettingsForm" class="stack-cards">
               <!-- 01: Core GitHub & Notification Bot -->
@@ -1207,11 +1207,20 @@ JWT_SECRET=&lt;Любая длинная случайная строка (32+ с
     <button id="bottomMenuBtn" class="mnav-item" type="button"><span class="mnav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></span><span>Меню</span></button>
   </nav>
 
-  <div id="lightboxModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div id="lightboxModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Просмотр изображения">
     <div class="modal-backdrop" data-close-modal="lightboxModal"></div>
     <div class="lightbox-inner">
-      <button class="icon-btn lightbox-close" data-close-modal="lightboxModal" type="button">✕</button>
-      <img id="lightboxImg" class="lightbox-img" alt="Доказательство" />
+      <div class="lightbox-topbar">
+        <div class="lightbox-zoom-controls">
+          <button id="lbZoomOutBtn" class="icon-btn icon-btn-sm" type="button" title="Уменьшить (-)" aria-label="Уменьшить">−</button>
+          <button id="lbZoomResetBtn" class="btn btn-secondary btn-xs lb-zoom-pct" type="button" title="Сбросить масштаб (0)">100%</button>
+          <button id="lbZoomInBtn" class="icon-btn icon-btn-sm" type="button" title="Увеличить (+)" aria-label="Увеличить">+</button>
+        </div>
+        <button class="icon-btn icon-btn-sm lightbox-close-btn" data-close-modal="lightboxModal" type="button" title="Закрыть (Esc)" aria-label="Закрыть">✕</button>
+      </div>
+      <div id="lightboxStage" class="lightbox-stage">
+        <img id="lightboxImg" class="lightbox-img" alt="Доказательство" draggable="false" />
+      </div>
       <div class="lightbox-bar">
         <span id="lightboxCaption" class="muted"></span>
         <a id="lightboxOrigLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span>Открыть оригинал</span></a>
@@ -1591,6 +1600,6 @@ JWT_SECRET=&lt;Любая длинная случайная строка (32+ с
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="app.js?v=6.7.10"></script>
+  <script src="app.js?v=6.7.11"></script>
 </body>
 </html>

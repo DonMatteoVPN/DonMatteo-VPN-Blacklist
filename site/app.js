@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.10
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.11
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1151,7 +1151,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.10)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.11)
   // ---------------------------------------------------------------------------
   function getTelegramBackendUrl() {
     return String(state.config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
@@ -2145,16 +2145,258 @@
     }).join('');
   }
 
+
+  const lbZoom = {
+    scale: 1,
+    minScale: 1,
+    maxScale: 6,
+    x: 0,
+    y: 0,
+    dragging: false,
+    dragStartX: 0,
+    dragStartY: 0,
+    dragOrigX: 0,
+    dragOrigY: 0,
+    pinching: false,
+    pinchStartDist: 0,
+    pinchStartScale: 1,
+    pinchLastMidX: 0,
+    pinchLastMidY: 0,
+    lastTapAt: 0,
+    lastTapX: 0,
+    lastTapY: 0,
+  };
+
+  function clampLightboxPan() {
+    if (lbZoom.scale <= 1.005) {
+      lbZoom.scale = 1;
+      lbZoom.x = 0;
+      lbZoom.y = 0;
+      return;
+    }
+    const stage = $('lightboxStage');
+    const img = $('lightboxImg');
+    if (!stage || !img) return;
+    const sw = stage.clientWidth || window.innerWidth;
+    const sh = stage.clientHeight || window.innerHeight;
+    const iw = (img.offsetWidth || sw) * lbZoom.scale;
+    const ih = (img.offsetHeight || sh) * lbZoom.scale;
+    const maxX = Math.max(0, (iw - sw) / 2 + 24);
+    const maxY = Math.max(0, (ih - sh) / 2 + 24);
+    lbZoom.x = Math.max(-maxX, Math.min(maxX, lbZoom.x));
+    lbZoom.y = Math.max(-maxY, Math.min(maxY, lbZoom.y));
+  }
+
+  function applyLightboxTransform(instant = false) {
+    const img = $('lightboxImg');
+    if (!img) return;
+    clampLightboxPan();
+    img.classList.toggle('is-zoomed', lbZoom.scale > 1.01);
+    img.classList.toggle('is-dragging', lbZoom.dragging);
+    img.classList.toggle('is-pinching', instant || lbZoom.pinching);
+    img.style.transform = `translate3d(${lbZoom.x.toFixed(1)}px, ${lbZoom.y.toFixed(1)}px, 0) scale(${lbZoom.scale.toFixed(4)})`;
+
+    const pct = Math.round(lbZoom.scale * 100);
+    if ($('lbZoomResetBtn')) $('lbZoomResetBtn').textContent = `${pct}%`;
+    if ($('lbZoomOutBtn')) $('lbZoomOutBtn').disabled = lbZoom.scale <= lbZoom.minScale + 0.01;
+    if ($('lbZoomInBtn')) $('lbZoomInBtn').disabled = lbZoom.scale >= lbZoom.maxScale - 0.01;
+  }
+
+  function resetLightboxZoom(instant = true) {
+    lbZoom.scale = 1;
+    lbZoom.x = 0;
+    lbZoom.y = 0;
+    lbZoom.dragging = false;
+    lbZoom.pinching = false;
+    applyLightboxTransform(instant);
+  }
+
+  function setLightboxZoom(targetScale, focalX, focalY, instant = false) {
+    const oldScale = lbZoom.scale;
+    const nextScale = Math.max(lbZoom.minScale, Math.min(lbZoom.maxScale, targetScale));
+    if (Math.abs(nextScale - oldScale) < 0.001) {
+      applyLightboxTransform(instant);
+      return;
+    }
+    const stage = $('lightboxStage');
+    if (stage && Number.isFinite(focalX) && Number.isFinite(focalY)) {
+      const rect = stage.getBoundingClientRect();
+      const dx = focalX - (rect.left + rect.width / 2);
+      const dy = focalY - (rect.top + rect.height / 2);
+      const ratio = nextScale / oldScale;
+      lbZoom.x = dx - (dx - lbZoom.x) * ratio;
+      lbZoom.y = dy - (dy - lbZoom.y) * ratio;
+    }
+    lbZoom.scale = nextScale;
+    applyLightboxTransform(instant);
+  }
+
+  function openLightbox(url, name) {
+    const img = $('lightboxImg');
+    if (!img || !url) return;
+    resetLightboxZoom(true);
+    img.src = url;
+    if ($('lightboxCaption')) $('lightboxCaption').textContent = name || '';
+    if ($('lightboxOrigLink')) $('lightboxOrigLink').href = url;
+    openModal('lightboxModal');
+  }
+
+  function bindLightboxZoomEvents() {
+    const stage = $('lightboxStage');
+    const img = $('lightboxImg');
+    if (!stage || !img || stage.dataset.zoomBound) return;
+    stage.dataset.zoomBound = '1';
+
+    img.addEventListener('load', () => resetLightboxZoom(true));
+
+    // Toolbar buttons (+ / - / 100%)
+    $('lbZoomInBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setLightboxZoom(lbZoom.scale * 1.4, NaN, NaN, false);
+    });
+    $('lbZoomOutBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setLightboxZoom(lbZoom.scale / 1.4, NaN, NaN, false);
+    });
+    $('lbZoomResetBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      resetLightboxZoom(false);
+    });
+
+    // Desktop: Mouse wheel & trackpad pinch zoom toward cursor
+    stage.addEventListener('wheel', (e) => {
+      if ($('lightboxModal')?.classList.contains('hidden')) return;
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.18 : (1 / 1.18);
+      setLightboxZoom(lbZoom.scale * factor, e.clientX, e.clientY, true);
+    }, { passive: false });
+
+    // Desktop: Double-click toggles 100% <-> 250% at cursor
+    stage.addEventListener('dblclick', (e) => {
+      if (e.target !== img) return;
+      e.preventDefault();
+      if (lbZoom.scale > 1.15) resetLightboxZoom(false);
+      else setLightboxZoom(2.5, e.clientX, e.clientY, false);
+    });
+
+    // Desktop: Click empty dark area outside image closes modal when not zoomed
+    stage.addEventListener('click', (e) => {
+      if (e.target === stage && lbZoom.scale <= 1.01) {
+        closeModal('lightboxModal');
+      }
+    });
+
+    // Desktop: Mouse drag to pan when zoomed
+    img.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || lbZoom.scale <= 1.01) return;
+      e.preventDefault();
+      lbZoom.dragging = true;
+      lbZoom.dragStartX = e.clientX;
+      lbZoom.dragStartY = e.clientY;
+      lbZoom.dragOrigX = lbZoom.x;
+      lbZoom.dragOrigY = lbZoom.y;
+      applyLightboxTransform(true);
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!lbZoom.dragging) return;
+      lbZoom.x = lbZoom.dragOrigX + (e.clientX - lbZoom.dragStartX);
+      lbZoom.y = lbZoom.dragOrigY + (e.clientY - lbZoom.dragStartY);
+      applyLightboxTransform(true);
+    });
+    window.addEventListener('mouseup', () => {
+      if (!lbZoom.dragging) return;
+      lbZoom.dragging = false;
+      applyLightboxTransform(false);
+    });
+
+    // Mobile / Touch: 2-finger pinch-to-zoom, 1-finger pan & double-tap zoom!
+    const getTouchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+    stage.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        lbZoom.dragging = false;
+        lbZoom.pinching = true;
+        lbZoom.pinchStartDist = Math.max(10, getTouchDist(e.touches[0], e.touches[1]));
+        lbZoom.pinchStartScale = lbZoom.scale;
+        lbZoom.pinchLastMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        lbZoom.pinchLastMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        applyLightboxTransform(true);
+      } else if (e.touches.length === 1) {
+        const t = e.touches[0];
+        const now = Date.now();
+        const distPrev = Math.hypot(t.clientX - lbZoom.lastTapX, t.clientY - lbZoom.lastTapY);
+        if (now - lbZoom.lastTapAt < 300 && distPrev < 42 && e.target === img) {
+          e.preventDefault();
+          lbZoom.lastTapAt = 0;
+          if (lbZoom.scale > 1.15) resetLightboxZoom(false);
+          else setLightboxZoom(2.5, t.clientX, t.clientY, false);
+          return;
+        }
+        lbZoom.lastTapAt = now;
+        lbZoom.lastTapX = t.clientX;
+        lbZoom.lastTapY = t.clientY;
+
+        if (lbZoom.scale > 1.01) {
+          e.preventDefault();
+          lbZoom.dragging = true;
+          lbZoom.dragStartX = t.clientX;
+          lbZoom.dragStartY = t.clientY;
+          lbZoom.dragOrigX = lbZoom.x;
+          lbZoom.dragOrigY = lbZoom.y;
+          applyLightboxTransform(true);
+        }
+      }
+    }, { passive: false });
+
+    stage.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && lbZoom.pinching) {
+        e.preventDefault();
+        const dist = getTouchDist(e.touches[0], e.touches[1]);
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        lbZoom.x += (midX - lbZoom.pinchLastMidX);
+        lbZoom.y += (midY - lbZoom.pinchLastMidY);
+        lbZoom.pinchLastMidX = midX;
+        lbZoom.pinchLastMidY = midY;
+        const nextScale = lbZoom.pinchStartScale * (dist / lbZoom.pinchStartDist);
+        setLightboxZoom(nextScale, midX, midY, true);
+      } else if (e.touches.length === 1 && lbZoom.dragging && lbZoom.scale > 1.01) {
+        e.preventDefault();
+        const t = e.touches[0];
+        lbZoom.x = lbZoom.dragOrigX + (t.clientX - lbZoom.dragStartX);
+        lbZoom.y = lbZoom.dragOrigY + (t.clientY - lbZoom.dragStartY);
+        applyLightboxTransform(true);
+      }
+    }, { passive: false });
+
+    stage.addEventListener('touchend', (e) => {
+      if (e.touches.length < 2 && lbZoom.pinching) {
+        lbZoom.pinching = false;
+        if (e.touches.length === 1 && lbZoom.scale > 1.01) {
+          lbZoom.dragging = true;
+          lbZoom.dragStartX = e.touches[0].clientX;
+          lbZoom.dragStartY = e.touches[0].clientY;
+          lbZoom.dragOrigX = lbZoom.x;
+          lbZoom.dragOrigY = lbZoom.y;
+        }
+        applyLightboxTransform(false);
+      }
+      if (e.touches.length === 0) {
+        lbZoom.dragging = false;
+        lbZoom.pinching = false;
+        applyLightboxTransform(false);
+      }
+    });
+  }
+
   function bindLightboxOn(container) {
     if (!container) return;
     container.querySelectorAll('[data-lb-url]').forEach((img) => {
       if (img.dataset.lbBound) return;
       img.dataset.lbBound = '1';
       img.addEventListener('click', () => {
-        $('lightboxImg').src = img.getAttribute('data-lb-url');
-        $('lightboxCaption').textContent = img.getAttribute('data-lb-name');
-        $('lightboxOrigLink').href = img.getAttribute('data-lb-url');
-        openModal('lightboxModal');
+        openLightbox(img.getAttribute('data-lb-url'), img.getAttribute('data-lb-name'));
       });
     });
   }
@@ -2731,14 +2973,7 @@
     $('threadLoginBtn')?.addEventListener('click', () => openModal('authModal'));
     $('proofLoginBtn')?.addEventListener('click', () => openModal('authModal'));
 
-    wrap.querySelectorAll('[data-lb-url]').forEach((img) => {
-      img.addEventListener('click', () => {
-        $('lightboxImg').src = img.getAttribute('data-lb-url');
-        $('lightboxCaption').textContent = img.getAttribute('data-lb-name');
-        $('lightboxOrigLink').href = img.getAttribute('data-lb-url');
-        openModal('lightboxModal');
-      });
-    });
+    bindLightboxOn(wrap);
 
     // Inline Same-Folder & Same-Branch Proof Addition
     if (state.token) {
@@ -7131,7 +7366,7 @@
   }
 
   function openModal(id) { $(id)?.classList.remove('hidden'); }
-  function closeModal(id) { $(id)?.classList.add('hidden'); }
+  function closeModal(id) { $(id)?.classList.add('hidden'); if (id === 'lightboxModal') resetLightboxZoom(true); }
 
   // ---------------------------------------------------------------------------
   // Event Bindings (Every Single Control Verified!)
@@ -7169,11 +7404,22 @@
     document.querySelectorAll('[data-close-modal]').forEach((el) => {
       el.addEventListener('click', () => closeModal(el.getAttribute('data-close-modal')));
     });
+    bindLightboxZoomEvents();
     document.addEventListener('keydown', (e) => {
+      const lbOpen = !$('lightboxModal')?.classList.contains('hidden');
       if (e.key === 'Escape') {
         ['lightboxModal', 'authModal', 'notifModal', 'portalInboxModal', 'feedPreviewModal', 'accountModal', 'deleteCaseModal', 'bulkUnbanModal'].forEach(closeModal);
         $('globalSearchDropdown').classList.add('hidden');
         closeMobileDrawer();
+      } else if (lbOpen && (e.key === '+' || e.key === '=')) {
+        e.preventDefault();
+        setLightboxZoom(lbZoom.scale * 1.35, NaN, NaN, false);
+      } else if (lbOpen && (e.key === '-' || e.key === '_')) {
+        e.preventDefault();
+        setLightboxZoom(lbZoom.scale / 1.35, NaN, NaN, false);
+      } else if (lbOpen && e.key === '0') {
+        e.preventDefault();
+        resetLightboxZoom(false);
       } else if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
         e.preventDefault();
         $('globalSearchInput')?.focus();

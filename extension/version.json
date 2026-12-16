@@ -1,10 +1,10 @@
 {
-  "version": "6.7.10",
-  "releasedAt": "2026-12-16T06:20:00.000Z",
+  "version": "6.7.11",
+  "releasedAt": "2026-12-16T07:30:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлено отображение медиа в лайтбоксе на мобильной версии: изображения и скриншоты доказательств теперь строго центрируются по вертикали и горизонтали экрана, а кнопка закрытия не перекрывает картинку"
+    "Добавлено полноценное увеличение и перемещение изображений в лайтбоксе на телефонах и ПК: зум двумя пальцами (pinch-to-zoom), двойной тап / двойной клик, колёсико мыши к курсору, перетаскивание увеличенного скриншота и кнопки − / 100% / +"
   ]
 }
