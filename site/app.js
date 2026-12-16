@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.35
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.36
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1312,7 +1312,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.35)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.36)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -1485,6 +1485,12 @@
     $('gateTelegramOidcBtn')?.classList.toggle('hidden', !(base && !inMiniApp));
     $('modalTelegramOidcBtn')?.classList.toggle('hidden', !(base && !inMiniApp));
     $('createGuardTelegramBtn')?.classList.toggle('hidden', !showBox);
+    $('rulesGuestTgBtn')?.classList.toggle('hidden', !showBox);
+    if ($('rulesGuestNoticeDesc')) {
+      $('rulesGuestNoticeDesc').textContent = showBox
+        ? 'Войдите через GitHub или Telegram, чтобы отправить заявку в команду. Состав участников ролей доступен только обладателям ролей.'
+        : 'Войдите через GitHub, чтобы отправить заявку в команду. Состав участников ролей доступен только обладателям ролей.';
+    }
     if ($('createAuthGuardDesc')) {
       $('createAuthGuardDesc').textContent = showBox
         ? 'В гостевом режиме доступен только просмотр и чтение. Чтобы подать жалобу на блокировку или открыть апелляцию с доказательствами, войдите через GitHub или Telegram.'
@@ -4991,26 +4997,69 @@
     $('extChangelogList').innerHTML = notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('');
   }
 
+  function buildCompactRolePermPills(def) {
+    if (def.canManageRoles) {
+      return ['Полное управление', 'Баны и разбаны', 'Роли и настройки', 'Заявки и списки'];
+    }
+    const pills = [];
+    if (def.canDecideBans) pills.push('Баны и разбаны');
+    const assignableNames = (def.assignableRoles || []).map((id) => getRoleDefById(id)?.name || id);
+    if (assignableNames.length) pills.push(`Выдаёт: ${assignableNames.join(', ')}`);
+    if (def.canApproveRoleRequests && def.canApproveSourceRequests) pills.push('Заявки на роли и списки');
+    else if (def.canApproveRoleRequests) pills.push('Заявки на роли');
+    else if (def.canApproveSourceRequests) pills.push('Заявки на списки');
+    if (def.canManageSources) pills.push('Внешние списки');
+    if (def.canManageCategories) pills.push('Категории');
+    if (def.canDirectUnban || def.canBulkUnban) pills.push('Прямой разбан');
+    if (def.canEditVerdictComment) pills.push('Правка вердиктов');
+    if (def.canManageSettings) pills.push('Настройки');
+    if (!pills.length) pills.push(`Повышенный вес голоса (+${def.voteWeight})`);
+    return pills;
+  }
+
+  function renderCompactRoleMemberPill(rawUser) {
+    const uStr = String(rawUser || '').trim();
+    const tgMatch = uStr.match(/^(?:tg:)?(\d{5,15})$/i);
+    if (tgMatch) {
+      const tid = tgMatch[1];
+      const linkedGh = getLinkedGithubForTelegramId(tid);
+      const ava = linkedGh ? `https://github.com/${encodeURIComponent(linkedGh)}.png?size=48` : 'assets/dm-blacklist-128.png';
+      const label = linkedGh ? `@${linkedGh}` : `tg:${tid}`;
+      const href = linkedGh ? `https://github.com/${encodeURIComponent(linkedGh)}` : `tg://user?id=${tid}`;
+      const extAttr = linkedGh ? ' target="_blank" rel="noopener noreferrer"' : '';
+      return `<a class="role-member-pill" href="${escapeHtml(href)}"${extAttr} title="${escapeHtml(linkedGh ? `${label} ↔ tg:${tid}` : `Telegram ID ${tid}`)}"><img class="role-member-ava" src="${escapeHtml(ava)}" alt="" /><span>${escapeHtml(label)}</span></a>`;
+    }
+    return `<a class="role-member-pill" href="https://github.com/${encodeURIComponent(uStr)}" target="_blank" rel="noopener noreferrer"><img class="role-member-ava" src="https://github.com/${encodeURIComponent(uStr)}.png?size=48" alt="" /><span>@${escapeHtml(uStr)}</span></a>`;
+  }
+
   function renderPublicRulesRoster() {
     const guestNotice = $('rulesGuestRolesNotice');
     const authedSec = $('rulesAuthedSection');
     const wrap = $('publicRolesRoster');
+    const visPill = $('publicRolesVisibilityPill');
     if (!wrap) return;
 
     const isAuthed = Boolean(state.user && state.token);
+    // Strict privacy: ONLY users with an assigned role see the team roster!
+    // Guests and ordinary logged-in participants without a role NEVER see members.
+    const canSeeRoster = Boolean(isAuthed && state.userRoleObj);
+
     guestNotice?.classList.toggle('hidden', isAuthed);
     authedSec?.classList.toggle('hidden', !isAuthed);
-    if (!isAuthed) {
-      wrap.innerHTML = '';
-      return;
+
+    if (visPill) {
+      visPill.textContent = canSeeRoster
+        ? 'Состав команды открыт (ваша роль)'
+        : 'Состав скрыт · только для участников с ролью';
+      visPill.className = `badge ${canSeeRoster ? 'badge-blue' : 'badge-gray'}`;
     }
 
     const defs = state.roles.roleDefinitions || [];
     const assignments = state.roles.assignments || {};
 
-    // Populate Role Application selector (exclude system admin role)
+    // Populate Role Application selector when authenticated (exclude system admin role)
     const reqSel = $('reqRoleSelect');
-    if (reqSel) {
+    if (reqSel && isAuthed) {
       const requestable = defs.filter((d) => d.id !== 'admin');
       reqSel.innerHTML = requestable.map((d) =>
         `<option value="${escapeHtml(d.id)}">${escapeHtml(d.icon)} ${escapeHtml(d.name)} (+${d.voteWeight} к голосу${d.canDecideBans ? ', модерация' : ''})</option>`
@@ -5018,42 +5067,37 @@
     }
 
     wrap.innerHTML = defs.map((def) => {
-      const members = Object.entries(assignments).filter(([, rId]) => rId === def.id).map(([u]) => u);
-      const assignableNames = (def.assignableRoles || []).map((id) => getRoleDefById(id)?.name || id);
-      const perms = [
-        `+${def.voteWeight} к голосу`,
-        def.canDecideBans ? 'баны/разбаны' : null,
-        def.canManageRoles ? 'все роли и конструктор' : (assignableNames.length ? `выдаёт: ${assignableNames.join(', ')}` : null),
-        def.canManageCategories ? 'категории' : null,
-        def.canApproveRoleRequests ? 'заявки на роли' : null,
-        def.canApproveSourceRequests ? 'заявки на списки' : null,
-        def.canDirectUnban ? 'прямой разбан' : null,
-        def.canBulkUnban ? 'массовый разбан' : null,
-        def.canEditVerdictComment ? 'правка вердиктов' : null,
-        def.canManageSources ? 'внешние списки' : null,
-        def.canManageSettings ? 'настройки' : null,
-      ].filter(Boolean).join(' · ');
+      const color = def.color || '#64748b';
+      const permPills = buildCompactRolePermPills(def);
+      const members = canSeeRoster
+        ? Object.entries(assignments).filter(([, rId]) => rId === def.id).map(([u]) => u)
+        : [];
+
+      const rosterHtml = canSeeRoster
+        ? `
+          <div class="role-members-strip">
+            <div class="role-members-label">Состав (${members.length})</div>
+            ${members.length
+              ? `<div class="role-members-pills">${members.map(renderCompactRoleMemberPill).join('')}</div>`
+              : '<span class="role-members-empty">Пока нет участников</span>'}
+          </div>
+        `
+        : '';
 
       return `
-        <div class="panel-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
-            ${renderRoleBadgeHtml(def, true)}
-            <span class="muted" style="font-size:12px;">${escapeHtml(perms)}</span>
+        <article class="role-compact-card" style="--role-accent:${escapeHtml(color)};">
+          <div class="role-compact-head">
+            <div class="role-compact-title">
+              <span class="role-compact-ico" aria-hidden="true">${escapeHtml(def.icon || '🏷️')}</span>
+              <span class="role-compact-name">${escapeHtml(def.name)}</span>
+            </div>
+            <span class="role-weight-pill" title="Вес голоса">+${escapeHtml(String(def.voteWeight))}</span>
           </div>
-          <div class="members-list">
-            ${members.length
-              ? members.map((u) => `
-                  <div class="member-row">
-                    <div class="member-left">
-                      <img class="member-ava" src="https://github.com/${encodeURIComponent(u)}.png?size=64" alt="" />
-                      <a class="link" style="color:#fff;font-weight:700;" href="https://github.com/${encodeURIComponent(u)}" target="_blank" rel="noopener noreferrer">@${escapeHtml(u)}</a>
-                    </div>
-                    <span class="muted" style="font-size:12px;">+${def.voteWeight} голоса</span>
-                  </div>
-                `).join('')
-              : '<div class="muted">Пока нет участников с этой ролью.</div>'}
+          <div class="role-perms-row">
+            ${permPills.map((p) => `<span class="role-perm-pill">${escapeHtml(p)}</span>`).join('')}
           </div>
-        </div>
+          ${rosterHtml}
+        </article>
       `;
     }).join('');
   }
@@ -8408,6 +8452,10 @@
     $('modalExtGuideLink')?.addEventListener('click', () => closeModal('authModal'));
     $('accExtGuideLink')?.addEventListener('click', () => closeModal('accountModal'));
     $('rulesGuestLoginBtn')?.addEventListener('click', () => openModal('authModal'));
+    $('rulesGuestTgBtn')?.addEventListener('click', () => {
+      if (state.tgInitData && getTelegramBackendUrl()) loginWithTelegramMiniApp(false);
+      else startTelegramOidcLogin();
+    });
 
     // Role Application Form
     $('toggleRoleReqFormBtn')?.addEventListener('click', () => {

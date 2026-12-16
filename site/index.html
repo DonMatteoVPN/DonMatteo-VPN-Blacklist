@@ -12,7 +12,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=6.7.35" />
+  <link rel="stylesheet" href="styles.css?v=6.7.36" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -106,7 +106,7 @@
           <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
           <div class="brand-meta">
             <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
-            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.7.35</span></span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.7.36</span></span>
           </div>
         </a>
       </div>
@@ -185,7 +185,7 @@
       <div class="nav-group">
         <div class="nav-group-title">Инструменты</div>
         <a href="#/integrate" data-nav="integrate" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg></span><span class="nav-txt">Подключение к боту</span></span></a>
-        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.7.35</span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.7.36</span></a>
         <a href="#/rules" data-nav="rules" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="nav-txt">Правила и роли</span></span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
           <span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span><span id="navRolesLabel" class="nav-txt">Управление</span></span>
@@ -596,7 +596,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Vivaldi · Яндекс</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.7.35</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.7.36</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">
@@ -659,7 +659,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
         <div class="feed-header">
           <div>
             <h1 class="view-title">Правила сообщества и роли</h1>
-            <p class="view-sub">Прозрачное голосование, объединение жалоб с учётом всех заявителей, вечная история кейсов и состав команды.</p>
+            <p class="view-sub">Прозрачное голосование, объединение жалоб с учётом всех заявителей, вечная история кейсов и система ролей.</p>
           </div>
         </div>
 
@@ -686,19 +686,35 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
           </div>
         </div>
 
-        <!-- Guest Notice (hides team/roles roster from guests!) -->
-        <div id="rulesGuestRolesNotice" class="panel-card auth-guard-card hidden" style="margin-top:16px;padding:24px;">
-          <div class="dropzone-ico" style="width:42px;height:42px;margin-bottom:10px;"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
-          <h3 class="card-h3" style="margin-bottom:4px;">Состав команды и подача заявок на роль</h3>
-          <p class="muted" style="max-width:480px;margin:0 auto 14px;font-size:13px;">
-            В целях безопасности список ролей команды скрыт от гостей. Войдите через GitHub, чтобы увидеть состав участников с ролями или подать заявку на получение роли.
-          </p>
-          <button id="rulesGuestLoginBtn" class="btn btn-primary btn-sm" type="button"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.475 2 2 6.588 2 12.253c0 4.53 2.863 8.374 6.838 9.73.5.095.687-.222.687-.494 0-.244-.012-1.053-.012-1.91-2.513.475-3.163-.628-3.363-1.203-.112-.294-.6-1.203-1.025-1.445-.35-.193-.85-.669-.012-.681.787-.013 1.35.744 1.537 1.052.9 1.55 2.338 1.115 2.913.846.087-.668.35-1.115.637-1.371-2.225-.257-4.55-1.142-4.55-5.067 0-1.115.388-2.037 1.025-2.755-.1-.256-.45-1.307.1-2.716 0 0 .837-.27 2.75 1.051A9.38 9.38 0 0 1 12 6.844c.85.004 1.705.118 2.504.346 1.909-1.334 2.746-1.051 2.746-1.051.55 1.409.2 2.46.1 2.716.637.718 1.025 1.627 1.025 2.755 0 3.938-2.337 4.81-4.562 5.067.362.32.675.936.675 1.896 0 1.372-.013 2.474-.013 2.82 0 .272.188.59.688.494C19.138 20.627 22 16.77 22 12.253 22 6.588 17.525 2 12 2Z"/></svg><span>Войти через GitHub</span></button>
+        <!-- Compact Roles Overview (Member roster inside cards is visible ONLY to users who hold a role!) -->
+        <div id="publicRolesSection" style="margin-top:18px;">
+          <div class="roles-section-head">
+            <div>
+              <h2 class="card-h2" style="margin:0;">Роли сообщества</h2>
+              <p class="muted" style="font-size:12px;margin-top:2px;">Вес голоса и возможности каждой роли.</p>
+            </div>
+            <span id="publicRolesVisibilityPill" class="badge badge-gray">Состав скрыт · только для участников с ролью</span>
+          </div>
+          <div id="publicRolesRoster" class="roles-compact-grid"></div>
         </div>
 
-        <!-- Authenticated Only: Apply for a Role + Team Roster -->
-        <div id="rulesAuthedSection" class="hidden" style="margin-top:16px;">
-          <div class="panel-card admin-role-card" style="margin-bottom:16px;">
+        <!-- Guest Notice (invite login to apply for a role) -->
+        <div id="rulesGuestRolesNotice" class="panel-card rules-guest-cta hidden" style="margin-top:14px;">
+          <div class="rules-guest-cta-main">
+            <h3 class="card-h3" style="margin-bottom:3px;">Хотите подать заявку на роль?</h3>
+            <p id="rulesGuestNoticeDesc" class="muted" style="font-size:12.5px;margin:0;">
+              Войдите через GitHub или Telegram, чтобы отправить заявку в команду. Состав участников ролей доступен только обладателям ролей.
+            </p>
+          </div>
+          <div class="rules-guest-cta-actions">
+            <button id="rulesGuestLoginBtn" class="btn btn-primary btn-sm" type="button"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.475 2 2 6.588 2 12.253c0 4.53 2.863 8.374 6.838 9.73.5.095.687-.222.687-.494 0-.244-.012-1.053-.012-1.91-2.513.475-3.163-.628-3.363-1.203-.112-.294-.6-1.203-1.025-1.445-.35-.193-.85-.669-.012-.681.787-.013 1.35.744 1.537 1.052.9 1.55 2.338 1.115 2.913.846.087-.668.35-1.115.637-1.371-2.225-.257-4.55-1.142-4.55-5.067 0-1.115.388-2.037 1.025-2.755-.1-.256-.45-1.307.1-2.716 0 0 .837-.27 2.75 1.051A9.38 9.38 0 0 1 12 6.844c.85.004 1.705.118 2.504.346 1.909-1.334 2.746-1.051 2.746-1.051.55 1.409.2 2.46.1 2.716.637.718 1.025 1.627 1.025 2.755 0 3.938-2.337 4.81-4.562 5.067.362.32.675.936.675 1.896 0 1.372-.013 2.474-.013 2.82 0 .272.188.59.688.494C19.138 20.627 22 16.77 22 12.253 22 6.588 17.525 2 12 2Z"/></svg><span>GitHub</span></button>
+            <button id="rulesGuestTgBtn" class="btn btn-tg btn-sm hidden" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg><span>Telegram</span></button>
+          </div>
+        </div>
+
+        <!-- Authenticated Only: Apply for a Role & Own Applications -->
+        <div id="rulesAuthedSection" class="hidden" style="margin-top:14px;">
+          <div class="panel-card admin-role-card" style="margin-bottom:14px;">
             <div class="code-card-top">
               <div>
                 <span class="badge badge-orange" style="margin-bottom:6px;">Заявка в команду</span>
@@ -707,7 +723,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
                   Управляете VPN-сервисом или хотите помогать с модерацией? Выберите желаемую роль и расскажите о себе — администратор рассмотрит заявку прямо в панели управления.
                 </p>
               </div>
-              <button id="toggleRoleReqFormBtn" class="btn btn-primary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg><span>Подать заявку на роль</span></button>
+              <button id="toggleRoleReqFormBtn" class="btn btn-primary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y1="11"/></svg><span>Подать заявку на роль</span></button>
             </div>
 
             <form id="roleRequestForm" class="form-stack hidden" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
@@ -733,8 +749,8 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
             </form>
           </div>
 
-                    <!-- Applicant's Own Role Applications & Private Chat with Reviewers -->
-          <div id="myRoleRequestsCard" class="panel-card hidden" style="margin-bottom:16px;">
+          <!-- Applicant's Own Role Applications & Private Chat with Reviewers -->
+          <div id="myRoleRequestsCard" class="panel-card hidden" style="margin-bottom:14px;">
             <div class="code-card-top" style="margin-bottom:10px;">
               <div>
                 <div class="modal-kicker">МОИ ЗАЯВКИ · ПРИВАТНЫЙ ЧАТ</div>
@@ -744,8 +760,6 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
             </div>
             <div id="myRoleRequestsList" class="stack-cards"></div>
           </div>
-
-          <div id="publicRolesRoster" class="stack-cards"></div>
         </div>
       </section>
 
@@ -940,7 +954,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
             </div>
           </div>
 
-          <!-- TAB 5: Enterprise Structured Settings (v6.7.35) -->
+          <!-- TAB 5: Enterprise Structured Settings (v6.7.36) -->
           <div id="rolesSettingsPanel" class="hidden">
             <form id="forumSettingsForm" class="stack-cards">
               <!-- 01: Core GitHub & Notification Bot -->
@@ -1615,6 +1629,6 @@ JWT_SECRET=&lt;Случайная строка 32+ символов, напри�
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="app.js?v=6.7.35"></script>
+  <script src="app.js?v=6.7.36"></script>
 </body>
 </html>
