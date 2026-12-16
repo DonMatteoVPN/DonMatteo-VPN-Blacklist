@@ -29,5 +29,15 @@
       "lastSeenAt": "2026-12-16T12:10:46.549Z"
     }
   },
-  "bans": {}
+  "bans": {
+    "tg:5367956099": {
+      "active": true,
+      "key": "tg:5367956099",
+      "githubLogin": "",
+      "telegramId": "5367956099",
+      "reason": "Тест блок",
+      "bannedBy": "DonMatteoVPN",
+      "bannedAt": "2026-12-16T12:30:59.357Z"
+    }
+  }
 }
