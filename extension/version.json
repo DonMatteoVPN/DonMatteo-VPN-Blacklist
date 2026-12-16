@@ -1,12 +1,11 @@
 {
-  "version": "6.7.32",
-  "releasedAt": "2026-12-16T13:30:00.000Z",
+  "version": "6.7.34",
+  "releasedAt": "2026-12-16T14:00:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлен сброс масштаба при отпускании пальцев в мобильном лайтбоксе (убран конфликт специфичности CSS #lightboxModal .lightbox-img) — увеличение фиксируется в оригинальном чётком качестве",
-    "Верхняя шапка на узких экранах телефонов (до 320px) теперь компактно масштабируется и держится в одну аккуратную строку без переноса кнопок",
-    "Устранены ошибки 403 Forbidden в консоли при работе через Telegram: фоновые запросы списков заявок, комментариев и реакций проксируются через сервер (/api/issues, /api/issue-comments, /api/issue-reactions)"
+    "В окне профиля («Аккаунты GitHub и Telegram») привязка GitHub оформлена двумя чёткими способами в едином стиле с окном входа: Способ 1 — через расширение Chrome по коду без токена, Способ 2 — напрямую на форуме по GitHub Token (PAT)",
+    "Уточнено название вкладки «Настройки» в инструкциях входа через расширение"
   ]
 }

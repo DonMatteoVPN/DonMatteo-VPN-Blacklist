@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.32
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.34
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1312,7 +1312,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.32)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.34)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -8334,8 +8334,9 @@
     });
 
     // Guest -> Extension guide & Rules login
-    $('gateExtGuideLink')?.addEventListener('click', () => { sessionStorage.setItem(GUEST_KEY, '1'); syncAuthGateAndGuards(); });
+    $('gateExtGuideLink')?.addEventListener('click', () => { setGuestModeEnabled(true); syncAuthGateAndGuards(); });
     $('modalExtGuideLink')?.addEventListener('click', () => closeModal('authModal'));
+    $('accExtGuideLink')?.addEventListener('click', () => closeModal('accountModal'));
     $('rulesGuestLoginBtn')?.addEventListener('click', () => openModal('authModal'));
 
     // Role Application Form

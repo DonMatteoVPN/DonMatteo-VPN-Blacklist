@@ -1,4 +1,4 @@
-# Перенос и запуск «DonMatteo Eco System — VPN Blacklist» на вашем VPS в одном Docker Compose (v6.7.32)
+# Перенос и запуск «DonMatteo Eco System — VPN Blacklist» на вашем VPS в одном Docker Compose (v6.7.34)
 
 Платформа поддерживает **два полноценных режима работы из одного и того же репозитория**:
 
@@ -49,7 +49,7 @@ GITHUB_CLIENT_SECRET=<ваш_GitHub_Client_Secret>
 # Telegram-бот уведомлений и Mini App
 TELEGRAM_BOT_TOKEN=<токен_вашего_бота_уведомлений>
 ENABLE_BOT_POLLING=false
-AUTO_SET_MENU_BUTTON=true
+AUTO_SET_MENU_BUTTON=false
 
 # Опционально: новый Telegram OIDC (из @BotFather -> Bot Settings -> Web Login)
 # Allowed Origin: https://blacklist.yourdomain.ru
