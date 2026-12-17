@@ -40,6 +40,19 @@
       ],
       "firstSeenAt": "2026-12-16T14:02:27.050Z",
       "lastSeenAt": "2026-12-16T14:03:23.437Z"
+    },
+    "tg:464906244": {
+      "key": "tg:464906244",
+      "githubLogin": "",
+      "telegramId": "464906244",
+      "username": "Maxxxik68",
+      "displayName": "Maksim",
+      "avatarUrl": "https://t.me/i/userpic/320/iupuWu5aCZGzTkteBf90AAmIozCbKY1zKsHK4sHI1Q0.svg",
+      "methods": [
+        "telegram"
+      ],
+      "firstSeenAt": "2026-12-17T05:33:13.688Z",
+      "lastSeenAt": "2026-12-17T05:33:13.688Z"
     }
   },
   "bans": {}
