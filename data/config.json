@@ -30,7 +30,9 @@
       "repoUrl": "https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST",
       "format": "auto",
       "enabled": true,
-      "system": true
+      "system": true,
+      "author": "",
+      "contact": ""
     }
   ],
   "governance": {
