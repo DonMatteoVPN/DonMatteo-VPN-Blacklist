@@ -1,6 +1,6 @@
 # DonMatteo Eco System — VPN Blacklist — Проверенный чёрный список (с доказательствами)
 # Портал и доказательства: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
-# Активных банов: 64 | Обновлено (UTC): 2026-12-18T12:39:06.638Z
+# Активных банов: 64 | Обновлено (UTC): 2026-12-18T12:39:23.394Z
 # Формат: <telegram_id> # <причина бана>
 ЧС: 919623746 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/919623746 (доп. аккаунт ID ЧС: 9047932141)
 ЧС: 1203314109 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/1203314109 (доп. аккаунт ID ЧС: 9047932141)
