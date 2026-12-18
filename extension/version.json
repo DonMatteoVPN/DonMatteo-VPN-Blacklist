@@ -1,13 +1,10 @@
 {
-  "version": "6.7.62",
-  "releasedAt": "2026-12-18T14:05:00.000Z",
+  "version": "6.7.63",
+  "releasedAt": "2026-12-18T14:25:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Блокировка забаненных пользователей в Telegram-вебхуке сервера",
-    "В уведомлениях о бане выводятся все связанные ID и аккаунты без дублей",
-    "Live-обновление открытого треда после редактирования комментария к решению",
-    "Формат TXT-списков ЧС переведён на категорию + ссылку на жалобу без длинного описания"
+    "Исправлена ошибка ReferenceError: PORTAL_URL is not defined в scripts/notify-telegram.mjs (упал workflow sync-external)"
   ]
 }

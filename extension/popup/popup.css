@@ -1,4 +1,4 @@
-/* DonMatteo Eco System — VPN Blacklist Extension UI v6.7.62 (Enterprise Obsidian/Zinc) */
+/* DonMatteo Eco System — VPN Blacklist Extension UI v6.7.63 (Enterprise Obsidian/Zinc) */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
   --bg: #09090b;
@@ -401,7 +401,7 @@ body.dm-standalone .dm-alerts-scroll {
 .dm-chip-grn strong { color: #34d399; }
 .dm-chip-blu strong { color: #7dd3fc; }
 
-/* Sleek Unauthorized Banner & Auth Buttons (v6.7.62) */
+/* Sleek Unauthorized Banner & Auth Buttons (v6.7.63) */
 .dm-auth-alert-bar {
   display: flex;
   flex-direction: column;
@@ -570,7 +570,7 @@ body.dm-standalone .dm-alerts-scroll {
   color: #fff;
 }
 
-/* Sleek Account Link Card (v6.7.62) */
+/* Sleek Account Link Card (v6.7.63) */
 .dm-link-active-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
 .dm-link-active-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #6ee7b7; }
 .dm-link-perm-note { font-size: 9.8px; color: #7b8396; padding: 1px 6px; border-radius: 4px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); }
