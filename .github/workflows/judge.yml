@@ -14,7 +14,7 @@ permissions:
   issues: write
 
 concurrency:
-  group: dm-wf-judge
+  group: dm-wf-ledger
   cancel-in-progress: false
 
 jobs:

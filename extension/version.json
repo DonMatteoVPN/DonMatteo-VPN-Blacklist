@@ -1,10 +1,13 @@
 {
-  "version": "6.7.63",
-  "releasedAt": "2026-12-18T14:25:00.000Z",
+  "version": "6.7.64",
+  "releasedAt": "2026-12-18T12:35:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлена ошибка ReferenceError: PORTAL_URL is not defined в scripts/notify-telegram.mjs (упал workflow sync-external)"
+    "Открыты комментарии к закрытым жалобам для всех не забаненных авторизованных участников (с live-обновлением)",
+    "Администрация может добавлять доказательства и доп. ID в закрытые кейсы (в т.ч. через Telegram-сессию и closed Issue)",
+    "В ленте для закрытых кейсов вместо «ЗА 0% 0 / 12» отображается итог, добавлен мгновенный оптимистичный рендер решений и правки комментария",
+    "Исправлены TDZ-ошибка в колокольчике, дубли и мульти-ID в Telegram-уведомлениях, гонка workflow, ключ live-синхронизации alerts.js и полная блокировка забаненных пользователей в портале, боте, Mini App и расширении"
   ]
 }

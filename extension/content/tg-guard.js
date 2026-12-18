@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.7.63
+ * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.7.64
  * - Exact Obsidian/Zinc Enterprise Security Console design matching the main portal
  * - Zero intrusive popups: structured dossier card appears ONLY on hover over highlighted hits
  * - Accurate GitHub Device Flow autofill (filters hidden/readonly/hyphen separator inputs + self-verifies)
@@ -1531,6 +1531,12 @@
   }
 
   function hydrate(db, prefs) {
+    if (db?.platformBanned) {
+      cachedDb = { cases: [], externalMap: {}, bedolagaMap: {}, unbannedIds: [], platformBanned: true };
+      pageRadarEnabled = false;
+      rebuildIndexes(cachedDb);
+      return;
+    }
     if (prefs && typeof prefs.pageRadar === 'boolean') pageRadarEnabled = prefs.pageRadar;
     if (db) {
       cachedDb = db;

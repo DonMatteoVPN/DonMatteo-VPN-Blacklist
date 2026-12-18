@@ -721,8 +721,68 @@ async function handleClosedIssueReopenIfRequested() {
   }
 }
 
+async function handleClosedIssueProofAdditionsIfAny() {
+  if (!GITHUB_TOKEN || !EVENT_ISSUE_NUMBER) return;
+  try {
+    const iss = await ghApi(`/repos/${REPOSITORY}/issues/${EVENT_ISSUE_NUMBER}`);
+    if (!iss || iss.pull_request || iss.state === 'open') return;
+    const labels = (iss.labels || []).map((l) => String(l.name || '').toLowerCase());
+    if (labels.includes('status:deleted')) return;
+    if (!labels.includes('report') && !labels.includes('appeal')) return;
+    const parsed = parseIssuePayload(iss);
+    const tgId = parsed.telegramId;
+    if (!/^\d{5,15}$/.test(tgId)) return;
+    const caseObj = findExistingCaseByAnyId(parsed.telegramIds && parsed.telegramIds.length ? parsed.telegramIds : [tgId]);
+    if (!caseObj) return;
+    const { proofAdditions, commentCount } = await inspectIssueComments(EVENT_ISSUE_NUMBER);
+    let changed = caseObj.commentCount !== commentCount;
+    caseObj.commentCount = commentCount;
+    for (const pa of proofAdditions) {
+      if (pa.isComplaint) addReporter(caseObj, pa.actor);
+      if (pa.emails && pa.emails.length) {
+        const nextEm = normalizeEmailList([...(caseObj.emails || []), ...pa.emails]);
+        if (nextEm.length !== (caseObj.emails || []).length) changed = true;
+        caseObj.emails = nextEm;
+      }
+      if (pa.telegramIds && pa.telegramIds.length) {
+        const nextIds = normalizeTelegramIdsList([...getCaseAllTelegramIds(caseObj), ...pa.telegramIds]);
+        if (nextIds.length !== getCaseAllTelegramIds(caseObj).length) changed = true;
+        caseObj.telegramIds = nextIds;
+      }
+      if (pa.usernames && pa.usernames.length) {
+        const nextU = normalizeUsernamesList([...(caseObj.usernames || []), ...pa.usernames]);
+        if (nextU.length !== (caseObj.usernames || []).length) changed = true;
+        caseObj.usernames = nextU;
+      }
+      const mirroredCommentProofs = pa.urls.length ? await mirrorProofsIntoRepoFolder(caseObj, pa.urls) : [];
+      for (const ev of mirroredCommentProofs) {
+        if (!caseObj.evidence.includes(ev)) { caseObj.evidence.push(ev); changed = true; }
+      }
+      const added = appendTimeline(caseObj, {
+        eventKey: `proof-comment-${pa.commentId}`,
+        type: pa.isComplaint ? 'REPORT_MERGED' : 'PROOF_ADDED',
+        at: pa.at,
+        actor: pa.actor,
+        issueNumber: iss.number,
+        issueUrl: iss.html_url,
+        note: pa.note || 'Добавлены новые доказательства в закрытую ветку',
+        evidence: mirroredCommentProofs,
+      });
+      if (added) { caseObj.lastProofAt = pa.at; changed = true; }
+    }
+    if (changed) {
+      caseObj.updatedAt = new Date().toISOString();
+      saveCase(caseObj);
+      console.log(`Merged proof/ID additions on closed Issue #${EVENT_ISSUE_NUMBER} for ID ${caseObj.telegramId}`);
+    }
+  } catch (err) {
+    console.warn(`Closed proof addition handler warning on #${EVENT_ISSUE_NUMBER}:`, err.message);
+  }
+}
+
 async function processOpenIssues() {
   await handleClosedIssueReopenIfRequested();
+  await handleClosedIssueProofAdditionsIfAny();
   if (!GITHUB_TOKEN) { console.log('GITHUB_TOKEN not set; skipping remote issue fetch.'); return; }
 
   const { entriesMap: externalMap } = loadExternalRegistry();
@@ -845,6 +905,29 @@ async function processOpenIssues() {
         .map((ev) => Date.parse(ev.at || '') || 0));
       const hasNewerDirectVerdict = latestVerdictMs >= createdMs && latestVerdictMs > latestReopenMs;
       if (hasNewerDirectVerdict && ['BANNED', 'REJECTED', 'UNBANNED'].includes(caseObj.status)) {
+        const earlyInsp = await inspectIssueComments(issue.number);
+        caseObj.commentCount = earlyInsp.commentCount;
+        for (const pa of earlyInsp.proofAdditions) {
+          if (pa.isComplaint) addReporter(caseObj, pa.actor);
+          if (pa.emails && pa.emails.length) caseObj.emails = normalizeEmailList([...(caseObj.emails || []), ...pa.emails]);
+          if (pa.telegramIds && pa.telegramIds.length) caseObj.telegramIds = normalizeTelegramIdsList([...getCaseAllTelegramIds(caseObj), ...pa.telegramIds]);
+          if (pa.usernames && pa.usernames.length) caseObj.usernames = normalizeUsernamesList([...(caseObj.usernames || []), ...pa.usernames]);
+          const mirroredCommentProofs = pa.urls.length ? await mirrorProofsIntoRepoFolder(caseObj, pa.urls) : [];
+          for (const ev of mirroredCommentProofs) {
+            if (!caseObj.evidence.includes(ev)) caseObj.evidence.push(ev);
+          }
+          const added = appendTimeline(caseObj, {
+            eventKey: `proof-comment-${pa.commentId}`,
+            type: pa.isComplaint ? 'REPORT_MERGED' : 'PROOF_ADDED',
+            at: pa.at,
+            actor: pa.actor,
+            issueNumber: issue.number,
+            issueUrl: issue.html_url,
+            note: pa.note || 'Добавлены новые доказательства в ветку',
+            evidence: mirroredCommentProofs,
+          });
+          if (added) caseObj.lastProofAt = pa.at;
+        }
         const lblMap = { BANNED: 'status:banned', REJECTED: 'status:rejected', UNBANNED: 'status:unbanned' };
         caseObj.activeIssue = null;
         await finalizeIssue(issue.number, lblMap[caseObj.status] || 'status:rejected', `✅ Решение по \`${tgId}\` уже зафиксировано (**${caseObj.status}**). Ветка закрыта автоматически.`);

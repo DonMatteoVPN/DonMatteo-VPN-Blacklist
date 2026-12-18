@@ -345,6 +345,28 @@
     if (typeof isReady === 'boolean') renderUpdaterStatus(isReady, prefs);
     if (nextDb) {
       db = nextDb;
+      let banLockEl = document.getElementById('extPlatformBanLock');
+      if (db.platformBanned) {
+        if (!banLockEl) {
+          banLockEl = document.createElement('div');
+          banLockEl.id = 'extPlatformBanLock';
+          banLockEl.style.cssText = 'margin:12px;padding:16px;border-radius:12px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.45);color:#fecaca;text-align:center;font-size:12.5px;line-height:1.45;';
+          const shell = document.querySelector('.dm-shell');
+          if (shell) shell.appendChild(banLockEl);
+        }
+        banLockEl.textContent = `⛔ Ваш аккаунт заблокирован на платформе (${db.banReason || 'доступ ограничен'}). Работа расширения приостановлена.`;
+        banLockEl.classList.remove('dm-hidden');
+        document.getElementById('panelSearch')?.classList.add('dm-hidden');
+        document.getElementById('panelAlerts')?.classList.add('dm-hidden');
+        document.getElementById('panelSettings')?.classList.add('dm-hidden');
+        document.querySelector('.dm-tabs')?.classList.add('dm-hidden');
+        if (db.localVersion) $('verPill').textContent = `v${db.localVersion}`;
+        return;
+      } else if (banLockEl && !banLockEl.classList.contains('dm-hidden')) {
+        banLockEl.classList.add('dm-hidden');
+        document.querySelector('.dm-tabs')?.classList.remove('dm-hidden');
+        document.getElementById('panelSearch')?.classList.remove('dm-hidden');
+      }
       if (nextVerified === undefined && db.verifiedUser) verifiedUser = db.verifiedUser;
       if (nextTgAuth === undefined && db.tgAuth !== undefined) tgSessionAuth = db.tgAuth || null;
       if (typeof db.nativeUpdaterReady === 'boolean') renderUpdaterStatus(db.nativeUpdaterReady, prefs);
@@ -421,6 +443,7 @@
   }
 
   function checkQuery() {
+    if (db?.platformBanned) return;
     const raw = $('checkInput').value.trim().replace(/^@/, '');
     const box = $('resultBox');
     if (!raw) { box.classList.add('dm-hidden'); return; }

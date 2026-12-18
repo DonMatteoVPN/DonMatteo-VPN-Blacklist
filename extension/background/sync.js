@@ -7,6 +7,7 @@ const BL_SYNC = Object.freeze({
   linksUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/links.json',
   unbansUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/unbans.json',
   notificationsUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/notifications.json',
+  usersUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/data/users.json',
   externalUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/external-sources.json',
   externalTxtUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/external-merged.txt',
   bedolagaUrl: 'https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/feeds/bedolaga-upstream.json',
@@ -26,6 +27,7 @@ const BL_SYNC = Object.freeze({
   snapshotKey: 'dm_vpn_blacklist_seen_v50',
   alertsKey: 'dm_vpn_blacklist_alerts_v50',
   dismissedAlertsKey: 'dm_vpn_blacklist_dismissed_v65',
+  readKeysKey: 'dm_ext_read_keys_v6756',
   nativeHost: 'com.donmatteo.vpnblacklist.updater',
   alarmName: 'dm_vpn_blacklist_sync_alarm',
   intervalMinutes: 2,
@@ -75,7 +77,7 @@ function defaultPrefs() {
     autoInstall: true,
     desktopEnabled: true,
     pageRadar: true,
-    events: { newReport: true, newProof: true, newAppeal: true, banDecided: true, unbanDecided: false, incomingRequest: true },
+    events: { newReport: true, newProof: true, newAppeal: true, banDecided: true, unbanDecided: false, incomingRequest: true, externalSync: true },
   };
 }
 
@@ -465,9 +467,19 @@ function getMandatoryEventsForRole(config, roleObj) {
   return Array.isArray(list) ? list : [];
 }
 
-async function updateBadge(hasUpdate, unreadCount, isAuthorized) {
+async function updateBadge(hasUpdate, unreadCount, isAuthorized, isPlatformBanned) {
   try {
+    const dbBan = typeof isAuthorized === 'boolean' && typeof isPlatformBanned === 'boolean'
+      ? isPlatformBanned
+      : Boolean((await chrome.storage.local.get(BL_SYNC.storageKey))[BL_SYNC.storageKey]?.platformBanned);
     const authed = typeof isAuthorized === 'boolean' ? isAuthorized : Boolean((await getStoredAuth()) || (await getStoredTgAuth()));
+    if (dbBan) {
+      await chrome.action.setBadgeText({ text: 'BAN' });
+      await chrome.action.setBadgeBackgroundColor({ color: '#dc2626' });
+      if (chrome.action.setBadgeTextColor) await chrome.action.setBadgeTextColor({ color: '#ffffff' });
+      await chrome.action.setTitle({ title: 'DonMatteo VPN Blacklist — Доступ к аккаунту заблокирован' });
+      return;
+    }
     if (hasUpdate) {
       await chrome.action.setBadgeText({ text: 'UPD' });
       await chrome.action.setBadgeBackgroundColor({ color: '#ff7a18' });
@@ -612,15 +624,46 @@ async function addDismissedAlertKeys(keys) {
   return new Set(trimmed);
 }
 
+function normalizeUnifiedAlertKey(rawKey) {
+  const s = String(rawKey || '').trim().toLowerCase();
+  if (!s) return '';
+  let m = s.match(/^(?:portal_chat|requestchat):(\d+):(.+)$/);
+  if (m) return `chat:${m[1]}:${m[2]}`;
+  m = s.match(/^(?:portal_req|incomingrequest):(?:role-request|source-request):(\d+)(?::(resubmitted|needs_revision|clarification|open))?/);
+  if (m) return `req:${m[1]}:${m[2] || 'open'}`;
+  m = s.match(/^(?:portal_appeal|newappeal):(\d+):(.+)$/);
+  if (m) return `appeal:${m[1]}:${m[2]}`;
+  return s;
+}
+
+function formatExtCaseIds(c) {
+  const ids = Array.from(new Set([
+    String(c?.telegramId || ''),
+    ...(Array.isArray(c?.telegramIds) ? c.telegramIds.map(String) : []),
+  ].filter((x) => /^\d{5,15}$/.test(x))));
+  if (ids.length > 5) return `${ids[0]} +${ids.length - 1} ID`;
+  if (ids.length > 1) return `${ids.join(', ')} (${ids.length})`;
+  return ids[0] || String(c?.telegramId || '');
+}
+
+function formatExtUserTag(c) {
+  const users = Array.from(new Set((Array.isArray(c?.usernames) ? c.usernames : []).map((u) => String(u || '').replace(/^@+/, '').trim()).filter(Boolean)));
+  if (!users.length) return '';
+  return ` (${users.slice(0, 3).map((u) => `@${u}`).join(', ')}${users.length > 3 ? ` +${users.length - 3}` : ''})`;
+}
+
 function deduplicateAlertsList(rawAlerts, dismissedSet) {
   const out = [];
   const seenKeys = new Set();
+  const normDismissed = new Set(Array.from(dismissedSet || []).map(normalizeUnifiedAlertKey).filter(Boolean));
   for (const a of (Array.isArray(rawAlerts) ? rawAlerts : [])) {
     if (!a || !a.id) continue;
     const key = String(a.eventKey || `${a.kind || ''}|${a.title || ''}|${a.body || ''}`);
-    if (dismissedSet.has(a.id) || dismissedSet.has(key)) continue;
-    if (seenKeys.has(key)) continue;
-    seenKeys.add(key);
+    const nk = normalizeUnifiedAlertKey(key);
+    if (dismissedSet.has(a.id) || dismissedSet.has(key) || (nk && normDismissed.has(nk))) continue;
+    const dedupToken = nk || key;
+    if (seenKeys.has(dedupToken)) continue;
+    seenKeys.add(dedupToken);
     out.push({ ...a, eventKey: key });
   }
   return out;
@@ -662,17 +705,27 @@ function getExtAppealStakeholder(login, caseObj, config, externalMap) {
   return { type: 'source_author', badge: 'ВАША БАЗА', prefix: '🚨 [ВАША БАЗА]', sourceNames: ownedSources };
 }
 
-async function processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser, externalMap = {}, linksJson = null, tgAuth = null) {
+async function processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser, externalMap = {}, linksJson = null, tgAuth = null, statsObj = null, isPlatformBanned = false) {
   const extraIds = [verifiedUser?.telegramId, tgAuth?.user?.id, tgAuth?.user?.login, tgAuth?.user?.linkedGithub].filter(Boolean);
   const primaryId = verifiedUser?.login || tgAuth?.user?.linkedGithub || tgAuth?.user?.login || (tgAuth?.user?.id ? `tg:${tgAuth.user.id}` : '');
   const roleObj = primaryId ? resolveUserRole(rolesJson, primaryId, linksJson, extraIds) : null;
   const canApproveRoleRequests = Boolean(roleObj && (roleObj.canManageRoles || roleObj.canApproveRoleRequests || roleObj.id === 'admin'));
   const canApproveSourceRequests = Boolean(roleObj && (roleObj.canManageRoles || roleObj.canApproveSourceRequests || roleObj.id === 'admin'));
   const mandatoryEvents = getMandatoryEventsForRole(config, roleObj);
-  const snapStore = await chrome.storage.local.get([BL_SYNC.snapshotKey, BL_SYNC.alertsKey, BL_SYNC.dismissedAlertsKey]);
+  if (isPlatformBanned) {
+    await chrome.storage.local.set({ [BL_SYNC.alertsKey]: [] });
+    return { alerts: [], unreadCount: 0, roleObj, mandatoryEvents, canApproveRoleRequests: false, canApproveSourceRequests: false };
+  }
+  const snapStore = await chrome.storage.local.get([BL_SYNC.snapshotKey, BL_SYNC.alertsKey, BL_SYNC.dismissedAlertsKey, BL_SYNC.readKeysKey]);
   const prevSnap = snapStore[BL_SYNC.snapshotKey] || null;
   const dismissedSet = new Set(Array.isArray(snapStore[BL_SYNC.dismissedAlertsKey]) ? snapStore[BL_SYNC.dismissedAlertsKey].map(String) : []);
-  let alerts = deduplicateAlertsList(snapStore[BL_SYNC.alertsKey], dismissedSet);
+  const readSet = new Set(Array.isArray(snapStore[BL_SYNC.readKeysKey]) ? snapStore[BL_SYNC.readKeysKey].map(String) : []);
+  const normReadSet = new Set(Array.from(readSet).map(normalizeUnifiedAlertKey).filter(Boolean));
+  const normDismissedSet = new Set(Array.from(dismissedSet).map(normalizeUnifiedAlertKey).filter(Boolean));
+  let alerts = deduplicateAlertsList(snapStore[BL_SYNC.alertsKey], dismissedSet).map((a) => {
+    const nk = normalizeUnifiedAlertKey(a.eventKey || a.id);
+    return { ...a, read: Boolean(a.read || readSet.has(a.id) || readSet.has(a.eventKey) || (nk && normReadSet.has(nk))) };
+  });
 
   const nextSnap = {};
   for (const c of cases) {
@@ -694,23 +747,25 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
   for (const c of cases) {
     const id = String(c.telegramId);
     const old = prevSnap[id];
-    const userTag = (c.usernames || []).length ? ` (@${c.usernames[0]})` : '';
+    const idLabel = formatExtCaseIds(c);
+    const userTag = formatExtUserTag(c);
     const url = `${BL_SYNC.portalUrl}/#/case/${id}`;
     const repCnt = c.reporterCount || (c.reporters || []).length || 1;
+    const verdStamp = c.lastVerdict?.at || c.updatedAt || '';
 
     if (!old) {
       if (c.status === 'PENDING') {
-        triggered.push({ eventKey: `newReport:${id}`, kind: 'newReport', icon: '', title: `Новая жалоба: ID ${id}${userTag}`, body: c.summary || 'Откройте для проверки и голосования', url, telegramId: id });
+        triggered.push({ eventKey: `newReport:${id}`, kind: 'newReport', icon: '', title: `Новая жалоба: ID ${idLabel}${userTag}`, body: c.summary || 'Откройте для проверки и голосования', url, telegramId: id });
       } else if (c.status === 'APPEALED') {
         const st = getExtAppealStakeholder(verifiedUser?.login, c, config, externalMap);
         triggered.push({
-          eventKey: `newAppeal:${id}:${c.updatedAt || ''}`,
+          eventKey: `newAppeal:${id}:${c.activeIssue?.number || c.latestIssueNumber || c.updatedAt || ''}`,
           kind: 'newAppeal',
           alwaysDeliver: Boolean(st),
           specialType: st ? st.type : '',
           specialBadge: st ? st.badge : '',
           icon: '',
-          title: st ? `${st.prefix} Апелляция: ID ${id}${userTag}` : `Новая апелляция: ID ${id}${userTag}`,
+          title: st ? `${st.prefix} Апелляция: ID ${idLabel}${userTag}` : `Новая апелляция: ID ${idLabel}${userTag}`,
           body: st
             ? `${st.sourceNames.length ? `База: ${st.sourceNames.join(', ')} · ` : ''}${c.summary || 'Подана апелляция — проверьте контрдоказательства!'}`
             : (c.summary || 'Запрос на пересмотр блокировки'),
@@ -718,20 +773,20 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
           telegramId: id,
         });
       } else if (c.status === 'BANNED') {
-        triggered.push({ eventKey: `banDecided:${id}:${c.updatedAt || ''}`, kind: 'banDecided', icon: '', title: `Вынесен бан: ID ${id}${userTag}`, body: c.summary || 'Пользователь добавлен в ЧС', url, telegramId: id });
+        triggered.push({ eventKey: `banDecided:${id}:${verdStamp}`, kind: 'banDecided', icon: '', title: `Вынесен бан: ID ${idLabel}${userTag}`, body: c.lastVerdict?.note || c.summary || 'Пользователь добавлен в ЧС', url, telegramId: id });
       }
     } else {
       if (old.status !== c.status) {
         if (c.status === 'APPEALED') {
           const st = getExtAppealStakeholder(verifiedUser?.login, c, config, externalMap);
           triggered.push({
-            eventKey: `newAppeal:${id}:${c.updatedAt || ''}`,
+            eventKey: `newAppeal:${id}:${c.activeIssue?.number || c.latestIssueNumber || c.updatedAt || ''}`,
             kind: 'newAppeal',
             alwaysDeliver: Boolean(st),
             specialType: st ? st.type : '',
             specialBadge: st ? st.badge : '',
             icon: '',
-            title: st ? `${st.prefix} Апелляция: ID ${id}${userTag}` : `Подана апелляция: ID ${id}${userTag}`,
+            title: st ? `${st.prefix} Апелляция: ID ${idLabel}${userTag}` : `Подана апелляция: ID ${idLabel}${userTag}`,
             body: st
               ? `${st.sourceNames.length ? `База: ${st.sourceNames.join(', ')} · ` : ''}${c.summary || 'Подана апелляция — проверьте контрдоказательства!'}`
               : (c.summary || 'Откройте для рассмотрения'),
@@ -739,12 +794,28 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
             telegramId: id,
           });
         }
-        else if (c.status === 'BANNED') triggered.push({ eventKey: `banDecided:${id}:${c.updatedAt || ''}`, kind: 'banDecided', icon: '', title: `Вынесен бан: ID ${id}${userTag}`, body: c.lastVerdict?.note || c.summary || 'Добавлен в чёрный список', url, telegramId: id });
-        else if (c.status === 'UNBANNED') triggered.push({ eventKey: `unbanDecided:${id}:${c.updatedAt || ''}`, kind: 'unbanDecided', icon: '', title: `Бан снят: ID ${id}${userTag}`, body: c.lastVerdict?.note || 'Пользователь разбанен', url, telegramId: id });
+        else if (c.status === 'BANNED') triggered.push({ eventKey: `banDecided:${id}:${verdStamp}`, kind: 'banDecided', icon: '', title: `Вынесен бан: ID ${idLabel}${userTag}`, body: c.lastVerdict?.note || c.summary || 'Добавлен в чёрный список', url, telegramId: id });
+        else if (c.status === 'UNBANNED') triggered.push({ eventKey: `unbanDecided:${id}:${verdStamp}`, kind: 'unbanDecided', icon: '', title: `Бан снят: ID ${idLabel}${userTag}`, body: c.lastVerdict?.note || 'Пользователь разбанен', url, telegramId: id });
       }
       if ((c.evidenceCount || 0) > (old.evidenceCount || 0) || repCnt > (old.reporterCount || 1) || (c.lastProofAt && c.lastProofAt !== old.lastProofAt)) {
-        triggered.push({ eventKey: `newProof:${id}:${c.evidenceCount || 0}:${repCnt}`, kind: 'newProof', icon: '', title: `Новые пруфы/жалоба: ID ${id}${userTag}`, body: `Заявителей: ${repCnt} · Файлов в папке: ${c.evidenceCount || 0}`, url, telegramId: id });
+        triggered.push({ eventKey: `newProof:${id}:${c.evidenceCount || 0}:${repCnt}`, kind: 'newProof', icon: '', title: `Новые пруфы/жалоба: ID ${idLabel}${userTag}`, body: `Заявителей: ${repCnt} · Файлов в папке: ${c.evidenceCount || 0}`, url, telegramId: id });
       }
+    }
+  }
+
+  if (statsObj?.bedolagaSyncedAt && statsObj?.externalTotal > 0) {
+    const extKey = `ext:${statsObj.externalTotal}:${String(statsObj.bedolagaSyncedAt).slice(0, 10)}`;
+    nextSnap.__extKey = extKey;
+    if (prevSnap.__extKey && prevSnap.__extKey !== extKey) {
+      const activeNames = (statsObj.externalSources || []).filter((s) => s.enabled !== false).map((s) => `${s.name} (${s.count})`).join(', ');
+      triggered.push({
+        eventKey: extKey,
+        kind: 'externalSync',
+        icon: '',
+        title: `Обновлены внешние базы (${statsObj.externalTotal})`,
+        body: activeNames || 'Синхронизированы сторонние чёрные списки',
+        url: `${BL_SYNC.portalUrl}/#/bedolaga`,
+      });
     }
   }
 
@@ -910,17 +981,19 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
   }
   nextSnap.__seenApps = Array.from(nextSeenApps).slice(-400);
 
-  const existingKeys = new Set(alerts.map((a) => String(a.eventKey || '')));
+  const existingKeys = new Set(alerts.map((a) => normalizeUnifiedAlertKey(a.eventKey || a.id) || String(a.eventKey || '')));
 
   for (const ev of triggered) {
     const evKey = String(ev.eventKey || `${ev.kind}|${ev.title}`);
-    if (dismissedSet.has(evKey) || existingKeys.has(evKey)) continue;
+    const nk = normalizeUnifiedAlertKey(evKey);
+    if (dismissedSet.has(evKey) || (nk && normDismissedSet.has(nk)) || existingKeys.has(nk || evKey)) continue;
 
     const isMandatory = Boolean(ev.alwaysDeliver || ev.kind === 'requestChat' || mandatoryEvents.includes(ev.kind));
     const wants = isMandatory || (prefs.desktopEnabled !== false && prefs.events?.[ev.kind] !== false);
     if (!wants) continue;
 
-    existingKeys.add(evKey);
+    const alreadyRead = Boolean(readSet.has(evKey) || (nk && normReadSet.has(nk)));
+    existingKeys.add(nk || evKey);
     const alertId = `dm_alert_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const record = {
       id: alertId,
@@ -934,11 +1007,11 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
       specialType: ev.specialType || '',
       specialBadge: ev.specialBadge || '',
       at: Date.now(),
-      read: false,
+      read: alreadyRead,
     };
     alerts.unshift(record);
 
-    try {
+    if (!alreadyRead) try {
       chrome.notifications.create(alertId, {
         type: 'basic',
         iconUrl: chrome.runtime.getURL('assets/icons/dm-blacklist-128.png'),
@@ -1071,7 +1144,7 @@ async function fetchDatabaseAndCheckUpdateInner() {
     const ghHeaders = { Accept: 'application/vnd.github+json', ...(authRec?.token ? { Authorization: `Bearer ${authRec.token}` } : {}) };
 
     const ghTok = authRec?.token || '';
-    const [indexData, liveIssRes, configData, rolesData, linksData, unbansData, notifStoreData, extRes, bedRes, verInfo, pingRes, prefs, verifiedUser, tgAuth] = await Promise.all([
+    const [indexData, liveIssRes, configData, rolesData, linksData, unbansData, notifStoreData, usersData, extRes, bedRes, verInfo, pingRes, prefs, verifiedUser, tgAuth] = await Promise.all([
       fetchRepoJsonFresh('data/index.json', BL_SYNC.indexUrl, ts, ghTok),
       fetch(BL_SYNC.openIssuesApiUrl, { cache: 'no-store', headers: ghHeaders }).catch(() => ({ ok: false })),
       fetchRepoJsonFresh('data/config.json', BL_SYNC.configUrl, ts, ghTok),
@@ -1079,6 +1152,7 @@ async function fetchDatabaseAndCheckUpdateInner() {
       fetchRepoJsonFresh('data/links.json', BL_SYNC.linksUrl, ts, ghTok),
       fetchRepoJsonFresh('data/unbans.json', BL_SYNC.unbansUrl, ts, ghTok),
       fetchRepoJsonFresh('data/notifications.json', BL_SYNC.notificationsUrl, ts, ghTok),
+      fetchRepoJsonFresh('data/users.json', BL_SYNC.usersUrl, ts, ghTok),
       fetchRepoJsonFresh('feeds/external-sources.json', BL_SYNC.externalUrl, ts, ghTok),
       fetchRepoJsonFresh('feeds/bedolaga-upstream.json', BL_SYNC.bedolagaUrl, ts, ghTok),
       fetchLatestRemoteVersion(ts, localVersion),
@@ -1196,9 +1270,24 @@ async function fetchDatabaseAndCheckUpdateInner() {
       activeExternalCount,
       rawExternalCount: Object.keys(externalMap).length,
     };
-    const notifState = await processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser, externalMap, linksJson, tgAuth);
+    let platformBanned = false;
+    let banReason = '';
+    const bansMap = usersData?.bans || {};
+    for (const [bk, rec] of Object.entries(bansMap)) {
+      if (!rec || rec.active === false) continue;
+      const kl = String(bk || '').replace(/^@+/, '').trim().toLowerCase();
+      const recGh = String(rec.githubLogin || '').replace(/^@+/, '').trim().toLowerCase();
+      const recTid = String(rec.telegramId || '').replace(/\D/g, '');
+      if (idCandidates.has(kl) || (recGh && idCandidates.has(recGh)) || (recTid && (idCandidates.has(recTid) || idCandidates.has(`tg:${recTid}`)))) {
+        platformBanned = true;
+        banReason = String(rec.reason || 'Доступ к платформе ограничен администрацией');
+        break;
+      }
+    }
 
-    await updateBadge(verInfo.hasUpdate, notifState.unreadCount, Boolean(verifiedUser || tgAuth));
+    const notifState = await processExtensionNotifications(cases, config, rolesJson, prefs, verifiedUser, externalMap, linksJson, tgAuth, index.stats, platformBanned);
+
+    await updateBadge(verInfo.hasUpdate, notifState.unreadCount, Boolean(verifiedUser || tgAuth), platformBanned);
 
     const db = {
       syncedAt: ts, status: 'ok', localVersion, latestVersion: verInfo.latestVersion,
@@ -1212,6 +1301,8 @@ async function fetchDatabaseAndCheckUpdateInner() {
       externalCount: activeExternalCount, rawExternalCount: Object.keys(externalMap).length, bedolagaMap, bedolagaCount: activeExternalCount,
       verifiedUser,
       tgAuth,
+      platformBanned,
+      banReason,
       linkedTelegram: verifiedUser ? (Object.entries(linksJson?.byGithub || {}).find(([gh]) => gh.toLowerCase() === verifiedUser.login.toLowerCase())?.[1] || null) : null,
       roleObj: notifState.roleObj, mandatoryEvents: notifState.mandatoryEvents,
       canApproveRoleRequests: Boolean(notifState.canApproveRoleRequests),
@@ -1506,17 +1597,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
 
-              const normalizeUnifiedAlertKey = (rawKey) => {
-                const s = String(rawKey || '').trim().toLowerCase();
-                if (!s) return '';
-                let m = s.match(/^(?:portal_chat|requestchat):(\d+):(.+)$/);
-                if (m) return `chat:${m[1]}:${m[2]}`;
-                m = s.match(/^(?:portal_req|incomingrequest):(?:role-request|source-request):(\d+)(?::(resubmitted|needs_revision|clarification|open))?/);
-                if (m) return `req:${m[1]}:${m[2] || 'open'}`;
-                m = s.match(/^(?:portal_appeal|newappeal):(\d+):(.+)$/);
-                if (m) return `appeal:${m[1]}:${m[2]}`;
-                return s;
-              };
               const broadcastInboxStateToTabs = (stateObj) => {
                 try {
                   chrome.tabs.query({}, (tabs) => {

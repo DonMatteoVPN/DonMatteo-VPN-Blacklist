@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.63
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.64
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -195,6 +195,8 @@
     vpsMode: false,
     vpsInfo: null,
     vpsEventSource: null,
+    activeCaseId: null,
+    activeIsExternalRoute: false,
     pendingDeleteCase: null,
     unbans: { version: 1, updatedAt: null, entries: {} },
     extFilterMode: 'all',
@@ -987,17 +989,79 @@
     }
   }
 
-  function startThreadLivePolling(tgId, issueNum, quorum, isAppeal) {
+  function buildFeedCasesSignature(casesArr) {
+    return (Array.isArray(casesArr) ? casesArr : [])
+      .map((c) => {
+        const idsLen = getCaseTelegramIds(c).length;
+        return `${c.telegramId}:${c.status}:${c.updatedAt || ''}:${c.lastVerdict?.note || ''}:${c.lastVerdict?.at || ''}:${c.evidenceCount || 0}:${c.commentCount || 0}:${idsLen}`;
+      })
+      .sort()
+      .join('|');
+  }
+
+  function buildCaseThreadSignature(c) {
+    if (!c) return '';
+    return `${c.telegramId}:${c.status}:${c.updatedAt || ''}:${c.lastVerdict?.type || ''}:${c.lastVerdict?.note || ''}:${c.lastVerdict?.at || ''}:${(c.evidence || []).length}:${getCaseTelegramIds(c).join(',')}:${(c.activeIssue?.number || '')}`;
+  }
+
+  function isUserTypingInThread() {
+    const el = document.activeElement;
+    if (!el) return false;
+    const id = String(el.id || '');
+    if (['commentTextarea', 'editVerdictNoteInput', 'adminReasonInput', 'reopenReasonInput', 'inlineProofNote', 'inlineProofAccounts', 'inlineProofEmail'].includes(id)) return true;
+    const editForm = $('editVerdictNoteForm');
+    if (editForm && !editForm.classList.contains('hidden')) return true;
+    return false;
+  }
+
+  function startThreadLivePolling(tgId, issueNum, quorum, isAppeal, initialCaseSig = '') {
     stopLivePolling();
-    state.activeThreadContext = { tgId, issueNum, quorum, isAppeal };
-    if (!issueNum || state.vpsMode) return;
+    const cleanId = String(tgId || '');
+    state.activeThreadContext = { tgId: cleanId, issueNum: issueNum || null, quorum, isAppeal, lastCaseSig: initialCaseSig || '' };
+    if (state.vpsMode) return;
 
     const intervalMs = state.token ? 12000 : 35000;
     state.livePollTimer = setInterval(async () => {
-      if (document.visibilityState !== 'visible') return;
+      const isMiniAppView = document.body.classList.contains('tg-miniapp') || Boolean(window.Telegram?.WebApp?.initData);
+      if (!isMiniAppView && document.visibilityState !== 'visible') return;
       if ($('view-thread')?.classList.contains('hidden')) { stopLivePolling(); return; }
-      if (!state.activeThreadContext || state.activeThreadContext.issueNum !== issueNum) return;
-      await syncLiveThreadData(tgId, issueNum, quorum, isAppeal, true);
+      if (!state.activeThreadContext || String(state.activeThreadContext.tgId) !== cleanId) return;
+      if (issueNum) {
+        await syncLiveThreadData(cleanId, issueNum, quorum, isAppeal, true);
+      }
+      try {
+        const freshCase = await fetchJsonSafe(`data/cases/${cleanId}.json`, `data/cases/${cleanId}.json`);
+        if (freshCase && freshCase.telegramId) {
+          const nextSig = buildCaseThreadSignature(freshCase);
+          if (nextSig && state.activeThreadContext.lastCaseSig && nextSig !== state.activeThreadContext.lastCaseSig) {
+            state.activeThreadContext.lastCaseSig = nextSig;
+            const optVerds = loadOptimisticVerdicts();
+            const vObj = optVerds[cleanId];
+            const freshMs = Date.parse(freshCase.updatedAt || '') || 0;
+            const verdMs = vObj ? (Date.parse(vObj.updatedAt || '') || 0) : 0;
+            if (!vObj || freshMs >= verdMs - 1000) {
+              const nextCases = (state.index.cases || []).map((x) => String(x.telegramId) === cleanId ? {
+                ...x,
+                status: freshCase.status,
+                activeIssue: freshCase.activeIssue || null,
+                hadPastBan: Boolean(freshCase.hadPastBan || x.hadPastBan || freshCase.status === 'BANNED'),
+                lastVerdict: freshCase.lastVerdict || x.lastVerdict,
+                telegramIds: getCaseTelegramIds(freshCase),
+                usernames: freshCase.usernames || x.usernames,
+                evidenceCount: Math.max(x.evidenceCount || 0, (freshCase.evidence || []).length),
+                updatedAt: freshCase.updatedAt || x.updatedAt,
+              } : x);
+              recomputeIndexStatsFromCases(nextCases);
+              renderSidebarAndStats();
+              if (!isUserTypingInThread()) {
+                await renderThreadPage(cleanId, Boolean(state.activeIsExternalRoute));
+              }
+            }
+          } else if (!state.activeThreadContext.lastCaseSig) {
+            state.activeThreadContext.lastCaseSig = nextSig;
+          }
+        }
+      } catch {}
     }, intervalMs);
   }
 
@@ -1005,19 +1069,41 @@
     stopLivePolling();
     state.activeThreadContext = null;
     if (state.vpsMode) return;
-    const intervalMs = state.token ? 25000 : 60000;
+    let lastFeedSig = buildFeedCasesSignature(state.index?.cases || []);
+    const intervalMs = state.token ? 18000 : 45000;
     state.livePollTimer = setInterval(async () => {
-      if (document.visibilityState !== 'visible') return;
+      const isMiniAppView = document.body.classList.contains('tg-miniapp') || Boolean(window.Telegram?.WebApp?.initData);
+      if (!isMiniAppView && document.visibilityState !== 'visible') return;
       if ($('view-feed')?.classList.contains('hidden')) { stopLivePolling(); return; }
+      let changed = false;
+      try {
+        const freshIdx = await fetchJsonSafe('data/index.json', 'data/index.json');
+        if (freshIdx && Array.isArray(freshIdx.cases)) {
+          const delSet = loadOptimisticDeletedIds();
+          const cleaned = freshIdx.cases.filter((c) => !delSet.has(String(c.telegramId)) && !isExternalOnlyUnbanRecord(c));
+          const mergedWithOpt = applyOptimisticVerdictsToCases(cleaned);
+          const nextSig = buildFeedCasesSignature(mergedWithOpt);
+          if (nextSig !== lastFeedSig) {
+            lastFeedSig = nextSig;
+            state.index = { ...freshIdx, cases: mergedWithOpt };
+            recomputeIndexStatsFromCases(mergedWithOpt);
+            changed = true;
+          }
+        }
+      } catch {}
       try {
         const res = await ghApiConditional(`/repos/${state.repoFull}/issues?state=open&per_page=100`);
         if (res.modified && Array.isArray(res.data)) {
           mergeLiveIssuesIntoIndex(res.data);
-          renderSidebarAndStats();
-          renderFeed();
-          refreshPortalPriorityAlerts();
+          lastFeedSig = buildFeedCasesSignature(state.index?.cases || []);
+          changed = true;
         }
       } catch {}
+      if (changed) {
+        renderSidebarAndStats();
+        renderFeed();
+        refreshPortalPriorityAlerts();
+      }
     }, intervalMs);
   }
 
@@ -1331,7 +1417,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.63)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.64)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -1810,8 +1896,6 @@
     state.canDirectUnban = Boolean(perm.canDirectUnban);
     state.canBulkUnban = Boolean(perm.canBulkUnban);
     state.canEditVerdictComment = Boolean(perm.canEditVerdictComment);
-    state.canManageUsers = Boolean(perm.canManageUsers || perm.canBanUsers || perm.canManageRoles);
-    state.canBanUsers = Boolean(perm.canBanUsers || perm.canManageRoles);
     state.canManageUsers = Boolean(perm.canManageUsers || perm.canBanUsers || perm.canManageRoles);
     state.canBanUsers = Boolean(perm.canBanUsers || perm.canManageRoles);
     state.assignableRoles = Array.isArray(perm.assignableRoles) ? perm.assignableRoles : [];
@@ -2498,11 +2582,17 @@
           const isFeedSel = canSelectFeedBulk && state.selectedBulkFeedIds.has(String(c.telegramId));
           return `
             <article class="thread-card${isFeedSel ? ' bulk-selected' : ''}" data-open-thread="${escapeHtml(c.telegramId)}">
+              ${(c.status === 'PENDING' || c.status === 'APPEALED') ? `
               <div class="thread-vote-col" title="ЗА: ${scoreFor} (${pctFor}%) · ПРОТИВ: ${scoreAgainst} (${pctAgainst}%) · Кворум: ${totalScore}/${quorum}">
                 <span class="vote-arrow">ЗА</span>
                 <span class="vote-score ${scoreColor}">${pctFor}%</span>
                 <span class="vote-sub">${totalScore} / ${quorum}</span>
-              </div>
+              </div>` : `
+              <div class="thread-vote-col" title="Итоговое решение: ${escapeHtml(meta.label)}${totalScore > 0 ? ` · ЗА: ${scoreFor} / ПРОТИВ: ${scoreAgainst}` : ''}">
+                <span class="vote-arrow">${c.status === 'BANNED' ? 'ЧС' : (c.status === 'UNBANNED' ? 'РАЗБ' : 'ОТКЛ')}</span>
+                <span class="vote-score ${c.status === 'BANNED' ? 'vote-score-against' : (c.status === 'UNBANNED' ? 'vote-score-for' : '')}" style="font-size:11.5px;">${c.status === 'BANNED' ? 'В БАЗЕ' : (c.status === 'UNBANNED' ? 'СНЯТ' : 'СНЯТА')}</span>
+                <span class="vote-sub">${c.status === 'BANNED' ? 'ИТОГ' : 'АРХИВ'}</span>
+              </div>`}
               <div class="thread-body">
                 <div class="thread-meta-top">
                   <div class="thread-author-row">
@@ -3152,6 +3242,8 @@
 
   async function renderThreadPage(tgId, isExternalRoute) {
     const wrap = $('threadContainer');
+    state.activeCaseId = String(tgId || '');
+    state.activeIsExternalRoute = Boolean(isExternalRoute);
     state.inlineProofFiles = [];
     $('threadBreadcrumb').textContent = isExternalRoute
       ? `Внешние базы / Telegram ID ${tgId}`
@@ -3161,6 +3253,7 @@
     const liveEntry = (state.index.cases || []).find((c) => getCaseTelegramIds(c).includes(String(tgId)))
       || Object.values(loadOptimisticCases()).find((c) => getCaseTelegramIds(c).includes(String(tgId))) || null;
     const canonicalId = liveEntry ? String(liveEntry.telegramId) : String(tgId);
+    state.activeCaseId = canonicalId;
     const extInfo = state.externalMap.get(String(tgId)) || state.externalMap.get(canonicalId) || null;
     let fullCase = null;
 
@@ -3456,8 +3549,8 @@
             ` : ''}
             <div class="muted" style="font-size:12px;margin-top:6px;">
               ${fullCase.status === 'BANNED'
-                ? 'Добавление комментариев и доказательств закрыто. Для пересмотра блокировки можно подать апелляцию.'
-                : 'Обращение закрыто для комментариев, голосования и добавления новых доказательств.'}
+                ? 'Голосование завершено. Обсуждение в комментариях открыто для всех авторизованных участников; для пересмотра блокировки можно подать апелляцию.'
+                : 'Голосование завершено, но обсуждение в комментариях остаётся открытым для авторизованных участников форума.'}
             </div>
           </div>
           ` : ''}
@@ -3477,9 +3570,9 @@
           </div>
           <div id="threadEvidenceContainer" data-base-proofs="${escapeHtml(JSON.stringify(proofs))}" data-rendered-count="${proofs.length}">${proofsHtml ? `<div class="evidence-grid" style="margin-top:10px;">${proofsHtml}</div>` : '<span class="muted">Файлы доказательств ещё не приложены.</span>'}</div>
 
-          ${isClosedDecision ? '' : (state.token ? `
+          ${((isClosedDecision && !state.canDecideBans && !state.canManageRoles) || getCurrentUserPlatformBan()) ? '' : (state.token ? `
           <div class="inline-proof-box">
-            <div class="inline-proof-title">Добавить доказательства / присоединиться к жалобе</div>
+            <div class="inline-proof-title">${isClosedDecision ? 'Добавить доказательства / доп. ID (администратор)' : 'Добавить доказательства / присоединиться к жалобе'}</div>
             <p class="muted" style="font-size:12px;margin-bottom:10px;">
               Новые файлы загрузятся прямо в <code>${escapeHtml(folderRel)}/</code> и прикрепятся к текущей ветке без создания дублей, а ваш аккаунт <strong>@${escapeHtml(state.user.login)}</strong> добавится в список пожаловавшихся.
             </p>
@@ -3533,7 +3626,7 @@
           <p class="muted" style="font-size:12.5px;margin-bottom:10px;">
             ${fullCase.status === 'BANNED' && state.canDirectUnban
               ? 'По этому обращению вынесен бан. Администратор может снять бан напрямую без апелляции (история и пруфы сохранятся в архиве) либо переоткрыть карточку.'
-              : 'По этому обращению уже вынесено решение — кнопки бана и комментирование отключены. Вы можете переоткрыть карточку для повторного рассмотрения.'}
+              : 'По этому обращению уже вынесено решение — голосование завершено, но обсуждение и добавление доказательств/ID для администрации доступны. Вы можете переоткрыть карточку.'}
           </p>
           <div class="form-stack">
             <input id="reopenReasonInput" class="input input-sm" type="text" placeholder="${fullCase.status === 'BANNED' && state.canDirectUnban ? 'Причина снятия бана или переоткрытия (сохранится в хронологии)...' : 'Причина переоткрытия (сохранится в хронологии, необязательно)...'}" />
@@ -3564,23 +3657,23 @@
 
         <div class="panel-card">
           <div class="code-card-top">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><h3 class="card-h3">Обсуждение</h3>${discussionIssueNum ? (isClosedDecision ? '<span class="badge badge-gray">Обращение закрыто</span>' : '<span class="badge badge-green"><span class="live-dot"></span>Live · автообновление</span>') : ''}</div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><h3 class="card-h3">Обсуждение</h3>${discussionIssueNum ? `${isClosedDecision ? '<span class="badge badge-gray">Решение принято</span>' : ''}<span class="badge badge-green"><span class="live-dot"></span>Live · обсуждение открыто</span>` : ''}</div>
             ${discussionIssueNum ? `<a class="link" style="font-size:12px;" href="https://github.com/${state.repoFull}/issues/${discussionIssueNum}" target="_blank" rel="noopener noreferrer">Issue #${discussionIssueNum} ↗</a>` : ''}
           </div>
           <div id="threadCommentsList" class="comments-list">
             <div class="muted">${discussionIssueNum ? 'Загрузка комментариев...' : 'Обсуждение откроется после публикации Issue.'}</div>
           </div>
           ${discussionIssueNum
-            ? (isClosedDecision
-                ? `<div class="muted" style="font-size:12px;padding-top:6px;border-top:1px solid var(--border-subtle);">Обсуждение закрыто — по обращению уже принято итоговое решение.</div>`
+            ? (getCurrentUserPlatformBan()
+                ? `<div class="alert alert-err" style="font-size:12px;">Ваш аккаунт заблокирован на платформе — отправка комментариев отключена.</div>`
                 : (state.token
                     ? `<form id="commentForm" class="form-stack">
                         <textarea id="commentTextarea" class="input textarea" rows="3" placeholder="Напишите комментарий..." required></textarea>
                         <div class="form-footer"><button id="postCommentBtn" class="btn btn-primary btn-sm" type="submit">${UI_ICONS.send}<span>Отправить комментарий</span></button></div>
                       </form>`
                     : `<div class="alert" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-                        <span>Гостевой режим (только чтение). Войдите через GitHub, чтобы комментировать и голосовать.</span>
-                        <button class="btn btn-primary btn-xs" id="threadLoginBtn" type="button">${UI_ICONS.login}<span>Войти через GitHub</span></button>
+                        <span>Гостевой режим (только чтение). Войдите, чтобы участвовать в обсуждении.</span>
+                        <button class="btn btn-primary btn-xs" id="threadLoginBtn" type="button">${UI_ICONS.login}<span>Войти</span></button>
                       </div>`))
             : ''}
         </div>
@@ -3678,17 +3771,12 @@
           if (discussionIssueNum) {
             await submitCommunityComment(discussionIssueNum, commentBody);
           } else {
-            // Re-open or create discussion if case had no open issue
-            const created = await ghApi(`/repos/${state.repoFull}/issues`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                title: `[REPORT] Блокировка Telegram ID ${fullCase.telegramId}`,
-                body: `${commentBody}\n<!-- DM_BLACKLIST_DATA ${JSON.stringify({ type: 'report', telegramId: fullCase.telegramId, username: (fullCase.usernames || [])[0] || '', category: fullCase.category, reason: note || fullCase.summary, evidence: uploaded.urls, repoFiles: uploaded.repoPaths })} -->`,
-                labels: ['report'],
-              }),
+            const created = await submitCommunityIssue({
+              title: `[REPORT] Блокировка Telegram ID ${fullCase.telegramId}`,
+              body: `${commentBody}\n<!-- DM_BLACKLIST_DATA ${JSON.stringify({ type: 'report', telegramId: fullCase.telegramId, telegramIds: Array.from(new Set([...getCaseTelegramIds(fullCase), ...addedAccs.telegramIds])), username: (fullCase.usernames || [])[0] || '', usernames: Array.from(new Set([...(fullCase.usernames || []), ...addedAccs.usernames])), emails: Array.from(new Set([...(fullCase.emails || []), ...addedEmails])), category: fullCase.category, reason: note || fullCase.summary, evidence: uploaded.urls, repoFiles: uploaded.repoPaths })} -->`,
+              labels: ['report'],
             });
-            fullCase.latestIssueNumber = created.number;
+            if (created?.number) fullCase.latestIssueNumber = created.number;
           }
 
           const newProofRefs = uploaded.repoPaths.length ? uploaded.repoPaths : uploaded.urls;
@@ -3757,10 +3845,18 @@
 
       try {
         if (state.vpsMode) {
-          await vpsApi('/api/vps/staff/decision', {
+          const resp = await vpsApi('/api/vps/staff/decision', {
             method: 'POST',
             body: JSON.stringify({ telegramId: fullCase.telegramId, command: '/reopen', note, issueNumber: targetIssueNum || 0 }),
           });
+          const nowR = resp?.updatedAt || new Date().toISOString();
+          saveOptimisticVerdict(fullCase.telegramId, {
+            status: resp?.status || reopenStatus,
+            activeIssue: resp?.activeIssue || { number: targetIssueNum || 0, type: reopenType, url: `https://github.com/${state.repoFull}/issues/${targetIssueNum || 0}`, author: fullCase.author || state.user.login, createdAt: nowR },
+            updatedAt: nowR,
+          });
+          recomputeIndexStatsFromCases(applyOptimisticVerdictsToCases(state.index.cases || []));
+          renderSidebarAndStats();
           notifyExtensionDataChanged();
           showToast('Обращение переоткрыто!');
           await loadAllData();
@@ -3769,10 +3865,19 @@
         }
 
         if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
-          await tgBackendApi('/api/staff/decision', {
+          const resp = await tgBackendApi('/api/staff/decision', {
             method: 'POST',
             body: JSON.stringify({ telegramId: fullCase.telegramId, command: '/reopen', note, issueNumber: targetIssueNum || 0 }),
           });
+          const nowR = resp?.updatedAt || new Date().toISOString();
+          saveOptimisticVerdict(fullCase.telegramId, {
+            status: resp?.status || reopenStatus,
+            activeIssue: resp?.activeIssue || { number: targetIssueNum || 0, type: reopenType, url: `https://github.com/${state.repoFull}/issues/${targetIssueNum || 0}`, author: fullCase.author || state.user.login, createdAt: nowR },
+            updatedAt: nowR,
+          });
+          invalidateEtagFor('/issues?state=open');
+          recomputeIndexStatsFromCases(applyOptimisticVerdictsToCases(state.index.cases || []));
+          renderSidebarAndStats();
           notifyExtensionDataChanged();
           showToast('Обращение переоткрыто!');
           await loadAllData();
@@ -3924,11 +4029,25 @@
         btn.textContent = 'Применение...';
 
         try {
+          const wasAppealLocal = fullCase.status === 'APPEALED' || fullCase.activeIssue?.type === 'appeal';
+          const fallbackNextStatus = (cmd === '/unban' || (cmd === '/approve' && wasAppealLocal))
+            ? 'UNBANNED'
+            : ((cmd === '/ban' || (cmd === '/approve' && !wasAppealLocal) || (cmd === '/deny' && wasAppealLocal)) ? 'BANNED' : 'REJECTED');
+          const prefixLocal = state.canManageRoles ? 'ADMIN' : 'MOD';
+          const fallbackEvType = fallbackNextStatus === 'UNBANNED'
+            ? `${prefixLocal}_UNBANNED`
+            : (cmd === '/deny' && wasAppealLocal ? `${prefixLocal}_APPEAL_DENIED` : (fallbackNextStatus === 'BANNED' ? `${prefixLocal}_BANNED` : `${prefixLocal}_REJECTED`));
+
           if (state.vpsMode) {
-            await vpsApi('/api/vps/staff/decision', {
+            const resp = await vpsApi('/api/vps/staff/decision', {
               method: 'POST',
               body: JSON.stringify({ telegramId: fullCase.telegramId, command: cmd, note, issueNumber: targetIssueNum || 0 }),
             });
+            const nowD = resp?.updatedAt || new Date().toISOString();
+            const lv = resp?.lastVerdict || { eventKey: `opt-${Date.now()}`, type: fallbackEvType, actor: state.user.linkedGithub || state.user.login, at: nowD, note: note || 'Решение вынесено' };
+            saveOptimisticVerdict(fullCase.telegramId, { status: resp?.status || fallbackNextStatus, activeIssue: null, updatedAt: nowD, lastVerdict: lv, timelineEvent: lv });
+            recomputeIndexStatsFromCases(applyOptimisticVerdictsToCases(state.index.cases || []));
+            renderSidebarAndStats();
             notifyExtensionDataChanged();
             showToast(`Решение ${cmd} применено мгновенно!`);
             await loadAllData();
@@ -3937,12 +4056,19 @@
           }
 
           if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
-            await tgBackendApi('/api/staff/decision', {
+            const resp = await tgBackendApi('/api/staff/decision', {
               method: 'POST',
               body: JSON.stringify({ telegramId: fullCase.telegramId, command: cmd, note, issueNumber: targetIssueNum || 0 }),
             });
+            const nowD = resp?.updatedAt || new Date().toISOString();
+            const actorDisp = state.user.linkedGithub || state.user.login;
+            const lv = resp?.lastVerdict || { eventKey: `opt-${Date.now()}`, type: fallbackEvType, actor: actorDisp, at: nowD, note: note || 'Решение вынесено через Telegram-сессию' };
+            saveOptimisticVerdict(fullCase.telegramId, { status: resp?.status || fallbackNextStatus, activeIssue: null, updatedAt: nowD, lastVerdict: lv, timelineEvent: lv });
+            invalidateEtagFor('/issues?state=open');
+            recomputeIndexStatsFromCases(applyOptimisticVerdictsToCases(state.index.cases || []));
+            renderSidebarAndStats();
             notifyExtensionDataChanged();
-            showToast(`Решение ${cmd} применено от имени @${state.user.linkedGithub || state.user.login}!`);
+            showToast(`Решение ${cmd} применено от имени @${actorDisp}!`);
             await loadAllData();
             await renderThreadPage(fullCase.telegramId, isExternalRoute);
             return;
@@ -4079,9 +4205,9 @@
       });
     });
 
+    startThreadLivePolling(fullCase.telegramId, discussionIssueNum, quorum, isAppeal, buildCaseThreadSignature(fullCase));
     if (discussionIssueNum) {
       syncLiveThreadData(fullCase.telegramId, discussionIssueNum, quorum, isAppeal, false);
-      if (!isClosedDecision) startThreadLivePolling(fullCase.telegramId, discussionIssueNum, quorum, isAppeal);
       $('commentForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!state.token) { openModal('authModal'); return; }
@@ -7825,9 +7951,38 @@ ${desc}`;
     const banner = $('platformBannedBanner');
     if (banner) {
       if (ban) {
-        banner.textContent = `⛔ Ваш аккаунт заблокирован на платформе (${ban.reason || 'доступ ограничен администрацией'}). Подача жалоб, комментарии и голосование отключены.`;
+        banner.textContent = `⛔ Ваш аккаунт заблокирован на платформе (${ban.reason || 'доступ ограничен администрацией'}). Доступ к сервису полностью ограничен.`;
         banner.classList.remove('hidden');
       } else banner.classList.add('hidden');
+    }
+    let overlay = $('platformBannedOverlay');
+    if (ban && state.user) {
+      document.body.classList.add('platform-banned');
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'platformBannedOverlay';
+        overlay.className = 'platform-banned-overlay';
+        overlay.setAttribute('role', 'alertdialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.innerHTML = `
+          <div class="platform-banned-card">
+            <div class="platform-banned-icon">⛔</div>
+            <h2>Доступ ограничен</h2>
+            <p id="platformBannedReasonText"></p>
+            <button id="platformBannedLogoutBtn" class="btn btn-danger btn-sm" type="button">Выйти из аккаунта</button>
+          </div>
+        `;
+        document.body.appendChild(overlay);
+        overlay.querySelector('#platformBannedLogoutBtn')?.addEventListener('click', () => {
+          $('authLogoutBtn')?.click();
+        });
+      }
+      const rt = overlay.querySelector('#platformBannedReasonText');
+      if (rt) rt.textContent = `Ваш аккаунт заблокирован на платформе. Причина: ${ban.reason || 'доступ ограничен администрацией'}. Использование форума, бота, Mini App и расширения приостановлено.`;
+      overlay.classList.remove('hidden');
+    } else {
+      document.body.classList.remove('platform-banned');
+      if (overlay) overlay.classList.add('hidden');
     }
   }
 
@@ -7853,6 +8008,12 @@ ${desc}`;
           state.onlineAuthed = Number(data.onlineAuthed || 0);
           if ($('usersOnlineGuestsVal')) $('usersOnlineGuestsVal').textContent = String(state.onlineGuests);
           if ($('usersOnlineAuthedVal')) $('usersOnlineAuthedVal').textContent = String(state.onlineAuthed);
+          if (state.user && typeof data.banned === 'boolean') {
+            const changedBan = Boolean(state.user.platformBanned) !== data.banned;
+            state.user.platformBanned = data.banned;
+            state.user.banReason = data.banReason || '';
+            if (changedBan) syncPlatformBanUi();
+          }
         }
       }
     } catch {}
@@ -8609,6 +8770,30 @@ ${desc}`;
 
         if (!isApprover && !isMyApp) continue;
 
+        let chatMessages = [];
+        if (state.vpsMode || iss.private || (usePrivateRequestsApi() && Array.isArray(iss.payload?.chat))) {
+          chatMessages = Array.isArray(iss.payload?.chat) ? iss.payload.chat : [];
+        } else if ((iss.comments || 0) > 0) {
+          try {
+            const cRes = await ghApiConditional(`/repos/${state.repoFull}/issues/${iss.number}/comments?per_page=50`);
+            for (const cm of (Array.isArray(cRes.data) ? cRes.data : [])) {
+              const m = String(cm?.body || '').match(/<!--\s*DM_APP_CHAT\s*([\s\S]*?)\s*-->/);
+              if (!m) continue;
+              try {
+                const parsed = JSON.parse(m[1]);
+                chatMessages.push({
+                  id: cm.id,
+                  actor: parsed.actor || cm.user?.login || 'user',
+                  role: parsed.role || 'reviewer',
+                  action: parsed.action || 'message',
+                  message: parsed.message || '',
+                  at: parsed.at || cm.created_at,
+                });
+              } catch {}
+            }
+          } catch {}
+        }
+
         const issBucket = getRequestBucket(iss);
         const issStage = getRequestStageFromIssue(iss);
         if (isApprover && issBucket !== 'history') {
@@ -8642,30 +8827,6 @@ ${desc}`;
               read: readKeys.has(reqKey),
             });
           }
-        }
-
-        let chatMessages = [];
-        if (state.vpsMode || iss.private || (usePrivateRequestsApi() && Array.isArray(iss.payload?.chat))) {
-          chatMessages = Array.isArray(iss.payload?.chat) ? iss.payload.chat : [];
-        } else if ((iss.comments || 0) > 0) {
-          try {
-            const cRes = await ghApiConditional(`/repos/${state.repoFull}/issues/${iss.number}/comments?per_page=50`);
-            for (const cm of (Array.isArray(cRes.data) ? cRes.data : [])) {
-              const m = String(cm?.body || '').match(/<!--\s*DM_APP_CHAT\s*([\s\S]*?)\s*-->/);
-              if (!m) continue;
-              try {
-                const parsed = JSON.parse(m[1]);
-                chatMessages.push({
-                  id: cm.id,
-                  actor: parsed.actor || cm.user?.login || 'user',
-                  role: parsed.role || 'reviewer',
-                  action: parsed.action || 'message',
-                  message: parsed.message || '',
-                  at: parsed.at || cm.created_at,
-                });
-              } catch {}
-            }
-          } catch {}
         }
 
         const actionBadges = {
@@ -9745,7 +9906,7 @@ ${desc}`;
   }
 
 
-  async function executeEditVerdictComment(tgId, newNote, isExternalOnly = false) {
+  async function executeEditVerdictComment(tgId, newNote, isExternalOnly = false, opts = {}) {
     if (!state.canEditVerdictComment || !state.token) {
       showToast('Недостаточно прав для редактирования комментария к решению.');
       return false;
@@ -9753,26 +9914,53 @@ ${desc}`;
     const cleanId = String(tgId || '').replace(/\D/g, '');
     const trimmed = String(newNote || '').trim();
     const nowEdit = new Date().toISOString();
+    const existingCase = (state.index?.cases || []).find((c) => String(c.telegramId) === cleanId) || null;
+    const applyOptimisticNote = (serverResp) => {
+      const stamp = serverResp?.updatedAt || nowEdit;
+      const baseLv = serverResp?.lastVerdict || existingCase?.lastVerdict || {
+        type: existingCase?.status === 'UNBANNED' ? 'ADMIN_UNBANNED' : (existingCase?.status === 'REJECTED' ? 'ADMIN_REJECTED' : 'ADMIN_BANNED'),
+        actor: state.user?.linkedGithub || state.user?.login || 'admin',
+        at: stamp,
+      };
+      const nextLv = { ...baseLv, note: trimmed, editedBy: state.user?.linkedGithub || state.user?.login || 'admin', editedAt: stamp };
+      if (existingCase || serverResp?.lastVerdict) {
+        saveOptimisticVerdict(cleanId, {
+          status: serverResp?.caseObj?.status || existingCase?.status || 'BANNED',
+          activeIssue: existingCase?.activeIssue !== undefined ? existingCase.activeIssue : null,
+          updatedAt: stamp,
+          lastVerdict: nextLv,
+        });
+        const nextCases = (state.index.cases || []).map((c) =>
+          String(c.telegramId) === cleanId ? { ...c, lastVerdict: nextLv, updatedAt: stamp } : c
+        );
+        recomputeIndexStatsFromCases(nextCases);
+        renderSidebarAndStats();
+      }
+    };
 
     if (state.vpsMode) {
-      await vpsApi('/api/vps/staff/edit-verdict-comment', {
+      const resp = await vpsApi('/api/vps/staff/edit-verdict-comment', {
         method: 'POST',
         body: JSON.stringify({ telegramId: cleanId, note: trimmed }),
       });
+      applyOptimisticNote(resp);
       await loadAllData();
+      if (!opts?.skipRender && !$('view-thread')?.classList.contains('hidden')) {
+        await renderThreadPage(String(state.activeCaseId || cleanId), Boolean(state.activeIsExternalRoute)).catch(() => {});
+      }
       notifyExtensionDataChanged();
       return true;
     }
 
     if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
-      await tgBackendApi('/api/staff/edit-verdict-comment', {
+      const resp = await tgBackendApi('/api/staff/edit-verdict-comment', {
         method: 'POST',
         body: JSON.stringify({ telegramId: cleanId, note: trimmed }),
       });
+      applyOptimisticNote(resp);
       await loadAllData();
-      if (!$('view-thread')?.classList.contains('hidden')) {
-        const activeId = String(state.activeCaseId || cleanId);
-        await renderThreadPage(activeId, true).catch(() => {});
+      if (!opts?.skipRender && !$('view-thread')?.classList.contains('hidden')) {
+        await renderThreadPage(String(state.activeCaseId || cleanId), Boolean(state.activeIsExternalRoute)).catch(() => {});
       }
       notifyExtensionDataChanged();
       return true;
@@ -9877,7 +10065,7 @@ ${desc}`;
       const val = ($('editVerdictNoteInput')?.value || '').trim();
       btn.disabled = true; btn.textContent = 'Сохранение...';
       try {
-        await executeEditVerdictComment(tgId, val, isExternalOnly);
+        await executeEditVerdictComment(tgId, val, isExternalOnly, { skipRender: true });
         showToast('Комментарий к решению обновлён!');
         await renderThreadPage(tgId, isExternalRoute);
       } catch (err) {
@@ -9906,12 +10094,23 @@ ${desc}`;
           true
         );
       } else if (!$('view-feed')?.classList.contains('hidden')) {
-        ghApiConditional(`/repos/${state.repoFull}/issues?state=open&per_page=100`).then((r) => {
-          if (r.modified && Array.isArray(r.data)) {
-            mergeLiveIssuesIntoIndex(r.data);
-            renderSidebarAndStats();
-            renderFeed();
+        Promise.all([
+          fetchJsonSafe('data/index.json', 'data/index.json').catch(() => null),
+          ghApiConditional(`/repos/${state.repoFull}/issues?state=open&per_page=100`).catch(() => ({ modified: false })),
+        ]).then(([freshIdx, r]) => {
+          let dirty = false;
+          if (freshIdx && Array.isArray(freshIdx.cases)) {
+            const delSet = loadOptimisticDeletedIds();
+            const merged = applyOptimisticVerdictsToCases(freshIdx.cases.filter((c) => !delSet.has(String(c.telegramId)) && !isExternalOnlyUnbanRecord(c)));
+            state.index = { ...freshIdx, cases: merged };
+            recomputeIndexStatsFromCases(merged);
+            dirty = true;
           }
+          if (r?.modified && Array.isArray(r.data)) {
+            mergeLiveIssuesIntoIndex(r.data);
+            dirty = true;
+          }
+          if (dirty) { renderSidebarAndStats(); renderFeed(); }
         }).catch(() => {});
       }
     });

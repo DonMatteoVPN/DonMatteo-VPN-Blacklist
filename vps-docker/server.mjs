@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.63
+ *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.64
  *  Zero external npm dependencies! Pure Node.js 24 (`node:sqlite`, `node:http`, `node:crypto`).
  *
  *  Provides:
@@ -40,7 +40,7 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-const APP_VERSION = '6.7.63';
+const APP_VERSION = '6.7.64';
 const APP_ROOT = process.cwd();
 const SITE_DIR = path.join(APP_ROOT, 'site');
 const ASSETS_DIR = path.join(APP_ROOT, 'assets');
@@ -261,7 +261,7 @@ async function verifyGithubTokenCached(rawToken) {
   if (cached && Date.now() < cached.expiresAt) return cached.user;
   try {
     const res = await fetch('https://api.github.com/user', {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.63' },
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.64' },
     });
     if (!res.ok) return null;
     const u = await res.json();
@@ -1102,7 +1102,7 @@ async function syncExternalSourcesNow(targetSourceId = '') {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 25000);
-      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.63' } });
+      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.64' } });
       clearTimeout(t);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const map = parsePayload(await res.text(), name);
@@ -1157,7 +1157,7 @@ function scheduleGitHubMirrorSync() {
       for (const [repoPath, content] of files) {
         let sha = null;
         const getRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.63' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.64' },
         });
         if (getRes.ok) {
           const prev = await getRes.json();
@@ -1167,7 +1167,7 @@ function scheduleGitHubMirrorSync() {
         }
         await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
           method: 'PUT',
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.63' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.64' },
           body: JSON.stringify({
             message: `chore(vps-mirror): sync ${repoPath}`,
             content: Buffer.from(content, 'utf8').toString('base64'),
@@ -1239,7 +1239,7 @@ async function importFromSeedAndGitHub(forceGitHub = false) {
     try {
       const ghHeaders = {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'DonMatteo-VPS-Importer/6.7.63',
+        'User-Agent': 'DonMatteo-VPS-Importer/6.7.64',
         ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
       };
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues?state=open&per_page=100`, { headers: ghHeaders });
@@ -1943,7 +1943,7 @@ const server = http.createServer(async (req, res) => {
           upsertCase(caseObj);
           rebuildAllFeedsFiles();
           broadcastSse({ type: 'case_updated', telegramId: tgId, status: reopenStatus });
-          return json(200, { ok: true, status: reopenStatus });
+          return json(200, { ok: true, status: reopenStatus, activeIssue: caseObj.activeIssue, updatedAt: nowIso });
         }
 
         const wasAppeal = caseObj.status === 'APPEALED' || caseObj.activeIssue?.type === 'appeal';
@@ -1954,20 +1954,31 @@ const server = http.createServer(async (req, res) => {
 
         caseObj.status = nextStatus;
         caseObj.activeIssue = null;
+        caseObj.hadPastBan = Boolean(caseObj.hadPastBan || nextStatus === 'BANNED');
         caseObj.updatedAt = nowIso;
-        caseObj.timeline.push({ eventKey: `staff-${Date.now()}`, type: evType, at: nowIso, actor: actorName, note: note || 'Решение вынесено через панель управления' });
+        const verdictEv = { eventKey: `staff-${Date.now()}`, type: evType, at: nowIso, actor: actorName, note: note || 'Решение вынесено через панель управления' };
+        caseObj.lastVerdict = { ...verdictEv };
+        caseObj.timeline.push(verdictEv);
         upsertCase(caseObj);
         rebuildAllFeedsFiles();
-        broadcastSse({ type: 'case_updated', telegramId: tgId, status: nextStatus });
+        broadcastSse({ type: 'case_updated', telegramId: tgId, status: nextStatus, lastVerdict: verdictEv });
 
         if (nextStatus === 'BANNED' || nextStatus === 'UNBANNED') {
+          const allCaseIds = normalizeTelegramIds([tgId, ...(Array.isArray(caseObj.telegramIds) ? caseObj.telegramIds : [])]);
+          const idDisplay = allCaseIds.length > 5
+            ? `${escapeHtml(allCaseIds[0])} +${allCaseIds.length - 1} ID`
+            : (allCaseIds.length > 1 ? `${allCaseIds.map(escapeHtml).join(', ')} (Аккаунтов: ${allCaseIds.length})` : escapeHtml(allCaseIds[0] || tgId));
+          const allUsers = normalizeUsernames(caseObj.usernames || []);
+          const userPart = allUsers.length
+            ? ` (${allUsers.slice(0, 5).map((u) => `@${escapeHtml(u)}`).join(', ')}${allUsers.length > 5 ? ` +${allUsers.length - 5}` : ''})`
+            : '';
           notifyTelegramEvent(nextStatus === 'BANNED' ? 'banDecided' : 'unbanDecided', {
-            telegramId: tgId, category: caseObj.category,
+            telegramId: tgId, telegramIds: allCaseIds, usernames: allUsers, category: caseObj.category,
             url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/case/${tgId}`,
-            text: `<b>${nextStatus === 'BANNED' ? 'Вынесен бан (в ЧС)' : 'Бан снят (Разбанен)'}</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Telegram ID:</b> <code>${escapeHtml(tgId)}</code>\n<b>Решение:</b> @${escapeHtml(actorName)}${note ? `\n<i>«${escapeHtml(note)}»</i>` : ''}`,
+            text: `<b>${nextStatus === 'BANNED' ? 'Вынесен бан (в ЧС)' : 'Бан снят (Разбанен)'}</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Telegram ID:</b> <code>${idDisplay}</code>${userPart}\n<b>Решение:</b> @${escapeHtml(actorName)}${note ? `\n<i>«${escapeHtml(note)}»</i>` : ''}`,
           });
         }
-        return json(200, { ok: true, status: nextStatus });
+        return json(200, { ok: true, status: nextStatus, lastVerdict: verdictEv, updatedAt: nowIso });
       }
 
 
@@ -2058,7 +2069,16 @@ const server = http.createServer(async (req, res) => {
               break;
             }
           }
-          if (updatedEv) caseObj.lastVerdict = { ...updatedEv };
+          if (!updatedEv) {
+            updatedEv = {
+              eventKey: `verdict-note-${Date.now()}`,
+              type: caseObj.status === 'BANNED' ? 'ADMIN_BANNED' : (caseObj.status === 'UNBANNED' ? 'ADMIN_UNBANNED' : 'ADMIN_REJECTED'),
+              at: nowEdit, actor: actorName, note: newNote, editedBy: actorName, editedAt: nowEdit,
+            };
+            tl.push(updatedEv);
+          }
+          caseObj.timeline = tl;
+          caseObj.lastVerdict = { ...updatedEv };
           caseObj.updatedAt = nowEdit;
           upsertCase(caseObj);
         }
@@ -2069,8 +2089,8 @@ const server = http.createServer(async (req, res) => {
           kvSet('unbans', unbansStore);
         }
         rebuildAllFeedsFiles();
-        broadcastSse({ type: 'case_updated', telegramId: tgId });
-        return json(200, { ok: true, caseObj });
+        broadcastSse({ type: 'case_updated', telegramId: tgId, lastVerdict: caseObj?.lastVerdict || null });
+        return json(200, { ok: true, updatedAt: nowEdit, lastVerdict: caseObj?.lastVerdict || null, caseObj });
       }
 
       // 6. Pending Role & Source Applications (Strictly Permission-Gated!)
@@ -2410,6 +2430,30 @@ async function bootVps() {
             offset = upd.update_id + 1;
             const msg = upd.message;
             if (!msg?.chat || !msg?.text) continue;
+            const fromIdStr = String(msg?.from?.id || msg?.chat?.id || '').replace(/\D/g, '');
+            if (fromIdStr) {
+              let usersStoreW = kvGet('users', null);
+              if (!usersStoreW) {
+                try { usersStoreW = JSON.parse(fs.readFileSync(path.join(SEED_DIR, 'data', 'users.json'), 'utf8').replace(/^\uFEFF/, '')); }
+                catch { usersStoreW = { bans: {} }; }
+              }
+              const bansMapW = usersStoreW?.bans || {};
+              const unameW = String(msg?.from?.username || '').replace(/^@+/, '').trim().toLowerCase();
+              const hitBanW = Object.entries(bansMapW).find(([k, rec]) => {
+                if (!rec || rec.active === false) return false;
+                const kl = String(k || '').replace(/^@+/, '').trim().toLowerCase();
+                if (kl === fromIdStr || kl === `tg:${fromIdStr}` || (unameW && kl === unameW)) return true;
+                if (rec.telegramId && String(rec.telegramId).replace(/\D/g, '') === fromIdStr) return true;
+                return false;
+              })?.[1] || null;
+              if (hitBanW) {
+                await tgBotApi('sendMessage', {
+                  chat_id: String(msg.chat.id),
+                  text: `Доступ к боту и сервису ограничен: ${hitBanW.reason || 'аккаунт заблокирован на платформе'}.`,
+                }).catch(() => {});
+                continue;
+              }
+            }
             if (/^\/(start|id|app)\b/i.test(String(msg.text).trim())) {
               const cid = String(msg.chat.id);
               await tgBotApi('sendMessage', {

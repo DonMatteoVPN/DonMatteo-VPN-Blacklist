@@ -183,6 +183,19 @@
         const dt = new Date(res.db.syncedAt);
         $('syncLine').textContent = `Обновлено ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
       }
+      if (res.db?.platformBanned) {
+        alerts = [];
+        const listEl = $('alertsList');
+        if (listEl) {
+          listEl.textContent = '';
+          const div = document.createElement('div');
+          div.className = 'dm-empty';
+          div.style.color = '#fca5a5';
+          div.textContent = `⛔ Доступ к сервису заблокирован: ${res.db.banReason || 'ограничение администрации'}`;
+          listEl.appendChild(div);
+        }
+        return;
+      }
       alerts = Array.isArray(res.alerts) ? res.alerts : [];
       render();
     });
@@ -223,11 +236,11 @@
 
   chrome.storage.onChanged?.addListener((changes, area) => {
     if (area !== 'local') return;
-    if (changes.dm_vpn_blacklist_alerts_v65) {
-      alerts = Array.isArray(changes.dm_vpn_blacklist_alerts_v65.newValue) ? changes.dm_vpn_blacklist_alerts_v65.newValue : [];
+    if (changes.dm_vpn_blacklist_alerts_v50) {
+      alerts = Array.isArray(changes.dm_vpn_blacklist_alerts_v50.newValue) ? changes.dm_vpn_blacklist_alerts_v50.newValue : [];
       render();
     } else if (changes.dm_vpn_blacklist_dismissed_v65 || changes.dm_ext_read_keys_v6756) {
-      loadAlerts();
+      load();
     }
   });
 

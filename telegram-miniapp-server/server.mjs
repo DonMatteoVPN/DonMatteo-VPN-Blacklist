@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.63
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.64
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
  *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
@@ -309,7 +309,7 @@ async function ghApiWithToken(endpoint, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.63',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.64',
       ...(options.headers || {}),
     },
   });
@@ -727,7 +727,7 @@ async function sendBotStartWelcome(chatId) {
     reply_markup: {
       inline_keyboard: [
         isPrivate
-          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.63` } }]
+          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.64` } }]
           : [{ text: '🌐 Открыть VPN Blacklist ↗', url: `${PORTAL_URL}/#/feed` }],
       ],
     },
@@ -739,7 +739,7 @@ async function configureBotMenuButton() {
   try {
     await tgBotApi('setChatMenuButton', {
       menu_button: AUTO_SET_MENU_BUTTON
-        ? { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.63` } }
+        ? { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.64` } }
         : { type: 'default' },
     });
     await tgBotApi('setMyCommands', {
@@ -1012,7 +1012,7 @@ async function sendPrivateReqTelegramDm(chatId, { text, routeHash = '#/feed', bu
   if (!/^-?\d{5,20}$/.test(cid)) return { ok: false, error: 'Telegram Chat ID не найден' };
   const isPrivate = /^\d+$/.test(cid);
   const fullUrl = `${PORTAL_URL}/${routeHash.replace(/^\/+/, '')}`;
-  const miniUrl = `${PORTAL_URL}/?v=6.7.63${routeHash.startsWith('#') ? routeHash : `#${routeHash}`}`;
+  const miniUrl = `${PORTAL_URL}/?v=6.7.64${routeHash.startsWith('#') ? routeHash : `#${routeHash}`}`;
   try {
     const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
       method: 'POST',
@@ -1160,7 +1160,7 @@ export async function handleRequest(req, res) {
       return send(200, {
         ok: true,
         service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
-        version: '6.7.63',
+        version: '6.7.64',
         runtime: IS_SERVERLESS ? 'serverless' : 'server',
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
@@ -1395,6 +1395,8 @@ export async function handleRequest(req, res) {
       const sid = String(body?.sid || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
       const authHdr = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
       const now = Date.now();
+      let callerBanned = false;
+      let callerBanReason = '';
 
       if (authHdr) {
         const tgS = verifySessionJwt(authHdr);
@@ -1402,6 +1404,9 @@ export async function handleRequest(req, res) {
           const linkedGh = await resolveLinkedGithubForTelegram(tgS.id).catch(() => null);
           const actorKey = (linkedGh || tgS.login || `tg:${tgS.id}`).toLowerCase();
           livePresenceMap.set(`u:${actorKey}`, { kind: 'user', userKey: actorKey, lastSeen: now });
+          const usP = await readUsersStore().catch(() => ({ bans: {} }));
+          const bRec = findPlatformBanRecord(usP.bans, [linkedGh, tgS.login, tgS.id, `tg:${tgS.id}`, tgS.username]);
+          if (bRec) { callerBanned = true; callerBanReason = bRec.reason || 'Доступ к платформе ограничен'; }
           recordKnownPlatformUser({
             githubLogin: linkedGh || '',
             telegramId: tgS.id,
@@ -1417,6 +1422,9 @@ export async function handleRequest(req, res) {
             livePresenceMap.set(`u:${actorKey}`, { kind: 'user', userKey: actorKey, lastSeen: now });
             const { store: links } = await readLinksStore().catch(() => ({ store: { byGithub: {} } }));
             const linkedTgRec = Object.entries(links.byGithub || {}).find(([g]) => g.toLowerCase() === actorKey)?.[1] || null;
+            const usP = await readUsersStore().catch(() => ({ bans: {} }));
+            const bRec = findPlatformBanRecord(usP.bans, [ghU.login, linkedTgRec?.telegramId, linkedTgRec?.telegramId ? `tg:${linkedTgRec.telegramId}` : '', linkedTgRec?.username]);
+            if (bRec) { callerBanned = true; callerBanReason = bRec.reason || 'Доступ к платформе ограничен'; }
             recordKnownPlatformUser({
               githubLogin: ghU.login,
               telegramId: linkedTgRec?.telegramId || '',
@@ -1434,7 +1442,7 @@ export async function handleRequest(req, res) {
       }
 
       const snap = getLivePresenceSnapshot();
-      return send(200, { ok: true, onlineGuests: snap.onlineGuests, onlineAuthed: snap.onlineAuthed });
+      return send(200, { ok: true, onlineGuests: snap.onlineGuests, onlineAuthed: snap.onlineAuthed, banned: callerBanned, banReason: callerBanReason });
     }
 
     if ((url.pathname === '/api/admin/users' && req.method === 'GET') || (url.pathname === '/api/admin/users/ban' && req.method === 'POST')) {
@@ -2326,31 +2334,44 @@ export async function handleRequest(req, res) {
           await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'open' }) }).catch(() => {});
           await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}/comments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: `/reopen ${note || 'Переоткрыто через Telegram'}` }) }).catch(() => {});
         }
-        return send(200, { ok: true, status: reopenStatus });
+        return send(200, { ok: true, status: reopenStatus, activeIssue: latestCase.activeIssue, updatedAt: latestCase.updatedAt });
       }
-      const nextStatus = (cmd === '/unban' || cmd === '/approve')
+      const wasAppeal = latestCase.status === 'APPEALED' || latestCase.activeIssue?.type === 'appeal';
+      const nextStatus = (cmd === '/unban' || (cmd === '/approve' && wasAppeal))
         ? 'UNBANNED'
-        : ((cmd === '/ban' || (cmd === '/deny' && latestCase.status === 'APPEALED')) ? 'BANNED' : 'REJECTED');
-      const evType = nextStatus === 'UNBANNED' ? `${prefix}_UNBANNED` : (nextStatus === 'BANNED' ? `${prefix}_BANNED` : `${prefix}_REJECTED`);
+        : ((cmd === '/ban' || (cmd === '/approve' && !wasAppeal) || (cmd === '/deny' && wasAppeal)) ? 'BANNED' : 'REJECTED');
+      const evType = nextStatus === 'UNBANNED'
+        ? `${prefix}_UNBANNED`
+        : ((cmd === '/deny' && wasAppeal) ? `${prefix}_APPEAL_DENIED` : (nextStatus === 'BANNED' ? `${prefix}_BANNED` : `${prefix}_REJECTED`));
 
       latestCase.status = nextStatus;
       latestCase.activeIssue = null;
+      latestCase.hadPastBan = Boolean(latestCase.hadPastBan || nextStatus === 'BANNED');
       latestCase.updatedAt = new Date().toISOString();
-      latestCase.timeline = Array.isArray(latestCase.timeline) ? latestCase.timeline : [];
-      latestCase.timeline.push({
+      const verdictEv = {
         eventKey: `tg-staff-${Date.now()}`,
         type: evType,
         at: latestCase.updatedAt,
         actor: actorId,
         note: note || (nextStatus === 'UNBANNED' ? 'Бан снят через Telegram-сессию' : 'Решение вынесено через Telegram-сессию'),
-      });
+      };
+      latestCase.lastVerdict = { ...verdictEv };
+      latestCase.timeline = Array.isArray(latestCase.timeline) ? latestCase.timeline : [];
+      latestCase.timeline.push(verdictEv);
 
       await writeRepoJsonFile(casePath, latestCase, sha, `chore(judge): ${cmd} ${tgId} by @${actorId} (via Telegram)`);
       if (issueNumber > 0) {
+        const labelMap = { BANNED: 'status:banned', REJECTED: 'status:rejected', UNBANNED: 'status:unbanned' };
         await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}/comments`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ body: `${cmd} ${note ? `${note} ` : ''}(вынесено ${actorLabel} через Telegram)` }),
         }).catch(() => {});
+        if (labelMap[nextStatus]) {
+          await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}/labels`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ labels: [labelMap[nextStatus]] }),
+          }).catch(() => {});
+        }
         await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}`, {
           method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
         }).catch(() => {});
@@ -2359,7 +2380,7 @@ export async function handleRequest(req, res) {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }),
       }).catch(() => {});
 
-      return send(200, { ok: true, status: nextStatus });
+      return send(200, { ok: true, status: nextStatus, lastVerdict: verdictEv, updatedAt: latestCase.updatedAt });
     }
 
 
@@ -2465,17 +2486,34 @@ export async function handleRequest(req, res) {
       const nowEdit = new Date().toISOString();
       const casePath = `data/cases/${tgId}.json`;
       const { data: latestCase, sha } = await readRepoJsonFile(casePath, null);
+      let savedLastVerdict = null;
       if (latestCase && sha) {
         const tl = Array.isArray(latestCase.timeline) ? latestCase.timeline : [];
+        let patchedEv = null;
         for (let i = tl.length - 1; i >= 0; i -= 1) {
           if (tl[i] && /^((ADMIN|MOD|AUTO)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED))$/.test(tl[i].type || '')) {
             tl[i].note = newNote;
             tl[i].editedBy = actorId;
             tl[i].editedAt = nowEdit;
-            latestCase.lastVerdict = { ...tl[i] };
+            patchedEv = tl[i];
             break;
           }
         }
+        if (!patchedEv) {
+          patchedEv = {
+            eventKey: `verdict-note-${Date.now()}`,
+            type: latestCase.status === 'BANNED' ? 'ADMIN_BANNED' : (latestCase.status === 'UNBANNED' ? 'ADMIN_UNBANNED' : 'ADMIN_REJECTED'),
+            at: nowEdit,
+            actor: actorId,
+            note: newNote,
+            editedBy: actorId,
+            editedAt: nowEdit,
+          };
+          tl.push(patchedEv);
+        }
+        latestCase.timeline = tl;
+        latestCase.lastVerdict = { ...patchedEv };
+        savedLastVerdict = latestCase.lastVerdict;
         latestCase.updatedAt = nowEdit;
         await writeRepoJsonFile(casePath, latestCase, sha, `chore(judge): edit verdict note for ${tgId} by @${actorId}`);
       }
@@ -2488,7 +2526,7 @@ export async function handleRequest(req, res) {
       await ghRepoApi(`/repos/${GITHUB_REPO}/actions/workflows/judge.yml/dispatches`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }),
       }).catch(() => {});
-      return send(200, { ok: true });
+      return send(200, { ok: true, updatedAt: nowEdit, lastVerdict: savedLastVerdict });
     }
 
     // 11. Linked Admin Roles & Config Endpoints (verified against linked GitHub role!)
@@ -2656,7 +2694,7 @@ export async function handleRequest(req, res) {
             try {
               const ctrl = new AbortController();
               const tmr = setTimeout(() => ctrl.abort(), 7000);
-              const r = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-TG-Sync/6.7.63', 'Cache-Control': 'no-cache' } });
+              const r = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-TG-Sync/6.7.64', 'Cache-Control': 'no-cache' } });
               clearTimeout(tmr);
               if (!r.ok) throw new Error(`HTTP ${r.status}`);
               const map = parseRaw(await r.text(), sname);
@@ -2828,7 +2866,7 @@ export async function handleRequest(req, res) {
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.63#/feed` } }]
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.64#/feed` } }]
               : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
@@ -2848,7 +2886,7 @@ export default handleRequest;
 if (!IS_SERVERLESS) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[DonMatteo TG OIDC + Mini App v6.7.63] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+    console.log(`[DonMatteo TG OIDC + Mini App v6.7.64] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
     configureBotMenuButton();
     startBotPollingLoop();
   });
