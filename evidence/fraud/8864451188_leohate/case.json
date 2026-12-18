@@ -41,7 +41,7 @@
     "voters": []
   },
   "createdAt": "2026-12-18T11:23:38Z",
-  "updatedAt": "2026-12-18T11:28:58.855Z",
+  "updatedAt": "2026-12-18T11:30:59.773Z",
   "timeline": [
     {
       "eventKey": "report-open-7",
@@ -69,10 +69,22 @@
       "type": "ADMIN_BANNED",
       "at": "2026-12-18T11:28:58.855Z",
       "actor": "DonMatteoVPN",
-      "note": "Скам заявитель 8993636379 взято из Чёрный список Bedolaga Social Club 🚷"
+      "note": "Скам, заявитель 8993636379, взято из Чёрный список Bedolaga Social Club 🚷",
+      "editedBy": "DonMatteoVPN",
+      "editedAt": "2026-12-18T11:30:59.773Z"
     }
   ],
   "notifiedKeys": [
-    "report:8864451188:2026-12-18T11:23:38Z"
-  ]
+    "report:8864451188:2026-12-18T11:23:38Z",
+    "banned:8864451188:2026-12-18T11:28:58.855Z"
+  ],
+  "lastVerdict": {
+    "eventKey": "tg-staff-1797593338855",
+    "type": "ADMIN_BANNED",
+    "at": "2026-12-18T11:28:58.855Z",
+    "actor": "DonMatteoVPN",
+    "note": "Скам, заявитель 8993636379, взято из Чёрный список Bedolaga Social Club 🚷",
+    "editedBy": "DonMatteoVPN",
+    "editedAt": "2026-12-18T11:30:59.773Z"
+  }
 }
