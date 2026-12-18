@@ -64,7 +64,7 @@
   ],
   "usernames": [],
   "emails": [],
-  "status": "PENDING",
+  "status": "BANNED",
   "category": "sharing",
   "author": "DonMatteoVPN",
   "reporters": [
@@ -83,15 +83,7 @@
   "bedolagaReason": "",
   "externalSources": [],
   "latestIssueNumber": 8,
-  "activeIssue": {
-    "number": 8,
-    "type": "report",
-    "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/8",
-    "author": "DonMatteoVPN",
-    "authorEligible": true,
-    "createdAt": "2026-12-18T12:07:56Z",
-    "expiresAt": "2026-12-20T12:07:56.000Z"
-  },
+  "activeIssue": null,
   "commentCount": 0,
   "votes": {
     "scoreFor": 0,
@@ -99,7 +91,7 @@
     "voters": []
   },
   "createdAt": "2026-12-18T12:07:56Z",
-  "updatedAt": "2026-12-18T12:08:14.056Z",
+  "updatedAt": "2026-12-18T12:11:39.650Z",
   "timeline": [
     {
       "eventKey": "report-open-8",
@@ -116,6 +108,13 @@
         "https://t.me/urlsources/43262",
         "https://t.me/RKP_channel"
       ]
+    },
+    {
+      "eventKey": "tg-staff-1797595899650",
+      "type": "ADMIN_BANNED",
+      "at": "2026-12-18T12:11:39.650Z",
+      "actor": "DonMatteoVPN",
+      "note": "Заявитель @guryanov_yar, взято из Чёрный список Bedolaga Social Club 🚷"
     }
   ],
   "notifiedKeys": [
