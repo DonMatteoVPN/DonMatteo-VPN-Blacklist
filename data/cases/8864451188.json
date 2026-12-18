@@ -41,7 +41,7 @@
     "voters": []
   },
   "createdAt": "2026-12-18T11:23:38Z",
-  "updatedAt": "2026-12-18T11:30:59.773Z",
+  "updatedAt": "2026-12-18T11:31:55.449Z",
   "timeline": [
     {
       "eventKey": "report-open-7",
@@ -71,7 +71,7 @@
       "actor": "DonMatteoVPN",
       "note": "Скам, заявитель 8993636379, взято из Чёрный список Bedolaga Social Club 🚷",
       "editedBy": "DonMatteoVPN",
-      "editedAt": "2026-12-18T11:30:59.773Z"
+      "editedAt": "2026-12-18T11:31:55.449Z"
     }
   ],
   "notifiedKeys": [
@@ -85,6 +85,6 @@
     "actor": "DonMatteoVPN",
     "note": "Скам, заявитель 8993636379, взято из Чёрный список Bedolaga Social Club 🚷",
     "editedBy": "DonMatteoVPN",
-    "editedAt": "2026-12-18T11:30:59.773Z"
+    "editedAt": "2026-12-18T11:31:55.449Z"
   }
 }
