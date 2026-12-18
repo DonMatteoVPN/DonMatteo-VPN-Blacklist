@@ -70,7 +70,8 @@
   "category": "sharing",
   "author": "DonMatteoVPN",
   "reporters": [
-    "DonMatteoVPN"
+    "DonMatteoVPN",
+    "tg:@guryanov_yar"
   ],
   "authorAvatar": "https://avatars.githubusercontent.com/u/203658654?v=4",
   "evidenceFolder": "evidence/sharing/9047932141",
@@ -96,7 +97,7 @@
     "voters": []
   },
   "createdAt": "2026-12-18T12:07:56Z",
-  "updatedAt": "2026-12-18T13:01:53.141Z",
+  "updatedAt": "2026-12-18T13:33:32.497Z",
   "timeline": [
     {
       "eventKey": "report-open-8",
@@ -134,6 +135,14 @@
         "evidence/sharing/9047932141/20261218130135_photo_5264873591679952791_y.jpg",
         "evidence/sharing/9047932141/20261218130136_photo_5264873591679952792_y.jpg"
       ]
+    },
+    {
+      "eventKey": "tg-rep-add-1797600812497-47nu",
+      "type": "REPORTER_ADDED",
+      "at": "2026-12-18T13:33:32.497Z",
+      "actor": "DonMatteoVPN",
+      "targetReporter": "tg:@guryanov_yar",
+      "note": "Указан заявитель: tg:@guryanov_yar"
     }
   ],
   "notifiedKeys": [
@@ -141,5 +150,6 @@
     "banned:9047932141:2026-12-18T12:11:39.650Z",
     "proof:9047932141:2026-12-18T13:01:38Z"
   ],
-  "lastProofAt": "2026-12-18T13:01:38Z"
+  "lastProofAt": "2026-12-18T13:01:38Z",
+  "reportersRemoved": []
 }
