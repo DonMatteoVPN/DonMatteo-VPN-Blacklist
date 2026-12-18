@@ -53,6 +53,19 @@
       ],
       "firstSeenAt": "2026-12-17T05:33:13.688Z",
       "lastSeenAt": "2026-12-17T16:54:13.212Z"
+    },
+    "tg:215614313": {
+      "key": "tg:215614313",
+      "githubLogin": "",
+      "telegramId": "215614313",
+      "username": "nedelnitsyn",
+      "displayName": "#BroSafari",
+      "avatarUrl": "https://t.me/i/userpic/320/51clUkvGx5bMaWBy0n0tDbsquTZyA6q9q1Ww96Sg22w.svg",
+      "methods": [
+        "telegram"
+      ],
+      "firstSeenAt": "2026-12-18T07:20:01.871Z",
+      "lastSeenAt": "2026-12-18T07:20:01.871Z"
     }
   },
   "bans": {}
