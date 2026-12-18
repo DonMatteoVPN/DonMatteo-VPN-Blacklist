@@ -1,7 +1,7 @@
 # DonMatteo Eco System — VPN Blacklist — Объединённый чёрный список (DonMatteo + все подключённые внешние списки)
 # Портал и доказательства: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
-# Всего записей: 3 (DonMatteo: 3, Внешние базы: 0) | Обновлено (UTC): 2026-12-18T11:29:27.905Z
+# Всего записей: 3 (DonMatteo: 3, Внешние базы: 0) | Обновлено (UTC): 2026-12-18T11:56:29.970Z
 # Формат: <telegram_id> # <причина бана>
-8310122968 # [DonMatteo] Перепродажа подписок — Перепродажа!
-8864451188 # [DonMatteo] Фрод / чарджбэк / скам — Что произошло: - 23 ноября договорились о продвижении двух наших проектов через амбассадоров: каналы постят р…
-8906564317 # [DonMatteo] Фрод / чарджбэк / скам — Что произошло: - 23 ноября договорились о продвижении двух наших проектов через амбассадоров: каналы постят р… (доп. аккаунт ID 8864451188)
+8310122968 # [DonMatteo] reselling — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8310122968
+8864451188 # [DonMatteo] fraud — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8864451188
+8906564317 # [DonMatteo] fraud — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8906564317 (доп. аккаунт ID ЧС: 8864451188)
