@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.53
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.54
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1331,7 +1331,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.53)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.54)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -5301,15 +5301,31 @@
 
     cardEl.classList.remove('hidden');
     const rejectedOne = nonDeleted.sort((a, b) => (Date.parse(b.updated_at || b.created_at || '') || 0) - (Date.parse(a.updated_at || a.created_at || '') || 0))[0];
+    let rejNoteEl = cardEl.querySelector('[data-prev-reject-notice]');
     if (rejectedOne && getRequestStageFromIssue(rejectedOne) === 'reject') {
-      const rejReason = String(rejectedOne?.payload?.previousRejectReason || '').trim();
+      const lastRejChat = Array.isArray(rejectedOne?.payload?.chat)
+        ? rejectedOne.payload.chat.slice().reverse().find((m) => m && m.action === 'reject')
+        : null;
+      const rejReason = String(lastRejChat?.message || rejectedOne?.payload?.previousRejectReason || '').trim() || 'Причина отказа не указана.';
       const span = toggleBtn?.querySelector('span');
       if (span) span.textContent = 'Подать повторную заявку';
-      if (msgBox && rejReason && formEl && !formEl.classList.contains('hidden')) {
-        msgBox.textContent = `Предыдущая заявка #${rejectedOne.number} была отклонена. Причина отказа: «${rejReason}». Вы можете подать повторную заявку (продолжение той же ветки).`;
+      if (!rejNoteEl) {
+        rejNoteEl = document.createElement('div');
+        rejNoteEl.setAttribute('data-prev-reject-notice', '1');
+        rejNoteEl.className = 'alert alert-err';
+        rejNoteEl.style.marginTop = '10px';
+        rejNoteEl.style.fontSize = '12px';
+        const topBar = cardEl.querySelector('.code-card-top');
+        if (topBar) topBar.insertAdjacentElement('afterend', rejNoteEl);
+        else cardEl.prepend(rejNoteEl);
+      }
+      rejNoteEl.innerHTML = `<strong>Предыдущая заявка #${escapeHtml(String(rejectedOne.number))} была отклонена.</strong> Причина отказа: «${escapeHtml(rejReason)}». При повторной отправке ветка продолжится без дублей.`;
+      if (msgBox && formEl && !formEl.classList.contains('hidden')) {
+        msgBox.textContent = `Повторная заявка по #${rejectedOne.number} (причина прошлого отказа: «${rejReason}»).`;
         msgBox.className = 'alert alert-err';
       }
     } else {
+      if (rejNoteEl) rejNoteEl.remove();
       const span = toggleBtn?.querySelector('span');
       if (span) span.textContent = 'Подать заявку на роль';
     }
@@ -5999,6 +6015,60 @@ ${desc}`;
     return { ok: true };
   }
 
+  function promptRejectReasonModal(title, initialValue = '') {
+    return new Promise((resolve) => {
+      const existing = document.getElementById('dmRejectReasonModal');
+      if (existing) existing.remove();
+
+      const overlay = document.createElement('div');
+      overlay.id = 'dmRejectReasonModal';
+      overlay.className = 'modal';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.innerHTML = `
+        <div class="modal-backdrop"></div>
+        <div class="modal-card" style="max-width:460px;">
+          <div class="modal-head">
+            <div>
+              <div class="modal-kicker">ПРИЧИНА ОТКАЗА</div>
+              <h3 class="modal-title">${escapeHtml(title || 'Отклонить заявку')}</h3>
+            </div>
+            <button class="icon-btn icon-btn-sm" type="button" data-rej-cancel>✕</button>
+          </div>
+          <div class="modal-body" style="display:flex;flex-direction:column;gap:10px;">
+            <label class="field">
+              <span>Укажите причину отказа (увидит заявитель и сохранится в истории)</span>
+              <textarea id="dmRejectReasonInput" class="input textarea" rows="3" placeholder="Например: не указан действующий VPN-сервис или недостаточно данных...">${escapeHtml(initialValue || '')}</textarea>
+            </label>
+            <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+              <button class="btn btn-secondary btn-sm" type="button" data-rej-cancel>Отмена</button>
+              <button class="btn btn-danger btn-sm" type="button" data-rej-confirm>${UI_ICONS.xCircle}<span>Подтвердить отказ</span></button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const cleanup = (val) => {
+        overlay.remove();
+        resolve(val);
+      };
+
+      overlay.querySelector('.modal-backdrop')?.addEventListener('click', () => cleanup(null));
+      overlay.querySelectorAll('[data-rej-cancel]').forEach((b) => b.addEventListener('click', () => cleanup(null)));
+      overlay.querySelector('[data-rej-confirm]')?.addEventListener('click', () => {
+        const inp = overlay.querySelector('#dmRejectReasonInput');
+        cleanup((inp?.value || '').trim());
+      });
+      overlay.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') cleanup(null);
+      });
+
+      document.body.appendChild(overlay);
+      const ta = overlay.querySelector('#dmRejectReasonInput');
+      setTimeout(() => { ta?.focus(); ta?.setSelectionRange(ta.value.length, ta.value.length); }, 20);
+    });
+  }
+
   const APP_STAGE_BADGES = {
     needs_revision: '<span class="badge badge-amber">На доработке</span>',
     clarification: '<span class="badge badge-blue">Запрос пояснений</span>',
@@ -6445,7 +6515,7 @@ ${desc}`;
       const markerRx = isRole ? /<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/ : /<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/;
 
       // STRICT PRIVACY: filter strictly to non-deleted applications owned by the logged-in user!
-      const mine = (Array.isArray(rawIssues) ? rawIssues : []).filter((iss) => {
+      const mineAll = (Array.isArray(rawIssues) ? rawIssues : []).filter((iss) => {
         if (!iss || iss.pull_request || isRequestDeleted(iss)) return false;
         if (usePrivateRequestsApi() || state.vpsMode) return true;
         let applicant = String(iss.payload?.applicant || iss.user?.login || '').toLowerCase();
@@ -6456,9 +6526,13 @@ ${desc}`;
       });
 
       if (isRole) {
-        state.myRoleRequestsCache = mine;
-        syncRoleApplyCardVisibility(mine);
+        state.myRoleRequestsCache = mineAll;
+        syncRoleApplyCardVisibility(mineAll);
       }
+
+      const mine = isRole
+        ? mineAll.filter((iss) => !(iss.state === 'closed' && getRequestStageFromIssue(iss) === 'reject'))
+        : mineAll;
 
       if (!mine.length) {
         cardEl.classList.add('hidden');
@@ -6737,13 +6811,16 @@ ${desc}`;
           const issNum = btn.getAttribute('data-reject-role-iss');
           const lockKey = `req:${issNum}`;
           if (state.inFlightAppActions.has(lockKey)) return;
-          const note = (listEl.querySelector(`[data-app-chat-input="${issNum}"]`)?.value || '').trim();
+          const chatInp = listEl.querySelector(`[data-app-chat-input="${issNum}"]`);
+          const prefill = (chatInp?.value || '').trim();
+          const reason = await promptRejectReasonModal(`Отклонить заявку на роль #${issNum}`, prefill);
+          if (reason === null) return;
+          if (!reason) { showToast('Укажите причину отказа'); return; }
           state.inFlightAppActions.add(lockKey);
           const card = btn.closest('.req-item-card');
           const allBtns = card ? Array.from(card.querySelectorAll('button')) : [btn];
           allBtns.forEach((b) => { b.disabled = true; });
           try {
-            // Close FIRST so auth/network failure NEVER posts duplicate rejection comments!
             await manageApplicationIssue(issNum, {
               kind: 'role-request',
               state: 'closed',
@@ -6755,10 +6832,11 @@ ${desc}`;
               kind: 'role-request',
               action: 'reject',
               role: 'reviewer',
-              message: note || 'Заявка на роль отклонена проверяющим.',
+              message: reason,
             }).catch(() => {});
+            if (chatInp) chatInp.value = '';
             setReqCollapsed(issNum, true);
-            showToast('Заявка отклонена и перенесена в историю.');
+            showToast('Заявка отклонена, причина отправлена заявителю.');
             loadPendingRoleRequests();
           } catch (err) {
             showToast(`Ошибка: ${err.message}`);
@@ -7017,13 +7095,16 @@ ${desc}`;
           const issNum = btn.getAttribute('data-reject-src-iss');
           const lockKey = `req:${issNum}`;
           if (state.inFlightAppActions.has(lockKey)) return;
-          const note = (listEl.querySelector(`[data-app-chat-input="${issNum}"]`)?.value || '').trim();
+          const chatInp = listEl.querySelector(`[data-app-chat-input="${issNum}"]`);
+          const prefill = (chatInp?.value || '').trim();
+          const reason = await promptRejectReasonModal(`Отклонить заявку на список #${issNum}`, prefill);
+          if (reason === null) return;
+          if (!reason) { showToast('Укажите причину отказа'); return; }
           state.inFlightAppActions.add(lockKey);
           const card = btn.closest('.req-item-card');
           const allBtns = card ? Array.from(card.querySelectorAll('button')) : [btn];
           allBtns.forEach((b) => { b.disabled = true; });
           try {
-            // Close FIRST so auth/network failure NEVER posts duplicate rejection comments!
             await manageApplicationIssue(issNum, {
               kind: 'source-request',
               state: 'closed',
@@ -7035,10 +7116,11 @@ ${desc}`;
               kind: 'source-request',
               action: 'reject',
               role: 'reviewer',
-              message: note || 'Заявка на добавление списка отклонена проверяющим.',
+              message: reason,
             }).catch(() => {});
+            if (chatInp) chatInp.value = '';
             setReqCollapsed(issNum, true);
-            showToast('Заявка отклонена и перенесена в историю.');
+            showToast('Заявка отклонена, причина отправлена заявителю.');
             loadPendingSourceRequests();
           } catch (err) {
             showToast(`Ошибка: ${err.message}`);
