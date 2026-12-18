@@ -79,6 +79,19 @@
       ],
       "firstSeenAt": "2026-12-18T08:11:29.414Z",
       "lastSeenAt": "2026-12-18T09:31:40.195Z"
+    },
+    "tg:5888952917": {
+      "key": "tg:5888952917",
+      "githubLogin": "",
+      "telegramId": "5888952917",
+      "username": "Atangiriev",
+      "displayName": "Саша Виталий",
+      "avatarUrl": "https://t.me/i/userpic/320/1N4Gp-6aDoMIgatdj7nYkMLMSn4gDPkVWI5d-j9VoPrxXur9ZodL6r1MlWvC3FdS.svg",
+      "methods": [
+        "telegram"
+      ],
+      "firstSeenAt": "2026-12-18T11:10:27.643Z",
+      "lastSeenAt": "2026-12-18T11:10:27.643Z"
     }
   },
   "bans": {}
