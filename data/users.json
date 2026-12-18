@@ -66,6 +66,19 @@
       ],
       "firstSeenAt": "2026-12-18T07:20:01.871Z",
       "lastSeenAt": "2026-12-18T07:20:01.871Z"
+    },
+    "tg:497644293": {
+      "key": "tg:497644293",
+      "githubLogin": "",
+      "telegramId": "497644293",
+      "username": "LVSTSEEEN",
+      "displayName": "rmzn",
+      "avatarUrl": "https://t.me/i/userpic/320/qQK98inRwW_Y57pXcyqON3B69a4ipyt2TbNAcRpi7us.svg",
+      "methods": [
+        "telegram"
+      ],
+      "firstSeenAt": "2026-12-18T08:11:29.414Z",
+      "lastSeenAt": "2026-12-18T08:11:29.414Z"
     }
   },
   "bans": {}
