@@ -1,12 +1,10 @@
 {
-  "version": "6.7.67",
-  "releasedAt": "2026-12-18T14:40:00.000Z",
+  "version": "6.7.69",
+  "releasedAt": "2026-12-18T15:10:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "В блоке «Мои обращения» справа оставлены только личные жалобы и участия пользователя (без разрастающегося общего списка заявителей)",
-    "Убраны служебные подписи с @DonMatteoVPN и markdown-символы из отображения комментариев",
-    "Добавлен fallback на GitHub Contents API при 404 на /api/staff/reporters (если сервер ещё не обновлён)"
+    "Исправлена раскладка правого сайдбара на планшетах (<=900px и 901–1279px): убраны обрезанные sticky-границы, выровнены карточки в 2 колонки и растянут блок экспортов на всю ширину"
   ]
 }
