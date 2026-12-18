@@ -4,9 +4,9 @@
 - **Категория:** Шаринг / слив ключей (`sharing`)
 - **Username:** не указан
 - **Email:** не указан
-- **Пожаловались (2):** @DonMatteoVPN, @tg:@guryanov_yar
+- **Пожаловались (2):** @tg:@guryanov_yar, @tg:@wh3r3ar3you
 - **Карточка на форуме:** https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141
-- **Обновлено:** 2026-12-18T13:33:32.497Z
+- **Обновлено:** 2026-12-18T13:34:01.554Z
 
 ## Описание
 шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе подписку и импортировал её через один и тот же блять сервер для абуза триала. Ну гении!
@@ -94,3 +94,5 @@ SM-M146B (или иное) Happ/4.7.1/Android/17857502036731581551
 - **2026-12-18T12:11:39.650Z** — `ADMIN_BANNED` (@DonMatteoVPN): Заявитель @guryanov_yar, взято из Чёрный список Bedolaga Social Club 🚷
 - **2026-12-18T13:01:38Z** — `REPORT_MERGED` (@DonMatteoVPN): Дополнил от заявителя @wh3r3ar3you из Чёрный список Bedolaga Social Club 🚷
 - **2026-12-18T13:33:32.497Z** — `REPORTER_ADDED` (@DonMatteoVPN): Указан заявитель: tg:@guryanov_yar
+- **2026-12-18T13:33:50.641Z** — `REPORTER_ADDED` (@DonMatteoVPN): Указан заявитель: tg:@wh3r3ar3you
+- **2026-12-18T13:34:01.554Z** — `REPORTER_REMOVED` (@DonMatteoVPN): Убран заявитель: DonMatteoVPN

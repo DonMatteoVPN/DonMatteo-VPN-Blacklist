@@ -3,7 +3,7 @@
   "service": "DonMatteo Eco System — VPN Blacklist",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
   "repository": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist",
-  "generatedAt": "2026-12-18T13:34:09.459Z",
+  "generatedAt": "2026-12-18T13:34:27.222Z",
   "note": "Структурированный JSON API со всеми источниками и доказательствами. Для VPN-ботов используйте blacklist.txt или feeds/blacklist-merged.txt.",
   "stats": {
     "totalActive": 66,
@@ -40,8 +40,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -57,7 +57,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "1203314109",
@@ -65,8 +65,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -82,7 +82,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "1235806283",
@@ -90,8 +90,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -107,7 +107,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "1272269765",
@@ -115,8 +115,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -132,7 +132,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "1715807228",
@@ -140,8 +140,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -157,7 +157,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "1717468640",
@@ -165,8 +165,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -182,7 +182,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "5088235441",
@@ -190,8 +190,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -207,7 +207,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "5194717181",
@@ -215,8 +215,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -232,7 +232,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "5443689637",
@@ -240,8 +240,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -257,7 +257,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "5509689408",
@@ -265,8 +265,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo+bedolaga",
@@ -283,7 +283,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "5583379511",
@@ -291,8 +291,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -308,7 +308,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "6113600159",
@@ -316,8 +316,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -333,7 +333,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "6207796677",
@@ -341,8 +341,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -358,7 +358,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "6228364628",
@@ -366,8 +366,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -383,7 +383,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "6351453375",
@@ -391,8 +391,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -408,7 +408,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "6426374880",
@@ -416,8 +416,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -433,7 +433,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "6752262448",
@@ -441,8 +441,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -458,7 +458,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "6825759691",
@@ -466,8 +466,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -483,7 +483,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "6867440444",
@@ -491,8 +491,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -508,7 +508,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "7009399485",
@@ -516,8 +516,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -533,7 +533,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "7011805559",
@@ -541,8 +541,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -558,7 +558,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "7229212872",
@@ -566,8 +566,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -583,7 +583,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "7361937347",
@@ -591,8 +591,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -608,7 +608,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "7527255928",
@@ -616,8 +616,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -633,7 +633,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "7788298621",
@@ -641,8 +641,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -658,7 +658,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "7964563526",
@@ -666,8 +666,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -683,7 +683,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8072916258",
@@ -691,8 +691,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -708,7 +708,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8177624041",
@@ -716,8 +716,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -733,7 +733,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8207999407",
@@ -741,8 +741,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -758,7 +758,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8306947481",
@@ -766,8 +766,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -783,7 +783,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8310122968",
@@ -817,8 +817,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -834,7 +834,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8366710255",
@@ -842,8 +842,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -859,7 +859,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8413031457",
@@ -867,8 +867,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -884,7 +884,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8443892063",
@@ -892,8 +892,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -909,7 +909,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8451080398",
@@ -917,8 +917,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -934,7 +934,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8472323424",
@@ -942,8 +942,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -959,7 +959,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8485199993",
@@ -967,8 +967,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -984,7 +984,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8583646345",
@@ -992,8 +992,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1009,7 +1009,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8614854276",
@@ -1017,8 +1017,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1034,7 +1034,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8698523754",
@@ -1042,8 +1042,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1059,7 +1059,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8705445334",
@@ -1067,8 +1067,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1084,7 +1084,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8739803863",
@@ -1092,8 +1092,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1109,7 +1109,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8847632371",
@@ -1117,8 +1117,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1134,7 +1134,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8847919571",
@@ -1168,8 +1168,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1185,7 +1185,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8864451188",
@@ -1220,8 +1220,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1237,7 +1237,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8906463130",
@@ -1245,8 +1245,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1262,7 +1262,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8906564317",
@@ -1297,8 +1297,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1314,7 +1314,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8962363351",
@@ -1322,8 +1322,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1339,7 +1339,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8963180406",
@@ -1347,8 +1347,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1364,7 +1364,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "9017015329",
@@ -1372,8 +1372,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1389,7 +1389,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "9037091297",
@@ -1397,8 +1397,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1414,7 +1414,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "9047932141",
@@ -1422,8 +1422,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1439,7 +1439,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "9078957651",
@@ -1447,8 +1447,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1464,7 +1464,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "9079961199",
@@ -1472,8 +1472,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1489,7 +1489,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "9153590019",
@@ -1497,8 +1497,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1514,7 +1514,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "9155175186",
@@ -1522,8 +1522,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1539,7 +1539,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "9156289655",
@@ -1547,8 +1547,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1564,7 +1564,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "9276812046",
@@ -1572,8 +1572,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1589,7 +1589,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "9281811031",
@@ -1597,8 +1597,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1614,7 +1614,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "9284679111",
@@ -1622,8 +1622,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1639,7 +1639,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "9297072560",
@@ -1647,8 +1647,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1664,7 +1664,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "9297927211",
@@ -1672,8 +1672,8 @@
       "emails": [],
       "status": "BANNED",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "source": "donmatteo",
@@ -1689,7 +1689,7 @@
       "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     }
   ]
 }

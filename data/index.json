@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T13:34:09.459Z",
+  "generatedAt": "2026-12-18T13:34:27.222Z",
   "stats": {
     "totalCases": 4,
     "banned": 4,
@@ -102,8 +102,8 @@
       "category": "sharing",
       "author": "DonMatteoVPN",
       "reporters": [
-        "DonMatteoVPN",
-        "tg:@guryanov_yar"
+        "tg:@guryanov_yar",
+        "tg:@wh3r3ar3you"
       ],
       "reporterCount": 2,
       "evidenceFolder": "evidence/sharing/9047932141",
@@ -123,7 +123,7 @@
       ],
       "commentCount": 2,
       "latestIssueNumber": 8,
-      "timelineCount": 4,
+      "timelineCount": 6,
       "activeIssue": null,
       "votes": {
         "scoreFor": 0,
@@ -131,7 +131,7 @@
         "voterCount": 0
       },
       "createdAt": "2026-12-18T12:07:56Z",
-      "updatedAt": "2026-12-18T13:33:32.497Z"
+      "updatedAt": "2026-12-18T13:34:01.554Z"
     },
     {
       "telegramId": "8847919571",
