@@ -72,11 +72,20 @@ function sendNative(payload) {
   });
 }
 
+function normalizeDisabledHosts(arr) {
+  return Array.from(new Set(
+    (Array.isArray(arr) ? arr : [])
+      .map((h) => String(h || '').trim().toLowerCase().replace(/^www\./, ''))
+      .filter((h) => h && h.length <= 120)
+  )).slice(-100);
+}
+
 function defaultPrefs() {
   return {
     autoInstall: true,
     desktopEnabled: true,
     pageRadar: true,
+    disabledHosts: [],
     events: { newReport: true, newProof: true, newAppeal: true, banDecided: true, unbanDecided: false, incomingRequest: true, externalSync: true },
   };
 }
@@ -85,7 +94,12 @@ async function getPrefs() {
   const r = await chrome.storage.local.get(BL_SYNC.prefsKey);
   const saved = r[BL_SYNC.prefsKey] || {};
   const base = defaultPrefs();
-  return { ...base, ...saved, events: { ...base.events, ...(saved.events || {}) } };
+  return {
+    ...base,
+    ...saved,
+    disabledHosts: normalizeDisabledHosts(saved.disabledHosts),
+    events: { ...base.events, ...(saved.events || {}) },
+  };
 }
 
 async function getStoredAuth() {
@@ -1589,7 +1603,15 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 
   if (msg.type === 'BL_SET_PREFS') {
     getPrefs().then(async (prev) => {
-      const next = { ...prev, ...(msg.prefs || {}), events: { ...prev.events, ...(msg.prefs?.events || {}) } };
+      const nextHosts = msg.prefs && Array.isArray(msg.prefs.disabledHosts)
+        ? normalizeDisabledHosts(msg.prefs.disabledHosts)
+        : normalizeDisabledHosts(prev.disabledHosts);
+      const next = {
+        ...prev,
+        ...(msg.prefs || {}),
+        disabledHosts: nextHosts,
+        events: { ...prev.events, ...(msg.prefs?.events || {}) },
+      };
       await chrome.storage.local.set({ [BL_SYNC.prefsKey]: next });
       const db = await fetchDatabaseAndCheckUpdate();
       sendResponse({ ok: true, prefs: next, db });

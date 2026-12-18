@@ -6,7 +6,7 @@
   let verifiedUser = null;
   let tgSessionAuth = null;
   let pendingFlow = null;
-  let prefs = { autoInstall: true, desktopEnabled: true, pageRadar: true, events: {} };
+  let prefs = { autoInstall: true, desktopEnabled: true, pageRadar: true, disabledHosts: [], events: {} };
   let nativeReady = false;
   let alertFilter = 'all'; // 'all' | 'unread' | 'read'
   const $ = (id) => document.getElementById(id);
@@ -310,6 +310,7 @@
     $('extDesktopEnabled').checked = pushOn;
     $('extDesktopEnabled').disabled = mandatory.length > 0;
     if ($('extPageRadar')) $('extPageRadar').checked = prefs.pageRadar !== false;
+    renderMutedHostsUi();
 
     const canSeeExtIncoming = Boolean(db?.canApproveRoleRequests || db?.canApproveSourceRequests);
     $('extEvIncomingWrap')?.classList.toggle('dm-hidden', !canSeeExtIncoming);
@@ -398,10 +399,52 @@
     renderNotificationControls();
   }
 
+  function renderMutedHostsUi() {
+    const wrap = $('extMutedHostsWrap');
+    const listEl = $('extMutedHostsList');
+    if (!wrap || !listEl) return;
+    const hosts = Array.isArray(prefs.disabledHosts) ? prefs.disabledHosts.filter(Boolean) : [];
+    wrap.classList.toggle('dm-hidden', hosts.length === 0);
+    while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
+    hosts.forEach((host) => {
+      const chip = document.createElement('span');
+      chip.className = 'dm-muted-chip';
+      const lbl = document.createElement('span');
+      lbl.textContent = host;
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'dm-muted-rm';
+      rm.textContent = '✕';
+      rm.title = `Включить подсветку на ${host}`;
+      rm.addEventListener('click', () => {
+        const nextHosts = hosts.filter((h) => h !== host);
+        chrome.runtime.sendMessage({ type: 'BL_SET_PREFS', prefs: { disabledHosts: nextHosts } }, (res) => {
+          if (!chrome.runtime.lastError && res?.ok && res.prefs) {
+            prefs = res.prefs;
+            renderMutedHostsUi();
+          }
+        });
+      });
+      chip.appendChild(lbl);
+      chip.appendChild(rm);
+      listEl.appendChild(chip);
+    });
+  }
+
+  $('extUnmuteAllHostsBtn')?.addEventListener('click', () => {
+    chrome.runtime.sendMessage({ type: 'BL_SET_PREFS', prefs: { disabledHosts: [] } }, (res) => {
+      if (!chrome.runtime.lastError && res?.ok && res.prefs) {
+        prefs = res.prefs;
+        renderMutedHostsUi();
+      }
+    });
+  });
+
   function saveNotifToggles() {
     const nextPrefs = {
       desktopEnabled: $('extDesktopEnabled').checked,
       pageRadar: $('extPageRadar') ? $('extPageRadar').checked : true,
+      disabledHosts: Array.isArray(prefs.disabledHosts) ? prefs.disabledHosts : [],
       events: {
         newReport: $('extEvReport').checked, newProof: $('extEvProof').checked,
         newAppeal: $('extEvAppeal').checked, banDecided: $('extEvBan').checked,
@@ -671,6 +714,10 @@
     if (changes.dm_vpn_blacklist_alerts_v50) {
       alerts = Array.isArray(changes.dm_vpn_blacklist_alerts_v50.newValue) ? changes.dm_vpn_blacklist_alerts_v50.newValue : [];
       renderAlertsInbox();
+    }
+    if (changes.dm_vpn_blacklist_prefs_v50?.newValue) {
+      prefs = changes.dm_vpn_blacklist_prefs_v50.newValue;
+      renderMutedHostsUi();
     }
   });
 

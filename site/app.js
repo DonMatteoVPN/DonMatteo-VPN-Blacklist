@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.65
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.67
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1606,7 +1606,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.65)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.67)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -2623,94 +2623,37 @@
       }
     }
 
-    // Per-reporter complaint counters (everyone gets their own counter to find complaints quickly)
+    // Personal complaints & joined-cases counter only (no global reporter leaderboard)
     const repSec = $('statReportersSection');
-    const repListEl = $('statReportersList');
-    const repToggleBtn = $('statReportersToggleBtn');
     const mySlotEl = $('statMyReportsSlot');
-    if (repSec && repListEl) {
-      const repStatsMap = new Map();
-      for (const c of cases) {
-        for (const rRaw of getCaseReporters(c)) {
-          const info = describeReporter(rRaw);
-          let entry = repStatsMap.get(info.key);
-          if (!entry) {
-            entry = { info, total: 0, accepted: 0, rejected: 0, pending: 0 };
-            repStatsMap.set(info.key, entry);
-          }
-          entry.total += 1;
-          if (c.status === 'BANNED' || c.status === 'APPEALED' || (c.status === 'UNBANNED' && c.hadPastBan)) entry.accepted += 1;
-          else if (c.status === 'REJECTED') entry.rejected += 1;
-          else if (c.status === 'PENDING') entry.pending += 1;
-        }
-      }
-      const repEntries = Array.from(repStatsMap.values()).sort((a, b) => (b.total - a.total) || (b.accepted - a.accepted) || a.info.display.localeCompare(b.info.display));
-      repSec.classList.toggle('hidden', repEntries.length === 0);
-      if ($('statReportersCountPill')) $('statReportersCountPill').textContent = String(repEntries.length);
-
-      // Personal quick counter for currently authenticated user
-      if (mySlotEl) {
-        if (state.user) {
-          const myKeys = getCurrentUserReporterKeys();
-          const myCasesCount = cases.filter((c) => getCaseReporters(c).some((r) => {
-            const inf = describeReporter(r);
-            return myKeys.has(inf.key) || myKeys.has(String(r).toLowerCase().replace(/^@+/, ''));
-          })).length;
-          const myToken = state.user.linkedGithub || state.user.login;
-          const isMineActive = Boolean(state.feedReporter && myKeys.has(state.feedReporter.toLowerCase().replace(/^@+/, '')));
-          mySlotEl.innerHTML = `
-            <button type="button" class="stat-my-reports-btn${isMineActive ? ' active' : ''}" data-stat-reporter="${escapeHtml(myToken)}">
-              <span>Мои поданные жалобы</span>
-              <strong>${myCasesCount}</strong>
-            </button>
-          `;
-        } else {
-          mySlotEl.innerHTML = '';
-        }
-      }
-
-      const maxShown = 6;
-      const shownReps = state.showAllStatReporters ? repEntries : repEntries.slice(0, maxShown);
-      const hiddenReps = Math.max(0, repEntries.length - maxShown);
-      repListEl.innerHTML = shownReps.map((e) => {
-        const isAct = Boolean(state.feedReporter && describeReporter(state.feedReporter).key === e.info.key);
-        const tt = `${e.info.display}: всего ${e.total} · принято ${e.accepted} · отклонено ${e.rejected}${e.pending ? ` · на голосовании ${e.pending}` : ''}`;
-        return `
-          <button type="button" class="stat-reporter-row${isAct ? ' active' : ''}" data-stat-reporter="${escapeHtml(e.info.token)}" title="${escapeHtml(tt)}">
-            <span class="stat-reporter-left">
-              ${renderReporterAvatarHtml(e.info, 'rep-av-xs')}
-              <span class="stat-reporter-name">${escapeHtml(e.info.display)}</span>
-              ${e.info.isExternalTg ? '<span class="rep-tg-tag">TG</span>' : ''}
-            </span>
-            <span class="stat-reporter-right">
-              <span class="stat-rep-mini-ok" title="Принято">${e.accepted}</span>
-              ${e.rejected > 0 ? `<span class="stat-rep-mini-rej" title="Отклонено">${e.rejected}</span>` : ''}
-              <strong class="stat-reporter-cnt">${e.total}</strong>
-            </span>
+    if (repSec && mySlotEl) {
+      if (state.user) {
+        const myKeys = getCurrentUserReporterKeys();
+        const myCases = cases.filter((c) => getCaseReporters(c).some((r) => {
+          const inf = describeReporter(r);
+          return myKeys.has(inf.key) || myKeys.has(String(r).toLowerCase().replace(/^@+/, ''));
+        }));
+        const myAccepted = myCases.filter((c) => c.status === 'BANNED' || c.status === 'APPEALED' || (c.status === 'UNBANNED' && c.hadPastBan)).length;
+        const myRejected = myCases.filter((c) => c.status === 'REJECTED').length;
+        const myToken = state.user.linkedGithub || state.user.login;
+        const isMineActive = Boolean(state.feedReporter && myKeys.has(state.feedReporter.toLowerCase().replace(/^@+/, '')));
+        repSec.classList.remove('hidden');
+        if ($('statReportersCountPill')) $('statReportersCountPill').textContent = String(myCases.length);
+        mySlotEl.innerHTML = `
+          <button type="button" class="stat-my-reports-btn${isMineActive ? ' active' : ''}" data-stat-reporter="${escapeHtml(myToken)}" title="Показать ваши жалобы и ветки, где вы присоединились">
+            <span>Мои жалобы и участия</span>
+            <strong>${myCases.length}</strong>
           </button>
+          <div class="stat-my-meta">Принято: <strong>${myAccepted}</strong> · Отклонено: <strong>${myRejected}</strong></div>
         `;
-      }).join('');
-
-      if (repToggleBtn) {
-        repToggleBtn.classList.toggle('hidden', repEntries.length <= maxShown);
-        repToggleBtn.textContent = state.showAllStatReporters ? 'Свернуть ▴' : `Показать всех (+${hiddenReps}) ▾`;
-        repToggleBtn.onclick = () => {
-          state.showAllStatReporters = !state.showAllStatReporters;
-          renderSidebarAndStats();
-        };
-      }
-
-      repSec.querySelectorAll('[data-stat-reporter]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const tok = btn.getAttribute('data-stat-reporter') || '';
-          const already = state.feedReporter && describeReporter(state.feedReporter).key === describeReporter(tok).key;
-          if (already) {
-            navigateTo('/feed');
-          } else {
-            navigateTo(`/feed?reporter=${encodeURIComponent(tok)}`);
-          }
+        mySlotEl.querySelector('[data-stat-reporter]')?.addEventListener('click', () => {
+          if (isMineActive) navigateTo('/feed');
+          else navigateTo(`/feed?reporter=${encodeURIComponent(myToken)}`);
         });
-      });
+      } else {
+        repSec.classList.add('hidden');
+        mySlotEl.innerHTML = '';
+      }
     }
 
     $('kpiTotalActiveCard')?.setAttribute('title', `Всего реально в бане: ${totalRealActiveBans} (форум: ${dmActiveBanIds.size} · внешние активные: ${extActiveCount})`);
@@ -3342,23 +3285,52 @@
     });
   }
 
+  function formatCleanCommentBody(rawBody) {
+    let s = String(rawBody || '')
+      .replace(/<!--\s*DM_PROOF_ADDITION[\s\S]*?-->/g, '')
+      .replace(/<!--\s*DM_APP_CHAT[\s\S]*?-->/g, '')
+      .replace(/\r\n/g, '\n');
+
+    // Strip Telegram bridge header line like: Telegram (Дмитрий, `tg:447355632`) · привязан к GitHub **@DonMatteoVPN**
+    s = s.replace(/^Telegram\s*\([^)]*\)\s*·\s*привязан к GitHub\s*\*\*@?[^*]+\*\*\s*\n*/i, '');
+    s = s.replace(/^Telegram:\s*[^\n]*\n*/i, '');
+
+    // Clean proof-addition heading so it reads naturally without ### or 📎
+    s = s.replace(/^#{1,6}\s*📎?\s*Дополнительная жалоба и доказательства от\s*@?[^\n]+/im, 'Дополнительная жалоба и доказательства');
+
+    // Clean markdown formatting marks while keeping readable text
+    s = s
+      .replace(/^#{1,6}\s+/gm, '')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/__([^_]+)__/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/^-\s*\*\*([^*]+):\*\*/gm, '$1:')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+    return s;
+  }
+
   function renderSingleCommentHtml(c) {
-    const login = c.user?.login || 'user';
-    const roleDef = getAssignedRoleForLogin(login);
+    const rawLogin = String(c.user?.login || 'user').trim();
+    const isTgBridge = /^tg:/i.test(rawLogin) || /telegram/i.test(String(c.body || '').slice(0, 120));
+    const displayLogin = isTgBridge ? 'Участник' : rawLogin.replace(/^@+/, '');
+    const roleDef = isTgBridge ? null : getAssignedRoleForLogin(rawLogin);
     const roleTag = roleDef ? renderRoleBadgeHtml(roleDef, true) : '<span class="badge badge-gray">Участник</span>';
-    const rawBody = String(c.body || '').replace(/<!--\s*DM_PROOF_ADDITION[\s\S]*?-->/g, '').trim();
-    // Convert markdown image tags ![...](url) inside comments into clean inline thumbnails!
+    const cleaned = formatCleanCommentBody(c.body || '');
     const imgUrls = [];
-    const textOnly = rawBody.replace(/!\[[^\]]*\]\((https?:\/\/[^)]+)\)/g, (_m, u) => { imgUrls.push(u); return ''; }).trim();
+    const textOnly = cleaned.replace(/!\[[^\]]*\]\((https?:\/\/[^)]+)\)/g, (_m, u) => { imgUrls.push(u); return ''; }).trim();
     const thumbsHtml = imgUrls.length
       ? `<div class="thread-thumbs" style="margin-top:8px;">${imgUrls.map((u) => `<img class="thread-thumb" src="${escapeHtml(u)}" alt="Пруф" data-lb-url="${escapeHtml(u)}" data-lb-name="proof" loading="lazy" style="cursor:zoom-in;" />`).join('')}</div>`
       : '';
+    const avatarHtml = isTgBridge
+      ? `<span class="rep-tg-avatar rep-av-sm" title="Участник" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></span>`
+      : `<img class="mini-avatar" src="${escapeHtml(c.user?.avatar_url || `https://github.com/${encodeURIComponent(rawLogin)}.png?size=48`)}" alt="" />`;
     return `
       <div class="comment-item" data-comment-id="${escapeHtml(c.id || '')}">
         <div class="comment-head">
           <div class="comment-user">
-            <img class="mini-avatar" src="${escapeHtml(c.user?.avatar_url || `https://github.com/${encodeURIComponent(login)}.png?size=48`)}" alt="" />
-            <span>@${escapeHtml(login)}</span>
+            ${avatarHtml}
+            <span>${escapeHtml(displayLogin)}</span>
             ${roleTag}
           </div>
           <span class="muted" style="font-size:11.5px;">${formatDate(c.created_at)}</span>
@@ -10459,14 +10431,21 @@ ${desc}`;
     }
 
     if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
-      const resp = await tgBackendApi('/api/staff/reporters', {
-        method: 'POST',
-        body: JSON.stringify({ telegramId: cleanId, action, reporters: tokens }),
-      });
-      if (Array.isArray(resp?.reporters)) applyLocalReporters(resp.reporters, resp.updatedAt || nowRep);
-      await loadAllData();
-      notifyExtensionDataChanged();
-      return resp?.reporters || null;
+      try {
+        const resp = await tgBackendApi('/api/staff/reporters', {
+          method: 'POST',
+          body: JSON.stringify({ telegramId: cleanId, action, reporters: tokens }),
+        });
+        if (Array.isArray(resp?.reporters)) applyLocalReporters(resp.reporters, resp.updatedAt || nowRep);
+        await loadAllData();
+        notifyExtensionDataChanged();
+        return resp?.reporters || null;
+      } catch (err) {
+        if (Number(err?.status) !== 404 && !/not found/i.test(String(err?.message || ''))) throw err;
+        if (!state.canPushDirectly) {
+          throw new Error('Сервер ещё не обновлён до v6.7.65+ (404 на /api/staff/reporters). Обновите деплой сервера или войдите с токеном репозитория.');
+        }
+      }
     }
 
     if (!state.canPushDirectly) {

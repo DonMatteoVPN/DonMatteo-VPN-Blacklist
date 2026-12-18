@@ -1,12 +1,12 @@
 {
-  "version": "6.7.65",
-  "releasedAt": "2026-12-18T13:10:00.000Z",
+  "version": "6.7.67",
+  "releasedAt": "2026-12-18T14:40:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "В ленте заменены текстовые плашки «ЧС / В БАЗЕ / ИТОГ» на стильные векторные SVG-бейджи (В ЧС / СНЯТ / ОТКЛ.)",
-    "Администраторы и модераторы могут указывать и убирать заявителей в карточке жалобы по Telegram @username или числовому ID даже без их регистрации на форуме (с сохранением в Git/SQLite и fallback-аватарами)",
-    "В «Статистика реестра» добавлены счётчики «Принято» и «Отклонено» с полосой соотношения и персональный счётчик жалоб для каждого заявителя (с фильтром в 1 клик)"
+    "В блоке «Мои обращения» справа оставлены только личные жалобы и участия пользователя (без разрастающегося общего списка заявителей)",
+    "Убраны служебные подписи с @DonMatteoVPN и markdown-символы из отображения комментариев",
+    "Добавлен fallback на GitHub Contents API при 404 на /api/staff/reporters (если сервер ещё не обновлён)"
   ]
 }

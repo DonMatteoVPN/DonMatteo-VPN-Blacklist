@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.7.65
+ * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.7.67
  * - Exact Obsidian/Zinc Enterprise Security Console design matching the main portal
  * - Zero intrusive popups: structured dossier card appears ONLY on hover over highlighted hits
  * - Accurate GitHub Device Flow autofill (filters hidden/readonly/hyphen separator inputs + self-verifies)
@@ -53,6 +53,38 @@
     { tag: 'line', attrs: { x1: '22', y1: '2', x2: '11', y2: '13' } },
     { tag: 'polygon', attrs: { points: '22 2 15 22 11 13 2 9 22 2' } },
   ], 13);
+  const SVG_CLOSE = (sz = 13) => createSvgEl([
+    { tag: 'line', attrs: { x1: 18, y1: 6, x2: 6, y2: 18 } },
+    { tag: 'line', attrs: { x1: 6, y1: 6, x2: 18, y2: 18 } },
+  ], sz);
+  const SVG_EYE_OFF = () => createSvgEl([
+    { tag: 'path', attrs: { d: 'M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94' } },
+    { tag: 'path', attrs: { d: 'M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19' } },
+    { tag: 'path', attrs: { d: 'M14.12 14.12a3 3 0 1 1-4.24-4.24' } },
+    { tag: 'line', attrs: { x1: 1, y1: 1, x2: 23, y2: 23 } },
+  ], 12);
+  const SVG_EYE = () => createSvgEl([
+    { tag: 'path', attrs: { d: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z' } },
+    { tag: 'circle', attrs: { cx: 12, cy: 12, r: 3 } },
+  ], 12);
+  const SVG_BAN_HOST = () => createSvgEl([
+    { tag: 'circle', attrs: { cx: 12, cy: 12, r: 9 } },
+    { tag: 'line', attrs: { x1: 5.7, y1: 5.7, x2: 18.3, y2: 18.3 } },
+  ], 12);
+  const SVG_CHEV = (up = false) => createSvgEl([
+    { tag: 'polyline', attrs: { points: up ? '18 15 12 9 6 15' : '6 9 12 15 18 9' } },
+  ], 11);
+  const SVG_THUMB_UP = () => createSvgEl([
+    { tag: 'path', attrs: { d: 'M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z' } },
+    { tag: 'path', attrs: { d: 'M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3' } },
+  ], 11);
+  const SVG_THUMB_DOWN = () => createSvgEl([
+    { tag: 'path', attrs: { d: 'M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3H10z' } },
+    { tag: 'path', attrs: { d: 'M17 2h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17' } },
+  ], 11);
+  const SVG_CLIP = () => createSvgEl([
+    { tag: 'path', attrs: { d: 'M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48' } },
+  ], 11);
 
   // ==========================================================================
   // A2) Helper Card on github.com/login/device (Enterprise Style + Exact 8-Box Autofill)
@@ -285,11 +317,59 @@
   let extEmailMap = new Map();
   let scanTimer = null;
 
+  const CURRENT_HOST = String(window.location.hostname || '').replace(/^www\./i, '').toLowerCase();
+  let disabledHosts = [];
+  let currentPrefs = null;
+  let popoversPaused = false;
+  let suppressedAnchor = null;
+  let isPointerDown = false;
+  let pausePillEl = null;
+  let toastPillEl = null;
+  let toastPillTimer = null;
+
   let hostEl = null;
   let shadow = null;
   let popoverEl = null;
   let hideTimer = null;
   let activeAnchorEl = null;
+
+  function normalizeHost(raw) {
+    return String(raw || '').trim().toLowerCase().replace(/^www\./, '');
+  }
+  function isHostMuted(hostsArr = disabledHosts) {
+    if (!CURRENT_HOST || !Array.isArray(hostsArr)) return false;
+    return hostsArr.some((h) => normalizeHost(h) === CURRENT_HOST);
+  }
+  function isRadarActive() {
+    return Boolean(pageRadarEnabled && !cachedDb?.platformBanned && !isHostMuted(disabledHosts));
+  }
+  function hasActiveTextSelection() {
+    try {
+      const sel = window.getSelection();
+      return Boolean(sel && String(sel.toString() || '').trim().length > 0);
+    } catch { return false; }
+  }
+  function unwrapInlineMarks() {
+    if (!document.body) return;
+    isApplyingDecorations = true;
+    try {
+      const parents = new Set();
+      document.querySelectorAll('mark[data-dm-bl-mark="1"]').forEach((mk) => {
+        const p = mk.parentNode;
+        if (!p) return;
+        const orig = mk.getAttribute('data-dm-orig-text') || mk.textContent || '';
+        p.replaceChild(document.createTextNode(orig), mk);
+        parents.add(p);
+      });
+      parents.forEach((p) => { try { p.normalize(); } catch (_) {} });
+      document.querySelectorAll('[data-dm-tg-badge="1"]').forEach((el) => el.remove());
+      document.querySelectorAll('.dm-tg-row-hit').forEach((el) => {
+        el.classList.remove('dm-tg-row-hit', 'dm-tg-row-red', 'dm-tg-row-amber', 'dm-tg-row-purple', 'dm-tg-row-blue', 'dm-tg-row-green');
+      });
+    } finally {
+      isApplyingDecorations = false;
+    }
+  }
 
   const SKIP_TAGS = new Set([
     'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'INPUT', 'SELECT', 'OPTION',
@@ -460,55 +540,59 @@
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        padding: 1px 7px;
+        padding: 1px 7px 1px 6px;
         border-radius: 5px;
         font-family: inherit;
         font-weight: 600;
         cursor: pointer;
         text-decoration: none;
         line-height: 1.38;
-        background: rgba(239, 68, 68, 0.14);
+        background: rgba(239, 68, 68, 0.13);
         color: #fca5a5 !important;
-        border: 1px solid rgba(239, 68, 68, 0.38);
+        border: 1px solid rgba(239, 68, 68, 0.36);
+        border-left: 2.5px solid #ef4444;
         transition: background 0.14s ease, border-color 0.14s ease;
         vertical-align: baseline;
       }
-      mark.dm-bl-hit::before, span.dm-bl-hit::before {
-        content: '';
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: #ef4444;
-        flex-shrink: 0;
+      mark.dm-bl-hit[data-dm-prefix]::before, span.dm-bl-hit[data-dm-prefix]::before {
+        content: attr(data-dm-prefix);
+        font-size: 0.78em;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        opacity: 0.85;
+        padding-right: 4px;
+        border-right: 1px solid rgba(255, 255, 255, 0.18);
+        line-height: 1.1;
       }
       mark.dm-bl-hit:hover, span.dm-bl-hit:hover {
         background: rgba(239, 68, 68, 0.24);
         border-color: rgba(239, 68, 68, 0.62);
+        border-left-color: #f87171;
       }
       mark.dm-bl-hit.dm-bl-warn, span.dm-bl-hit.dm-bl-warn {
-        background: rgba(245, 158, 11, 0.14);
+        background: rgba(245, 158, 11, 0.13);
         color: #fcd34d !important;
-        border-color: rgba(245, 158, 11, 0.38);
+        border-color: rgba(245, 158, 11, 0.36);
+        border-left-color: #f59e0b;
       }
-      mark.dm-bl-hit.dm-bl-warn::before, span.dm-bl-hit.dm-bl-warn::before { background: #f59e0b; }
       mark.dm-bl-hit.dm-bl-purple, span.dm-bl-hit.dm-bl-purple {
-        background: rgba(167, 139, 250, 0.14);
+        background: rgba(167, 139, 250, 0.13);
         color: #ddd6fe !important;
-        border-color: rgba(167, 139, 250, 0.38);
+        border-color: rgba(167, 139, 250, 0.36);
+        border-left-color: #a78bfa;
       }
-      mark.dm-bl-hit.dm-bl-purple::before, span.dm-bl-hit.dm-bl-purple::before { background: #a78bfa; }
       mark.dm-bl-hit.dm-bl-ext, span.dm-bl-hit.dm-bl-ext {
-        background: rgba(56, 189, 248, 0.14);
+        background: rgba(56, 189, 248, 0.13);
         color: #7dd3fc !important;
-        border-color: rgba(56, 189, 248, 0.38);
+        border-color: rgba(56, 189, 248, 0.36);
+        border-left-color: #38bdf8;
       }
-      mark.dm-bl-hit.dm-bl-ext::before, span.dm-bl-hit.dm-bl-ext::before { background: #38bdf8; }
       mark.dm-bl-hit.dm-bl-past, span.dm-bl-hit.dm-bl-past {
-        background: rgba(16, 185, 129, 0.14);
+        background: rgba(16, 185, 129, 0.13);
         color: #6ee7b7 !important;
-        border-color: rgba(16, 185, 129, 0.38);
+        border-color: rgba(16, 185, 129, 0.36);
+        border-left-color: #10b981;
       }
-      mark.dm-bl-hit.dm-bl-past::before, span.dm-bl-hit.dm-bl-past::before { background: #10b981; }
       /* Sleek Native-Look Telegram Web Badges (Chat List, Group Members, Messages & Header) */
       span.dm-tg-badge {
         display: inline-flex !important;
@@ -625,121 +709,315 @@
       * { box-sizing: border-box; margin: 0; padding: 0; }
       .dm-pop {
         position: fixed;
-        width: 364px;
+        width: 372px;
         max-width: calc(100vw - 24px);
-        border-radius: 14px;
-        background: #111318;
+        max-height: calc(100vh - 24px);
+        border-radius: 15px;
+        background: linear-gradient(180deg, #13161f 0%, #0e1016 100%);
         color: #f4f5f7;
-        border: 1px solid #323747;
-        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.76);
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        box-shadow: 0 26px 68px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
         overflow: hidden;
         opacity: 0;
-        transform: translateY(5px);
+        transform: translateY(6px) scale(0.985);
         pointer-events: none;
-        transition: opacity 0.14s ease, transform 0.14s ease;
+        transition: opacity 0.15s ease, transform 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+        display: flex;
+        flex-direction: column;
       }
+      .dm-pop::before {
+        content: '';
+        display: block;
+        height: 2.5px;
+        width: 100%;
+        flex-shrink: 0;
+        background: linear-gradient(90deg, #ef4444 0%, #f97316 55%, rgba(239, 68, 68, 0.15) 100%);
+      }
+      .dm-pop.amber::before { background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 55%, rgba(245, 158, 11, 0.15) 100%); }
+      .dm-pop.purple::before { background: linear-gradient(90deg, #8b5cf6 0%, #c4b5fd 55%, rgba(167, 139, 250, 0.15) 100%); }
+      .dm-pop.blue::before { background: linear-gradient(90deg, #0ea5e9 0%, #7dd3fc 55%, rgba(56, 189, 248, 0.15) 100%); }
+      .dm-pop.green::before { background: linear-gradient(90deg, #10b981 0%, #6ee7b7 55%, rgba(16, 185, 129, 0.15) 100%); }
       .dm-pop.visible {
         opacity: 1;
-        transform: translateY(0);
+        transform: translateY(0) scale(1);
         pointer-events: auto;
       }
 
-      /* Enterprise Console Header Bar (Matches Main Portal Modal Head) */
+      /* Header Bar with Close Button */
       .dm-pop-head {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
-        padding: 11px 14px;
-        background: #0e1015;
-        border-bottom: 1px solid #232733;
+        gap: 8px;
+        padding: 10px 12px 10px 14px;
+        background: rgba(10, 12, 17, 0.85);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        flex-shrink: 0;
       }
       .dm-pop-brand {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: 0.1em;
-        color: #7b8396;
+        font-size: 9.8px;
+        font-weight: 800;
+        letter-spacing: 0.09em;
+        color: #8b93a8;
         text-transform: uppercase;
+        white-space: nowrap;
+        min-width: 0;
+      }
+      .dm-pop-brand svg { color: #f97316; }
+      .dm-pop-head-right {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
       }
       .dm-pop-status {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        font-size: 11px;
-        font-weight: 600;
-        padding: 2px 8px;
-        border-radius: 5px;
-        background: rgba(239, 68, 68, 0.12);
+        gap: 5px;
+        font-size: 10.5px;
+        font-weight: 700;
+        padding: 2.5px 8px;
+        border-radius: 999px;
+        background: rgba(239, 68, 68, 0.13);
         color: #fca5a5;
-        border: 1px solid rgba(239, 68, 68, 0.34);
+        border: 1px solid rgba(239, 68, 68, 0.36);
         white-space: nowrap;
       }
       .dm-sdot {
-        width: 6.5px;
-        height: 6.5px;
+        width: 6px;
+        height: 6px;
         border-radius: 50%;
         background: #ef4444;
+        box-shadow: 0 0 6px #ef4444;
         flex-shrink: 0;
       }
-      .dm-pop.amber .dm-pop-status { background: rgba(245, 158, 11, 0.12); color: #fcd34d; border-color: rgba(245, 158, 11, 0.34); }
-      .dm-pop.amber .dm-sdot { background: #f59e0b; }
-      .dm-pop.purple .dm-pop-status { background: rgba(167, 139, 250, 0.12); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.34); }
-      .dm-pop.purple .dm-sdot { background: #a78bfa; }
-      .dm-pop.blue .dm-pop-status { background: rgba(56, 189, 248, 0.12); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.34); }
-      .dm-pop.blue .dm-sdot { background: #38bdf8; }
-      .dm-pop.green .dm-pop-status { background: rgba(16, 185, 129, 0.12); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.34); }
-      .dm-pop.green .dm-sdot { background: #10b981; }
+      .dm-pop.amber .dm-pop-status { background: rgba(245, 158, 11, 0.13); color: #fcd34d; border-color: rgba(245, 158, 11, 0.36); }
+      .dm-pop.amber .dm-sdot { background: #f59e0b; box-shadow: 0 0 6px #f59e0b; }
+      .dm-pop.purple .dm-pop-status { background: rgba(167, 139, 250, 0.13); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.36); }
+      .dm-pop.purple .dm-sdot { background: #a78bfa; box-shadow: 0 0 6px #a78bfa; }
+      .dm-pop.blue .dm-pop-status { background: rgba(56, 189, 248, 0.13); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.36); }
+      .dm-pop.blue .dm-sdot { background: #38bdf8; box-shadow: 0 0 6px #38bdf8; }
+      .dm-pop.green .dm-pop-status { background: rgba(16, 185, 129, 0.13); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.36); }
+      .dm-pop.green .dm-sdot { background: #10b981; box-shadow: 0 0 6px #10b981; }
+
+      .dm-pop-x {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: #7b8396;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+      }
+      .dm-pop-x:hover {
+        background: rgba(255, 255, 255, 0.08);
+        border-color: rgba(255, 255, 255, 0.12);
+        color: #fff;
+      }
 
       .dm-pop-inner {
-        padding: 13px 14px 14px;
+        padding: 12px 14px 11px;
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 9px;
+        overflow-y: auto;
+        min-height: 0;
       }
+      .dm-pop-inner::-webkit-scrollbar,
+      .dm-id-grid::-webkit-scrollbar,
+      .dm-pop-desc::-webkit-scrollbar { width: 5px; height: 5px; }
+      .dm-pop-inner::-webkit-scrollbar-track,
+      .dm-id-grid::-webkit-scrollbar-track,
+      .dm-pop-desc::-webkit-scrollbar-track { background: transparent; }
+      .dm-pop-inner::-webkit-scrollbar-thumb,
+      .dm-id-grid::-webkit-scrollbar-thumb,
+      .dm-pop-desc::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 999px; }
 
       /* Structured Metadata Card */
       .dm-pop-grid {
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 7px;
         padding: 10px 11px;
-        border-radius: 9px;
-        background: #0e1015;
-        border: 1px solid #232733;
+        border-radius: 10px;
+        background: rgba(10, 12, 17, 0.7);
+        border: 1px solid rgba(255, 255, 255, 0.075);
         font-size: 12px;
       }
       .dm-pop-kv {
         display: flex;
         justify-content: space-between;
-        gap: 12px;
-        align-items: baseline;
+        gap: 10px;
+        align-items: center;
       }
-      .dm-pop-k { color: #7b8396; font-weight: 500; flex-shrink: 0; font-size: 11.5px; }
-      .dm-pop-v { color: #f4f5f7; font-weight: 600; text-align: right; word-break: break-word; font-size: 12px; }
-      .dm-pop-mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; color: #fdba74; }
-      .dm-pop-email { color: #ddd6fe; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; }
+      .dm-pop-kv.top { align-items: flex-start; }
+      .dm-pop-k { color: #7e879c; font-weight: 500; flex-shrink: 0; font-size: 11px; }
+      .dm-pop-v {
+        color: #f4f5f7;
+        font-weight: 600;
+        text-align: right;
+        word-break: break-word;
+        font-size: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 5px;
+        user-select: text;
+        min-width: 0;
+      }
+      .dm-pop-mono {
+        font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+        color: #fdba74;
+        font-size: 12.5px;
+        letter-spacing: -0.01em;
+      }
+      .dm-id-more-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 2px 6.5px;
+        border-radius: 6px;
+        border: 1px solid rgba(249, 115, 22, 0.38);
+        background: rgba(249, 115, 22, 0.14);
+        color: #fdba74;
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-size: 10.2px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 0.12s ease, border-color 0.12s ease;
+      }
+      .dm-id-more-btn:hover { background: rgba(249, 115, 22, 0.25); border-color: rgba(249, 115, 22, 0.65); color: #fff; }
+      .dm-id-drawer {
+        display: none;
+        flex-direction: column;
+        gap: 6px;
+        padding: 8px;
+        margin-top: 2px;
+        border-radius: 8px;
+        background: rgba(0, 0, 0, 0.34);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+      }
+      .dm-id-drawer.open { display: flex; }
+      .dm-id-drawer-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 10px;
+        color: #8b93a8;
+      }
+      .dm-id-copy-all {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 7px;
+        border-radius: 5px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.05);
+        color: #e2e8f0;
+        font-family: inherit;
+        font-size: 10px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .dm-id-copy-all:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+      .dm-id-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        max-height: 112px;
+        overflow-y: auto;
+        padding-right: 2px;
+      }
+      .dm-id-chip {
+        padding: 2px 6px;
+        border-radius: 5px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: rgba(255, 255, 255, 0.035);
+        color: #fcd39c;
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-size: 10.5px;
+        cursor: pointer;
+        user-select: text;
+        transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+      }
+      .dm-id-chip:hover { background: rgba(249, 115, 22, 0.18); border-color: rgba(249, 115, 22, 0.45); color: #fff; }
+      .dm-id-chip.copied { background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7; }
+      .dm-user-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 1.5px 6.5px;
+        border-radius: 5px;
+        background: rgba(56, 189, 248, 0.1);
+        border: 1px solid rgba(56, 189, 248, 0.26);
+        color: #7dd3fc;
+        text-decoration: none;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.12s ease, border-color 0.12s ease;
+      }
+      .dm-user-pill:hover { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.5); color: #e0f2fe; }
+      .dm-cat-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 7.5px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.055);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: #e5e7eb;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .dm-pop-email { color: #ddd6fe; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; }
 
       /* Description Panel */
       .dm-pop-desc-box {
-        padding: 10px 11px;
-        border-radius: 9px;
-        background: #0c0d11;
-        border: 1px solid #232733;
+        padding: 9px 11px;
+        border-radius: 10px;
+        background: rgba(8, 10, 14, 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.068);
+        user-select: text;
+      }
+      .dm-pop-desc-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 5px;
       }
       .dm-pop-desc-lbl {
-        font-size: 10px;
+        font-size: 9.8px;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.08em;
         color: #7b8396;
-        margin-bottom: 5px;
       }
+      .dm-desc-toggle {
+        background: none;
+        border: none;
+        color: #7dd3fc;
+        font-size: 10.2px;
+        font-weight: 600;
+        font-family: inherit;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 0;
+      }
+      .dm-desc-toggle:hover { color: #bae6fd; }
       .dm-pop-desc {
-        font-size: 12.5px;
-        color: #b4bac8;
+        font-size: 12px;
+        color: #c5cbd8;
         line-height: 1.48;
         display: -webkit-box;
         -webkit-line-clamp: 4;
@@ -747,41 +1025,71 @@
         overflow: hidden;
         white-space: pre-wrap;
         word-break: break-word;
+        cursor: text;
+        user-select: text;
+      }
+      .dm-pop-desc.expanded {
+        display: block;
+        max-height: 160px;
+        overflow-y: auto;
+        -webkit-line-clamp: unset;
+        padding-right: 3px;
       }
       .dm-pop-link { color: #7dd3fc; text-decoration: underline; word-break: break-all; font-weight: 600; cursor: pointer; }
       .dm-pop-link:hover { color: #bae6fd; }
       .dm-pop-verdict {
-        margin-top: 7px;
-        padding-top: 7px;
-        border-top: 1px solid #1b1e28;
-        font-size: 11.5px;
+        margin-top: 8px;
+        padding: 6px 8.5px;
+        border-radius: 6px;
+        border-left: 2.5px solid #10b981;
+        background: rgba(16, 185, 129, 0.075);
+        font-size: 11.2px;
+        line-height: 1.4;
         color: #a7f3d0;
+        user-select: text;
       }
 
-      /* Footer Stats Strip */
+      /* Stats Badges Strip */
       .dm-pop-stats {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 8px;
+        gap: 6px;
         flex-wrap: wrap;
-        padding-top: 2px;
-        font-size: 11.5px;
-        color: #7b8396;
-        font-family: 'JetBrains Mono', ui-monospace, monospace;
       }
+      .dm-stat-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        flex-wrap: wrap;
+      }
+      .dm-stat-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2.5px 7px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        color: #9ca3b5;
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-size: 10.5px;
+        font-weight: 600;
+      }
+      .dm-stat-chip.for { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.25); background: rgba(16, 185, 129, 0.07); }
+      .dm-stat-chip.against { color: #fca5a5; border-color: rgba(239, 68, 68, 0.25); background: rgba(239, 68, 68, 0.07); }
       .dm-pop-rep-pill {
         font-family: 'Inter', -apple-system, sans-serif;
-        padding: 2px 8px;
-        border-radius: 5px;
-        font-weight: 600;
-        font-size: 11px;
+        padding: 2.5px 8px;
+        border-radius: 6px;
+        font-weight: 700;
+        font-size: 10.8px;
         background: rgba(232, 108, 28, 0.14);
         color: #fdba74;
         border: 1px solid rgba(232, 108, 28, 0.36);
       }
 
-      /* Enterprise Action Buttons (Matches .btn-primary & .btn-secondary in site/styles.css) */
+      /* Enterprise Action Buttons */
       .dm-pop-actions { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
       .dm-pop-tg {
         width: 34px;
@@ -789,56 +1097,147 @@
         height: 34px;
         padding: 0;
         flex-shrink: 0;
-        border-radius: 7px;
+        border-radius: 8px;
         text-decoration: none;
         color: #fff;
-        background: #229ed9;
+        background: linear-gradient(180deg, #2aabee, #1f8fc5);
         border: 1px solid rgba(255, 255, 255, 0.14);
         cursor: pointer;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        transition: background 0.14s ease;
+        transition: filter 0.14s ease;
       }
-      .dm-pop-tg:hover { background: #2aabee; color: #fff; }
+      .dm-pop-tg:hover { filter: brightness(1.1); color: #fff; }
       .dm-pop-btn {
         flex: 1;
         height: 34px;
         padding: 0 12px;
-        border-radius: 7px;
-        font-size: 12.5px;
-        font-weight: 600;
+        border-radius: 8px;
+        font-size: 12.2px;
+        font-weight: 700;
         font-family: inherit;
         text-decoration: none;
         color: #fff;
-        background: #e86c1c;
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: linear-gradient(180deg, #f07624, #d95d11);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 4px 12px rgba(232, 108, 28, 0.28);
         cursor: pointer;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 6px;
-        transition: background 0.14s ease;
+        transition: filter 0.14s ease;
       }
-      .dm-pop-btn:hover { background: #f27b2f; }
+      .dm-pop-btn:hover { filter: brightness(1.08); }
       .dm-pop-copy {
         height: 34px;
-        padding: 0 11px;
-        border-radius: 7px;
-        font-size: 12px;
+        padding: 0 10px;
+        border-radius: 8px;
+        font-size: 11.5px;
         font-weight: 600;
         font-family: inherit;
-        background: #171a21;
-        border: 1px solid #323747;
-        color: #f4f5f7;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.13);
+        color: #e5e7eb;
         cursor: pointer;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
+        gap: 5px;
+        white-space: nowrap;
         transition: background 0.14s ease, border-color 0.14s ease;
       }
-      .dm-pop-copy:hover { background: #1c2029; border-color: #41485c; }
+      .dm-pop-copy:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.22); color: #fff; }
+
+      /* Subtle Utility Strip (Hide for copying / Pause / Mute site) */
+      .dm-pop-util {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 7px 12px;
+        background: rgba(7, 8, 12, 0.88);
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+        flex-shrink: 0;
+      }
+      .dm-util-btn {
+        background: transparent;
+        border: none;
+        color: #7e879c;
+        font-family: inherit;
+        font-size: 10.5px;
+        font-weight: 600;
+        padding: 2px 5px;
+        border-radius: 5px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        max-width: 195px;
+        transition: background 0.12s ease, color 0.12s ease;
+      }
+      .dm-util-btn span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .dm-util-btn:hover { background: rgba(255, 255, 255, 0.07); color: #e2e8f0; }
+      .dm-util-btn.warn:hover { background: rgba(239, 68, 68, 0.14); color: #fca5a5; }
+      .dm-kbd {
+        font-family: 'JetBrains Mono', ui-monospace, monospace;
+        font-size: 9px;
+        padding: 0.5px 4px;
+        border-radius: 3.5px;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: #9ca3b5;
+      }
+
+      /* Discreet Floating Pause / Toast Pill */
+      .dm-float-pill {
+        position: fixed;
+        right: 14px;
+        bottom: 14px;
+        z-index: 2147483647;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px 7px 11px;
+        border-radius: 999px;
+        background: rgba(15, 17, 24, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+        color: #e2e8f0;
+        font-size: 11.5px;
+        font-weight: 600;
+        backdrop-filter: blur(8px);
+        pointer-events: auto;
+      }
+      .dm-float-pill svg { color: #f59e0b; flex-shrink: 0; }
+      .dm-float-act {
+        background: rgba(249, 115, 22, 0.18);
+        border: 1px solid rgba(249, 115, 22, 0.45);
+        color: #fdba74;
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2.5px 8px;
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      .dm-float-act:hover { background: rgba(249, 115, 22, 0.3); color: #fff; }
+      .dm-float-x {
+        background: transparent;
+        border: none;
+        color: #7b8396;
+        cursor: pointer;
+        padding: 2px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .dm-float-x:hover { color: #fff; }
     `;
     shadow.appendChild(style);
 
@@ -853,6 +1252,13 @@
     (document.body || document.documentElement).appendChild(hostEl);
   }
 
+  function hidePopoverNow(suppressCurrent = false) {
+    clearTimeout(hideTimer);
+    if (suppressCurrent && activeAnchorEl) suppressedAnchor = activeAnchorEl;
+    if (popoverEl) popoverEl.classList.remove('visible');
+    activeAnchorEl = null;
+  }
+
   function scheduleHidePopover() {
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {
@@ -861,13 +1267,107 @@
     }, 220);
   }
 
+  function showCornerNotice(text, durationMs = 3200) {
+    ensurePopoverHost();
+    if (toastPillEl) { toastPillEl.remove(); toastPillEl = null; }
+    clearTimeout(toastPillTimer);
+    const pill = document.createElement('div');
+    pill.className = 'dm-float-pill';
+    pill.style.bottom = pausePillEl ? '54px' : '14px';
+    pill.appendChild(SVG_CHECK());
+    const sp = document.createElement('span');
+    sp.textContent = text;
+    pill.appendChild(sp);
+    pill.addEventListener('mousedown', (e) => e.stopPropagation());
+    pill.addEventListener('click', (e) => e.stopPropagation());
+    shadow.appendChild(pill);
+    toastPillEl = pill;
+    toastPillTimer = setTimeout(() => {
+      if (toastPillEl === pill) { pill.remove(); toastPillEl = null; }
+    }, durationMs);
+  }
+
+  function hidePausePill() {
+    if (pausePillEl) { pausePillEl.remove(); pausePillEl = null; }
+  }
+
+  function ensurePausePill() {
+    ensurePopoverHost();
+    hidePausePill();
+    const pill = document.createElement('div');
+    pill.className = 'dm-float-pill';
+    pill.appendChild(SVG_EYE_OFF());
+    const sp = document.createElement('span');
+    sp.textContent = 'Окна скрыты (Alt+H)';
+    pill.appendChild(sp);
+    const resumeBtn = document.createElement('button');
+    resumeBtn.type = 'button';
+    resumeBtn.className = 'dm-float-act';
+    resumeBtn.textContent = 'Вернуть';
+    resumeBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setSessionPause(false);
+    });
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'dm-float-x';
+    closeBtn.title = 'Убрать плашку (вернуть окна: Alt+H)';
+    closeBtn.appendChild(SVG_CLOSE(12));
+    closeBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      hidePausePill();
+    });
+    pill.appendChild(resumeBtn);
+    pill.appendChild(closeBtn);
+    pill.addEventListener('mousedown', (e) => e.stopPropagation());
+    pill.addEventListener('click', (e) => e.stopPropagation());
+    shadow.appendChild(pill);
+    pausePillEl = pill;
+  }
+
+  function setSessionPause(nextPaused) {
+    popoversPaused = Boolean(nextPaused);
+    if (popoversPaused) {
+      hidePopoverNow(true);
+      ensurePausePill();
+    } else {
+      suppressedAnchor = null;
+      hidePausePill();
+      showCornerNotice('Всплывающие окна снова включены', 2000);
+    }
+  }
+
+  function persistDisabledHost(hostToAdd) {
+    const clean = normalizeHost(hostToAdd);
+    if (!clean) return;
+    const prevList = Array.isArray(disabledHosts) ? disabledHosts.map(normalizeHost).filter(Boolean) : [];
+    const nextHosts = Array.from(new Set([...prevList, clean])).slice(-100);
+    disabledHosts = nextHosts;
+    const basePrefs = (currentPrefs && typeof currentPrefs === 'object') ? currentPrefs : { autoInstall: true, desktopEnabled: true, pageRadar: true, events: {} };
+    const nextPrefs = { ...basePrefs, disabledHosts: nextHosts };
+    currentPrefs = nextPrefs;
+    hidePopoverNow(true);
+    hidePausePill();
+    unwrapInlineMarks();
+    showCornerNotice(`Выключено на ${clean} · вернуть можно в расширении`, 4000);
+    try {
+      if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+        chrome.runtime.sendMessage({ type: 'BL_SET_PREFS', prefs: { disabledHosts: nextHosts } }, () => { void chrome.runtime.lastError; });
+        return;
+      }
+    } catch (_) {}
+    try { chrome.storage.local.set({ [PREFS_KEY]: nextPrefs }); } catch (_) {}
+  }
+
   function positionPopoverNear(anchorEl) {
     if (!popoverEl || !anchorEl) return;
     const rect = anchorEl.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const popW = Math.min(364, vw - 24);
-    const popH = popoverEl.offsetHeight || 260;
+    const popW = Math.min(372, vw - 24);
+    const popH = Math.min(popoverEl.offsetHeight || 260, vh - 24);
 
     let left = rect.left;
     if (left + popW > vw - 12) left = vw - popW - 12;
@@ -883,7 +1383,6 @@
     popoverEl.style.left = `${Math.round(left)}px`;
     popoverEl.style.top = `${Math.round(top)}px`;
   }
-
 
   function appendLinkifiedText(parentEl, rawText) {
     const str = String(rawText || '');
@@ -925,6 +1424,9 @@
   }
 
   function showHoverPopover(anchorEl, payload) {
+    if (!isRadarActive() || popoversPaused || isPointerDown || hasActiveTextSelection()) return;
+    if (anchorEl === suppressedAnchor) return;
+
     clearTimeout(hideTimer);
     ensurePopoverHost();
     activeAnchorEl = anchorEl;
@@ -932,7 +1434,7 @@
     popoverEl.className = `dm-pop ${payload.theme || 'red'}`;
     while (popoverEl.firstChild) popoverEl.removeChild(popoverEl.firstChild);
 
-    // Enterprise Header Bar
+    // Header Bar with Close button
     const head = document.createElement('div');
     head.className = 'dm-pop-head';
     const brand = document.createElement('span');
@@ -942,6 +1444,8 @@
     brandTxt.textContent = 'DONMATTEO BLACKLIST';
     brand.appendChild(brandTxt);
 
+    const headRight = document.createElement('div');
+    headRight.className = 'dm-pop-head-right';
     const st = document.createElement('span');
     st.className = 'dm-pop-status';
     const dot = document.createElement('span');
@@ -951,59 +1455,218 @@
     st.appendChild(dot);
     st.appendChild(stTxt);
 
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'dm-pop-x';
+    closeBtn.title = 'Закрыть окно (Esc)';
+    closeBtn.setAttribute('aria-label', 'Закрыть окно');
+    closeBtn.appendChild(SVG_CLOSE(13));
+    closeBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      hidePopoverNow(true);
+    });
+
+    headRight.appendChild(st);
+    headRight.appendChild(closeBtn);
     head.appendChild(brand);
-    head.appendChild(st);
+    head.appendChild(headRight);
     popoverEl.appendChild(head);
 
     const inner = document.createElement('div');
     inner.className = 'dm-pop-inner';
 
-    // Structured Metadata Grid
+    // Structured Metadata Card (compact IDs with expandable chip drawer!)
     const grid = document.createElement('div');
     grid.className = 'dm-pop-grid';
-    const addRow = (k, v, cls = '') => {
-      if (!v) return;
-      const row = document.createElement('div'); row.className = 'dm-pop-kv';
-      const kEl = document.createElement('span'); kEl.className = 'dm-pop-k'; kEl.textContent = k;
-      const vEl = document.createElement('span'); vEl.className = `dm-pop-v ${cls}`; vEl.textContent = v;
-      row.appendChild(kEl); row.appendChild(vEl); grid.appendChild(row);
-    };
-    const idsText = (Array.isArray(payload.telegramIds) && payload.telegramIds.length > 1) ? payload.telegramIds.join(', ') : payload.telegramId;
-    addRow(Array.isArray(payload.telegramIds) && payload.telegramIds.length > 1 ? 'Telegram IDs' : 'Telegram ID', idsText, 'dm-pop-mono');
-    if (payload.usernames.length) {
-      const row = document.createElement('div'); row.className = 'dm-pop-kv';
-      const kEl = document.createElement('span'); kEl.className = 'dm-pop-k'; kEl.textContent = 'Username';
-      const vEl = document.createElement('span'); vEl.className = 'dm-pop-v';
-      payload.usernames.forEach((rawU, idx) => {
-        const cleanU = String(rawU || '').replace(/^@+/, '').trim();
-        if (!cleanU) return;
-        if (idx > 0) vEl.appendChild(document.createTextNode(', '));
-        const a = document.createElement('a');
-        a.className = 'dm-pop-link';
-        a.href = `https://t.me/${encodeURIComponent(cleanU)}`;
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        a.textContent = `@${cleanU}`;
-        a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openUrlSafely(a.href); });
-        vEl.appendChild(a);
+
+    const allIds = Array.isArray(payload.telegramIds) && payload.telegramIds.length
+      ? Array.from(new Set(payload.telegramIds.map(String).filter(Boolean)))
+      : [String(payload.telegramId || '')].filter(Boolean);
+    const primaryId = allIds[0] || String(payload.telegramId || '');
+
+    const idRow = document.createElement('div');
+    idRow.className = 'dm-pop-kv';
+    const idK = document.createElement('span');
+    idK.className = 'dm-pop-k';
+    idK.textContent = allIds.length > 1 ? `Telegram IDs (${allIds.length})` : 'Telegram ID';
+    const idV = document.createElement('span');
+    idV.className = 'dm-pop-v';
+    const mainIdSpan = document.createElement('span');
+    mainIdSpan.className = 'dm-pop-mono';
+    mainIdSpan.textContent = primaryId;
+    idV.appendChild(mainIdSpan);
+
+    let idDrawer = null;
+    if (allIds.length > 1) {
+      const moreBtn = document.createElement('button');
+      moreBtn.type = 'button';
+      moreBtn.className = 'dm-id-more-btn';
+      moreBtn.setAttribute('aria-expanded', 'false');
+      const setMoreLabel = (open) => {
+        while (moreBtn.firstChild) moreBtn.removeChild(moreBtn.firstChild);
+        const t = document.createElement('span');
+        t.textContent = open ? 'Скрыть' : `+${allIds.length - 1} ID`;
+        moreBtn.appendChild(t);
+        moreBtn.appendChild(SVG_CHEV(open));
+      };
+      setMoreLabel(false);
+
+      idDrawer = document.createElement('div');
+      idDrawer.className = 'dm-id-drawer';
+      const drHead = document.createElement('div');
+      drHead.className = 'dm-id-drawer-head';
+      const drCnt = document.createElement('span');
+      drCnt.textContent = `Все ID (${allIds.length}) — клик копирует`;
+      const copyAllBtn = document.createElement('button');
+      copyAllBtn.type = 'button';
+      copyAllBtn.className = 'dm-id-copy-all';
+      copyAllBtn.appendChild(SVG_COPY());
+      const caSp = document.createElement('span');
+      caSp.textContent = 'Копировать все';
+      copyAllBtn.appendChild(caSp);
+      copyAllBtn.addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        navigator.clipboard?.writeText(allIds.join(', ')).then(() => {
+          caSp.textContent = 'Скопировано!';
+          setTimeout(() => { caSp.textContent = 'Копировать все'; }, 1400);
+        }).catch(() => {});
       });
-      row.appendChild(kEl); row.appendChild(vEl); grid.appendChild(row);
+      drHead.appendChild(drCnt);
+      drHead.appendChild(copyAllBtn);
+      idDrawer.appendChild(drHead);
+
+      const chipGrid = document.createElement('div');
+      chipGrid.className = 'dm-id-grid';
+      allIds.forEach((oneId) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'dm-id-chip';
+        chip.textContent = oneId;
+        chip.title = `Копировать ID ${oneId}`;
+        chip.addEventListener('click', (e) => {
+          e.preventDefault(); e.stopPropagation();
+          navigator.clipboard?.writeText(oneId).then(() => {
+            chip.classList.add('copied');
+            chip.textContent = `${oneId} ✓`;
+            setTimeout(() => { chip.classList.remove('copied'); chip.textContent = oneId; }, 1100);
+          }).catch(() => {});
+        });
+        chipGrid.appendChild(chip);
+      });
+      idDrawer.appendChild(chipGrid);
+
+      moreBtn.addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const willOpen = !idDrawer.classList.contains('open');
+        idDrawer.classList.toggle('open', willOpen);
+        moreBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        setMoreLabel(willOpen);
+        requestAnimationFrame(() => positionPopoverNear(anchorEl));
+      });
+      idV.appendChild(moreBtn);
     }
-    if (payload.emails.length) addRow('Email', payload.emails.join(', '), 'dm-pop-email');
-    addRow('Категория / База', payload.categoryLabel);
+
+    idRow.appendChild(idK);
+    idRow.appendChild(idV);
+    grid.appendChild(idRow);
+    if (idDrawer) grid.appendChild(idDrawer);
+
+    if (payload.usernames.length) {
+      const cleanUsersList = payload.usernames.map((u) => String(u || '').replace(/^@+/, '').trim()).filter(Boolean);
+      const uRow = document.createElement('div');
+      uRow.className = 'dm-pop-kv top';
+      const uK = document.createElement('span');
+      uK.className = 'dm-pop-k';
+      uK.textContent = cleanUsersList.length > 1 ? `Username (${cleanUsersList.length})` : 'Username';
+      const uV = document.createElement('span');
+      uV.className = 'dm-pop-v';
+      const renderUsers = (showAll) => {
+        while (uV.firstChild) uV.removeChild(uV.firstChild);
+        const visible = showAll ? cleanUsersList : cleanUsersList.slice(0, 3);
+        visible.forEach((cleanU) => {
+          const a = document.createElement('a');
+          a.className = 'dm-user-pill';
+          a.href = `https://t.me/${encodeURIComponent(cleanU)}`;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.textContent = `@${cleanU}`;
+          a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openUrlSafely(a.href); });
+          uV.appendChild(a);
+        });
+        if (cleanUsersList.length > 3) {
+          const ub = document.createElement('button');
+          ub.type = 'button';
+          ub.className = 'dm-id-more-btn';
+          ub.textContent = showAll ? 'Скрыть' : `+${cleanUsersList.length - 3}`;
+          ub.addEventListener('click', (e) => {
+            e.preventDefault(); e.stopPropagation();
+            renderUsers(!showAll);
+            requestAnimationFrame(() => positionPopoverNear(anchorEl));
+          });
+          uV.appendChild(ub);
+        }
+      };
+      renderUsers(false);
+      uRow.appendChild(uK);
+      uRow.appendChild(uV);
+      grid.appendChild(uRow);
+    }
+
+    if (payload.emails.length) {
+      const eRow = document.createElement('div');
+      eRow.className = 'dm-pop-kv';
+      const eK = document.createElement('span'); eK.className = 'dm-pop-k'; eK.textContent = 'Email';
+      const eV = document.createElement('span'); eV.className = 'dm-pop-v dm-pop-email';
+      eV.textContent = payload.emails.length > 2 ? `${payload.emails.slice(0, 2).join(', ')} +${payload.emails.length - 2}` : payload.emails.join(', ');
+      eRow.appendChild(eK); eRow.appendChild(eV); grid.appendChild(eRow);
+    }
+
+    const cRow = document.createElement('div');
+    cRow.className = 'dm-pop-kv';
+    const cK = document.createElement('span'); cK.className = 'dm-pop-k'; cK.textContent = 'Категория / База';
+    const cV = document.createElement('span'); cV.className = 'dm-pop-v';
+    const cPill = document.createElement('span'); cPill.className = 'dm-cat-pill'; cPill.textContent = payload.categoryLabel || '—';
+    cV.appendChild(cPill);
+    cRow.appendChild(cK); cRow.appendChild(cV); grid.appendChild(cRow);
+
     inner.appendChild(grid);
 
-    // Description Box
+    // Description & Verdict Box
     const descBox = document.createElement('div');
     descBox.className = 'dm-pop-desc-box';
+    const descHead = document.createElement('div');
+    descHead.className = 'dm-pop-desc-head';
     const descLbl = document.createElement('div');
     descLbl.className = 'dm-pop-desc-lbl';
     descLbl.textContent = 'Описание / причина';
+    descHead.appendChild(descLbl);
+
     const desc = document.createElement('div');
     desc.className = 'dm-pop-desc';
     appendLinkifiedText(desc, payload.description);
-    descBox.appendChild(descLbl);
+    if (String(payload.description || '').length > 155) {
+      const dToggle = document.createElement('button');
+      dToggle.type = 'button';
+      dToggle.className = 'dm-desc-toggle';
+      const setDT = (exp) => {
+        while (dToggle.firstChild) dToggle.removeChild(dToggle.firstChild);
+        const s = document.createElement('span'); s.textContent = exp ? 'Свернуть' : 'Полностью';
+        dToggle.appendChild(s); dToggle.appendChild(SVG_CHEV(exp));
+      };
+      setDT(false);
+      dToggle.addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const willExp = !desc.classList.contains('expanded');
+        desc.classList.toggle('expanded', willExp);
+        setDT(willExp);
+        requestAnimationFrame(() => positionPopoverNear(anchorEl));
+      });
+      descHead.appendChild(dToggle);
+    }
+    descBox.appendChild(descHead);
     descBox.appendChild(desc);
+
     if (payload.verdictNote) {
       const vn = document.createElement('div');
       vn.className = 'dm-pop-verdict';
@@ -1012,13 +1675,28 @@
     }
     inner.appendChild(descBox);
 
-    // Stats Row
+    // Stats Pills Strip
     if (payload.reporterCount > 0 || payload.evidenceCount > 0) {
       const stats = document.createElement('div');
       stats.className = 'dm-pop-stats';
-      const leftSt = document.createElement('span');
-      leftSt.textContent = `За: ${payload.votesFor} · Против: ${payload.votesAgainst} · Пруфов: ${payload.evidenceCount}`;
-      stats.appendChild(leftSt);
+      const grp = document.createElement('div');
+      grp.className = 'dm-stat-group';
+
+      const mkChip = (iconFn, val, cls = '', tip = '') => {
+        const ch = document.createElement('span');
+        ch.className = `dm-stat-chip ${cls}`;
+        if (tip) ch.title = tip;
+        ch.appendChild(iconFn());
+        const sp = document.createElement('span');
+        sp.textContent = String(val);
+        ch.appendChild(sp);
+        return ch;
+      };
+      grp.appendChild(mkChip(SVG_THUMB_UP, payload.votesFor || 0, 'for', 'Голоса ЗА'));
+      grp.appendChild(mkChip(SVG_THUMB_DOWN, payload.votesAgainst || 0, 'against', 'Голоса ПРОТИВ'));
+      grp.appendChild(mkChip(SVG_CLIP, payload.evidenceCount || 0, '', 'Файлов доказательств'));
+      stats.appendChild(grp);
+
       if (payload.reporterCount > 0) {
         const rep = document.createElement('span');
         rep.className = 'dm-pop-rep-pill';
@@ -1028,7 +1706,7 @@
       inner.appendChild(stats);
     }
 
-    // Action Buttons with Monochrome SVG Icons
+    // Action Buttons
     const actions = document.createElement('div');
     actions.className = 'dm-pop-actions';
 
@@ -1050,6 +1728,7 @@
     const copyBtn = document.createElement('button');
     copyBtn.className = 'dm-pop-copy';
     copyBtn.type = 'button';
+    copyBtn.title = allIds.length > 1 ? `Копировать основной ID ${primaryId} (все ID — в списке выше)` : `Копировать ID ${primaryId}`;
     const setCopyLabel = (iconFn, text) => {
       while (copyBtn.firstChild) copyBtn.removeChild(copyBtn.firstChild);
       copyBtn.appendChild(iconFn());
@@ -1060,7 +1739,7 @@
     copyBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      navigator.clipboard?.writeText(payload.telegramId).then(() => {
+      navigator.clipboard?.writeText(primaryId).then(() => {
         setCopyLabel(SVG_CHECK, 'Скопировано');
         setTimeout(() => setCopyLabel(SVG_COPY, 'Копировать ID'), 1400);
       }).catch(() => {});
@@ -1069,7 +1748,7 @@
     const cleanUsers = (Array.isArray(payload.usernames) ? payload.usernames : [])
       .map((u) => String(u || '').replace(/^@+/, '').trim())
       .filter((u) => /^[A-Za-z0-9_]{3,64}$/.test(u));
-    const cleanTgId = String(payload.telegramId || '').replace(/\D/g, '');
+    const cleanTgId = String(primaryId || '').replace(/\D/g, '');
     const isIosUa = /iPad|iPhone|iPod/i.test(navigator.userAgent || '');
     const tgProfileUrl = /^\d{5,15}$/.test(cleanTgId)
       ? (isIosUa ? `tg://user?id=${cleanTgId}` : `tg://openmessage?user_id=${cleanTgId}`)
@@ -1097,7 +1776,6 @@
           openUrlSafely(tgProfileUrl);
           return;
         }
-        // Trigger tg:// protocol from a temporary light-DOM link so Shadow DOM / SPA handlers never swallow it!
         try {
           const tmpA = document.createElement('a');
           tmpA.href = tgProfileUrl;
@@ -1113,8 +1791,49 @@
     }
     actions.appendChild(copyBtn);
     inner.appendChild(actions);
-
     popoverEl.appendChild(inner);
+
+    // Subtle Utility Strip for dismissing / pausing / muting site
+    const util = document.createElement('div');
+    util.className = 'dm-pop-util';
+
+    const pauseBtn = document.createElement('button');
+    pauseBtn.type = 'button';
+    pauseBtn.className = 'dm-util-btn';
+    pauseBtn.title = 'Скрыть всплывающие окна на этой странице, чтобы удобно копировать текст (Alt+H)';
+    pauseBtn.appendChild(SVG_EYE_OFF());
+    const pSp = document.createElement('span');
+    pSp.textContent = 'Пауза окон';
+    pauseBtn.appendChild(pSp);
+    const pKbd = document.createElement('span');
+    pKbd.className = 'dm-kbd';
+    pKbd.textContent = 'Alt+H';
+    pauseBtn.appendChild(pKbd);
+    pauseBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setSessionPause(true);
+    });
+    util.appendChild(pauseBtn);
+
+    if (CURRENT_HOST) {
+      const muteBtn = document.createElement('button');
+      muteBtn.type = 'button';
+      muteBtn.className = 'dm-util-btn warn';
+      muteBtn.title = `Полностью отключить подсветку и окна на сайте ${CURRENT_HOST} (вернуть можно в настройках расширения)`;
+      muteBtn.appendChild(SVG_BAN_HOST());
+      const mSp = document.createElement('span');
+      mSp.textContent = `Выкл. на ${CURRENT_HOST}`;
+      muteBtn.appendChild(mSp);
+      muteBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        persistDisabledHost(CURRENT_HOST);
+      });
+      util.appendChild(muteBtn);
+    }
+    popoverEl.appendChild(util);
+
     positionPopoverNear(anchorEl);
     requestAnimationFrame(() => {
       positionPopoverNear(anchorEl);
@@ -1123,9 +1842,17 @@
   }
 
   function attachHoverHandlers(el, payload) {
-    el.addEventListener('mouseenter', () => showHoverPopover(el, payload));
-    el.addEventListener('mouseleave', () => scheduleHidePopover());
+    el.addEventListener('mouseenter', (e) => {
+      if (e && (e.altKey || e.shiftKey)) return;
+      showHoverPopover(el, payload);
+    });
+    el.addEventListener('mouseleave', () => {
+      if (suppressedAnchor === el) suppressedAnchor = null;
+      scheduleHidePopover();
+    });
     el.addEventListener('click', (e) => {
+      // Do NOT hijack click if user is selecting/copying text or holding modifier keys
+      if (hasActiveTextSelection() || e.altKey || e.shiftKey || e.ctrlKey || e.metaKey) return;
       e.preventDefault();
       e.stopPropagation();
       openUrlSafely(payload.url);
@@ -1189,7 +1916,7 @@
   }
 
   function scanPageForBannedEntities() {
-    if (!pageRadarEnabled || !document.body) return;
+    if (!isRadarActive() || !document.body) return;
     const hasExt = Boolean(
       (cachedDb.externalMap && Object.keys(cachedDb.externalMap).length) ||
       (cachedDb.bedolagaMap && Object.keys(cachedDb.bedolagaMap).length)
@@ -1243,7 +1970,9 @@
         const mark = document.createElement('mark');
         mark.className = payload.markClass;
         mark.setAttribute('data-dm-bl-mark', '1');
-        mark.textContent = `${payload.badgePrefix} ${tok}`;
+        mark.setAttribute('data-dm-prefix', String(payload.badgePrefix || '').replace(/:\s*$/, ''));
+        mark.setAttribute('data-dm-orig-text', tok);
+        mark.textContent = tok;
         attachHoverHandlers(mark, payload);
         frag.appendChild(mark);
 
@@ -1395,7 +2124,7 @@
   }
 
   function decorateTelegramListsAndGroups() {
-    if (!IS_TELEGRAM_WEB || !pageRadarEnabled) return;
+    if (!IS_TELEGRAM_WEB || !isRadarActive()) return;
     if (!idCaseMap.size && !userMap.size && !extIdMap.size && !extUserMap.size) return;
 
     const rowCandidates = new Set();
@@ -1462,7 +2191,7 @@
   }
 
   function decorateTelegramChatHeader() {
-    if (!IS_TELEGRAM_WEB || !pageRadarEnabled) return;
+    if (!IS_TELEGRAM_WEB || !isRadarActive()) return;
     const { tgId, username } = extractTelegramPeer();
     const existingPill = document.getElementById('dm-tg-header-pill');
     const payload = lookupTelegramPeerPayload(tgId, username);
@@ -1491,7 +2220,7 @@
   }
 
   function runTelegramWebDecorators() {
-    if (!IS_TELEGRAM_WEB || !pageRadarEnabled || isApplyingDecorations) return;
+    if (!IS_TELEGRAM_WEB || !isRadarActive() || isApplyingDecorations) return;
     isApplyingDecorations = true;
     try {
       decorateTelegramChatHeader();
@@ -1520,7 +2249,7 @@
   }
 
   function scheduleSmoothTelegramScrollUpdate() {
-    if (!IS_TELEGRAM_WEB || !pageRadarEnabled || tgScrollRaf) return;
+    if (!IS_TELEGRAM_WEB || !isRadarActive() || tgScrollRaf) return;
     const now = performance.now();
     if (now - lastTgScrollRun < 80) return;
     tgScrollRaf = requestAnimationFrame(() => {
@@ -1534,13 +2263,25 @@
     if (db?.platformBanned) {
       cachedDb = { cases: [], externalMap: {}, bedolagaMap: {}, unbannedIds: [], platformBanned: true };
       pageRadarEnabled = false;
+      hidePopoverNow(false);
+      hidePausePill();
+      unwrapInlineMarks();
       rebuildIndexes(cachedDb);
       return;
     }
-    if (prefs && typeof prefs.pageRadar === 'boolean') pageRadarEnabled = prefs.pageRadar;
+    if (prefs && typeof prefs === 'object') {
+      currentPrefs = prefs;
+      if (typeof prefs.pageRadar === 'boolean') pageRadarEnabled = prefs.pageRadar;
+      if (Array.isArray(prefs.disabledHosts)) disabledHosts = prefs.disabledHosts.map(normalizeHost).filter(Boolean);
+    }
     if (db) {
       cachedDb = db;
       rebuildIndexes(db);
+    }
+    if (!isRadarActive()) {
+      hidePopoverNow(false);
+      unwrapInlineMarks();
+      return;
     }
     scheduleScan();
   }
@@ -1562,6 +2303,28 @@
     if (activeAnchorEl && popoverEl?.classList.contains('visible')) positionPopoverNear(activeAnchorEl);
     if (IS_TELEGRAM_WEB) scheduleSmoothTelegramScrollUpdate();
   }, { capture: true, passive: true });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && popoverEl?.classList.contains('visible')) {
+      hidePopoverNow(true);
+    } else if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyH' || String(e.key || '').toLowerCase() === 'h' || String(e.key || '').toLowerCase() === 'р')) {
+      e.preventDefault();
+      if (!isRadarActive()) return;
+      setSessionPause(!popoversPaused);
+    }
+  }, true);
+  window.addEventListener('mousedown', (e) => {
+    isPointerDown = true;
+    const insideOwn = Boolean(hostEl && (e.target === hostEl || (e.composedPath && e.composedPath().includes(hostEl))));
+    if (!insideOwn && popoverEl?.classList.contains('visible')) {
+      hidePopoverNow(true);
+    }
+  }, true);
+  window.addEventListener('mouseup', () => { isPointerDown = false; }, true);
+  document.addEventListener('selectionchange', () => {
+    if (popoverEl?.classList.contains('visible') && hasActiveTextSelection()) {
+      hidePopoverNow(true);
+    }
+  });
 
   if (document.body) {
     const isOwnNode = (n) => n && n.nodeType === 1 && (

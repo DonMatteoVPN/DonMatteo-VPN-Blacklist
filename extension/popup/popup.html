@@ -11,7 +11,7 @@
       <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo VPN Blacklist" class="dm-logo" />
       <div class="dm-brand">
         <span class="dm-tag">DONMATTEO ECO SYSTEM</span>
-        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.7.65</span></h1>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.7.67</span></h1>
       </div>
       <div class="dm-head-actions">
         <button id="openAlertsWinHeadBtn" class="dm-icon-btn" type="button" title="Открыть входящие уведомления в отдельном окне">
@@ -269,6 +269,14 @@
               <input id="extPageRadar" type="checkbox" checked />
               <span><strong>Подсветка ID, @username и Email на сайтах</strong></span>
             </label>
+            <div class="dm-radar-hint">Закрыть окно: <code>Esc</code> · пауза на странице: <code>Alt+H</code></div>
+            <div id="extMutedHostsWrap" class="dm-muted-hosts dm-hidden">
+              <div class="dm-muted-head">
+                <span>Отключено на сайтах</span>
+                <button id="extUnmuteAllHostsBtn" type="button" class="dm-muted-clear">Вернуть все</button>
+              </div>
+              <div id="extMutedHostsList" class="dm-muted-list"></div>
+            </div>
             <div class="dm-updater-inline">
               <span id="updaterStatusDot" class="dm-dot dm-dot-off"></span>
               <span id="updaterStatusText">Проверка автообновления...</span>

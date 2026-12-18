@@ -1,4 +1,4 @@
-/* DonMatteo Eco System — VPN Blacklist Extension UI v6.7.65 (Enterprise Obsidian/Zinc) */
+/* DonMatteo Eco System — VPN Blacklist Extension UI v6.7.67 (Enterprise Obsidian/Zinc) */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
   --bg: #09090b;
@@ -401,7 +401,7 @@ body.dm-standalone .dm-alerts-scroll {
 .dm-chip-grn strong { color: #34d399; }
 .dm-chip-blu strong { color: #7dd3fc; }
 
-/* Sleek Unauthorized Banner & Auth Buttons (v6.7.65) */
+/* Sleek Unauthorized Banner & Auth Buttons (v6.7.67) */
 .dm-auth-alert-bar {
   display: flex;
   flex-direction: column;
@@ -570,7 +570,7 @@ body.dm-standalone .dm-alerts-scroll {
   color: #fff;
 }
 
-/* Sleek Account Link Card (v6.7.65) */
+/* Sleek Account Link Card (v6.7.67) */
 .dm-link-active-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
 .dm-link-active-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #6ee7b7; }
 .dm-link-perm-note { font-size: 9.8px; color: #7b8396; padding: 1px 6px; border-radius: 4px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); }
@@ -579,3 +579,16 @@ body.dm-standalone .dm-alerts-scroll {
 .dm-link-pill-gh { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #f4f5f7; }
 .dm-link-pill-tg { background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.36); color: #bae6fd; font-family: 'JetBrains Mono', ui-monospace, monospace; }
 .dm-link-arrow { font-size: 11px; color: #7b8396; flex-shrink: 0; }
+
+
+/* v6.7.67 Radar Hotkey Hint & Muted Hosts Manager */
+.dm-radar-hint { font-size: 10px; color: #7b8396; margin: 2px 0 6px; line-height: 1.4; }
+.dm-radar-hint code { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 9.5px; padding: 0.5px 4px; border-radius: 3.5px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #cbd5e1; }
+.dm-muted-hosts { margin: 6px 0 8px; padding: 7px 8px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); }
+.dm-muted-head { display: flex; align-items: center; justify-content: space-between; font-size: 10.2px; font-weight: 700; color: #9ca3b5; margin-bottom: 5px; }
+.dm-muted-clear { background: none; border: none; color: #fdba74; font-size: 10px; font-weight: 700; cursor: pointer; padding: 0; font-family: inherit; }
+.dm-muted-clear:hover { color: #fff; text-decoration: underline; }
+.dm-muted-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.dm-muted-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 5px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); color: #fecaca; font-size: 10.2px; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+.dm-muted-rm { background: none; border: none; color: #fca5a5; cursor: pointer; font-size: 10px; line-height: 1; padding: 0 1px; }
+.dm-muted-rm:hover { color: #fff; }
