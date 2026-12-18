@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T09:34:08.483Z",
+  "generatedAt": "2026-12-18T09:54:14.264Z",
   "stats": {
     "totalCases": 1,
     "banned": 1,
@@ -20,10 +20,10 @@
         "enabled": true,
         "status": "ok",
         "count": 1215,
-        "syncedAt": "2026-12-18T09:34:07.736Z"
+        "syncedAt": "2026-12-18T09:54:13.950Z"
       }
     ],
-    "bedolagaSyncedAt": "2026-12-18T09:34:07.736Z"
+    "bedolagaSyncedAt": "2026-12-18T09:54:13.950Z"
   },
   "cases": [
     {
