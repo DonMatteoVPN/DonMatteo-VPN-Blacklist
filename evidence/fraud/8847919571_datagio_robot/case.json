@@ -11,7 +11,8 @@
   "category": "fraud",
   "author": "DonMatteoVPN",
   "reporters": [
-    "DonMatteoVPN"
+    "DonMatteoVPN",
+    "tg:@Aershovs"
   ],
   "authorAvatar": "https://avatars.githubusercontent.com/u/203658654?v=4",
   "evidenceFolder": "evidence/fraud/8847919571_datagio_robot",
@@ -31,7 +32,7 @@
     "voters": []
   },
   "createdAt": "2026-12-18T12:37:37Z",
-  "updatedAt": "2026-12-18T12:38:53.233Z",
+  "updatedAt": "2026-12-18T13:48:38.359Z",
   "timeline": [
     {
       "eventKey": "report-open-9",
@@ -52,10 +53,19 @@
       "at": "2026-12-18T12:38:53.233Z",
       "actor": "DonMatteoVPN",
       "note": "Скам бот. Заявитель @Aershovs, взято из Чёрный список Bedolaga Social Club 🚷"
+    },
+    {
+      "eventKey": "tg-rep-add-1797601718359-ml10",
+      "type": "REPORTER_ADDED",
+      "at": "2026-12-18T13:48:38.359Z",
+      "actor": "DonMatteoVPN",
+      "targetReporter": "tg:@Aershovs",
+      "note": "Указан заявитель: tg:@Aershovs"
     }
   ],
   "notifiedKeys": [
     "report:8847919571:2026-12-18T12:37:37Z",
     "banned:8847919571:2026-12-18T12:38:53.233Z"
-  ]
+  ],
+  "reportersRemoved": []
 }
