@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.64
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.65
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -110,6 +110,8 @@
     MOD_APPEAL_DENIED: 'Апелляция отклонена модератором',
     ADMIN_REOPENED: 'Обращение переоткрыто главным управляющим',
     MOD_REOPENED: 'Обращение переоткрыто модератором',
+    REPORTER_ADDED: 'Добавлен заявитель',
+    REPORTER_REMOVED: 'Убран заявитель',
   };
 
   const state = {
@@ -210,6 +212,8 @@
     selectedBulkFeedIds: new Set(),
     pendingBulkUnban: null,
     showAllSidebarCats: false,
+    showAllStatReporters: false,
+    feedReporter: '',
     portalAlerts: [],
     portalInboxFilter: 'all',
     portalAlertsTimer: null,
@@ -328,22 +332,201 @@
     return `<span class="role-custom-badge" style="background:${bg};border:1px solid ${bd};color:${escapeHtml(c)};">${escapeHtml(def.icon || '🏷')} ${escapeHtml(def.name)}${weightTxt}</span>`;
   }
 
+  function canonicalizeReporterToken(raw, mode = 'auto') {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    // Explicit prefixes always take priority
+    const mGh = s.match(/^gh:(.+)$/i);
+    if (mGh) {
+      const gh = mGh[1].replace(/^@+/, '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 64);
+      return gh || '';
+    }
+    const mTgId = s.match(/^(?:@?tg:)?(\d{5,15})$/i);
+    if (mTgId) return `tg:${mTgId[1]}`;
+    const mTgUser = s.match(/^tg:@?([A-Za-z0-9_]{3,64})$/i);
+    if (mTgUser) return `tg:@${mTgUser[1]}`;
+
+    const clean = s.replace(/^@+/, '').trim();
+    if (!clean || /^(unknown|system)$/i.test(clean)) return '';
+
+    if (mode === 'tg') {
+      const u = clean.replace(/[^A-Za-z0-9_]/g, '').slice(0, 64);
+      return u.length >= 2 ? `tg:@${u}` : '';
+    }
+    if (mode === 'github') {
+      const gh = clean.replace(/[^A-Za-z0-9-]/g, '').slice(0, 64);
+      return gh || '';
+    }
+    // auto mode: if starts with @ check known GH logins, else treat as TG username
+    if (s.startsWith('@')) {
+      const low = clean.toLowerCase();
+      const knownGh = Boolean(
+        Object.keys(state.roles?.assignments || {}).some((k) => k.toLowerCase() === low) ||
+        Object.values(state.usersStore?.users || {}).some((u) => String(u?.githubLogin || '').toLowerCase() === low) ||
+        (state.user && String(state.user.linkedGithub || state.user.login || '').toLowerCase() === low)
+      );
+      if (!knownGh) {
+        const u = clean.replace(/[^A-Za-z0-9_]/g, '').slice(0, 64);
+        return u.length >= 2 ? `tg:@${u}` : '';
+      }
+    }
+    return clean.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+  }
+
+  function parseReporterInputTokens(raw, mode = 'tg') {
+    const parts = String(raw || '').split(/[\s,;]+/);
+    const out = [];
+    const seen = new Set();
+    for (const p of parts) {
+      const tok = canonicalizeReporterToken(p, mode);
+      if (!tok) continue;
+      const key = tok.toLowerCase();
+      if (!seen.has(key)) { seen.add(key); out.push(tok); }
+    }
+    return out;
+  }
+
+  function describeReporter(raw) {
+    const tok = String(raw || '').trim();
+    const low = tok.toLowerCase();
+    const mTgId = tok.match(/^tg:(\d{5,15})$/i);
+    if (mTgId) {
+      const id = mTgId[1];
+      const ios = isIosClient();
+      return {
+        token: `tg:${id}`,
+        key: `tg:${id}`,
+        kind: 'tg_id',
+        display: `ID ${id}`,
+        shortLabel: `ID ${id}`,
+        initials: 'TG',
+        href: ios ? `tg://user?id=${id}` : `tg://openmessage?user_id=${id}`,
+        isDeepLink: true,
+        avatarUrl: '',
+        isExternalTg: true,
+      };
+    }
+    const mTgUser = tok.match(/^tg:@?([A-Za-z0-9_]{2,64})$/i);
+    if (mTgUser) {
+      const uname = mTgUser[1];
+      return {
+        token: `tg:@${uname}`,
+        key: `tg:@${uname.toLowerCase()}`,
+        kind: 'tg_user',
+        display: `@${uname}`,
+        shortLabel: `@${uname}`,
+        initials: uname.slice(0, 2).toUpperCase(),
+        href: `https://t.me/${encodeURIComponent(uname)}`,
+        isDeepLink: false,
+        avatarUrl: '',
+        isExternalTg: true,
+      };
+    }
+    const cleanGh = tok.replace(/^@+/, '');
+    const initials = (cleanGh.slice(0, 2) || 'GH').toUpperCase();
+    return {
+      token: cleanGh,
+      key: low.replace(/^@+/, ''),
+      kind: 'github',
+      display: `@${cleanGh}`,
+      shortLabel: `@${cleanGh}`,
+      initials,
+      href: `https://github.com/${encodeURIComponent(cleanGh)}`,
+      isDeepLink: false,
+      avatarUrl: `https://github.com/${encodeURIComponent(cleanGh)}.png?size=48`,
+      isExternalTg: false,
+    };
+  }
+
+  function renderReporterAvatarHtml(info, sizeCls = '') {
+    if (info.isExternalTg) {
+      return `<span class="rep-tg-avatar ${sizeCls}" title="${escapeHtml(info.display)} (Telegram)" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></span>`;
+    }
+    return `<img class="rep-gh-avatar ${sizeCls}" src="${escapeHtml(info.avatarUrl)}" alt="" data-fallback-initials="${escapeHtml(info.initials)}" title="${escapeHtml(info.display)}" />`;
+  }
+
   function getCaseReporters(c) {
     if (Array.isArray(c?.reporters) && c.reporters.length) {
-      return Array.from(new Set(c.reporters.map((u) => String(u).trim()).filter(Boolean)));
+      const out = [];
+      const seen = new Set();
+      for (const raw of c.reporters) {
+        const s = String(raw || '').trim();
+        if (!s) continue;
+        const k = s.toLowerCase();
+        if (!seen.has(k)) { seen.add(k); out.push(s); }
+      }
+      if (out.length) return out;
     }
     return [c?.author || 'DonMatteoVPN'];
   }
 
+  function getCurrentUserReporterKeys() {
+    if (!state.user) return new Set();
+    const keys = new Set();
+    const addKey = (v) => {
+      const clean = String(v || '').trim().toLowerCase();
+      if (!clean) return;
+      keys.add(clean);
+      keys.add(clean.replace(/^@+/, ''));
+    };
+    const gh = state.user.linkedGithub || (state.authMode !== 'telegram' ? state.user.login : '');
+    if (gh) addKey(gh);
+    if (state.user.login) addKey(state.user.login);
+    const tid = String(state.user.telegramId || '').replace(/\D/g, '');
+    if (tid) { addKey(tid); addKey(`tg:${tid}`); }
+    const uname = String(state.user.username || '').replace(/^@+/, '');
+    if (uname) { addKey(`tg:@${uname}`); addKey(`tg:${uname}`); }
+    // Also check links.json byGithub
+    if (gh && state.links?.byGithub) {
+      const rec = Object.entries(state.links.byGithub).find(([k]) => k.toLowerCase() === gh.toLowerCase())?.[1];
+      if (rec?.telegramId) addKey(`tg:${String(rec.telegramId).replace(/\D/g, '')}`);
+      if (rec?.username) addKey(`tg:@${String(rec.username).replace(/^@+/, '')}`);
+    }
+    return keys;
+  }
+
+  function caseMatchesReporterFilter(c, filterToken) {
+    if (!filterToken) return true;
+    const targetLow = String(filterToken).trim().toLowerCase();
+    const targetNoAt = targetLow.replace(/^@+/, '');
+    const targetBare = targetNoAt.replace(/^tg:@?/, '');
+    return getCaseReporters(c).some((r) => {
+      const rl = String(r).trim().toLowerCase();
+      if (rl === targetLow || rl.replace(/^@+/, '') === targetNoAt) return true;
+      // Allow matching plain numeric ID or @username against tg: token when searching/filtering
+      if (rl === `tg:${targetBare}` || rl === `tg:@${targetBare}`) return true;
+      return false;
+    });
+  }
+
+  function renderReporterChipsHtml(reporters, showRemove = false) {
+    return (Array.isArray(reporters) ? reporters : []).map((u) => {
+      const info = describeReporter(u);
+      const safeTok = escapeHtml(info.token);
+      return `
+        <span class="reporter-chip-wrap${info.isExternalTg ? ' is-tg' : ''}">
+          <a class="reporter-chip${info.isExternalTg ? ' is-tg' : ''}" href="${escapeHtml(info.href)}"${info.isDeepLink ? '' : ' target="_blank" rel="noopener noreferrer"'} title="${info.isExternalTg ? 'Открыть заявителя в Telegram' : 'Открыть профиль на GitHub'}">
+            ${renderReporterAvatarHtml(info, 'rep-av-sm')}
+            <span>${escapeHtml(info.display)}</span>
+            ${info.isExternalTg ? '<span class="rep-tg-tag">TG</span>' : ''}
+          </a>
+          <button class="reporter-chip-filter" type="button" data-filter-reporter="${safeTok}" title="Показать все жалобы от ${escapeHtml(info.display)}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16" y2="16"/></svg>
+          </button>
+          ${showRemove ? `<button class="reporter-chip-rm" type="button" data-remove-reporter="${safeTok}" title="Убрать заявителя ${escapeHtml(info.display)}">✕</button>` : ''}
+        </span>
+      `;
+    }).join('');
+  }
+
   function renderReportersMiniHtml(reporters) {
     const list = Array.isArray(reporters) && reporters.length ? reporters : ['DonMatteoVPN'];
-    const shown = list.slice(0, 4);
-    const avatars = shown
-      .map((u) => `<img src="https://github.com/${encodeURIComponent(u)}.png?size=48" alt="" title="@${escapeHtml(u)}" />`)
-      .join('');
+    const infos = list.slice(0, 4).map(describeReporter);
+    const avatars = infos.map((info) => renderReporterAvatarHtml(info, 'rep-av-stack')).join('');
+    const first = infos[0] || describeReporter('DonMatteoVPN');
     const label = list.length === 1
-      ? `@${escapeHtml(list[0])}`
-      : `@${escapeHtml(list[0])} и ещё ${list.length - 1}`;
+      ? escapeHtml(first.shortLabel)
+      : `${escapeHtml(first.shortLabel)} и ещё ${list.length - 1}`;
     const pillClass = list.length > 1 ? 'reporters-pill multi' : 'reporters-pill';
     return `
       <div class="reporters-row">
@@ -912,6 +1095,8 @@
           activeIssue: v.activeIssue !== undefined ? v.activeIssue : null,
           hadPastBan: Boolean(c.hadPastBan || v.status === 'BANNED'),
           lastVerdict: v.lastVerdict || c.lastVerdict,
+          reporters: Array.isArray(v.reporters) ? v.reporters : c.reporters,
+          reporterCount: Array.isArray(v.reporters) ? v.reporters.length : c.reporterCount,
           timeline: v.timelineEvent
             ? [...(Array.isArray(c.timeline) ? c.timeline : []), v.timelineEvent]
             : c.timeline,
@@ -1008,9 +1193,11 @@
     const el = document.activeElement;
     if (!el) return false;
     const id = String(el.id || '');
-    if (['commentTextarea', 'editVerdictNoteInput', 'adminReasonInput', 'reopenReasonInput', 'inlineProofNote', 'inlineProofAccounts', 'inlineProofEmail'].includes(id)) return true;
+    if (['commentTextarea', 'editVerdictNoteInput', 'adminReasonInput', 'reopenReasonInput', 'inlineProofNote', 'inlineProofAccounts', 'inlineProofEmail', 'addReporterInput'].includes(id)) return true;
     const editForm = $('editVerdictNoteForm');
     if (editForm && !editForm.classList.contains('hidden')) return true;
+    const repPanel = $('editReportersPanel');
+    if (repPanel && !repPanel.classList.contains('hidden')) return true;
     return false;
   }
 
@@ -1403,8 +1590,10 @@
 
     const statusParam = (qs.get('status') || 'ALL').toUpperCase();
     const catParam = qs.get('cat') || '';
+    const repParam = qs.get('reporter') || '';
     state.feedStatus = statusParam;
     state.feedCategory = catParam;
+    state.feedReporter = repParam;
     state.lastFeedRoute = window.location.hash || '#/feed';
 
     activateView('view-feed', catParam ? `cat-${catParam}` : `feed-${statusParam}`, 'feed');
@@ -1417,7 +1606,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.64)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.65)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -2403,12 +2592,126 @@
     $('cntBedolaga').textContent = extActiveCount;
     $('cntBedolaga')?.setAttribute('title', `Активных во внешних базах: ${extActiveCount} (снято: ${extUnbannedCount}, всего в выгрузке: ${extRawTotal})`);
 
+    // Accepted / Rejected complaint stats across forum cases
+    const acceptedCases = cases.filter((c) => c.status === 'BANNED' || c.status === 'APPEALED' || (c.status === 'UNBANNED' && c.hadPastBan));
+    const acceptedCount = acceptedCases.length;
+    const acceptedLaterUnbanned = acceptedCases.filter((c) => c.status === 'UNBANNED').length;
+    const rejectedCount = cases.filter((c) => c.status === 'REJECTED').length;
+    const decidedTotal = acceptedCount + rejectedCount;
+    const accPct = decidedTotal > 0 ? Math.round((acceptedCount / decidedTotal) * 100) : 0;
+    const rejPct = decidedTotal > 0 ? (100 - accPct) : 0;
+
     if ($('statTotalActiveBans')) $('statTotalActiveBans').textContent = totalRealActiveBans;
     if ($('statTotalUnbanned')) $('statTotalUnbanned').textContent = totalUnbannedCount;
     $('statBanned').textContent = banned;
     $('statPending').textContent = pending;
     $('statAppealed').textContent = appealed;
     $('statBedolaga').textContent = extActiveCount;
+    if ($('statAcceptedComplaints')) $('statAcceptedComplaints').textContent = acceptedCount;
+    if ($('statRejectedComplaints')) $('statRejectedComplaints').textContent = rejectedCount;
+
+    $('kpiAcceptedCard')?.setAttribute('title', `Принятые жалобы: ${acceptedCount} (в ЧС: ${banned}, на апелляции: ${appealed}, позже разбанено: ${acceptedLaterUnbanned})`);
+    $('kpiRejectedCard')?.setAttribute('title', `Отклонённые жалобы: ${rejectedCount}`);
+    const vWrap = $('statVerdictBarWrap');
+    if (vWrap) {
+      vWrap.classList.toggle('hidden', decidedTotal === 0);
+      if (decidedTotal > 0) {
+        if ($('statVerdictSummary')) $('statVerdictSummary').textContent = `Принято ${acceptedCount} · Отклонено ${rejectedCount}`;
+        if ($('statVerdictPct')) $('statVerdictPct').textContent = `${accPct}% одобр.`;
+        if ($('statVerdictFillAcc')) $('statVerdictFillAcc').style.width = `${accPct}%`;
+        if ($('statVerdictFillRej')) $('statVerdictFillRej').style.width = `${rejPct}%`;
+      }
+    }
+
+    // Per-reporter complaint counters (everyone gets their own counter to find complaints quickly)
+    const repSec = $('statReportersSection');
+    const repListEl = $('statReportersList');
+    const repToggleBtn = $('statReportersToggleBtn');
+    const mySlotEl = $('statMyReportsSlot');
+    if (repSec && repListEl) {
+      const repStatsMap = new Map();
+      for (const c of cases) {
+        for (const rRaw of getCaseReporters(c)) {
+          const info = describeReporter(rRaw);
+          let entry = repStatsMap.get(info.key);
+          if (!entry) {
+            entry = { info, total: 0, accepted: 0, rejected: 0, pending: 0 };
+            repStatsMap.set(info.key, entry);
+          }
+          entry.total += 1;
+          if (c.status === 'BANNED' || c.status === 'APPEALED' || (c.status === 'UNBANNED' && c.hadPastBan)) entry.accepted += 1;
+          else if (c.status === 'REJECTED') entry.rejected += 1;
+          else if (c.status === 'PENDING') entry.pending += 1;
+        }
+      }
+      const repEntries = Array.from(repStatsMap.values()).sort((a, b) => (b.total - a.total) || (b.accepted - a.accepted) || a.info.display.localeCompare(b.info.display));
+      repSec.classList.toggle('hidden', repEntries.length === 0);
+      if ($('statReportersCountPill')) $('statReportersCountPill').textContent = String(repEntries.length);
+
+      // Personal quick counter for currently authenticated user
+      if (mySlotEl) {
+        if (state.user) {
+          const myKeys = getCurrentUserReporterKeys();
+          const myCasesCount = cases.filter((c) => getCaseReporters(c).some((r) => {
+            const inf = describeReporter(r);
+            return myKeys.has(inf.key) || myKeys.has(String(r).toLowerCase().replace(/^@+/, ''));
+          })).length;
+          const myToken = state.user.linkedGithub || state.user.login;
+          const isMineActive = Boolean(state.feedReporter && myKeys.has(state.feedReporter.toLowerCase().replace(/^@+/, '')));
+          mySlotEl.innerHTML = `
+            <button type="button" class="stat-my-reports-btn${isMineActive ? ' active' : ''}" data-stat-reporter="${escapeHtml(myToken)}">
+              <span>Мои поданные жалобы</span>
+              <strong>${myCasesCount}</strong>
+            </button>
+          `;
+        } else {
+          mySlotEl.innerHTML = '';
+        }
+      }
+
+      const maxShown = 6;
+      const shownReps = state.showAllStatReporters ? repEntries : repEntries.slice(0, maxShown);
+      const hiddenReps = Math.max(0, repEntries.length - maxShown);
+      repListEl.innerHTML = shownReps.map((e) => {
+        const isAct = Boolean(state.feedReporter && describeReporter(state.feedReporter).key === e.info.key);
+        const tt = `${e.info.display}: всего ${e.total} · принято ${e.accepted} · отклонено ${e.rejected}${e.pending ? ` · на голосовании ${e.pending}` : ''}`;
+        return `
+          <button type="button" class="stat-reporter-row${isAct ? ' active' : ''}" data-stat-reporter="${escapeHtml(e.info.token)}" title="${escapeHtml(tt)}">
+            <span class="stat-reporter-left">
+              ${renderReporterAvatarHtml(e.info, 'rep-av-xs')}
+              <span class="stat-reporter-name">${escapeHtml(e.info.display)}</span>
+              ${e.info.isExternalTg ? '<span class="rep-tg-tag">TG</span>' : ''}
+            </span>
+            <span class="stat-reporter-right">
+              <span class="stat-rep-mini-ok" title="Принято">${e.accepted}</span>
+              ${e.rejected > 0 ? `<span class="stat-rep-mini-rej" title="Отклонено">${e.rejected}</span>` : ''}
+              <strong class="stat-reporter-cnt">${e.total}</strong>
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      if (repToggleBtn) {
+        repToggleBtn.classList.toggle('hidden', repEntries.length <= maxShown);
+        repToggleBtn.textContent = state.showAllStatReporters ? 'Свернуть ▴' : `Показать всех (+${hiddenReps}) ▾`;
+        repToggleBtn.onclick = () => {
+          state.showAllStatReporters = !state.showAllStatReporters;
+          renderSidebarAndStats();
+        };
+      }
+
+      repSec.querySelectorAll('[data-stat-reporter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tok = btn.getAttribute('data-stat-reporter') || '';
+          const already = state.feedReporter && describeReporter(state.feedReporter).key === describeReporter(tok).key;
+          if (already) {
+            navigateTo('/feed');
+          } else {
+            navigateTo(`/feed?reporter=${encodeURIComponent(tok)}`);
+          }
+        });
+      });
+    }
 
     $('kpiTotalActiveCard')?.setAttribute('title', `Всего реально в бане: ${totalRealActiveBans} (форум: ${dmActiveBanIds.size} · внешние активные: ${extActiveCount})`);
     $('kpiTotalUnbannedCard')?.setAttribute('title', `Всего снято банов: ${totalUnbannedCount} (во внешних базах: ${extUnbannedCount})`);
@@ -2417,7 +2720,7 @@
     if (state.extVersion?.version) $('extVerSidebar').textContent = `v${state.extVersion.version}`;
     $('statSyncFooter').textContent = s.bedolagaSyncedAt
       ? `Источников: ${activeSrcs} · ${formatDate(s.bedolagaSyncedAt)}`
-      : `${state.externalSourceLabel} (${extCount})`;
+      : `${state.externalSourceLabel} (${extActiveCount})`;
     const mergedDescEl = $('mergedFeedDynamicDesc');
     if (mergedDescEl) {
       const activeExt = (state.externalSources || []).filter((x) => x.enabled !== false);
@@ -2490,33 +2793,42 @@
       PENDING: ['Активные голосования', 'Открытые жалобы, ожидающие кворума сообщества или решения модератора/управляющего.'],
       BANNED: ['Подтверждённый чёрный список', 'Пользователи с доказанными нарушениями — включены в blacklist.txt.'],
       APPEALED: ['Открытые апелляции', 'Пересмотр блокировок с контрдоказательствами.'],
+      ACCEPTED: ['Принятые жалобы', 'Кейсы, по которым жалоба подтвердилась и пользователь был внесён в чёрный список.'],
+      REJECTED: ['Отклонённые жалобы', 'Жалобы, отклонённые голосованием или решением модерации.'],
       ARCHIVE: ['Архив и история разбанов', 'Неизменяемая история: разбаненные (исключены из активных списков ботов) и отклонённые жалобы.'],
     };
 
     const [hTitle, hSub] = headingMap[state.feedStatus] || headingMap.ALL;
-    $('feedHeading').textContent = state.feedCategory ? `Категория: ${getCategoryInfo(state.feedCategory).label}` : hTitle;
+    const repInfoFilter = state.feedReporter ? describeReporter(state.feedReporter) : null;
+    $('feedHeading').textContent = state.feedCategory
+      ? `Категория: ${getCategoryInfo(state.feedCategory).label}`
+      : (repInfoFilter ? `Жалобы от ${repInfoFilter.display}` : hTitle);
     $('feedSubheading').textContent = hSub;
 
     if (state.feedStatus === 'ARCHIVE') list = list.filter((c) => c.status === 'UNBANNED' || c.status === 'REJECTED');
+    else if (state.feedStatus === 'ACCEPTED') list = list.filter((c) => c.status === 'BANNED' || c.status === 'APPEALED' || (c.status === 'UNBANNED' && c.hadPastBan));
     else if (state.feedStatus !== 'ALL') list = list.filter((c) => c.status === state.feedStatus);
     if (state.feedCategory) list = list.filter((c) => c.category === state.feedCategory);
+    if (state.feedReporter) list = list.filter((c) => caseMatchesReporterFilter(c, state.feedReporter));
     if (state.feedOnlyNoReason) list = list.filter((c) => isWeakLocalCaseReason(c));
     $('feedNoReasonBtn')?.classList.toggle('active', Boolean(state.feedOnlyNoReason));
 
     const q = state.feedSearch.trim().toLowerCase().replace(/^@/, '');
     if (q) {
       list = list.filter((c) => {
-        const hay = [...getCaseTelegramIds(c), ...(c.usernames || []), ...(c.emails || []), ...(c.reporters || []), c.category, getCategoryInfo(c.category).label, c.summary, c.lastVerdict?.note || ''].join(' ').toLowerCase();
+        const repFlat = getCaseReporters(c).flatMap((r) => [r, describeReporter(r).display]);
+        const hay = [...getCaseTelegramIds(c), ...(c.usernames || []), ...(c.emails || []), ...repFlat, c.category, getCategoryInfo(c.category).label, c.summary, c.lastVerdict?.note || ''].join(' ').toLowerCase();
         return hay.includes(q);
       });
     }
 
-    const hasFilter = state.feedStatus !== 'ALL' || Boolean(state.feedCategory) || Boolean(q) || Boolean(state.feedOnlyNoReason);
+    const hasFilter = state.feedStatus !== 'ALL' || Boolean(state.feedCategory) || Boolean(state.feedReporter) || Boolean(q) || Boolean(state.feedOnlyNoReason);
     $('activeFilterBar').classList.toggle('hidden', !hasFilter);
     if (hasFilter) {
       const parts = [];
       if (state.feedStatus !== 'ALL') parts.push(`Раздел: ${hTitle}`);
       if (state.feedCategory) parts.push(`Категория: ${getCategoryInfo(state.feedCategory).label}`);
+      if (repInfoFilter) parts.push(`Заявитель: ${repInfoFilter.display}${repInfoFilter.isExternalTg ? ' (TG)' : ''}`);
       if (q) parts.push(`Поиск: «${q}»`);
       if (state.feedOnlyNoReason) parts.push('Без обоснования / пруфов');
       $('activeFilterLabel').textContent = parts.join(' · ');
@@ -2588,10 +2900,13 @@
                 <span class="vote-score ${scoreColor}">${pctFor}%</span>
                 <span class="vote-sub">${totalScore} / ${quorum}</span>
               </div>` : `
-              <div class="thread-vote-col" title="Итоговое решение: ${escapeHtml(meta.label)}${totalScore > 0 ? ` · ЗА: ${scoreFor} / ПРОТИВ: ${scoreAgainst}` : ''}">
-                <span class="vote-arrow">${c.status === 'BANNED' ? 'ЧС' : (c.status === 'UNBANNED' ? 'РАЗБ' : 'ОТКЛ')}</span>
-                <span class="vote-score ${c.status === 'BANNED' ? 'vote-score-against' : (c.status === 'UNBANNED' ? 'vote-score-for' : '')}" style="font-size:11.5px;">${c.status === 'BANNED' ? 'В БАЗЕ' : (c.status === 'UNBANNED' ? 'СНЯТ' : 'СНЯТА')}</span>
-                <span class="vote-sub">${c.status === 'BANNED' ? 'ИТОГ' : 'АРХИВ'}</span>
+              <div class="thread-vote-col verdict-tile ${c.status === 'BANNED' ? 'verdict-banned' : (c.status === 'UNBANNED' ? 'verdict-unbanned' : 'verdict-rejected')}" title="Итоговое решение: ${escapeHtml(meta.label)}${totalScore > 0 ? ` · ЗА: ${scoreFor} / ПРОТИВ: ${scoreAgainst}` : ''}">
+                <span class="verdict-svg-wrap" aria-hidden="true">${c.status === 'BANNED'
+                  ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="8.5" y1="8.5" x2="15.5" y2="15.5"/><line x1="15.5" y1="8.5" x2="8.5" y2="15.5"/></svg>'
+                  : (c.status === 'UNBANNED'
+                    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="8.5 12 11 14.5 15.5 9.5"/></svg>'
+                    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>')}</span>
+                <span class="verdict-svg-label">${c.status === 'BANNED' ? 'В ЧС' : (c.status === 'UNBANNED' ? 'СНЯТ' : 'ОТКЛ.')}</span>
               </div>`}
               <div class="thread-body">
                 <div class="thread-meta-top">
@@ -3095,13 +3410,18 @@
       const curReps = Number(repBox.getAttribute('data-rendered-reps') || 0);
       if (combinedReps.length > curReps) {
         repBox.setAttribute('data-rendered-reps', String(combinedReps.length));
-        repBox.innerHTML = `<span style="font-size:12px;font-weight:700;color:var(--text-2);">Заявители (${combinedReps.length}):</span>` +
-          combinedReps.map((u) => `
-            <a class="reporter-chip" href="https://github.com/${encodeURIComponent(u)}" target="_blank" rel="noopener noreferrer">
-              <img src="https://github.com/${encodeURIComponent(u)}.png?size=48" alt="" />
-              <span>@${escapeHtml(u)}</span>
-            </a>
-          `).join('');
+        const canEditReps = Boolean(state.canDecideBans || state.canManageRoles);
+        const editOpen = Boolean($('editReportersPanel') && !$('editReportersPanel').classList.contains('hidden'));
+        const chipsListEl = $('threadReportersChipsList');
+        const cntLabelEl = $('threadReportersCountLabel');
+        if (cntLabelEl) cntLabelEl.textContent = `Заявители (${combinedReps.length}):`;
+        if (chipsListEl) {
+          chipsListEl.innerHTML = renderReporterChipsHtml(combinedReps, canEditReps && editOpen);
+          bindReporterChipActions(chipsListEl, tgId);
+        } else {
+          repBox.innerHTML = `<span id="threadReportersCountLabel" style="font-size:12px;font-weight:700;color:var(--text-2);">Заявители (${combinedReps.length}):</span><div id="threadReportersChipsList" class="reporters-chips-list">${renderReporterChipsHtml(combinedReps, false)}</div>`;
+          bindReporterChipActions(repBox, tgId);
+        }
       }
     }
 
@@ -3466,12 +3786,8 @@
       </div>
     `).join('');
 
-    const reportersChipsHtml = mergedReporters.map((u) => `
-      <a class="reporter-chip" href="https://github.com/${encodeURIComponent(u)}" target="_blank" rel="noopener noreferrer">
-        <img src="https://github.com/${encodeURIComponent(u)}.png?size=48" alt="" />
-        <span>@${escapeHtml(u)}</span>
-      </a>
-    `).join('');
+    const canManageCaseReporters = Boolean(state.canDecideBans || state.canManageRoles);
+    const reportersChipsHtml = renderReporterChipsHtml(mergedReporters, false);
 
     const staffRoleName = state.userRoleObj ? `${state.userRoleObj.icon} ${state.userRoleObj.name}` : 'Модерация';
 
@@ -3516,8 +3832,26 @@
 
           <!-- All Complainants / Reporters Strip -->
           <div id="threadReportersBox" class="reporters-detail-box" data-base-reporters="${escapeHtml(JSON.stringify(mergedReporters))}" data-rendered-reps="${mergedReporters.length}">
-            <span style="font-size:12px;font-weight:700;color:var(--text-2);">Заявители (${mergedReporters.length}):</span>
-            ${reportersChipsHtml}
+            <div class="reporters-detail-head">
+              <span id="threadReportersCountLabel" style="font-size:12px;font-weight:700;color:var(--text-2);">Заявители (${mergedReporters.length}):</span>
+              ${canManageCaseReporters ? `<button id="toggleEditReportersBtn" class="btn btn-secondary btn-xs" type="button">+ Указать заявителя</button>` : ''}
+            </div>
+            <div id="threadReportersChipsList" class="reporters-chips-list">${reportersChipsHtml}</div>
+            ${canManageCaseReporters ? `
+            <div id="editReportersPanel" class="reporters-edit-panel hidden">
+              <div class="reporters-edit-hint">Укажите заявителей по <strong>@username</strong> или числовому <strong>Telegram ID</strong> (можно несколько через запятую), даже если их нет на форуме.</div>
+              <div class="reporters-edit-row">
+                <select id="addReporterModeSelect" class="input input-sm reporters-mode-sel">
+                  <option value="tg">Telegram (@username / ID)</option>
+                  <option value="github">GitHub логин</option>
+                  <option value="auto">Автоопределение</option>
+                </select>
+                <input id="addReporterInput" class="input input-sm" type="text" placeholder="@Aershovs, 8993636379..." style="flex:1;min-width:180px;" />
+                <button id="addReporterSaveBtn" class="btn btn-primary btn-xs" type="button">${UI_ICONS.check}<span>Добавить</span></button>
+                <button id="closeEditReportersBtn" class="btn btn-secondary btn-xs" type="button">Готово</button>
+              </div>
+            </div>
+            ` : ''}
           </div>
 
           <div class="op-body">${linkifySafeHtml(fullCase.summary || '—')}</div>
@@ -3704,6 +4038,7 @@
       });
     });
     bindVerdictNoteEditor(fullCase.telegramId, isExternalRoute, false);
+    bindCaseReportersEditor(fullCase, isExternalRoute);
     $('threadLoginBtn')?.addEventListener('click', () => openModal('authModal'));
     $('proofLoginBtn')?.addEventListener('click', () => openModal('authModal'));
 
@@ -10075,6 +10410,241 @@ ${desc}`;
     });
   }
 
+  async function executeUpdateCaseReporters(tgId, action, reporterTokens) {
+    if (!state.token || (!state.canDecideBans && !state.canManageRoles)) {
+      throw new Error('Недостаточно прав для редактирования заявителей.');
+    }
+    const cleanId = String(tgId || '').replace(/\D/g, '');
+    const tokens = Array.from(new Set((Array.isArray(reporterTokens) ? reporterTokens : [reporterTokens]).map((x) => String(x || '').trim()).filter(Boolean)));
+    if (!tokens.length) throw new Error('Не указаны заявители.');
+
+    const nowRep = new Date().toISOString();
+    const actorDisp = state.user?.linkedGithub || state.user?.login || 'admin';
+    const existingCase = (state.index?.cases || []).find((c) => String(c.telegramId) === cleanId) || null;
+
+    const applyLocalReporters = (nextReporters, stamp = nowRep) => {
+      if (!Array.isArray(nextReporters)) return;
+      saveOptimisticVerdict(cleanId, {
+        status: existingCase?.status || 'BANNED',
+        activeIssue: existingCase?.activeIssue !== undefined ? existingCase.activeIssue : null,
+        updatedAt: stamp,
+        lastVerdict: existingCase?.lastVerdict || undefined,
+        reporters: nextReporters,
+      });
+      if (state.liveOverlays.has(cleanId)) {
+        const ov = state.liveOverlays.get(cleanId);
+        ov.reporters = action === 'remove'
+          ? ov.reporters.filter((r) => !tokens.some((t) => t.toLowerCase() === r.toLowerCase()))
+          : Array.from(new Set([...ov.reporters, ...tokens]));
+        state.liveOverlays.set(cleanId, ov);
+      }
+      const nextCases = (state.index.cases || []).map((c) =>
+        String(c.telegramId) === cleanId
+          ? { ...c, reporters: nextReporters, reporterCount: nextReporters.length, updatedAt: stamp }
+          : c
+      );
+      recomputeIndexStatsFromCases(nextCases);
+      renderSidebarAndStats();
+    };
+
+    if (state.vpsMode) {
+      const resp = await vpsApi('/api/vps/staff/reporters', {
+        method: 'POST',
+        body: JSON.stringify({ telegramId: cleanId, action, reporters: tokens }),
+      });
+      if (Array.isArray(resp?.reporters)) applyLocalReporters(resp.reporters, resp.updatedAt || nowRep);
+      await loadAllData();
+      notifyExtensionDataChanged();
+      return resp?.reporters || null;
+    }
+
+    if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
+      const resp = await tgBackendApi('/api/staff/reporters', {
+        method: 'POST',
+        body: JSON.stringify({ telegramId: cleanId, action, reporters: tokens }),
+      });
+      if (Array.isArray(resp?.reporters)) applyLocalReporters(resp.reporters, resp.updatedAt || nowRep);
+      await loadAllData();
+      notifyExtensionDataChanged();
+      return resp?.reporters || null;
+    }
+
+    if (!state.canPushDirectly) {
+      throw new Error('В GitHub-режиме нужен токен с правом записи в репозиторий (public_repo) или вход через Telegram.');
+    }
+
+    const casePath = `data/cases/${cleanId}.json`;
+    const fileObj = await ghApi(`/repos/${state.repoFull}/contents/${casePath}`);
+    const latestCase = JSON.parse(decodeUtf8Base64(fileObj.content).replace(/^\uFEFF/, ''));
+    const curReps = getCaseReporters(latestCase);
+    const removedSet = new Set((Array.isArray(latestCase.reportersRemoved) ? latestCase.reportersRemoved : []).map((x) => String(x).toLowerCase()));
+    let nextReps = curReps.slice();
+    const tl = Array.isArray(latestCase.timeline) ? latestCase.timeline : [];
+
+    if (action === 'add') {
+      for (const t of tokens) {
+        const tlKey = t.toLowerCase();
+        removedSet.delete(tlKey);
+        if (!nextReps.some((r) => r.toLowerCase() === tlKey)) {
+          nextReps.push(t);
+          tl.push({
+            eventKey: `rep-add-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            type: 'REPORTER_ADDED',
+            at: nowRep,
+            actor: actorDisp,
+            targetReporter: t,
+            note: `Указан заявитель: ${describeReporter(t).display}`,
+          });
+        }
+      }
+    } else if (action === 'remove') {
+      const rmLow = new Set(tokens.map((x) => x.toLowerCase()));
+      nextReps = nextReps.filter((r) => !rmLow.has(r.toLowerCase()));
+      for (const t of tokens) {
+        removedSet.add(t.toLowerCase());
+        tl.push({
+          eventKey: `rep-rm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          type: 'REPORTER_REMOVED',
+          at: nowRep,
+          actor: actorDisp,
+          targetReporter: t,
+          note: `Убран заявитель: ${describeReporter(t).display}`,
+        });
+      }
+    }
+
+    latestCase.reporters = nextReps;
+    latestCase.reportersRemoved = Array.from(removedSet);
+    latestCase.timeline = tl;
+    latestCase.updatedAt = nowRep;
+
+    await ghApi(`/repos/${state.repoFull}/contents/${casePath}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: `chore(judge): ${action} reporters for ${cleanId} by @${actorDisp}`,
+        content: encodeUtf8Base64(JSON.stringify(latestCase, null, 2) + '\n'),
+        sha: fileObj.sha,
+        branch: 'main',
+      }),
+    });
+
+    await ghApi(`/repos/${state.repoFull}/actions/workflows/judge.yml/dispatches`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ref: 'main' }),
+    }).catch(() => {});
+
+    applyLocalReporters(nextReps, nowRep);
+    notifyExtensionDataChanged();
+    return nextReps;
+  }
+
+  function bindReporterChipActions(containerEl, tgId) {
+    if (!containerEl) return;
+    containerEl.querySelectorAll('[data-filter-reporter]').forEach((btn) => {
+      if (btn.dataset.repFilterBound) return;
+      btn.dataset.repFilterBound = '1';
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const tok = btn.getAttribute('data-filter-reporter') || '';
+        navigateTo(`/feed?reporter=${encodeURIComponent(tok)}`);
+      });
+    });
+    containerEl.querySelectorAll('[data-remove-reporter]').forEach((btn) => {
+      if (btn.dataset.repRmBound) return;
+      btn.dataset.repRmBound = '1';
+      btn.addEventListener('click', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const tok = btn.getAttribute('data-remove-reporter') || '';
+        btn.disabled = true;
+        try {
+          await executeUpdateCaseReporters(tgId, 'remove', [tok]);
+          showToast(`Заявитель ${describeReporter(tok).display} убран`);
+          await renderThreadPage(tgId, Boolean(state.activeIsExternalRoute));
+          // Re-open panel for quick multi-edit
+          const panel = $('editReportersPanel');
+          if (panel) {
+            panel.classList.remove('hidden');
+            const chips = $('threadReportersChipsList');
+            const repBox = $('threadReportersBox');
+            const cur = JSON.parse(repBox?.getAttribute('data-base-reporters') || '[]');
+            if (chips) {
+              chips.innerHTML = renderReporterChipsHtml(cur, true);
+              bindReporterChipActions(chips, tgId);
+            }
+          }
+        } catch (err) {
+          showToast(`Ошибка: ${err.message}`);
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
+  function bindCaseReportersEditor(fullCase, isExternalRoute) {
+    const repBox = $('threadReportersBox');
+    if (!repBox) return;
+    bindReporterChipActions(repBox, fullCase.telegramId);
+    const toggleBtn = $('toggleEditReportersBtn');
+    const panel = $('editReportersPanel');
+    const closeBtn = $('closeEditReportersBtn');
+    const saveBtn = $('addReporterSaveBtn');
+    const inp = $('addReporterInput');
+    const modeSel = $('addReporterModeSelect');
+
+    const rerenderChips = (showRm) => {
+      const chipsList = $('threadReportersChipsList');
+      if (!chipsList) return;
+      const cur = JSON.parse(repBox.getAttribute('data-base-reporters') || '[]');
+      chipsList.innerHTML = renderReporterChipsHtml(cur, showRm);
+      bindReporterChipActions(chipsList, fullCase.telegramId);
+    };
+
+    toggleBtn?.addEventListener('click', () => {
+      if (!panel) return;
+      const willOpen = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !willOpen);
+      rerenderChips(willOpen);
+      if (willOpen) inp?.focus();
+    });
+
+    closeBtn?.addEventListener('click', () => {
+      panel?.classList.add('hidden');
+      rerenderChips(false);
+    });
+
+    const handleAdd = async () => {
+      const raw = (inp?.value || '').trim();
+      const mode = modeSel?.value || 'tg';
+      const tokens = parseReporterInputTokens(raw, mode);
+      if (!tokens.length) {
+        showToast('Укажите @username, числовой Telegram ID или логин GitHub');
+        inp?.focus();
+        return;
+      }
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Сохранение...';
+      try {
+        await executeUpdateCaseReporters(fullCase.telegramId, 'add', tokens);
+        if (inp) inp.value = '';
+        showToast(`Добавлено заявителей: ${tokens.map((t) => describeReporter(t).display).join(', ')}`);
+        await renderThreadPage(fullCase.telegramId, isExternalRoute);
+      } catch (err) {
+        showToast(`Ошибка: ${err.message}`);
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = `${UI_ICONS.check}<span>Добавить</span>`;
+      }
+    };
+
+    saveBtn?.addEventListener('click', handleAdd);
+    inp?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); handleAdd(); }
+    });
+  }
+
   function openModal(id) { $(id)?.classList.remove('hidden'); }
   function closeModal(id) { $(id)?.classList.add('hidden'); if (id === 'lightboxModal') resetLightboxZoom(true); }
 
@@ -10083,6 +10653,17 @@ ${desc}`;
   // ---------------------------------------------------------------------------
   function bindEvents() {
     window.addEventListener('hashchange', handleRoute);
+    document.addEventListener('error', (ev) => {
+      const img = ev.target;
+      if (!img || img.tagName !== 'IMG' || !img.dataset?.fallbackInitials) return;
+      const span = document.createElement('span');
+      const isStack = img.classList.contains('rep-av-stack');
+      const isXs = img.classList.contains('rep-av-xs');
+      span.className = `rep-init-avatar${isStack ? ' rep-av-stack' : (isXs ? ' rep-av-xs' : ' rep-av-sm')}`;
+      span.textContent = img.dataset.fallbackInitials.slice(0, 2);
+      if (img.title) span.title = img.title;
+      img.replaceWith(span);
+    }, true);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') return;
       if (state.activeThreadContext && !$('view-thread')?.classList.contains('hidden')) {
@@ -10460,7 +11041,7 @@ ${desc}`;
         renderFeed();
       });
     });
-    $('clearFilterBtn').addEventListener('click', () => { state.feedSearch = ''; state.feedOnlyNoReason = false; $('globalSearchInput').value = ''; navigateTo('/feed'); });
+    $('clearFilterBtn').addEventListener('click', () => { state.feedSearch = ''; state.feedOnlyNoReason = false; state.feedReporter = ''; $('globalSearchInput').value = ''; navigateTo('/feed'); });
     $('refreshFeedBtn').addEventListener('click', async () => { await loadAllData(); renderFeed(); showToast('Лента и базы обновлены'); });
 
     $('quickCheckBtn').addEventListener('click', runQuickCheck);

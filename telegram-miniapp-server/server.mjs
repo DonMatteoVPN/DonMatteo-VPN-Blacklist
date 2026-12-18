@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.64
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.65
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
  *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
@@ -309,7 +309,7 @@ async function ghApiWithToken(endpoint, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.64',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.65',
       ...(options.headers || {}),
     },
   });
@@ -727,7 +727,7 @@ async function sendBotStartWelcome(chatId) {
     reply_markup: {
       inline_keyboard: [
         isPrivate
-          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.64` } }]
+          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.65` } }]
           : [{ text: '🌐 Открыть VPN Blacklist ↗', url: `${PORTAL_URL}/#/feed` }],
       ],
     },
@@ -739,7 +739,7 @@ async function configureBotMenuButton() {
   try {
     await tgBotApi('setChatMenuButton', {
       menu_button: AUTO_SET_MENU_BUTTON
-        ? { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.64` } }
+        ? { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.65` } }
         : { type: 'default' },
     });
     await tgBotApi('setMyCommands', {
@@ -1012,7 +1012,7 @@ async function sendPrivateReqTelegramDm(chatId, { text, routeHash = '#/feed', bu
   if (!/^-?\d{5,20}$/.test(cid)) return { ok: false, error: 'Telegram Chat ID не найден' };
   const isPrivate = /^\d+$/.test(cid);
   const fullUrl = `${PORTAL_URL}/${routeHash.replace(/^\/+/, '')}`;
-  const miniUrl = `${PORTAL_URL}/?v=6.7.64${routeHash.startsWith('#') ? routeHash : `#${routeHash}`}`;
+  const miniUrl = `${PORTAL_URL}/?v=6.7.65${routeHash.startsWith('#') ? routeHash : `#${routeHash}`}`;
   try {
     const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
       method: 'POST',
@@ -1160,7 +1160,7 @@ export async function handleRequest(req, res) {
       return send(200, {
         ok: true,
         service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
-        version: '6.7.64',
+        version: '6.7.65',
         runtime: IS_SERVERLESS ? 'serverless' : 'server',
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
@@ -2529,6 +2529,65 @@ export async function handleRequest(req, res) {
       return send(200, { ok: true, updatedAt: nowEdit, lastVerdict: savedLastVerdict });
     }
 
+    if (url.pathname === '/api/staff/reporters' && req.method === 'POST') {
+      const actorId = tgUser.linkedGithub || tgUser.login;
+      const perms = await resolveAccountPermissions(tgUser);
+      if (!perms.canDecideBans && !perms.canManageRoles) {
+        return send(403, { ok: false, error: 'Недостаточно прав для редактирования заявителей.' });
+      }
+      const body = await readJsonBody(req, 32 * 1024);
+      const tgId = String(body?.telegramId || '').replace(/\D/g, '');
+      const action = body?.action === 'remove' ? 'remove' : 'add';
+      const rawList = Array.isArray(body?.reporters) ? body.reporters : [];
+      const cleanTokens = Array.from(new Set(rawList.map((r) => {
+        const s = String(r || '').trim();
+        const mId = s.match(/^tg:(\d{5,15})$/i);
+        if (mId) return `tg:${mId[1]}`;
+        const mU = s.match(/^tg:@?([A-Za-z0-9_]{2,64})$/i);
+        if (mU) return `tg:@${mU[1]}`;
+        const mGh = s.replace(/^@+/, '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+        return mGh || '';
+      }).filter(Boolean)));
+      if (!/^\d{5,15}$/.test(tgId) || !cleanTokens.length) {
+        return send(400, { ok: false, error: 'Некорректные данные заявителя' });
+      }
+      const casePath = `data/cases/${tgId}.json`;
+      const { data: latestCase, sha } = await readRepoJsonFile(casePath, null);
+      if (!latestCase || !sha) return send(404, { ok: false, error: 'Кейс не найден' });
+      const nowRep = new Date().toISOString();
+      const curReps = Array.isArray(latestCase.reporters) && latestCase.reporters.length
+        ? latestCase.reporters.slice()
+        : (latestCase.author ? [latestCase.author] : []);
+      const removedSet = new Set((Array.isArray(latestCase.reportersRemoved) ? latestCase.reportersRemoved : []).map((x) => String(x).toLowerCase()));
+      let nextReps = curReps.slice();
+      const tl = Array.isArray(latestCase.timeline) ? latestCase.timeline : [];
+      if (action === 'add') {
+        for (const t of cleanTokens) {
+          removedSet.delete(t.toLowerCase());
+          if (!nextReps.some((r) => String(r).toLowerCase() === t.toLowerCase())) {
+            nextReps.push(t);
+            tl.push({ eventKey: `tg-rep-add-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, type: 'REPORTER_ADDED', at: nowRep, actor: actorId, targetReporter: t, note: `Указан заявитель: ${t}` });
+          }
+        }
+      } else {
+        const rmLow = new Set(cleanTokens.map((x) => x.toLowerCase()));
+        nextReps = nextReps.filter((r) => !rmLow.has(String(r).toLowerCase()));
+        for (const t of cleanTokens) {
+          removedSet.add(t.toLowerCase());
+          tl.push({ eventKey: `tg-rep-rm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, type: 'REPORTER_REMOVED', at: nowRep, actor: actorId, targetReporter: t, note: `Убран заявитель: ${t}` });
+        }
+      }
+      latestCase.reporters = nextReps;
+      latestCase.reportersRemoved = Array.from(removedSet);
+      latestCase.timeline = tl;
+      latestCase.updatedAt = nowRep;
+      await writeRepoJsonFile(casePath, latestCase, sha, `chore(judge): ${action} reporters for ${tgId} by @${actorId} (via Telegram)`);
+      await ghRepoApi(`/repos/${GITHUB_REPO}/actions/workflows/judge.yml/dispatches`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }),
+      }).catch(() => {});
+      return send(200, { ok: true, reporters: nextReps, updatedAt: nowRep });
+    }
+
     // 11. Linked Admin Roles & Config Endpoints (verified against linked GitHub role!)
     if (url.pathname === '/api/admin/update-roles' && req.method === 'POST') {
       const actorId = tgUser.linkedGithub || tgUser.login;
@@ -2694,7 +2753,7 @@ export async function handleRequest(req, res) {
             try {
               const ctrl = new AbortController();
               const tmr = setTimeout(() => ctrl.abort(), 7000);
-              const r = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-TG-Sync/6.7.64', 'Cache-Control': 'no-cache' } });
+              const r = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-TG-Sync/6.7.65', 'Cache-Control': 'no-cache' } });
               clearTimeout(tmr);
               if (!r.ok) throw new Error(`HTTP ${r.status}`);
               const map = parseRaw(await r.text(), sname);
@@ -2866,7 +2925,7 @@ export async function handleRequest(req, res) {
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.64#/feed` } }]
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.65#/feed` } }]
               : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
@@ -2886,7 +2945,7 @@ export default handleRequest;
 if (!IS_SERVERLESS) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[DonMatteo TG OIDC + Mini App v6.7.64] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+    console.log(`[DonMatteo TG OIDC + Mini App v6.7.65] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
     configureBotMenuButton();
     startBotPollingLoop();
   });

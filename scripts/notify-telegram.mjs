@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.7.64
+ *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.7.65
  *  - 3-Layer Deduplication: NEVER re-sends old alerts after updates!
  *    1) State inside `data/cases/.tg-notified-state.json` (preserved across updates)
  *    2) Per-case `notifiedKeys[]` stored directly inside `data/cases/<id>.json`
@@ -57,7 +57,7 @@ async function ghApi(endpoint, options = {}) {
     ...options,
     headers: {
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.7.64',
+      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.7.65',
       ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
       ...(options.headers || {}),
     },
@@ -360,7 +360,17 @@ function formatRichMessage(ev, config, pagesUrl, isMandatoryForUser, stakeholder
     lines.push(`🌐 <b>Внешние базы:</b> ${ev.externalSources.map((s) => escapeHtml(typeof s === 'object' ? (s.name || s.id) : s)).join(', ')}`);
   }
   if (Array.isArray(ev.emails) && ev.emails.length) lines.push(`📧 <b>Email:</b> <code>${escapeHtml(ev.emails.join(', '))}</code>`);
-  if (reporters.length) lines.push(`👥 <b>Пожаловались (${reporters.length}):</b> ${reporters.slice(0, 5).map((u) => `@${escapeHtml(u)}`).join(', ')}${reporters.length > 5 ? ` +${reporters.length - 5}` : ''}`);
+  if (reporters.length) {
+    const fmtRep = (raw) => {
+      const s = String(raw || '').trim();
+      const mId = s.match(/^tg:(\d{5,15})$/i);
+      if (mId) return `TG <code>${mId[1]}</code>`;
+      const mU = s.match(/^tg:@?([A-Za-z0-9_]{2,64})$/i);
+      if (mU) return `@${escapeHtml(mU[1])} (TG)`;
+      return `@${escapeHtml(s.replace(/^@+/, ''))}`;
+    };
+    lines.push(`👥 <b>Пожаловались (${reporters.length}):</b> ${reporters.slice(0, 5).map(fmtRep).join(', ')}${reporters.length > 5 ? ` +${reporters.length - 5}` : ''}`);
+  }
   if (ev.summary) lines.push('', `💬 <i>«${escapeHtml(String(ev.summary).replace(/\s+/g, ' ').trim().slice(0, 240))}»</i>`);
   if (mandatoryBadge) lines.push(mandatoryBadge.trim());
 
@@ -418,7 +428,7 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
   if (!subs.length) return false;
 
   const mandatoryMap = config?.mandatoryNotifications || {};
-  const cacheVer = String(config?.version || '6.7.64');
+  const cacheVer = String(config?.version || '6.7.65');
   const useMiniApp = Boolean(config?.telegramMiniAppEnabled);
 
   for (const label of ['role-request', 'source-request']) {
@@ -605,7 +615,7 @@ async function run() {
       text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n${TEST_LOGIN ? `👤 Аккаунт: <code>@${escapeHtml(TEST_LOGIN)}</code>\n` : ''}🔔 Telegram-бот работает корректно!`,
       eventUrl: `${pagesUrl}/#/feed`,
       buttonText: 'Открыть форум ↗',
-    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.64'));
+    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.65'));
     console.log(`Sent direct workflow_dispatch test alert to ${TEST_CHAT_ID}`);
   }
 
@@ -699,7 +709,7 @@ async function run() {
           const cid = String(sub.chatId).trim();
           if (sentChatIds.has(cid)) continue;
           const rich = formatRichMessage(ev, config, pagesUrl, decision.mandatory, decision.stakeholderCtx || null);
-          await sendTelegramRich(cid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.64'));
+          await sendTelegramRich(cid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.65'));
           sentChatIds.add(cid);
           sentCount += 1;
         }
@@ -718,7 +728,7 @@ async function run() {
             const rich = formatRichMessage(ev, config, pagesUrl, true, {
               type: 'source_author', isComplaintAuthor: false, isSourceAuthor: true, sourceNames: [String(cfgSrc.name || cfgSrc.id)],
             });
-            await sendTelegramRich(directCid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.64'));
+            await sendTelegramRich(directCid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.65'));
             sentChatIds.add(directCid);
             sentCount += 1;
           }

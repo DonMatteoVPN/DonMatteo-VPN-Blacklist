@@ -98,13 +98,17 @@ function cleanSingleLine(str, maxLen = 160) {
 }
 
 function addReporter(caseObj, login) {
-  const clean = String(login || '').replace(/^@+/, '').trim();
-  if (!clean || clean === 'unknown' || clean === 'system') return;
+  const raw = String(login || '').trim();
+  const isTg = /^tg:/i.test(raw);
+  const clean = isTg ? raw.replace(/^tg:/i, 'tg:').trim() : raw.replace(/^@+/, '').trim();
+  if (!clean || /^(unknown|system)$/i.test(clean)) return;
+  const removedSet = new Set((Array.isArray(caseObj?.reportersRemoved) ? caseObj.reportersRemoved : []).map((x) => String(x).toLowerCase()));
+  if (removedSet.has(clean.toLowerCase())) return;
   caseObj.reporters = Array.isArray(caseObj.reporters) ? caseObj.reporters : [];
-  if (caseObj.author && !caseObj.reporters.some((u) => u.toLowerCase() === caseObj.author.toLowerCase())) {
+  if (caseObj.author && !removedSet.has(String(caseObj.author).toLowerCase()) && !caseObj.reporters.some((u) => String(u).toLowerCase() === String(caseObj.author).toLowerCase())) {
     caseObj.reporters.unshift(caseObj.author);
   }
-  if (!caseObj.reporters.some((u) => u.toLowerCase() === clean.toLowerCase())) {
+  if (!caseObj.reporters.some((u) => String(u).toLowerCase() === clean.toLowerCase())) {
     caseObj.reporters.push(clean);
   }
 }
@@ -1157,11 +1161,18 @@ function rebuildFeedsAndIndex() {
       if (extInfo) c.bedolagaReason = extInfo.reason;
       if (!c.evidenceFolder) c.evidenceFolder = getUserFolderRel(c.category, c.telegramId, (c.usernames || [])[0] || '');
 
-      // Rebuild deduplicated reporters[] from author + timeline REPORT_OPENED/REPORT_MERGED/PROOF_ADDED events
+      // Rebuild deduplicated reporters[] from author + timeline REPORT_OPENED/REPORT_MERGED/PROOF_ADDED/REPORTER_ADDED events (respecting reportersRemoved)
+      const rmSet = new Set((Array.isArray(c.reportersRemoved) ? c.reportersRemoved : []).map((x) => String(x).toLowerCase()));
+      if (Array.isArray(c.reporters)) {
+        c.reporters = c.reporters.filter((r) => r && !rmSet.has(String(r).toLowerCase()));
+      }
       if (c.author) addReporter(c, c.author);
       for (const ev of (c.timeline || [])) {
         if (ev && ev.actor && ['REPORT_OPENED', 'REPORT_MERGED', 'PROOF_ADDED'].includes(ev.type)) {
           addReporter(c, ev.actor);
+        }
+        if (ev && ev.type === 'REPORTER_ADDED' && ev.targetReporter) {
+          addReporter(c, ev.targetReporter);
         }
         if (ev && Array.isArray(ev.evidence)) {
           ev.evidence = Array.from(new Set(ev.evidence));
@@ -1451,7 +1462,7 @@ function rebuildFeedsAndIndex() {
         (c.status === 'UNBANNED' && (c.inBedolagaUpstream || (Array.isArray(c.externalSources) && c.externalSources.length > 0))) ||
         (Array.isArray(c.timeline) && c.timeline.some((ev) => /_BANNED$/.test(ev?.type || '')))
       );
-      const reps = Array.isArray(c.reporters) && c.reporters.length
+      const reps = Array.isArray(c.reporters)
         ? c.reporters
         : [c.author || (c.timeline && c.timeline[0]?.actor) || 'DonMatteoVPN'];
       return {

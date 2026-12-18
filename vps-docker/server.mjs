@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.64
+ *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.65
  *  Zero external npm dependencies! Pure Node.js 24 (`node:sqlite`, `node:http`, `node:crypto`).
  *
  *  Provides:
@@ -40,7 +40,7 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-const APP_VERSION = '6.7.64';
+const APP_VERSION = '6.7.65';
 const APP_ROOT = process.cwd();
 const SITE_DIR = path.join(APP_ROOT, 'site');
 const ASSETS_DIR = path.join(APP_ROOT, 'assets');
@@ -261,7 +261,7 @@ async function verifyGithubTokenCached(rawToken) {
   if (cached && Date.now() < cached.expiresAt) return cached.user;
   try {
     const res = await fetch('https://api.github.com/user', {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.64' },
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.65' },
     });
     if (!res.ok) return null;
     const u = await res.json();
@@ -564,7 +564,7 @@ function rowToCase(r) {
 }
 
 function upsertCase(c) {
-  const reps = Array.from(new Set((Array.isArray(c.reporters) && c.reporters.length ? c.reporters : [c.author || 'DonMatteoVPN']).filter(Boolean)));
+  const reps = Array.from(new Set((Array.isArray(c.reporters) ? c.reporters : [c.author || 'DonMatteoVPN']).filter(Boolean)));
   const timeline = Array.isArray(c.timeline) ? c.timeline : [];
   const lastVerdict = timeline.slice().reverse().find((ev) => ev && /^((ADMIN|MOD|AUTO)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED))$/.test(ev.type || '')) || c.lastVerdict || null;
   const hadPastBan = Boolean(c.hadPastBan || c.status === 'BANNED' || timeline.some((ev) => /_BANNED$/.test(ev?.type || '')));
@@ -1102,7 +1102,7 @@ async function syncExternalSourcesNow(targetSourceId = '') {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 25000);
-      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.64' } });
+      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.65' } });
       clearTimeout(t);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const map = parsePayload(await res.text(), name);
@@ -1157,7 +1157,7 @@ function scheduleGitHubMirrorSync() {
       for (const [repoPath, content] of files) {
         let sha = null;
         const getRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.64' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.65' },
         });
         if (getRes.ok) {
           const prev = await getRes.json();
@@ -1167,7 +1167,7 @@ function scheduleGitHubMirrorSync() {
         }
         await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
           method: 'PUT',
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.64' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.65' },
           body: JSON.stringify({
             message: `chore(vps-mirror): sync ${repoPath}`,
             content: Buffer.from(content, 'utf8').toString('base64'),
@@ -1239,7 +1239,7 @@ async function importFromSeedAndGitHub(forceGitHub = false) {
     try {
       const ghHeaders = {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'DonMatteo-VPS-Importer/6.7.64',
+        'User-Agent': 'DonMatteo-VPS-Importer/6.7.65',
         ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
       };
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues?state=open&per_page=100`, { headers: ghHeaders });
@@ -2091,6 +2091,56 @@ const server = http.createServer(async (req, res) => {
         rebuildAllFeedsFiles();
         broadcastSse({ type: 'case_updated', telegramId: tgId, lastVerdict: caseObj?.lastVerdict || null });
         return json(200, { ok: true, updatedAt: nowEdit, lastVerdict: caseObj?.lastVerdict || null, caseObj });
+      }
+
+      // 5e. Manage Case Reporters (including external TG @username / numeric ID not on forum!)
+      if ((p === '/api/vps/staff/reporters' || p === '/api/staff/reporters') && req.method === 'POST') {
+        if (!perms.canDecideBans && !perms.canManageRoles) {
+          return json(403, { ok: false, error: 'Недостаточно прав для редактирования заявителей.' });
+        }
+        const body = await readJsonBody(req, 32 * 1024);
+        const tgId = String(body?.telegramId || '').replace(/\D/g, '');
+        const action = body?.action === 'remove' ? 'remove' : 'add';
+        const rawList = Array.isArray(body?.reporters) ? body.reporters : [];
+        const cleanTokens = Array.from(new Set(rawList.map((r) => {
+          const s = String(r || '').trim();
+          const mId = s.match(/^tg:(\d{5,15})$/i);
+          if (mId) return `tg:${mId[1]}`;
+          const mU = s.match(/^tg:@?([A-Za-z0-9_]{2,64})$/i);
+          if (mU) return `tg:@${mU[1]}`;
+          const mGh = s.replace(/^@+/, '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+          return mGh || '';
+        }).filter(Boolean)));
+        if (!/^\d{5,15}$/.test(tgId) || !cleanTokens.length) {
+          return json(400, { ok: false, error: 'Некорректные данные заявителя' });
+        }
+        const caseObj = getCaseById(tgId);
+        if (!caseObj) return json(404, { ok: false, error: 'Кейс не найден' });
+        const nowRep = new Date().toISOString();
+        const curReps = Array.isArray(caseObj.reporters) ? caseObj.reporters.slice() : [];
+        const tl = Array.isArray(caseObj.timeline) ? caseObj.timeline : [];
+        let nextReps = curReps.slice();
+        if (action === 'add') {
+          for (const t of cleanTokens) {
+            if (!nextReps.some((r) => String(r).toLowerCase() === t.toLowerCase())) {
+              nextReps.push(t);
+              tl.push({ eventKey: `rep-add-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, type: 'REPORTER_ADDED', at: nowRep, actor: actorName, targetReporter: t, note: `Указан заявитель: ${t}` });
+            }
+          }
+        } else {
+          const rmLow = new Set(cleanTokens.map((x) => x.toLowerCase()));
+          nextReps = nextReps.filter((r) => !rmLow.has(String(r).toLowerCase()));
+          for (const t of cleanTokens) {
+            tl.push({ eventKey: `rep-rm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, type: 'REPORTER_REMOVED', at: nowRep, actor: actorName, targetReporter: t, note: `Убран заявитель: ${t}` });
+          }
+        }
+        caseObj.reporters = nextReps;
+        caseObj.timeline = tl;
+        caseObj.updatedAt = nowRep;
+        upsertCase(caseObj);
+        rebuildAllFeedsFiles();
+        broadcastSse({ type: 'case_updated', telegramId: tgId, reporters: nextReps });
+        return json(200, { ok: true, reporters: nextReps, updatedAt: nowRep });
       }
 
       // 6. Pending Role & Source Applications (Strictly Permission-Gated!)
