@@ -71,7 +71,8 @@
   "author": "DonMatteoVPN",
   "reporters": [
     "DonMatteoVPN",
-    "tg:@guryanov_yar"
+    "tg:@guryanov_yar",
+    "tg:@wh3r3ar3you"
   ],
   "authorAvatar": "https://avatars.githubusercontent.com/u/203658654?v=4",
   "evidenceFolder": "evidence/sharing/9047932141",
@@ -97,7 +98,7 @@
     "voters": []
   },
   "createdAt": "2026-12-18T12:07:56Z",
-  "updatedAt": "2026-12-18T13:33:32.497Z",
+  "updatedAt": "2026-12-18T13:33:50.641Z",
   "timeline": [
     {
       "eventKey": "report-open-8",
@@ -143,6 +144,14 @@
       "actor": "DonMatteoVPN",
       "targetReporter": "tg:@guryanov_yar",
       "note": "Указан заявитель: tg:@guryanov_yar"
+    },
+    {
+      "eventKey": "tg-rep-add-1797600830641-l9st",
+      "type": "REPORTER_ADDED",
+      "at": "2026-12-18T13:33:50.641Z",
+      "actor": "DonMatteoVPN",
+      "targetReporter": "tg:@wh3r3ar3you",
+      "note": "Указан заявитель: tg:@wh3r3ar3you"
     }
   ],
   "notifiedKeys": [
