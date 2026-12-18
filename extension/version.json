@@ -1,10 +1,10 @@
 {
-  "version": "6.7.50",
-  "releasedAt": "2026-12-18T11:05:00.000Z",
+  "version": "6.7.51",
+  "releasedAt": "2026-12-18T11:15:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Уведомления по заявкам и чатам остаются в колокольчике и счётчике, но больше не дублируются баннерами поверх страницы; баннер апелляции скрывается на странице самого кейса"
+    "Добавлено live-обновление приватных чатов по заявкам (каждые 4.5 сек без перезагрузки страницы, с сохранением текста в поле ввода и автопрокруткой при чтении внизу)"
   ]
 }

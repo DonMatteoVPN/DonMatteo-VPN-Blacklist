@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.50
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.51
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1331,7 +1331,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.50)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.51)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -6057,10 +6057,35 @@ ${desc}`;
     notifyExtensionDataChanged();
   }
 
-  async function fetchApplicationChatMessages(iss) {
-    if (state.vpsMode || iss?.private || (usePrivateRequestsApi() && Array.isArray(iss?.payload?.chat))) {
-      const arr = Array.isArray(iss?.payload?.chat) ? iss.payload.chat : [];
-      return arr;
+  async function fetchApplicationChatMessages(iss, opts = {}) {
+    if (state.vpsMode) {
+      if (opts.live) {
+        try {
+          const rows = await vpsApi(`/api/vps/requests?kind=${encodeURIComponent(iss?.kind || 'source-request')}&state=all`);
+          const hit = (Array.isArray(rows) ? rows : []).find((r) => Number(r?.number) === Number(iss?.number));
+          if (hit?.payload) {
+            iss.payload = hit.payload;
+            iss.state = hit.state || iss.state;
+          }
+        } catch {}
+      }
+      return Array.isArray(iss?.payload?.chat) ? iss.payload.chat : [];
+    }
+    if (usePrivateRequestsApi() && (iss?.private || opts.live)) {
+      if (opts.live) {
+        try {
+          const kind = iss?.kind || 'source-request';
+          const res = await privateReqApi(`/api/private-requests?kind=${encodeURIComponent(kind)}&state=all`);
+          const rows = Array.isArray(res?.requests) ? res.requests : [];
+          const hit = rows.find((r) => Number(r?.number) === Number(iss?.number));
+          if (hit) {
+            iss.private = true;
+            iss.payload = hit.payload || iss.payload;
+            iss.state = hit.state || iss.state;
+          }
+        } catch {}
+      }
+      if (Array.isArray(iss?.payload?.chat)) return iss.payload.chat;
     }
     try {
       const comments = await ghApi(`/repos/${state.repoFull}/issues/${iss.number}/comments?per_page=80`);
@@ -6155,7 +6180,11 @@ ${desc}`;
             showToast('Сообщение отправлено в приватный чат.');
           }
           const updated = await fetchApplicationChatMessages(iss);
-          if (listBox) { listBox.innerHTML = renderApplicationChatHtml(updated); listBox.scrollTop = listBox.scrollHeight; }
+          if (listBox) {
+            listBox.innerHTML = renderApplicationChatHtml(updated);
+            listBox.scrollTop = listBox.scrollHeight;
+            listBox.dataset.lastChatSig = updated.map((m) => `${m.id || ''}:${m.at || ''}:${m.action || ''}:${m.message || ''}`).join('|');
+          }
         } catch (err) { showToast(`Ошибка отправки: ${err.message}`); }
         finally {
           state.inFlightAppActions.delete(lockKey);
@@ -6198,6 +6227,44 @@ ${desc}`;
           }
         });
       }
+    }
+
+    // Live real-time polling for visible private chats (every 4.5s, without reloading the page)
+    if (listBox && iss?.number) {
+      const chatKey = `${kind}:${iss.number}`;
+      if (window.__dmAppChatPollers && window.__dmAppChatPollers[chatKey]) {
+        clearInterval(window.__dmAppChatPollers[chatKey]);
+      }
+      window.__dmAppChatPollers = window.__dmAppChatPollers || {};
+      const computeSig = (arr) => (Array.isArray(arr) ? arr : [])
+        .map((m) => `${m.id || ''}:${m.at || ''}:${m.action || ''}:${m.message || ''}`)
+        .join('|');
+      const initialMsgs = Array.isArray(iss?.payload?.chat) ? iss.payload.chat : [];
+      if (initialMsgs.length) listBox.dataset.lastChatSig = computeSig(initialMsgs);
+
+      window.__dmAppChatPollers[chatKey] = setInterval(async () => {
+        if (!listBox.isConnected) {
+          clearInterval(window.__dmAppChatPollers[chatKey]);
+          delete window.__dmAppChatPollers[chatKey];
+          return;
+        }
+        if (document.visibilityState !== 'visible') return;
+        if (state.inFlightAppActions.has(`chat:${iss.number}`) || state.inFlightAppActions.has(`req:${iss.number}`)) return;
+        try {
+          const fresh = await fetchApplicationChatMessages(iss, { live: true });
+          const nextSig = computeSig(fresh);
+          if (!nextSig || nextSig === listBox.dataset.lastChatSig) return;
+          const nearBottom = (listBox.scrollHeight - listBox.scrollTop - listBox.clientHeight) < 48;
+          listBox.dataset.lastChatSig = nextSig;
+          listBox.innerHTML = renderApplicationChatHtml(fresh);
+          if (nearBottom) listBox.scrollTop = listBox.scrollHeight;
+          const latestStage = fresh.slice().reverse().find((m) => m.action && m.action !== 'message')?.action || '';
+          if (stageSlot && latestStage && APP_STAGE_BADGES[latestStage]) {
+            stageSlot.innerHTML = APP_STAGE_BADGES[latestStage];
+          }
+          refreshPortalPriorityAlerts().catch(() => {});
+        } catch {}
+      }, 4500);
     }
   }
 
@@ -6394,7 +6461,7 @@ ${desc}`;
             <div class="app-chat-box">
               <div class="app-chat-head">
                 <span>Приватный чат с администрацией</span>
-                <span class="muted">Уведомления приходят в Telegram и расширение</span>
+                <span class="muted">Live-обновление · Telegram и расширение</span>
               </div>
               <div class="app-chat-list" data-app-chat-list="${iss.number}"><div class="muted" style="font-size:11.5px;">Загрузка переписки...</div></div>
               ${!isClosed ? `
