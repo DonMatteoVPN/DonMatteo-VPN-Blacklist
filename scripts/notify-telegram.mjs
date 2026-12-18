@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.7.61
+ *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.7.62
  *  - 3-Layer Deduplication: NEVER re-sends old alerts after updates!
  *    1) State inside `data/cases/.tg-notified-state.json` (preserved across updates)
  *    2) Per-case `notifiedKeys[]` stored directly inside `data/cases/<id>.json`
@@ -50,7 +50,7 @@ async function ghApi(endpoint, options = {}) {
     ...options,
     headers: {
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.7.61',
+      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.7.62',
       ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
       ...(options.headers || {}),
     },
@@ -398,7 +398,7 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
   if (!subs.length) return false;
 
   const mandatoryMap = config?.mandatoryNotifications || {};
-  const cacheVer = String(config?.version || '6.7.61');
+  const cacheVer = String(config?.version || '6.7.62');
   const useMiniApp = Boolean(config?.telegramMiniAppEnabled);
 
   for (const label of ['role-request', 'source-request']) {
@@ -585,7 +585,7 @@ async function run() {
       text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n${TEST_LOGIN ? `👤 Аккаунт: <code>@${escapeHtml(TEST_LOGIN)}</code>\n` : ''}🔔 Telegram-бот работает корректно!`,
       eventUrl: `${pagesUrl}/#/feed`,
       buttonText: 'Открыть форум ↗',
-    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.61'));
+    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.62'));
     console.log(`Sent direct workflow_dispatch test alert to ${TEST_CHAT_ID}`);
   }
 
@@ -642,21 +642,34 @@ async function run() {
     } else if (c.status === 'APPEALED') {
       considerEvent(`appeal:${c.telegramId}:${c.latestIssueNumber || c.updatedAt}`, { kind: 'newAppeal', badgeIcon: '🟣', title: 'Подана апелляция на разбан', buttonText: 'Открыть апелляцию ↗' }, c.updatedAt);
     } else if (c.status === 'BANNED') {
-      considerEvent(`banned:${c.telegramId}:${c.lastVerdict?.at || c.updatedAt}`, { kind: 'banDecided', badgeIcon: '🔴', title: 'Вынесен бан (в чёрном списке)', buttonText: 'Открыть карточку бана ↗' }, c.lastVerdict?.at || c.updatedAt);
-    } else if (c.status === 'UNBANNED') {
-      considerEvent(`unbanned:${c.telegramId}:${c.lastVerdict?.at || c.updatedAt}`, { kind: 'unbanDecided', badgeIcon: '🟢', title: 'Бан снят (Разбанен)', buttonText: 'Открыть историю кейса ↗' }, c.lastVerdict?.at || c.updatedAt);
-    }
-
-    if (c.lastProofAt) {
-      considerEvent(`proof:${c.telegramId}:${c.lastProofAt}`, { kind: 'newProof', badgeIcon: '📎', title: `Добавлены жалобы/пруфы (всего заявителей: ${base.reporters.length})`, buttonText: 'Посмотреть доказательства ↗' }, c.lastProofAt);
-    }
-  }
-
-  if (index.stats?.bedolagaSyncedAt && index.stats?.externalTotal > 0) {
-    const extKey = `ext:${index.stats.externalTotal}:${index.stats.bedolagaSyncedAt.slice(0, 10)}`;
-    if (!sentSet.has(extKey)) {
-      const activeNames = (index.stats.externalSources || []).filter((s) => s.enabled !== false).map((s) => `${s.name} (${s.count})`).join(', ');
-      events.push({ key: extKey, kind: 'externalSync', totalExternal: index.stats.externalTotal, sourcesSummary: activeNames || 'Внешние базы' });
+    const verdictStamp = c.lastVerdict?.at || c.updatedAt || '';
+    const allIds = Array.from(new Set([
+      String(c.telegramId || ''),
+      ...(Array.isArray(c.relatedTelegramIds) ? c.relatedTelegramIds.map(String) : []),
+      ...(Array.isArray(c.linkedAccounts) ? c.linkedAccounts.map((a) => String(a?.telegramId || a || '')) : []),
+    ].filter((x) => /^\d{5,15}$/.test(x))));
+    const allUsers = Array.from(new Set([
+      ...(Array.isArray(c.usernames) ? c.usernames : []),
+      ...(Array.isArray(c.linkedAccounts) ? c.linkedAccounts.map((a) => a?.username || '') : []),
+    ].map((u) => String(u || '').replace(/^@+/, '').trim()).filter(Boolean)));
+    const idsText = allIds.length > 1 ? `${allIds.join(', ')} (Аккаунтов: ${allIds.length})` : String(c.telegramId);
+    const usersText = allUsers.length ? ` (@${allUsers.join(', @')})` : '';
+    considerEvent(`banned:${c.telegramId}:${verdictStamp}`, {
+      kind: 'banDecided',
+      badgeIcon: '🔴',
+      title: 'Вынесен бан (в чёрном списке)',
+      lines: [
+        `👤 Telegram ID: <code>${idsText}</code>${usersText}`,
+        `📂 Категория: <b>${escapeHtml(c.category || '—')}</b>`,
+        `📌 Статус: <b>BANNED</b>`,
+        `🗳 Голоса: 👍 ${c.votes?.for ?? 0} · 👎 ${c.votes?.against ?? 0} · 📎 Пруфов: ${(c.evidence || []).length}`,
+        `👥 Пожаловались (${(c.reporters || []).length}): ${escapeHtml((c.reporters || []).map((r) => `@${r}`).join(', ') || '—')}`,
+        c.summary ? `💬 <i>«${escapeHtml(String(c.summary).slice(0, 240))}»</i>` : '',
+      ].filter(Boolean),
+      url: `${PORTAL_URL}/#/case/${c.telegramId}`,
+      buttonText: 'Открыть кейс ↗',
+      at: verdictStamp,
+    });
     }
   }
 
@@ -669,7 +682,7 @@ async function run() {
         if (decision.send) {
           const cid = String(sub.chatId).trim();
           const rich = formatRichMessage(ev, config, pagesUrl, decision.mandatory, decision.stakeholderCtx || null);
-          await sendTelegramRich(cid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.61'));
+          await sendTelegramRich(cid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.62'));
           sentChatIds.add(cid);
           sentCount += 1;
         }
@@ -688,7 +701,7 @@ async function run() {
             const rich = formatRichMessage(ev, config, pagesUrl, true, {
               type: 'source_author', isComplaintAuthor: false, isSourceAuthor: true, sourceNames: [String(cfgSrc.name || cfgSrc.id)],
             });
-            await sendTelegramRich(directCid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.61'));
+            await sendTelegramRich(directCid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.62'));
             sentChatIds.add(directCid);
             sentCount += 1;
           }

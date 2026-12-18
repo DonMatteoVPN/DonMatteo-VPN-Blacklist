@@ -1186,7 +1186,12 @@ function rebuildFeedsAndIndex() {
     `# Портал и доказательства: ${pagesUrl}`,
     `# Активных банов: ${verifiedSorted.length} | Обновлено (UTC): ${nowIso}`,
     '# Формат: <telegram_id> # <причина бана>',
-    ...verifiedSorted.map((id) => { const c = activeBannedMap.get(id); const altNote = String(c.telegramId) !== String(id) ? ` (доп. аккаунт ID ${c.telegramId})` : ''; return `${id} # ${buildCaseReasonLine(c)}${altNote}`; }),
+    ...verifiedSorted.map((id) => {
+      const c = activeBannedMap.get(id);
+      const caseUrl = `${pagesUrl.replace(/\/+$/, '')}/#/case/${id}`;
+      const altNote = String(c.telegramId) !== String(id) ? ` (доп. аккаунт ID ЧС: ${c.telegramId})` : '';
+      return `ЧС: ${id} # [DonMatteo] ${c.category || 'нарушение'} — ${caseUrl}${altNote}`;
+    }),
     '',
   ].join('\n'), 'utf8');
 
@@ -1213,7 +1218,12 @@ function rebuildFeedsAndIndex() {
   ].join('\n'), 'utf8');
 
   const mergedMap = new Map();
-  for (const id of verifiedSorted) { const c = activeBannedMap.get(id); const altNote = String(c.telegramId) !== String(id) ? ` (доп. аккаунт ID ${c.telegramId})` : ''; mergedMap.set(id, `[DonMatteo] ${buildCaseReasonLine(c)}${altNote}`); }
+  for (const id of verifiedSorted) {
+    const c = activeBannedMap.get(id);
+    const caseUrl = `${pagesUrl.replace(/\/+$/, '')}/#/case/${id}`;
+    const altNote = String(c.telegramId) !== String(id) ? ` (доп. аккаунт ID ЧС: ${c.telegramId})` : '';
+    mergedMap.set(id, `[DonMatteo] ${c.category || 'нарушение'} — ${caseUrl}${altNote}`);
+  }
 
   const externalOnlyIds = [];
   for (const id of externalIds) {
