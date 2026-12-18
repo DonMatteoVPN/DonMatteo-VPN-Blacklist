@@ -1,6 +1,6 @@
 # DonMatteo Eco System — VPN Blacklist — Объединённый чёрный список (DonMatteo + все подключённые внешние списки)
 # Портал и доказательства: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
-# Всего записей: 63 (DonMatteo: 63, Внешние базы: 0) | Обновлено (UTC): 2026-12-18T12:12:32.412Z
+# Всего записей: 64 (DonMatteo: 64, Внешние базы: 0) | Обновлено (UTC): 2026-12-18T12:39:06.638Z
 # Формат: <telegram_id> # <причина бана>
 919623746 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/919623746 (доп. аккаунт ID ЧС: 9047932141)
 1203314109 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/1203314109 (доп. аккаунт ID ЧС: 9047932141)
@@ -44,6 +44,7 @@
 8705445334 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8705445334 (доп. аккаунт ID ЧС: 9047932141)
 8739803863 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8739803863 (доп. аккаунт ID ЧС: 9047932141)
 8847632371 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8847632371 (доп. аккаунт ID ЧС: 9047932141)
+8847919571 # [DonMatteo] fraud — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8847919571
 8851154620 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8851154620 (доп. аккаунт ID ЧС: 9047932141)
 8864451188 # [DonMatteo] fraud — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8864451188
 8883517587 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8883517587 (доп. аккаунт ID ЧС: 9047932141)

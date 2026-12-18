@@ -7,7 +7,7 @@
     "datagio_robot"
   ],
   "emails": [],
-  "status": "PENDING",
+  "status": "BANNED",
   "category": "fraud",
   "author": "DonMatteoVPN",
   "reporters": [
@@ -23,15 +23,7 @@
   "bedolagaReason": "",
   "externalSources": [],
   "latestIssueNumber": 9,
-  "activeIssue": {
-    "number": 9,
-    "type": "report",
-    "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/9",
-    "author": "DonMatteoVPN",
-    "authorEligible": true,
-    "createdAt": "2026-12-18T12:37:37Z",
-    "expiresAt": "2026-12-20T12:37:37.000Z"
-  },
+  "activeIssue": null,
   "commentCount": 0,
   "votes": {
     "scoreFor": 0,
@@ -39,7 +31,7 @@
     "voters": []
   },
   "createdAt": "2026-12-18T12:37:37Z",
-  "updatedAt": "2026-12-18T12:37:55.237Z",
+  "updatedAt": "2026-12-18T12:38:53.233Z",
   "timeline": [
     {
       "eventKey": "report-open-9",
@@ -53,6 +45,16 @@
       "evidence": [
         "evidence/fraud/8847919571_datagio_robot/20261218123734_image.png"
       ]
+    },
+    {
+      "eventKey": "tg-staff-1797597533233",
+      "type": "ADMIN_BANNED",
+      "at": "2026-12-18T12:38:53.233Z",
+      "actor": "DonMatteoVPN",
+      "note": "Скам бот. Заявитель @Aershovs, взято из Чёрный список Bedolaga Social Club 🚷"
     }
+  ],
+  "notifiedKeys": [
+    "report:8847919571:2026-12-18T12:37:37Z"
   ]
 }
