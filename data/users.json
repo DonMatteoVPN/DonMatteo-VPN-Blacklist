@@ -92,6 +92,19 @@
       ],
       "firstSeenAt": "2026-12-18T11:10:27.643Z",
       "lastSeenAt": "2026-12-18T11:38:39.132Z"
+    },
+    "tg:223823683": {
+      "key": "tg:223823683",
+      "githubLogin": "",
+      "telegramId": "223823683",
+      "username": "i3ladik",
+      "displayName": "Vladislav",
+      "avatarUrl": "https://t.me/i/userpic/320/Y5my-S8PAssu24pLSnkQQ_5FUXl6nZW52UFCNsIYWkw.svg",
+      "methods": [
+        "telegram"
+      ],
+      "firstSeenAt": "2026-12-18T15:12:19.556Z",
+      "lastSeenAt": "2026-12-18T15:12:19.556Z"
     }
   },
   "bans": {}
