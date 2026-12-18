@@ -3,11 +3,11 @@
   "service": "DonMatteo Eco System — VPN Blacklist",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
   "repository": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist",
-  "generatedAt": "2026-12-18T12:39:23.394Z",
+  "generatedAt": "2026-12-18T13:01:53.473Z",
   "note": "Структурированный JSON API со всеми источниками и доказательствами. Для VPN-ботов используйте blacklist.txt или feeds/blacklist-merged.txt.",
   "stats": {
-    "totalActive": 64,
-    "donmatteoVerified": 64,
+    "totalActive": 66,
+    "donmatteoVerified": 66,
     "externalUpstreamOnly": 0,
     "bothSources": 1,
     "connectedSources": 1
@@ -53,10 +53,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "1203314109",
@@ -77,10 +77,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "1235806283",
@@ -101,10 +101,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "1272269765",
@@ -125,10 +125,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "1715807228",
@@ -149,10 +149,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "1717468640",
@@ -173,10 +173,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "5088235441",
@@ -197,10 +197,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "5194717181",
@@ -221,10 +221,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "5443689637",
@@ -245,10 +245,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "5509689408",
@@ -270,10 +270,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": "https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок",
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "5583379511",
@@ -294,10 +294,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "6113600159",
@@ -318,10 +318,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "6207796677",
@@ -342,10 +342,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "6228364628",
@@ -366,10 +366,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "6351453375",
@@ -390,10 +390,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "6426374880",
@@ -414,10 +414,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "6752262448",
@@ -438,10 +438,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "6825759691",
@@ -462,10 +462,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "6867440444",
@@ -486,10 +486,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "7009399485",
@@ -510,10 +510,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "7011805559",
@@ -534,10 +534,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "7229212872",
@@ -558,10 +558,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "7361937347",
@@ -582,10 +582,34 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
+    },
+    {
+      "telegramId": "7527255928",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 7,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "7788298621",
@@ -606,10 +630,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "7964563526",
@@ -630,10 +654,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8072916258",
@@ -654,10 +678,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8177624041",
@@ -678,10 +702,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8207999407",
@@ -702,10 +726,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8306947481",
@@ -726,10 +750,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8310122968",
@@ -776,10 +800,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8366710255",
@@ -800,10 +824,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8413031457",
@@ -824,10 +848,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8443892063",
@@ -848,10 +872,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8451080398",
@@ -872,10 +896,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8472323424",
@@ -896,10 +920,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8485199993",
@@ -920,10 +944,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8583646345",
@@ -944,10 +968,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8614854276",
@@ -968,10 +992,34 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
+    },
+    {
+      "telegramId": "8698523754",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 7,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8705445334",
@@ -992,10 +1040,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8739803863",
@@ -1016,10 +1064,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8847632371",
@@ -1040,10 +1088,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8847919571",
@@ -1090,10 +1138,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8864451188",
@@ -1141,10 +1189,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8906463130",
@@ -1165,10 +1213,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8906564317",
@@ -1216,10 +1264,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8962363351",
@@ -1240,10 +1288,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "8963180406",
@@ -1264,10 +1312,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "9017015329",
@@ -1288,10 +1336,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "9037091297",
@@ -1312,10 +1360,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "9047932141",
@@ -1336,10 +1384,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "9078957651",
@@ -1360,10 +1408,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "9079961199",
@@ -1384,10 +1432,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "9153590019",
@@ -1408,10 +1456,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "9155175186",
@@ -1432,10 +1480,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "9156289655",
@@ -1456,10 +1504,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "9276812046",
@@ -1480,10 +1528,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "9281811031",
@@ -1504,10 +1552,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "9284679111",
@@ -1528,10 +1576,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "9297072560",
@@ -1552,10 +1600,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     },
     {
       "telegramId": "9297927211",
@@ -1576,10 +1624,10 @@
       "categoryLabel": "Шаринг / слив ключей",
       "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
       "externalReason": null,
-      "evidenceCount": 4,
+      "evidenceCount": 7,
       "evidenceFolder": "evidence/sharing/9047932141",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
-      "updatedAt": "2026-12-18T12:11:39.650Z"
+      "updatedAt": "2026-12-18T13:01:53.141Z"
     }
   ]
 }

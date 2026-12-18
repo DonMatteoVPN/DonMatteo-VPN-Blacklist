@@ -60,7 +60,9 @@
     "8306947481",
     "5443689637",
     "8472323424",
-    "8443892063"
+    "8443892063",
+    "7527255928",
+    "8698523754"
   ],
   "usernames": [],
   "emails": [],
@@ -77,21 +79,24 @@
     "https://hub.mos.ru/akelladejavu/bunker/-/raw/main/BLWL_MIX.txt",
     "https://hub.mos.ru/rkp/sub-roskompozor/raw/main/bl",
     "https://t.me/urlsources/43262",
-    "https://t.me/RKP_channel"
+    "https://t.me/RKP_channel",
+    "evidence/sharing/9047932141/20261218130133_photo_5264873591679952793_y.jpg",
+    "evidence/sharing/9047932141/20261218130135_photo_5264873591679952791_y.jpg",
+    "evidence/sharing/9047932141/20261218130136_photo_5264873591679952792_y.jpg"
   ],
   "inBedolagaUpstream": false,
   "bedolagaReason": "",
   "externalSources": [],
   "latestIssueNumber": 8,
   "activeIssue": null,
-  "commentCount": 0,
+  "commentCount": 2,
   "votes": {
     "scoreFor": 0,
     "scoreAgainst": 0,
     "voters": []
   },
   "createdAt": "2026-12-18T12:07:56Z",
-  "updatedAt": "2026-12-18T12:11:39.650Z",
+  "updatedAt": "2026-12-18T13:01:53.141Z",
   "timeline": [
     {
       "eventKey": "report-open-8",
@@ -115,10 +120,25 @@
       "at": "2026-12-18T12:11:39.650Z",
       "actor": "DonMatteoVPN",
       "note": "Заявитель @guryanov_yar, взято из Чёрный список Bedolaga Social Club 🚷"
+    },
+    {
+      "eventKey": "proof-comment-7841125540",
+      "type": "REPORT_MERGED",
+      "at": "2026-12-18T13:01:38Z",
+      "actor": "DonMatteoVPN",
+      "issueNumber": 8,
+      "issueUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/8",
+      "note": "Дополнил от заявителя @wh3r3ar3you из Чёрный список Bedolaga Social Club 🚷",
+      "evidence": [
+        "evidence/sharing/9047932141/20261218130133_photo_5264873591679952793_y.jpg",
+        "evidence/sharing/9047932141/20261218130135_photo_5264873591679952791_y.jpg",
+        "evidence/sharing/9047932141/20261218130136_photo_5264873591679952792_y.jpg"
+      ]
     }
   ],
   "notifiedKeys": [
     "report:9047932141:2026-12-18T12:07:56Z",
     "banned:9047932141:2026-12-18T12:11:39.650Z"
-  ]
+  ],
+  "lastProofAt": "2026-12-18T13:01:38Z"
 }
