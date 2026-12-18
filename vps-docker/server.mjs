@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.46
+ *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.47
  *  Zero external npm dependencies! Pure Node.js 24 (`node:sqlite`, `node:http`, `node:crypto`).
  *
  *  Provides:
@@ -40,7 +40,7 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-const APP_VERSION = '6.7.46';
+const APP_VERSION = '6.7.47';
 const APP_ROOT = process.cwd();
 const SITE_DIR = path.join(APP_ROOT, 'site');
 const ASSETS_DIR = path.join(APP_ROOT, 'assets');
@@ -261,7 +261,7 @@ async function verifyGithubTokenCached(rawToken) {
   if (cached && Date.now() < cached.expiresAt) return cached.user;
   try {
     const res = await fetch('https://api.github.com/user', {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.46' },
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.47' },
     });
     if (!res.ok) return null;
     const u = await res.json();
@@ -1102,7 +1102,7 @@ async function syncExternalSourcesNow(targetSourceId = '') {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 25000);
-      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.46' } });
+      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.47' } });
       clearTimeout(t);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const map = parsePayload(await res.text(), name);
@@ -1157,7 +1157,7 @@ function scheduleGitHubMirrorSync() {
       for (const [repoPath, content] of files) {
         let sha = null;
         const getRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.46' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.47' },
         });
         if (getRes.ok) {
           const prev = await getRes.json();
@@ -1167,7 +1167,7 @@ function scheduleGitHubMirrorSync() {
         }
         await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
           method: 'PUT',
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.46' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.47' },
           body: JSON.stringify({
             message: `chore(vps-mirror): sync ${repoPath}`,
             content: Buffer.from(content, 'utf8').toString('base64'),
@@ -1239,7 +1239,7 @@ async function importFromSeedAndGitHub(forceGitHub = false) {
     try {
       const ghHeaders = {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'DonMatteo-VPS-Importer/6.7.46',
+        'User-Agent': 'DonMatteo-VPS-Importer/6.7.47',
         ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
       };
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues?state=open&per_page=100`, { headers: ghHeaders });
@@ -1688,8 +1688,21 @@ const server = http.createServer(async (req, res) => {
           const kind = labels.includes('role-request') ? 'role-request' : 'source-request';
           const rx = kind === 'role-request' ? /<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/ : /<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/;
           const m = rawBody.match(rx);
-          let payload = { applicant: actorName };
+          let payload = { applicant: actorName, applicantTelegramId: caller?.id ? String(caller.id) : '' };
           if (m) { try { payload = { ...payload, ...JSON.parse(m[1]) }; } catch {} }
+          if (kind === 'role-request') {
+            const existingMine = db.prepare('SELECT * FROM requests WHERE kind = ? AND LOWER(applicant) = LOWER(?) ORDER BY id DESC').all('role-request', actorName);
+            const activeOne = existingMine.find((r) => {
+              let rp = {};
+              try { rp = JSON.parse(r.payload_json || '{}'); } catch {}
+              if (rp.deleted) return false;
+              const isRejected = rp.reviewStage === 'reject' || (r.status === 'closed' && Array.isArray(rp.chat) && rp.chat.slice().reverse().find((x) => x.action === 'reject'));
+              return !isRejected;
+            });
+            if (activeOne) {
+              return json(409, { ok: false, error: `У вас уже есть активная заявка на роль (#${activeOne.issue_number}). Повторная подача возможна только после отказа.` });
+            }
+          }
           db.prepare('INSERT INTO requests (issue_number, kind, status, applicant, title, body, payload_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
             .run(issueNumber, kind, 'open', actorName, title, rawBody, JSON.stringify(payload), nowIso);
 
@@ -2158,7 +2171,13 @@ const server = http.createServer(async (req, res) => {
           notifyTelegramEvent('incomingRequest', { requestKind: reqRow.kind, url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/roles`, buttonText: 'Ответить в чате ↗', text: txt });
         } else {
           const appKey = Object.keys(notifStore.subscribers || {}).find((k) => k.toLowerCase() === String(reqRow.applicant).toLowerCase());
-          const appChatId = (appKey && notifStore.subscribers[appKey]?.chatId) || links.byGithub?.[reqRow.applicant]?.telegramId || '';
+          const directTgMatch = String(reqRow.applicant || '').match(/^(?:@?tg:)?(-?\d{5,20})$/i);
+          const payloadTgMatch = String(payload?.applicantTelegramId || payload?.telegram || '').match(/^(?:@?tg:)?(-?\d{5,20})$/i);
+          const appChatId = (appKey && notifStore.subscribers[appKey]?.chatId)
+            || links.byGithub?.[reqRow.applicant]?.telegramId
+            || (payloadTgMatch ? payloadTgMatch[1] : '')
+            || (directTgMatch ? directTgMatch[1] : '')
+            || '';
           if (/^-?\d{5,20}$/.test(String(appChatId))) {
             tgBotApi('sendMessage', {
               chat_id: String(appChatId), parse_mode: 'HTML', text: txt,

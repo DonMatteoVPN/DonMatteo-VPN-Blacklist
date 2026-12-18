@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.46
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.47
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -218,6 +218,8 @@
     syncingSources: new Set(),
     pendingRoleReqCount: 0,
     pendingSourceReqCount: 0,
+    myRoleRequestsCache: [],
+    legacyPublicReqCount: 0,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -1328,7 +1330,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.46)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.47)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -1374,6 +1376,78 @@
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.ok === false) throw new Error(data.error || `Telegram Auth HTTP ${res.status}`);
     return data;
+  }
+
+  function usePrivateRequestsApi() {
+    return Boolean(!state.vpsMode && getTelegramBackendUrl() && state.token);
+  }
+
+  async function privateReqApi(path, options = {}) {
+    const base = getTelegramBackendUrl();
+    if (!base) throw new Error('Не задан URL сервера для приватных заявок (telegramAuthUrl)');
+    if (!state.token) throw new Error('Требуется авторизация');
+    const res = await fetch(`${base}${path}`, {
+      cache: 'no-store',
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${state.token}`,
+        ...(options.headers || {}),
+      },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) {
+      const e = new Error(data.error || `HTTP ${res.status}`);
+      e.status = res.status;
+      e.code = data.code || '';
+      e.data = data;
+      throw e;
+    }
+    return data;
+  }
+
+  function getAutoTelegramContactForCurrentUser() {
+    if (!state.user) return '';
+    if (state.user.username) {
+      const u = String(state.user.username).replace(/^@+/, '').trim();
+      if (u) return `@${u}`;
+    }
+    if (state.tgWebAppUser?.username) {
+      const u = String(state.tgWebAppUser.username).replace(/^@+/, '').trim();
+      if (u) return `@${u}`;
+    }
+    if (state.user.telegramId) {
+      const tid = String(state.user.telegramId).replace(/\D/g, '');
+      if (tid) return `tg:${tid}`;
+    }
+    if (state.tgWebAppUser?.id) {
+      const tid = String(state.tgWebAppUser.id).replace(/\D/g, '');
+      if (tid) return `tg:${tid}`;
+    }
+    const linked = getLinkedTelegramForGithub(state.user.login);
+    if (linked?.username) return `@${String(linked.username).replace(/^@+/, '').trim()}`;
+    if (linked?.telegramId) return `tg:${String(linked.telegramId).replace(/\D/g, '')}`;
+    return '';
+  }
+
+  function autofillTelegramContactFields() {
+    const autoTg = getAutoTelegramContactForCurrentUser();
+    const roleTgInput = $('reqRoleTelegram');
+    const roleHint = $('reqRoleTelegramAutoHint');
+    if (roleTgInput && autoTg && (!roleTgInput.value.trim() || roleTgInput.dataset.autofilled === '1')) {
+      roleTgInput.value = autoTg;
+      roleTgInput.dataset.autofilled = '1';
+      if (roleHint) {
+        roleHint.textContent = 'Подставлено автоматически из вашего профиля Telegram (можно изменить).';
+        roleHint.classList.remove('hidden');
+      }
+    } else if (roleHint && !autoTg) {
+      roleHint.classList.add('hidden');
+    }
+    const srcContactInput = $('reqSrcContact');
+    if (srcContactInput && autoTg && !srcContactInput.value.trim()) {
+      srcContactInput.value = autoTg;
+    }
   }
 
   function getLinkedGithubForTelegramId(tgId) {
@@ -1448,8 +1522,11 @@
     renderAuthUi();
     syncAuthGateAndGuards();
     syncPlatformBanUi();
+    autofillTelegramContactFields();
+    hydrateCachedPortalAlerts();
     renderPublicRulesRoster();
     renderAdminRolesPage();
+    refreshPortalPriorityAlerts();
     return true;
   }
 
@@ -1827,6 +1904,8 @@
       }
 
       renderAuthUi();
+      autofillTelegramContactFields();
+      hydrateCachedPortalAlerts();
       renderPublicRulesRoster();
       renderAdminRolesPage();
       await syncRemoteNotifPrefsOnLogin();
@@ -5140,6 +5219,10 @@
 
     guestNotice?.classList.toggle('hidden', isAuthed);
     authedSec?.classList.toggle('hidden', !isAuthed);
+    if (isAuthed) {
+      autofillTelegramContactFields();
+      syncRoleApplyCardVisibility(state.myRoleRequestsCache);
+    }
 
     if (visPill) {
       visPill.textContent = canSeeRoster
@@ -5199,33 +5282,90 @@
   // ---------------------------------------------------------------------------
   // Community Applications: Role Requests & External Blacklist Source Requests
   // ---------------------------------------------------------------------------
+  function syncRoleApplyCardVisibility(myRoleIssues = null) {
+    const cardEl = $('roleApplyCard');
+    const toggleBtn = $('toggleRoleReqFormBtn');
+    const formEl = $('roleRequestForm');
+    const msgBox = $('roleReqMsg');
+    const list = Array.isArray(myRoleIssues) ? myRoleIssues : (Array.isArray(state.myRoleRequestsCache) ? state.myRoleRequestsCache : []);
+    if (!cardEl) return;
+
+    const nonDeleted = list.filter((iss) => iss && !iss.pull_request && !isRequestDeleted(iss));
+    const blockingReq = nonDeleted.find((iss) => getRequestStageFromIssue(iss) !== 'reject');
+    if (blockingReq) {
+      cardEl.classList.add('hidden');
+      formEl?.classList.add('hidden');
+      return;
+    }
+
+    cardEl.classList.remove('hidden');
+    const rejectedOne = nonDeleted.sort((a, b) => (Date.parse(b.updated_at || b.created_at || '') || 0) - (Date.parse(a.updated_at || a.created_at || '') || 0))[0];
+    if (rejectedOne && getRequestStageFromIssue(rejectedOne) === 'reject') {
+      const rejReason = String(rejectedOne?.payload?.previousRejectReason || '').trim();
+      const span = toggleBtn?.querySelector('span');
+      if (span) span.textContent = 'Подать повторную заявку';
+      if (msgBox && rejReason && formEl && !formEl.classList.contains('hidden')) {
+        msgBox.textContent = `Предыдущая заявка #${rejectedOne.number} была отклонена. Причина отказа: «${rejReason}». Вы можете подать повторную заявку (продолжение той же ветки).`;
+        msgBox.className = 'alert alert-err';
+      }
+    } else {
+      const span = toggleBtn?.querySelector('span');
+      if (span) span.textContent = 'Подать заявку на роль';
+    }
+  }
+
   async function handleRoleRequestSubmit(ev) {
     ev.preventDefault();
     if (!state.token || !state.user) { openModal('authModal'); return; }
 
     const roleId = $('reqRoleSelect')?.value || '';
-    const tgContact = $('reqRoleTelegram')?.value.trim() || '';
+    const tgContact = $('reqRoleTelegram')?.value.trim() || getAutoTelegramContactForCurrentUser();
     const reason = $('reqRoleReason')?.value.trim() || '';
     const msgBox = $('roleReqMsg');
-    if (!roleId || !tgContact || !reason) return;
+    if (!roleId || !tgContact || !reason) {
+      msgBox.textContent = 'Заполните все обязательные поля заявки.';
+      msgBox.className = 'alert alert-err';
+      return;
+    }
 
     const roleDef = getRoleDefById(roleId);
     const btn = $('submitRoleReqBtn');
     btn.disabled = true; btn.textContent = 'Отправка...';
 
     try {
+      const applicantTgId = String(state.user?.telegramId || state.tgWebAppUser?.id || '').replace(/\D/g, '');
       const payload = {
         applicant: state.user.login,
+        applicantTelegramId: applicantTgId,
         roleId,
         roleName: roleDef?.name || roleId,
         telegram: tgContact,
         reason,
         createdAt: new Date().toISOString(),
       };
+      const title = `[ROLE] Заявка на роль «${roleDef?.name || roleId}» от @${state.user.login}`;
+
+      if (usePrivateRequestsApi()) {
+        const resp = await privateReqApi('/api/private-requests', {
+          method: 'POST',
+          body: JSON.stringify({ kind: 'role-request', title, payload }),
+        });
+        $('reqRoleReason').value = '';
+        autofillTelegramContactFields();
+        const isResub = resp.mode === 'resubmitted';
+        showToast(isResub
+          ? `Повторная заявка #${resp.number} отправлена (приватный чат)!`
+          : `Приватная заявка на роль #${resp.number} отправлена! Переписка скрыта от GitHub.`);
+        await loadMyApplications('role-request');
+        if (state.canApproveRoleRequests) loadPendingRoleRequests();
+        refreshPortalPriorityAlerts();
+        return;
+      }
+
       const body = [
         `### 🙋 Заявка на роль: ${roleDef ? `${roleDef.icon} ${roleDef.name}` : roleId}`,
         '',
-        `- **Кандидат (GitHub):** @${state.user.login}`,
+        `- **Кандидат:** @${state.user.login}`,
         `- **Telegram для связи:** ${tgContact}`,
         `- **Желаемая роль:** \`${roleId}\``,
         '',
@@ -5235,47 +5375,28 @@
         `<!-- DM_ROLE_REQUEST ${JSON.stringify(payload)} -->`,
       ].join('\n');
 
-      const created = await submitCommunityIssue({
-        title: `[ROLE] Заявка на роль «${roleDef?.name || roleId}» от @${state.user.login}`,
-        body,
-        labels: ['role-request'],
-      });
-
-      $('reqRoleTelegram').value = '';
+      const created = await submitCommunityIssue({ title, body, labels: ['role-request'] });
       $('reqRoleReason').value = '';
+      autofillTelegramContactFields();
       msgBox.textContent = `✅ Заявка #${created.number} отправлена! Администратор рассмотрит её в панели управления.`;
       msgBox.className = 'alert';
       showToast(`Заявка на роль #${created.number} отправлена!`);
+      await loadMyApplications('role-request');
+      if (state.canApproveRoleRequests) loadPendingRoleRequests();
+      refreshPortalPriorityAlerts();
     } catch (err) {
+      if (err && err.code === 'ROLE_REQUEST_EXISTS') {
+        msgBox.textContent = err.message;
+        msgBox.className = 'alert';
+        showToast(err.message);
+        await loadMyApplications('role-request');
+        return;
+      }
       msgBox.textContent = `Ошибка отправки: ${err.message}`;
       msgBox.className = 'alert alert-err';
     } finally {
       btn.disabled = false; btn.textContent = 'Отправить заявку на роль';
     }
-  }
-
-  function normalizeExternalSourceUrl(rawUrl) {
-    let u = String(rawUrl || '').trim();
-    if (!u) return '';
-    u = u.replace(/#.*$/, '').replace(/\?.*$/, '');
-    const ghBlob = u.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/i);
-    if (ghBlob) u = `https://raw.githubusercontent.com/${ghBlob[1]}/${ghBlob[2]}/${ghBlob[3]}`;
-    u = u.replace(/^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/refs\/heads\/(.+)$/i, 'https://raw.githubusercontent.com/$1/$2/$3');
-    return u.replace(/\/+$/, '').toLowerCase();
-  }
-
-  function findExistingConfiguredSource(rawUrl, rawName = '', rawRepoUrl = '') {
-    const normUrl = normalizeExternalSourceUrl(rawUrl);
-    const normRepo = normalizeExternalSourceUrl(rawRepoUrl);
-    const nameLow = String(rawName || '').trim().toLowerCase();
-    const list = Array.isArray(state.config?.externalSources) ? state.config.externalSources : [];
-    for (const src of list) {
-      if (!src) continue;
-      if (normUrl && normalizeExternalSourceUrl(src.url) === normUrl) return src;
-      if (normRepo && src.repoUrl && normalizeExternalSourceUrl(src.repoUrl) === normRepo) return src;
-      if (nameLow && String(src.name || '').trim().toLowerCase() === nameLow && !normUrl) return src;
-    }
-    return null;
   }
 
   function canSyncExternalSources() {
@@ -5350,6 +5471,61 @@
       const normUrl = normalizeExternalSourceUrl(url);
       const normRepo = normalizeExternalSourceUrl(repoUrl);
       const myLoginLow = String(state.user.login || '').toLowerCase();
+      const applicantTgId = String(state.user?.telegramId || state.tgWebAppUser?.id || '').replace(/\D/g, '');
+
+      if (usePrivateRequestsApi()) {
+        const srcPayload = {
+          applicant: state.user.login,
+          applicantTelegramId: applicantTgId,
+          id: slug,
+          name,
+          url,
+          repoUrl,
+          contact: contact || getAutoTelegramContactForCurrentUser(),
+          desc,
+          createdAt: new Date().toISOString(),
+        };
+        const title = `[SOURCE] Добавить внешний список «${name}» от @${state.user.login}`;
+        const resp = await privateReqApi('/api/private-requests', {
+          method: 'POST',
+          body: JSON.stringify({ kind: 'source-request', title, payload: srcPayload }),
+        });
+        if (resp.mode === 'exists_open') {
+          const rNum = resp.request?.number;
+          msgBox.textContent = `ℹ️ Заявка на эту базу уже есть (#${rNum}). Новая ветка не создана.`;
+          msgBox.className = 'alert';
+          showToast(`Заявка уже существует (#${rNum})`);
+          return;
+        }
+        if (resp.mode === 'exists_rejected') {
+          const rNum = resp.request?.number;
+          msgBox.textContent = `⚠️ Заявка на эту базу уже подавалась (#${rNum}) и ранее была отклонена. Причина отказа: «${resp.previousRejectReason || 'не указана'}». Новая ветка не создана.`;
+          msgBox.className = 'alert alert-err';
+          showToast(`База ранее была отклонена (#${rNum})`);
+          return;
+        }
+        $('reqSrcName').value = ''; $('reqSrcUrl').value = '';
+        $('reqSrcRepo').value = ''; $('reqSrcDesc').value = '';
+        if ($('reqSrcRulesAgree')) $('reqSrcRulesAgree').checked = false;
+        autofillTelegramContactFields();
+        if (resp.mode === 'resubmitted') {
+          msgBox.textContent = `🔄 Заявка #${resp.number} повторно открыта на рассмотрение как продолжение существующей приватной ветки. Причина предыдущего отказа: «${resp.previousRejectReason || 'не указана'}».`;
+          msgBox.className = 'alert';
+          showToast(`Заявка #${resp.number} повторно подана!`);
+        } else if (resp.mode === 'appended') {
+          msgBox.textContent = `ℹ️ Заявка на эту базу уже существует (#${resp.number}). Ваше сообщение добавлено в существующий приватный чат.`;
+          msgBox.className = 'alert';
+          showToast(`Сообщение добавлено в заявку #${resp.number}`);
+        } else {
+          msgBox.textContent = `✅ Приватная заявка #${resp.number} отправлена! Переписка скрыта от посторонних и GitHub.`;
+          msgBox.className = 'alert';
+          showToast(`Приватная заявка на базу #${resp.number} отправлена!`);
+        }
+        await loadMyApplications('source-request');
+        if (state.canApproveSourceRequests) loadPendingSourceRequests();
+        refreshPortalPriorityAlerts();
+        return;
+      }
 
       // 1. Check if this database is ALREADY connected in config.externalSources
       const alreadyAdded = findExistingConfiguredSource(url, name, repoUrl);
@@ -5793,8 +5969,8 @@ ${desc}`;
       });
     }
 
-    if (state.authMode === 'telegram') {
-      return tgBackendApi('/api/admin/manage-request', {
+    if (usePrivateRequestsApi()) {
+      return privateReqApi('/api/private-requests/manage', {
         method: 'POST',
         body: JSON.stringify({ issueNumber: num, kind, state: nextState, stateReason, addLabels, removeLabels }),
       });
@@ -5843,12 +6019,21 @@ ${desc}`;
     }[action] || 'Сообщение';
 
     if (state.vpsMode) {
-      await vpsApi('/api/vps/requests/chat', {
+      const r = await vpsApi('/api/vps/requests/chat', {
         method: 'POST',
         body: JSON.stringify({ issueNumber: Number(issueNumber), action, message, updatedUrl, previousRejectReason: previousRejectReason || undefined }),
       });
       notifyExtensionDataChanged();
-      return;
+      return r;
+    }
+
+    if (usePrivateRequestsApi()) {
+      const r = await privateReqApi('/api/private-requests/chat', {
+        method: 'POST',
+        body: JSON.stringify({ issueNumber: Number(issueNumber), kind, action, role, message, updatedUrl, previousRejectReason: previousRejectReason || undefined }),
+      });
+      notifyExtensionDataChanged();
+      return r;
     }
 
     const payload = {
@@ -5872,7 +6057,7 @@ ${desc}`;
   }
 
   async function fetchApplicationChatMessages(iss) {
-    if (state.vpsMode) {
+    if (state.vpsMode || iss?.private || (usePrivateRequestsApi() && Array.isArray(iss?.payload?.chat))) {
       const arr = Array.isArray(iss?.payload?.chat) ? iss.payload.chat : [];
       return arr;
     }
@@ -5958,9 +6143,16 @@ ${desc}`;
         state.inFlightAppActions.add(lockKey);
         sendBtn.disabled = true; sendBtn.textContent = '...';
         try {
-          await postApplicationChatMessage(iss.number, { kind, action: 'message', role: viewerRole, message: text });
+          const chatResp = await postApplicationChatMessage(iss.number, { kind, action: 'message', role: viewerRole, message: text });
           inp.value = '';
-          showToast('Сообщение отправлено (уведомление доставится в Telegram и расширение)');
+          if (chatResp?.request?.payload) iss.payload = chatResp.request.payload;
+          if (chatResp?.notified) {
+            showToast('Сообщение отправлено! Уведомление доставлено в Telegram.');
+          } else if (chatResp?.notifyError) {
+            showToast(`Сохранено в приватном чате. Telegram: ${chatResp.notifyError} (нужно нажать /start в боте)`, 5200);
+          } else {
+            showToast('Сообщение отправлено в приватный чат.');
+          }
           const updated = await fetchApplicationChatMessages(iss);
           if (listBox) { listBox.innerHTML = renderApplicationChatHtml(updated); listBox.scrollTop = listBox.scrollHeight; }
         } catch (err) { showToast(`Ошибка отправки: ${err.message}`); }
@@ -6152,18 +6344,28 @@ ${desc}`;
     try {
       const rawIssues = state.vpsMode
         ? await vpsApi(`/api/vps/requests?kind=${kind}&mine=1`)
-        : await ghApi(`/repos/${state.repoFull}/issues?state=all&labels=${kind}&per_page=40`);
+        : (usePrivateRequestsApi()
+          ? (await privateReqApi(`/api/private-requests?kind=${kind}&mine=1`)).requests
+          : await ghApi(`/repos/${state.repoFull}/issues?state=all&labels=${kind}&per_page=40`));
       const myLoginLow = String(state.user.login || '').toLowerCase();
+      const myTgId = String(state.user?.telegramId || '').replace(/\D/g, '');
       const markerRx = isRole ? /<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/ : /<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/;
 
       // STRICT PRIVACY: filter strictly to non-deleted applications owned by the logged-in user!
       const mine = (Array.isArray(rawIssues) ? rawIssues : []).filter((iss) => {
         if (!iss || iss.pull_request || isRequestDeleted(iss)) return false;
-        let applicant = String(iss.user?.login || '').toLowerCase();
+        if (usePrivateRequestsApi() || state.vpsMode) return true;
+        let applicant = String(iss.payload?.applicant || iss.user?.login || '').toLowerCase();
         const m = String(iss.body || '').match(markerRx);
         if (m) { try { const p = JSON.parse(m[1]); if (p?.applicant) applicant = String(p.applicant).toLowerCase(); } catch {} }
-        return applicant === myLoginLow;
+        const appTg = String(iss.payload?.applicantTelegramId || '').replace(/\D/g, '');
+        return applicant === myLoginLow || (myTgId && appTg && appTg === myTgId);
       });
+
+      if (isRole) {
+        state.myRoleRequestsCache = mine;
+        syncRoleApplyCardVisibility(mine);
+      }
 
       if (!mine.length) {
         cardEl.classList.add('hidden');
@@ -6213,6 +6415,54 @@ ${desc}`;
     }
   }
 
+  async function checkLegacyPublicRequestsButton() {
+    const btns = [$('migrateLegacyReqsBtn'), $('migrateLegacySrcReqsBtn')].filter(Boolean);
+    if (!btns.length) return;
+    if (!usePrivateRequestsApi() || !state.canManageRoles) {
+      btns.forEach((b) => b.classList.add('hidden'));
+      return;
+    }
+    try {
+      const r = await privateReqApi('/api/admin/legacy-requests-count', { method: 'GET' });
+      const cnt = Number(r?.count || 0);
+      state.legacyPublicReqCount = cnt;
+      btns.forEach((b) => {
+        b.classList.toggle('hidden', cnt <= 0);
+        b.textContent = `Скрыть старые заявки (${cnt})`;
+      });
+    } catch {
+      btns.forEach((b) => b.classList.add('hidden'));
+    }
+  }
+
+  async function runLegacyRequestsMigration(btnEl) {
+    if (!usePrivateRequestsApi() || !state.canManageRoles) return;
+    if (btnEl && btnEl.dataset.armed !== '1') {
+      btnEl.dataset.armed = '1';
+      btnEl.textContent = 'Точно перенести и очистить?';
+      setTimeout(() => {
+        if (btnEl.isConnected && btnEl.dataset.armed === '1' && !btnEl.disabled) {
+          delete btnEl.dataset.armed;
+          btnEl.textContent = `Скрыть старые заявки (${state.legacyPublicReqCount || ''})`;
+        }
+      }, 5000);
+      return;
+    }
+    if (btnEl) { delete btnEl.dataset.armed; btnEl.disabled = true; btnEl.textContent = 'Перенос...'; }
+    try {
+      const res = await privateReqApi('/api/admin/migrate-legacy-requests', { method: 'POST', body: '{}' });
+      showToast(`Готово! Перенесено заявок: ${res.migrated}, удалено публичных комментов: ${res.wipedComments}.`);
+      checkLegacyPublicRequestsButton();
+      loadPendingRoleRequests();
+      loadPendingSourceRequests();
+      refreshPortalPriorityAlerts();
+    } catch (err) {
+      showToast(`Ошибка переноса: ${err.message}`);
+    } finally {
+      if (btnEl) btnEl.disabled = false;
+    }
+  }
+
   async function loadPendingRoleRequests() {
     const cardEl = $('pendingRoleRequestsCard');
     const listEl = $('pendingRoleRequestsList');
@@ -6227,7 +6477,10 @@ ${desc}`;
     try {
       const issues = state.vpsMode
         ? await vpsApi('/api/vps/requests?kind=role-request&state=all')
-        : await ghApi(`/repos/${state.repoFull}/issues?state=all&labels=role-request&per_page=60`);
+        : (usePrivateRequestsApi()
+          ? (await privateReqApi('/api/private-requests?kind=role-request&state=all')).requests
+          : await ghApi(`/repos/${state.repoFull}/issues?state=all&labels=role-request&per_page=60`));
+      checkLegacyPublicRequestsButton().catch(() => {});
       const allItems = (Array.isArray(issues) ? issues : []).filter((i) => i && !i.pull_request && !isRequestDeleted(i));
 
       const buckets = { active: [], waiting: [], history: [] };
@@ -6427,7 +6680,10 @@ ${desc}`;
     try {
       const issues = state.vpsMode
         ? await vpsApi('/api/vps/requests?kind=source-request&state=all')
-        : await ghApi(`/repos/${state.repoFull}/issues?state=all&labels=source-request&per_page=60`);
+        : (usePrivateRequestsApi()
+          ? (await privateReqApi('/api/private-requests?kind=source-request&state=all')).requests
+          : await ghApi(`/repos/${state.repoFull}/issues?state=all&labels=source-request&per_page=60`));
+      checkLegacyPublicRequestsButton().catch(() => {});
       const allItems = (Array.isArray(issues) ? issues : []).filter((i) => i && !i.pull_request && !isRequestDeleted(i));
 
       const buckets = { active: [], waiting: [], history: [] };
@@ -7649,6 +7905,34 @@ ${desc}`;
     return login ? `dm_portal_inbox_v674_${login}` : '';
   }
 
+  function getPortalAlertsCacheKey() {
+    const login = String(state.user?.linkedGithub || state.user?.login || '').trim().toLowerCase();
+    return login ? `dm_portal_alerts_cache_v6747_${login}` : '';
+  }
+
+  function saveCachedPortalAlerts(list) {
+    const key = getPortalAlertsCacheKey();
+    if (!key) return;
+    try {
+      localStorage.setItem(key, JSON.stringify((Array.isArray(list) ? list : []).slice(0, 120)));
+    } catch {}
+  }
+
+  function hydrateCachedPortalAlerts() {
+    const key = getPortalAlertsCacheKey();
+    if (!key) return;
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) || '[]');
+      if (Array.isArray(raw) && raw.length) {
+        const { readKeys, dismissedKeys } = loadPortalInboxState();
+        state.portalAlerts = raw
+          .filter((a) => a && a.key && !dismissedKeys.has(String(a.key)))
+          .map((a) => ({ ...a, read: Boolean(a.read || readKeys.has(String(a.key))) }));
+        renderPortalPriorityBar();
+      }
+    } catch {}
+  }
+
   function loadPortalInboxState() {
     const key = getPortalInboxStorageKey();
     if (!key) return { readKeys: new Set(), dismissedKeys: new Set() };
@@ -7680,6 +7964,7 @@ ${desc}`;
     readKeys.add(String(alertKey));
     savePortalInboxState(readKeys, dismissedKeys);
     state.portalAlerts = state.portalAlerts.map((a) => (a.key === alertKey ? { ...a, read: true } : a));
+    saveCachedPortalAlerts(state.portalAlerts);
     if (!silent) {
       renderPortalPriorityBar();
       if (!$('portalInboxModal')?.classList.contains('hidden')) renderPortalInboxModal();
@@ -7692,6 +7977,7 @@ ${desc}`;
     dismissedKeys.add(String(alertKey));
     savePortalInboxState(readKeys, dismissedKeys);
     state.portalAlerts = state.portalAlerts.filter((a) => a.key !== alertKey);
+    saveCachedPortalAlerts(state.portalAlerts);
     renderPortalPriorityBar();
     if (!$('portalInboxModal')?.classList.contains('hidden')) renderPortalInboxModal();
   }
@@ -7701,6 +7987,7 @@ ${desc}`;
     for (const a of state.portalAlerts) readKeys.add(String(a.key));
     savePortalInboxState(readKeys, dismissedKeys);
     state.portalAlerts = state.portalAlerts.map((a) => ({ ...a, read: true }));
+    saveCachedPortalAlerts(state.portalAlerts);
     renderPortalPriorityBar();
     renderPortalInboxModal();
   }
@@ -7712,6 +7999,7 @@ ${desc}`;
     }
     savePortalInboxState(readKeys, dismissedKeys);
     state.portalAlerts = state.portalAlerts.filter((a) => !a.read);
+    saveCachedPortalAlerts(state.portalAlerts);
     renderPortalPriorityBar();
     renderPortalInboxModal();
   }
@@ -7796,10 +8084,16 @@ ${desc}`;
     }
 
     // 2. Private Application Chat & Status Updates (role-request & source-request)
+    let reqFetchOk = false;
     try {
       let accessibleIssues = [];
       if (state.vpsMode) {
         accessibleIssues = await vpsApi('/api/vps/requests?all_accessible=1');
+        reqFetchOk = true;
+      } else if (usePrivateRequestsApi()) {
+        const pr = await privateReqApi('/api/private-requests?kind=all&state=all');
+        accessibleIssues = Array.isArray(pr?.requests) ? pr.requests : [];
+        reqFetchOk = true;
       } else {
         const [rRes, sRes] = await Promise.all([
           ghApiConditional(`/repos/${state.repoFull}/issues?state=all&labels=role-request&per_page=60`),
@@ -7808,6 +8102,7 @@ ${desc}`;
         const rArr = Array.isArray(rRes.data) ? rRes.data.map((x) => ({ ...x, _kind: 'role-request' })) : [];
         const sArr = Array.isArray(sRes.data) ? sRes.data.map((x) => ({ ...x, _kind: 'source-request' })) : [];
         accessibleIssues = [...rArr, ...sArr];
+        reqFetchOk = true;
       }
 
       let liveRoleActive = 0;
@@ -7861,7 +8156,7 @@ ${desc}`;
         }
 
         let chatMessages = [];
-        if (state.vpsMode) {
+        if (state.vpsMode || iss.private || (usePrivateRequestsApi() && Array.isArray(iss.payload?.chat))) {
           chatMessages = Array.isArray(iss.payload?.chat) ? iss.payload.chat : [];
         } else if ((iss.comments || 0) > 0) {
           try {
@@ -7918,7 +8213,19 @@ ${desc}`;
       if (state.canApproveRoleRequests) state.pendingRoleReqCount = liveRoleActive;
       if (state.canApproveSourceRequests) state.pendingSourceReqCount = liveSourceActive;
       updateAdminRequestBadges();
-    } catch {}
+    } catch {
+      reqFetchOk = false;
+    }
+
+    // Preserve previous unread request/chat alerts if live fetch failed transiently (never wipe bell badge!)
+    if (!reqFetchOk && Array.isArray(state.portalAlerts) && state.portalAlerts.length) {
+      for (const prev of state.portalAlerts) {
+        if (!prev || prev.kind === 'appeal' || dismissedKeys.has(prev.key)) continue;
+        if (!collected.some((x) => x.key === prev.key)) {
+          collected.push({ ...prev, read: Boolean(prev.read || readKeys.has(prev.key)) });
+        }
+      }
+    }
 
     // Sort newest first, unread on top
     collected.sort((a, b) => {
@@ -7927,6 +8234,7 @@ ${desc}`;
     });
 
     state.portalAlerts = collected;
+    saveCachedPortalAlerts(collected);
     renderPortalPriorityBar();
     if (!$('portalInboxModal')?.classList.contains('hidden')) renderPortalInboxModal();
   }
@@ -9633,13 +9941,20 @@ ${desc}`;
     });
 
     // Role Application Form
+    $('reqRoleTelegram')?.addEventListener('input', () => {
+      if ($('reqRoleTelegram')) delete $('reqRoleTelegram').dataset.autofilled;
+    });
     $('toggleRoleReqFormBtn')?.addEventListener('click', () => {
+      autofillTelegramContactFields();
       $('roleRequestForm')?.classList.toggle('hidden');
       $('roleReqMsg')?.classList.add('hidden');
+      syncRoleApplyCardVisibility(state.myRoleRequestsCache);
     });
     $('cancelRoleReqBtn')?.addEventListener('click', () => $('roleRequestForm')?.classList.add('hidden'));
     $('roleRequestForm')?.addEventListener('submit', handleRoleRequestSubmit);
     $('refreshRoleReqsBtn')?.addEventListener('click', loadPendingRoleRequests);
+    $('migrateLegacyReqsBtn')?.addEventListener('click', (e) => runLegacyRequestsMigration(e.currentTarget));
+    $('migrateLegacySrcReqsBtn')?.addEventListener('click', (e) => runLegacyRequestsMigration(e.currentTarget));
 
     // External Source Application Form
     $('openSourceRequestBtn')?.addEventListener('click', () => {
@@ -9648,6 +9963,7 @@ ${desc}`;
         showToast('Войдите через GitHub, чтобы предложить сторонний список банов');
         return;
       }
+      autofillTelegramContactFields();
       $('sourceRequestCard')?.classList.toggle('hidden');
       $('sourceReqMsg')?.classList.add('hidden');
     });

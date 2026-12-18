@@ -43,6 +43,7 @@ jobs:
           mkdir -p _site/data _site/feeds _site/assets _site/evidence _site/extension
           cp -R site/. _site/
           cp -R data/. _site/data/
+          rm -f _site/data/private-requests.enc.json
           cp -R feeds/. _site/feeds/
           cp -R assets/. _site/assets/
           cp -R evidence/. _site/evidence/

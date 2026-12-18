@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.7.46
+ *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.7.47
  *  - 3-Layer Deduplication: NEVER re-sends old alerts after updates!
  *    1) State inside `data/cases/.tg-notified-state.json` (preserved across updates)
  *    2) Per-case `notifiedKeys[]` stored directly inside `data/cases/<id>.json`
@@ -50,7 +50,7 @@ async function ghApi(endpoint, options = {}) {
     ...options,
     headers: {
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.7.46',
+      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.7.47',
       ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
       ...(options.headers || {}),
     },
@@ -72,6 +72,31 @@ function resolveUserRoleId(rolesJson, login) {
   return null;
 }
 
+
+function extractNumericTelegramId(raw) {
+  const s = String(raw || '').trim();
+  const m = s.match(/^(?:@?tg:)?(-?\d{5,20})$/i);
+  return m ? m[1] : '';
+}
+
+function resolveChatIdForIdentity(loginOrId, notifStore, linksJson) {
+  const raw = String(loginOrId || '').replace(/^@+/, '').trim();
+  if (!raw) return '';
+  const directTg = extractNumericTelegramId(raw);
+  if (directTg) return directTg;
+  const low = raw.toLowerCase();
+  const subs = notifStore?.subscribers || {};
+  const subKey = Object.keys(subs).find((k) => k.toLowerCase() === low);
+  if (subKey && /^-?\d{5,20}$/.test(String(subs[subKey]?.chatId || '').trim())) {
+    return String(subs[subKey].chatId).trim();
+  }
+  const byGh = linksJson?.byGithub || {};
+  const linkKey = Object.keys(byGh).find((k) => k.toLowerCase() === low);
+  if (linkKey && /^-?\d{5,20}$/.test(String(byGh[linkKey]?.telegramId || '').trim())) {
+    return String(byGh[linkKey].telegramId).trim();
+  }
+  return '';
+}
 
 function resolveUserRoleDef(rolesJson, login) {
   const rId = resolveUserRoleId(rolesJson, login);
@@ -365,7 +390,7 @@ function markCaseNotifiedKey(tgId, key) {
 }
 
 
-async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pagesUrl, config) {
+async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pagesUrl, config, linksJson = { byGithub: {}, byTelegram: {} }) {
   if (/^(1|true|yes)$/i.test(String(process.env.SKIP_APP_CHAT_ALERTS || '').trim())) return false;
   if (!GITHUB_TOKEN || !BOT_TOKEN) return false;
   let dirty = false;
@@ -373,7 +398,7 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
   if (!subs.length) return false;
 
   const mandatoryMap = config?.mandatoryNotifications || {};
-  const cacheVer = String(config?.version || '6.7.46');
+  const cacheVer = String(config?.version || '6.7.47');
   const useMiniApp = Boolean(config?.telegramMiniAppEnabled);
 
   for (const label of ['role-request', 'source-request']) {
@@ -506,8 +531,10 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
                 }, useMiniApp, cacheVer);
               }
             } else if (applicantLogin) {
-              const appSubEntry = subs.find(([l]) => l.toLowerCase() === applicantLogin.toLowerCase());
-              const cid = appSubEntry ? String(appSubEntry[1]?.chatId || '').trim() : '';
+              let parsedApplicantTg = '';
+              if (pm) { try { const po = JSON.parse(pm[1]); parsedApplicantTg = String(po?.applicantTelegramId || po?.telegram || '').trim(); } catch {} }
+              const cid = resolveChatIdForIdentity(applicantLogin, notifStore, linksJson)
+                || extractNumericTelegramId(parsedApplicantTg);
               if (cid && /^-?\d{5,20}$/.test(cid) && !sentChatIds.has(cid)) {
                 sentChatIds.add(cid);
                 await sendTelegramRich(cid, {
@@ -558,7 +585,7 @@ async function run() {
       text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n${TEST_LOGIN ? `👤 Аккаунт: <code>@${escapeHtml(TEST_LOGIN)}</code>\n` : ''}🔔 Telegram-бот работает корректно!`,
       eventUrl: `${pagesUrl}/#/feed`,
       buttonText: 'Открыть форум ↗',
-    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.46'));
+    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.47'));
     console.log(`Sent direct workflow_dispatch test alert to ${TEST_CHAT_ID}`);
   }
 
@@ -573,7 +600,7 @@ async function run() {
   }
 
   const subs = Object.entries(notifStore.subscribers || {});
-  const appDirty = await dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pagesUrl, config);
+  const appDirty = await dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pagesUrl, config, linksJson);
   const nowMs = Date.now();
   const COLD_START_WINDOW_MS = 20 * 60 * 1000;
   let stateDirty = false;
@@ -642,7 +669,7 @@ async function run() {
         if (decision.send) {
           const cid = String(sub.chatId).trim();
           const rich = formatRichMessage(ev, config, pagesUrl, decision.mandatory, decision.stakeholderCtx || null);
-          await sendTelegramRich(cid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.46'));
+          await sendTelegramRich(cid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.47'));
           sentChatIds.add(cid);
           sentCount += 1;
         }
@@ -661,7 +688,7 @@ async function run() {
             const rich = formatRichMessage(ev, config, pagesUrl, true, {
               type: 'source_author', isComplaintAuthor: false, isSourceAuthor: true, sourceNames: [String(cfgSrc.name || cfgSrc.id)],
             });
-            await sendTelegramRich(directCid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.46'));
+            await sendTelegramRich(directCid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.47'));
             sentChatIds.add(directCid);
             sentCount += 1;
           }

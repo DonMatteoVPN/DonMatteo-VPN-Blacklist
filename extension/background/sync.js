@@ -751,13 +751,43 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
   const prevSeenApps = Array.isArray(prevSnap?.__seenApps) ? prevSnap.__seenApps : [];
   const nextSeenApps = new Set(prevSeenApps);
   const authRec = await getStoredAuth();
-  const currentLoginLower = String(verifiedUser?.login || authRec?.user?.login || '').toLowerCase();
+  const currentLoginLower = String(verifiedUser?.login || tgAuth?.user?.linkedGithub || tgAuth?.user?.login || authRec?.user?.login || '').toLowerCase();
+  const myIdentities = new Set();
+  const addMyId = (v) => {
+    const clean = String(v || '').replace(/^@+/, '').trim().toLowerCase();
+    if (!clean) return;
+    myIdentities.add(clean);
+    const m = clean.match(/^(?:tg:)?(\d{5,20})$/);
+    if (m) { myIdentities.add(m[1]); myIdentities.add(`tg:${m[1]}`); }
+  };
+  addMyId(verifiedUser?.login);
+  addMyId(verifiedUser?.telegramId);
+  addMyId(authRec?.user?.login);
+  addMyId(tgAuth?.user?.login);
+  addMyId(tgAuth?.user?.linkedGithub);
+  addMyId(tgAuth?.user?.id);
 
-  if (canApproveRoleRequests || canApproveSourceRequests || currentLoginLower) {
+  if (canApproveRoleRequests || canApproveSourceRequests || myIdentities.size > 0) {
     const ghHeaders = { Accept: 'application/vnd.github+json', ...(authRec?.token ? { Authorization: `Bearer ${authRec.token}` } : {}) };
-    const tgBase = String(config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
+    const tgBase = String(tgAuth?.authServerUrl || config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
+    const privateBearer = tgAuth?.sessionToken || authRec?.token || '';
 
-    const fetchIssuesWithFallback = async (lbl) => {
+    const fetchPrivateRequestsAll = async () => {
+      if (!tgBase || !privateBearer) return null;
+      try {
+        const pr = await fetch(`${tgBase}/api/private-requests?kind=all&state=all`, {
+          cache: 'no-store',
+          headers: { Authorization: `Bearer ${privateBearer}` },
+        });
+        if (pr.ok) {
+          const d = await pr.json().catch(() => null);
+          if (Array.isArray(d?.requests)) return d.requests;
+        }
+      } catch (_) {}
+      return null;
+    };
+
+    const fetchLegacyIssuesFallback = async (lbl) => {
       try {
         const res = await fetch(`https://api.github.com/repos/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues?state=all&labels=${lbl}&per_page=50`, { cache: 'no-store', headers: ghHeaders });
         if (res.ok) {
@@ -765,19 +795,10 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
           if (Array.isArray(d)) return d;
         }
       } catch (_) {}
-      if (tgBase) {
-        try {
-          const pr = await fetch(`${tgBase}/api/issues?state=all&labels=${lbl}&per_page=50`, { cache: 'no-store' });
-          if (pr.ok) {
-            const d = await pr.json().catch(() => null);
-            if (Array.isArray(d?.issues)) return d.issues;
-          }
-        } catch (_) {}
-      }
       return [];
     };
 
-    const fetchCommentsWithFallback = async (issNum) => {
+    const fetchLegacyCommentsFallback = async (issNum) => {
       try {
         const cr = await fetch(`https://api.github.com/repos/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/${issNum}/comments?per_page=60`, { cache: 'no-store', headers: ghHeaders });
         if (cr.ok) {
@@ -785,35 +806,40 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
           if (Array.isArray(d)) return d;
         }
       } catch (_) {}
-      if (tgBase) {
-        try {
-          const pr = await fetch(`${tgBase}/api/issue-comments?issue=${issNum}&per_page=60`, { cache: 'no-store' });
-          if (pr.ok) {
-            const d = await pr.json().catch(() => null);
-            if (Array.isArray(d?.items)) return d.items;
-          }
-        } catch (_) {}
-      }
       return [];
     };
 
-    for (const lbl of ['role-request', 'source-request']) {
+    const privateList = await fetchPrivateRequestsAll();
+    const groups = privateList !== null
+      ? [
+          ['role-request', privateList.filter((x) => x && x.kind === 'role-request'), true],
+          ['source-request', privateList.filter((x) => x && x.kind === 'source-request'), true],
+        ]
+      : [
+          ['role-request', await fetchLegacyIssuesFallback('role-request'), false],
+          ['source-request', await fetchLegacyIssuesFallback('source-request'), false],
+        ];
+
+    for (const [lbl, issues, isPrivateMode] of groups) {
       const isRoleReq = lbl === 'role-request';
       const isApproverForKind = isRoleReq ? canApproveRoleRequests : canApproveSourceRequests;
       try {
-        const issues = await fetchIssuesWithFallback(lbl);
         for (const iss of (Array.isArray(issues) ? issues : [])) {
           if (!iss || iss.pull_request) continue;
           const issLabels = (iss.labels || []).map((l) => String(l?.name || '').toLowerCase());
           if (issLabels.includes('status:deleted')) continue;
           const isArchived = issLabels.includes('status:archived');
           const isResubmitted = issLabels.includes('status:resubmitted');
-          const markerRx = isRoleReq ? /<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/ : /<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/;
-          const pm = String(iss.body || '').match(markerRx);
-          let applicantName = String(iss.user?.login || 'user').replace(/^@+/, '').trim();
-          if (pm) { try { const parsed = JSON.parse(pm[1]); if (parsed?.applicant) applicantName = String(parsed.applicant).replace(/^@+/, '').trim(); } catch {} }
-          const applicantLower = applicantName.toLowerCase();
-          const isMyApplication = Boolean(currentLoginLower && applicantLower === currentLoginLower);
+
+          let applicantName = String(iss.payload?.applicant || iss.user?.login || 'user').replace(/^@+/, '').trim();
+          if (!isPrivateMode) {
+            const markerRx = isRoleReq ? /<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/ : /<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/;
+            const pm = String(iss.body || '').match(markerRx);
+            if (pm) { try { const parsed = JSON.parse(pm[1]); if (parsed?.applicant) applicantName = String(parsed.applicant).replace(/^@+/, '').trim(); } catch {} }
+          }
+          const appLow = applicantName.toLowerCase();
+          const appTg = String(iss.payload?.applicantTelegramId || '').replace(/\D/g, '');
+          const isMyApplication = Boolean(myIdentities.has(appLow) || (appTg && (myIdentities.has(appTg) || myIdentities.has(`tg:${appTg}`))));
 
           if (!isApproverForKind && !isMyApplication) continue;
 
@@ -836,38 +862,45 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
             }
           }
 
-          const comments = await fetchCommentsWithFallback(iss.number);
-          if (comments.length) {
+          let chatList = [];
+          if (isPrivateMode && Array.isArray(iss.payload?.chat)) {
+            chatList = iss.payload.chat;
+          } else if (!isPrivateMode) {
+            const comments = await fetchLegacyCommentsFallback(iss.number);
             for (const cm of (Array.isArray(comments) ? comments : [])) {
               const cmMatch = String(cm?.body || '').match(/<!--\s*DM_APP_CHAT\s*([\s\S]*?)\s*-->/);
               if (!cmMatch) continue;
-              let chatObj = null;
-              try { chatObj = JSON.parse(cmMatch[1]); } catch {}
-              if (!chatObj) continue;
+              try {
+                const parsed = JSON.parse(cmMatch[1]);
+                chatList.push({ id: cm.id, actor: parsed.actor || cm.user?.login || 'user', action: parsed.action || 'message', message: parsed.message || '' });
+              } catch {}
+            }
+          }
 
-              const cKey = `appchat:${iss.number}:${cm.id}`;
-              if (!nextSeenApps.has(cKey)) {
-                nextSeenApps.add(cKey);
-                const senderLower = String(chatObj.actor || cm.user?.login || '').toLowerCase();
-                if (prevSnap && senderLower !== currentLoginLower) {
-                  const actionTitles = {
-                    approve: `Заявка #${iss.number} одобрена`,
-                    reject: `Заявка #${iss.number} отклонена`,
-                    resubmit: `Заявка #${iss.number}: повторная подача`,
-                    needs_revision: `Заявка #${iss.number}: нужна доработка`,
-                    clarification: `Заявка #${iss.number}: запрос пояснений`,
-                    message: `Чат по заявке #${iss.number}`,
-                  };
-                  triggered.push({
-                    eventKey: `requestChat:${iss.number}:${cm.id}`,
-                    kind: 'requestChat',
-                    alwaysDeliver: true,
-                    icon: '',
-                    title: actionTitles[chatObj.action] || `Сообщение по заявке #${iss.number}`,
-                    body: `@${chatObj.actor || cm.user?.login || 'user'}: ${String(chatObj.message || iss.title || '').slice(0, 140)}`,
-                    url: `${BL_SYNC.portalUrl}/${isMyApplication ? targetRoute : '#/roles'}`,
-                  });
-                }
+          for (const cm of chatList) {
+            const cKey = `appchat:${iss.number}:${cm.id}`;
+            if (!nextSeenApps.has(cKey)) {
+              nextSeenApps.add(cKey);
+              const senderRaw = String(cm.actor || '').replace(/^@+/, '').trim().toLowerCase();
+              const isSelfMsg = Boolean(senderRaw && (myIdentities.has(senderRaw) || (currentLoginLower && senderRaw === currentLoginLower)));
+              if (!isSelfMsg) {
+                const actionTitles = {
+                  approve: `Заявка #${iss.number} одобрена`,
+                  reject: `Заявка #${iss.number} отклонена`,
+                  resubmit: `Заявка #${iss.number}: повторная подача`,
+                  needs_revision: `Заявка #${iss.number}: нужна доработка`,
+                  clarification: `Заявка #${iss.number}: запрос пояснений`,
+                  message: `Чат по заявке #${iss.number}`,
+                };
+                triggered.push({
+                  eventKey: `requestChat:${iss.number}:${cm.id}`,
+                  kind: 'requestChat',
+                  alwaysDeliver: true,
+                  icon: '',
+                  title: actionTitles[cm.action] || `Сообщение по заявке #${iss.number}`,
+                  body: `@${cm.actor || 'user'}: ${String(cm.message || iss.title || '').slice(0, 140)}`,
+                  url: `${BL_SYNC.portalUrl}/${isMyApplication && !isApproverForKind ? targetRoute : '#/roles'}`,
+                });
               }
             }
           }
