@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-18T08:54:37.082Z",
+  "updatedAt": "2026-12-18T11:23:55.190Z",
   "sentKeys": [
     "report:12345:2026-12-10T18:10:43Z",
     "ext:1215:2026-12-10",
@@ -21,6 +21,7 @@
     "app-chat:6:7835475341",
     "app-chat-dedup:6:message:donmatteovpn:5991946:тест сообщение",
     "app-chat:6:7835523204",
-    "app-chat-dedup:6:message:tg:5367956099:5991946:ответ"
+    "app-chat-dedup:6:message:tg:5367956099:5991946:ответ",
+    "report:8864451188:2026-12-18T11:23:38Z"
   ]
 }

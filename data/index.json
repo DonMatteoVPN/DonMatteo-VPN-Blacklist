@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-18T11:16:05.354Z",
+  "generatedAt": "2026-12-18T11:23:54.212Z",
   "stats": {
-    "totalCases": 1,
+    "totalCases": 2,
     "banned": 1,
-    "pending": 0,
+    "pending": 1,
     "appealed": 0,
     "unbanned": 0,
     "rejected": 0,
@@ -26,6 +26,58 @@
     "bedolagaSyncedAt": "2026-12-18T11:16:05.030Z"
   },
   "cases": [
+    {
+      "telegramId": "8864451188",
+      "telegramIds": [
+        "8864451188",
+        "8906564317"
+      ],
+      "usernames": [
+        "leohate",
+        "flotaown"
+      ],
+      "emails": [],
+      "status": "PENDING",
+      "hadPastBan": false,
+      "inBedolagaUpstream": false,
+      "externalSources": [],
+      "bedolagaReason": "",
+      "category": "fraud",
+      "author": "DonMatteoVPN",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "evidenceFolder": "evidence/fraud/8864451188_leohate",
+      "summary": "Что произошло:\n- 23 ноября договорились о продвижении двух наших проектов через амбассадоров: каналы постят рекламу по реферальной ссылке. Цена - фикс 3250 USDT за оба проекта.\n- Условие: они показывают первый результат, мы платим, работа идёт дальше. Leonid сам дал гарантию: есл",
+      "lastVerdict": null,
+      "evidenceCount": 9,
+      "lastProofAt": null,
+      "previewImages": [
+        "evidence/fraud/8864451188_leohate/20261218112320_photo_1_2026-12-18_14-21-20.jpg",
+        "evidence/fraud/8864451188_leohate/20261218112322_photo_2_2026-12-18_14-21-20.jpg",
+        "evidence/fraud/8864451188_leohate/20261218112324_photo_3_2026-12-18_14-21-20.jpg"
+      ],
+      "commentCount": 0,
+      "latestIssueNumber": 7,
+      "timelineCount": 1,
+      "activeIssue": {
+        "number": 7,
+        "type": "report",
+        "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/7",
+        "author": "DonMatteoVPN",
+        "authorEligible": true,
+        "createdAt": "2026-12-18T11:23:38Z",
+        "expiresAt": "2026-12-20T11:23:38.000Z"
+      },
+      "votes": {
+        "scoreFor": 0,
+        "scoreAgainst": 0,
+        "voterCount": 0
+      },
+      "createdAt": "2026-12-18T11:23:38Z",
+      "updatedAt": "2026-12-18T11:23:54.199Z"
+    },
     {
       "telegramId": "8310122968",
       "telegramIds": [
