@@ -1,0 +1,61 @@
+{
+  "telegramId": "8847919571",
+  "telegramIds": [
+    "8847919571"
+  ],
+  "usernames": [
+    "datagio_robot"
+  ],
+  "emails": [],
+  "status": "PENDING",
+  "category": "fraud",
+  "author": "DonMatteoVPN",
+  "reporters": [
+    "DonMatteoVPN"
+  ],
+  "authorAvatar": "https://avatars.githubusercontent.com/u/203658654?v=4",
+  "evidenceFolder": "evidence/fraud/8847919571_datagio_robot",
+  "summary": "Хотел купить домен, пополнил вчера баланс с утра, у них не работает покупка домена \nПишу в поддержку просто дублируют мой вопрос или не отвечают",
+  "evidence": [
+    "evidence/fraud/8847919571_datagio_robot/20261218123734_image.png"
+  ],
+  "inBedolagaUpstream": false,
+  "bedolagaReason": "",
+  "externalSources": [],
+  "latestIssueNumber": 9,
+  "activeIssue": {
+    "number": 9,
+    "type": "report",
+    "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/9",
+    "author": "DonMatteoVPN",
+    "authorEligible": true,
+    "createdAt": "2026-12-18T12:37:37Z",
+    "expiresAt": "2026-12-20T12:37:37.000Z"
+  },
+  "commentCount": 0,
+  "votes": {
+    "scoreFor": 0,
+    "scoreAgainst": 0,
+    "voters": []
+  },
+  "createdAt": "2026-12-18T12:37:37Z",
+  "updatedAt": "2026-12-18T12:37:55.237Z",
+  "timeline": [
+    {
+      "eventKey": "report-open-9",
+      "type": "REPORT_OPENED",
+      "at": "2026-12-18T12:37:37Z",
+      "actor": "DonMatteoVPN",
+      "issueNumber": 9,
+      "issueUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/9",
+      "category": "fraud",
+      "note": "Хотел купить домен, пополнил вчера баланс с утра, у них не работает покупка домена \nПишу в поддержку просто дублируют мой вопрос или не отвечают",
+      "evidence": [
+        "evidence/fraud/8847919571_datagio_robot/20261218123734_image.png"
+      ]
+    }
+  ],
+  "notifiedKeys": [
+    "report:8847919571:2026-12-18T12:37:37Z"
+  ]
+}
