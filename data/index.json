@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T13:52:54.706Z",
+  "generatedAt": "2026-12-18T13:53:10.297Z",
   "stats": {
     "totalCases": 4,
     "banned": 4,
@@ -44,8 +44,10 @@
       "bedolagaReason": "",
       "category": "fraud",
       "author": "DonMatteoVPN",
-      "reporters": [],
-      "reporterCount": 0,
+      "reporters": [
+        "tg:8993636379"
+      ],
+      "reporterCount": 1,
       "evidenceFolder": "evidence/fraud/8864451188_leohate",
       "summary": "Что произошло:\n- 23 ноября договорились о продвижении двух наших проектов через амбассадоров: каналы постят рекламу по реферальной ссылке. Цена - фикс 3250 USDT за оба проекта.\n- Условие: они показывают первый результат, мы платим, работа идёт дальше. Leonid сам дал гарантию: есл",
       "lastVerdict": {
@@ -63,7 +65,7 @@
       ],
       "commentCount": 0,
       "latestIssueNumber": 7,
-      "timelineCount": 3,
+      "timelineCount": 4,
       "activeIssue": null,
       "votes": {
         "scoreFor": 0,
@@ -71,7 +73,7 @@
         "voterCount": 0
       },
       "createdAt": "2026-12-18T11:23:38Z",
-      "updatedAt": "2026-12-18T13:52:41.800Z"
+      "updatedAt": "2026-12-18T13:52:50.139Z"
     },
     {
       "telegramId": "8847919571",

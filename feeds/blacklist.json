@@ -3,7 +3,7 @@
   "service": "DonMatteo Eco System — VPN Blacklist",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
   "repository": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist",
-  "generatedAt": "2026-12-18T13:52:54.706Z",
+  "generatedAt": "2026-12-18T13:53:10.297Z",
   "note": "Структурированный JSON API со всеми источниками и доказательствами. Для VPN-ботов используйте blacklist.txt или feeds/blacklist-merged.txt.",
   "stats": {
     "totalActive": 66,
@@ -1195,8 +1195,10 @@
       ],
       "emails": [],
       "status": "BANNED",
-      "reporters": [],
-      "reporterCount": 0,
+      "reporters": [
+        "tg:8993636379"
+      ],
+      "reporterCount": 1,
       "source": "donmatteo",
       "sources": [
         "DonMatteo Eco System"
@@ -1210,7 +1212,7 @@
       "evidenceCount": 9,
       "evidenceFolder": "evidence/fraud/8864451188_leohate",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8864451188",
-      "updatedAt": "2026-12-18T13:52:41.800Z"
+      "updatedAt": "2026-12-18T13:52:50.139Z"
     },
     {
       "telegramId": "8883517587",
@@ -1270,8 +1272,10 @@
       ],
       "emails": [],
       "status": "BANNED",
-      "reporters": [],
-      "reporterCount": 0,
+      "reporters": [
+        "tg:8993636379"
+      ],
+      "reporterCount": 1,
       "source": "donmatteo",
       "sources": [
         "DonMatteo Eco System"
@@ -1285,7 +1289,7 @@
       "evidenceCount": 9,
       "evidenceFolder": "evidence/fraud/8864451188_leohate",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8864451188",
-      "updatedAt": "2026-12-18T13:52:41.800Z"
+      "updatedAt": "2026-12-18T13:52:50.139Z"
     },
     {
       "telegramId": "8930780908",
