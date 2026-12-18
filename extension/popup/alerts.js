@@ -221,10 +221,13 @@
     openTab(`${PORTAL_URL}/#/feed`);
   });
 
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.dm_vpn_blacklist_alerts_v50) {
-      alerts = Array.isArray(changes.dm_vpn_blacklist_alerts_v50.newValue) ? changes.dm_vpn_blacklist_alerts_v50.newValue : [];
+  chrome.storage.onChanged?.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (changes.dm_vpn_blacklist_alerts_v65) {
+      alerts = Array.isArray(changes.dm_vpn_blacklist_alerts_v65.newValue) ? changes.dm_vpn_blacklist_alerts_v65.newValue : [];
       render();
+    } else if (changes.dm_vpn_blacklist_dismissed_v65 || changes.dm_ext_read_keys_v6756) {
+      loadAlerts();
     }
   });
 

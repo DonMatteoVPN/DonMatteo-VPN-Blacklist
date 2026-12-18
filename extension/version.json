@@ -1,11 +1,11 @@
 {
-  "version": "6.7.58",
-  "releasedAt": "2026-12-18T12:55:00.000Z",
+  "version": "6.7.61",
+  "releasedAt": "2026-12-18T13:45:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "После подачи заявки на добавление базы кнопка «Предложить список» скрывается до решения (остаётся «Мои заявки · Приватный чат»)",
-    "При статусе «На доработку» у пользователя открывается форма исправления заявки (URL, название, репозиторий, контакт, описание) с сохранением в том же треде"
+    "Каноническая дедупликация всех уведомлений в колокольчике портала и Mini App",
+    "Live-обновление окна уведомлений расширения Chrome при прочтении или скрытии из форума и Mini App"
   ]
 }

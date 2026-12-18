@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.58
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.61
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1331,7 +1331,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.58)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.61)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -5331,18 +5331,61 @@
     }
   }
 
+  function getLatestRejectedSourceRequest(mySourceIssues = null) {
+    const list = Array.isArray(mySourceIssues)
+      ? mySourceIssues
+      : (Array.isArray(state.mySourceRequestsCache) ? state.mySourceRequestsCache : []);
+    const rejected = list
+      .filter((iss) => iss && !iss.pull_request && !isRequestDeleted(iss) && getRequestStageFromIssue(iss) === 'reject')
+      .sort((a, b) => (Date.parse(b.updated_at || b.created_at || '') || 0) - (Date.parse(a.updated_at || a.created_at || '') || 0));
+    return rejected[0] || null;
+  }
+
   function syncSourceRequestBtnVisibility(mySourceIssues = null) {
     const openBtn = $('openSourceRequestBtn');
     const cardEl = $('sourceRequestCard');
     if (!openBtn) return;
-    const list = Array.isArray(mySourceIssues) ? mySourceIssues : [];
+    const list = Array.isArray(mySourceIssues)
+      ? mySourceIssues
+      : (Array.isArray(state.mySourceRequestsCache) ? state.mySourceRequestsCache : []);
     const nonDeleted = list.filter((iss) => iss && !iss.pull_request && !isRequestDeleted(iss));
     const hasPending = nonDeleted.some((iss) => {
       const stage = getRequestStageFromIssue(iss);
       return iss.state !== 'closed' && stage !== 'reject' && stage !== 'approve' && stage !== 'archived';
     });
     openBtn.classList.toggle('hidden', hasPending);
-    if (hasPending) cardEl?.classList.add('hidden');
+    if (hasPending) {
+      cardEl?.classList.add('hidden');
+      return;
+    }
+
+    const rejectedOne = getLatestRejectedSourceRequest(nonDeleted);
+    if (!cardEl) return;
+    let noticeEl = cardEl.querySelector('[data-src-prev-reject-notice]');
+    if (rejectedOne) {
+      const p = parseSourceRequestIssuePayload(rejectedOne);
+      const chatArr = Array.isArray(rejectedOne?.payload?.chat) ? rejectedOne.payload.chat : [];
+      const lastRejChat = chatArr.slice().reverse().find((m) => m && m.action === 'reject');
+      const rejReason = String(lastRejChat?.message || rejectedOne?.payload?.previousRejectReason || '').trim() || 'Причина отказа не указана.';
+      const prevUrl = String(p.url || '').trim();
+      const prevName = String(p.name || rejectedOne.title || '').trim();
+      if (!noticeEl) {
+        noticeEl = document.createElement('div');
+        noticeEl.setAttribute('data-src-prev-reject-notice', '1');
+        noticeEl.className = 'alert alert-err';
+        noticeEl.style.marginBottom = '10px';
+        noticeEl.style.fontSize = '12px';
+        const formEl = $('sourceRequestForm') || cardEl.querySelector('form');
+        if (formEl) cardEl.insertBefore(noticeEl, formEl);
+        else cardEl.prepend(noticeEl);
+      }
+      noticeEl.innerHTML = `<strong>Предыдущая заявка #${escapeHtml(String(rejectedOne.number))} была отклонена.</strong>`
+        + (prevName ? ` База: <strong>${escapeHtml(prevName)}</strong>.` : '')
+        + (prevUrl ? `<br/>Ваша предыдущая ссылка: <code>${escapeHtml(prevUrl)}</code>` : '')
+        + `<br/>Причина отказа: «${escapeHtml(rejReason)}». При повторной отправке вся прошлая информация и причина отказа зафиксируются для администратора.`;
+    } else if (noticeEl) {
+      noticeEl.remove();
+    }
   }
 
   async function handleRoleRequestSubmit(ev) {
@@ -5529,15 +5572,28 @@
       const applicantTgId = String(state.user?.telegramId || state.tgWebAppUser?.id || '').replace(/\D/g, '');
 
       if (usePrivateRequestsApi()) {
+        const prevRejectedSrc = getLatestRejectedSourceRequest(state.mySourceRequestsCache);
+        const prevSrcParsed = prevRejectedSrc ? parseSourceRequestIssuePayload(prevRejectedSrc) : null;
+        const prevSrcChat = Array.isArray(prevRejectedSrc?.payload?.chat) ? prevRejectedSrc.payload.chat : [];
+        const prevRejMsg = prevSrcChat.slice().reverse().find((m) => m && m.action === 'reject');
+        const prevRejReason = prevRejectedSrc
+          ? (String(prevRejMsg?.message || prevRejectedSrc?.payload?.previousRejectReason || '').trim() || 'Причина отказа не указана.')
+          : '';
         const srcPayload = {
           applicant: state.user.login,
-          applicantTelegramId: applicantTgId,
-          id: slug,
+          applicantTelegramId: state.user.telegramId || '',
+          id: srcId,
           name,
           url,
           repoUrl,
-          contact: contact || getAutoTelegramContactForCurrentUser(),
+          contact,
           desc,
+          ...(prevRejectedSrc ? {
+            previousRejectedRequestNumber: prevRejectedSrc.number,
+            previousRejectedName: prevSrcParsed?.name || prevRejectedSrc.title || '',
+            previousRejectedUrl: prevSrcParsed?.url || '',
+            previousRejectReason: prevRejReason,
+          } : {}),
           createdAt: new Date().toISOString(),
         };
         const title = `[SOURCE] Добавить внешний список «${name}» от @${state.user.login}`;
@@ -6376,9 +6432,21 @@ ${desc}`;
           if (!cardElLive || !cardElLive.classList.contains('is-collapsed')) {
             markRequestChatAlertsRead(iss.number, fresh);
           }
+          const prevStage = listBox.dataset.lastStage || getRequestStageFromIssue(iss) || '';
           const latestStage = fresh.slice().reverse().find((m) => m.action && m.action !== 'message')?.action || '';
-          if (stageSlot && latestStage && APP_STAGE_BADGES[latestStage]) {
-            stageSlot.innerHTML = APP_STAGE_BADGES[latestStage];
+          const effectiveStage = latestStage || getRequestStageFromIssue(iss) || '';
+          listBox.dataset.lastStage = effectiveStage;
+          if (stageSlot && effectiveStage && APP_STAGE_BADGES[effectiveStage]) {
+            stageSlot.innerHTML = APP_STAGE_BADGES[effectiveStage];
+          }
+          if (viewerRole === 'applicant' && effectiveStage !== prevStage && typeof onReload === 'function') {
+            if (kind === 'source-request' && effectiveStage === 'needs_revision') {
+              const revBox = listBox.closest('.req-item-card')?.querySelector('[data-src-revision-box]');
+              const activeInRev = revBox && revBox.contains(document.activeElement);
+              if (!activeInRev) onReload();
+            } else if (effectiveStage === 'reject' && iss.state === 'closed') {
+              onReload();
+            }
           }
           refreshPortalPriorityAlerts().catch(() => {});
         } catch {}
@@ -6569,12 +6637,11 @@ ${desc}`;
         state.myRoleRequestsCache = mineAll;
         syncRoleApplyCardVisibility(mineAll);
       } else {
+        state.mySourceRequestsCache = mineAll;
         syncSourceRequestBtnVisibility(mineAll);
       }
 
-      const mine = isRole
-        ? mineAll.filter((iss) => !(iss.state === 'closed' && getRequestStageFromIssue(iss) === 'reject'))
-        : mineAll;
+      const mine = mineAll.filter((iss) => !(iss.state === 'closed' && getRequestStageFromIssue(iss) === 'reject'));
 
       if (!mine.length) {
         cardEl.classList.add('hidden');
@@ -8407,6 +8474,19 @@ ${desc}`;
     const cleared = state.portalAlerts.filter((a) => a.read).map((a) => String(a.key));
     savePortalInboxState(readKeys, dismissedKeys, { dismissedKeys: cleared });
     state.portalAlerts = state.portalAlerts.filter((a) => !a.read);
+    const dedupMap = new Map();
+    for (const item of collected) {
+      if (!item || !item.key) continue;
+      const nk = normalizeInboxKey(item.key) || item.key;
+      const prev = dedupMap.get(nk);
+      if (!prev) { dedupMap.set(nk, item); continue; }
+      const prevT = Date.parse(prev.at || '') || 0;
+      const nextT = Date.parse(item.at || '') || 0;
+      const merged = nextT >= prevT ? { ...prev, ...item } : { ...item, ...prev };
+      merged.read = Boolean(prev.read && item.read);
+      dedupMap.set(nk, merged);
+    }
+    state.portalAlerts = Array.from(dedupMap.values());
     saveCachedPortalAlerts(state.portalAlerts);
     renderPortalPriorityBar();
     renderPortalInboxModal();
@@ -10421,14 +10501,10 @@ ${desc}`;
 
     // External Source Application Form
     $('openSourceRequestBtn')?.addEventListener('click', () => {
-      if (!state.token || !state.user) {
-        openModal('authModal');
-        showToast('Войдите через GitHub, чтобы предложить сторонний список банов');
-        return;
-      }
+      if (!state.token || !state.user) { openModal('authModal'); return; }
       autofillTelegramContactFields();
+      syncSourceRequestBtnVisibility();
       $('sourceRequestCard')?.classList.toggle('hidden');
-      $('sourceReqMsg')?.classList.add('hidden');
     });
     $('closeSourceReqCardBtn')?.addEventListener('click', () => $('sourceRequestCard')?.classList.add('hidden'));
     $('cancelSourceReqBtn')?.addEventListener('click', () => $('sourceRequestCard')?.classList.add('hidden'));
