@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T13:01:53.473Z",
+  "generatedAt": "2026-12-18T13:33:54.732Z",
   "stats": {
     "totalCases": 4,
     "banned": 4,
@@ -102,9 +102,10 @@
       "category": "sharing",
       "author": "DonMatteoVPN",
       "reporters": [
-        "DonMatteoVPN"
+        "DonMatteoVPN",
+        "tg:@guryanov_yar"
       ],
-      "reporterCount": 1,
+      "reporterCount": 2,
       "evidenceFolder": "evidence/sharing/9047932141",
       "summary": "шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе подписку и импортировал её через один и тот же блять сервер для абуза триала. Ну гении!\n\nВ основном подписку импортируют/используют с \n\n155.212.36.0/24\n155.212.37.0/24\n155.21",
       "lastVerdict": {
@@ -122,7 +123,7 @@
       ],
       "commentCount": 2,
       "latestIssueNumber": 8,
-      "timelineCount": 3,
+      "timelineCount": 4,
       "activeIssue": null,
       "votes": {
         "scoreFor": 0,
@@ -130,7 +131,7 @@
         "voterCount": 0
       },
       "createdAt": "2026-12-18T12:07:56Z",
-      "updatedAt": "2026-12-18T13:01:53.141Z"
+      "updatedAt": "2026-12-18T13:33:32.497Z"
     },
     {
       "telegramId": "8847919571",
