@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.57
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.58
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1331,7 +1331,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.57)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.58)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -5331,6 +5331,20 @@
     }
   }
 
+  function syncSourceRequestBtnVisibility(mySourceIssues = null) {
+    const openBtn = $('openSourceRequestBtn');
+    const cardEl = $('sourceRequestCard');
+    if (!openBtn) return;
+    const list = Array.isArray(mySourceIssues) ? mySourceIssues : [];
+    const nonDeleted = list.filter((iss) => iss && !iss.pull_request && !isRequestDeleted(iss));
+    const hasPending = nonDeleted.some((iss) => {
+      const stage = getRequestStageFromIssue(iss);
+      return iss.state !== 'closed' && stage !== 'reject' && stage !== 'approve' && stage !== 'archived';
+    });
+    openBtn.classList.toggle('hidden', hasPending);
+    if (hasPending) cardEl?.classList.add('hidden');
+  }
+
   async function handleRoleRequestSubmit(ev) {
     ev.preventDefault();
     if (!state.token || !state.user) { openModal('authModal'); return; }
@@ -6104,7 +6118,7 @@ ${desc}`;
     closed: '<span class="badge badge-gray">Закрыта</span>',
   };
 
-  async function postApplicationChatMessage(issueNumber, { kind = 'source-request', action = 'message', role = 'reviewer', message = '', updatedUrl = '', previousRejectReason = '' }) {
+  async function postApplicationChatMessage(issueNumber, { kind = 'source-request', action = 'message', role = 'reviewer', message = '', updatedUrl = '', updatedName = '', updatedRepoUrl = '', updatedContact = '', updatedDesc = '', previousRejectReason = '' }) {
     const actionPrefix = {
       approve: 'Одобрено',
       reject: 'Отклонено',
@@ -6117,7 +6131,7 @@ ${desc}`;
     if (state.vpsMode) {
       const r = await vpsApi('/api/vps/requests/chat', {
         method: 'POST',
-        body: JSON.stringify({ issueNumber: Number(issueNumber), action, message, updatedUrl, previousRejectReason: previousRejectReason || undefined }),
+        body: JSON.stringify({ issueNumber: Number(issueNumber), action, message, updatedUrl, updatedName: updatedName || undefined, updatedRepoUrl: updatedRepoUrl || undefined, updatedContact: updatedContact || undefined, updatedDesc: updatedDesc || undefined, previousRejectReason: previousRejectReason || undefined }),
       });
       notifyExtensionDataChanged();
       return r;
@@ -6126,7 +6140,7 @@ ${desc}`;
     if (usePrivateRequestsApi()) {
       const r = await privateReqApi('/api/private-requests/chat', {
         method: 'POST',
-        body: JSON.stringify({ issueNumber: Number(issueNumber), kind, action, role, message, updatedUrl, previousRejectReason: previousRejectReason || undefined }),
+        body: JSON.stringify({ issueNumber: Number(issueNumber), kind, action, role, message, updatedUrl, updatedName: updatedName || undefined, updatedRepoUrl: updatedRepoUrl || undefined, updatedContact: updatedContact || undefined, updatedDesc: updatedDesc || undefined, previousRejectReason: previousRejectReason || undefined }),
       });
       notifyExtensionDataChanged();
       return r;
@@ -6526,6 +6540,7 @@ ${desc}`;
     if (!state.token || !state.user) {
       cardEl.classList.add('hidden');
       listEl.innerHTML = '';
+      if (!isRole) syncSourceRequestBtnVisibility([]);
       return;
     }
 
@@ -6553,6 +6568,8 @@ ${desc}`;
       if (isRole) {
         state.myRoleRequestsCache = mineAll;
         syncRoleApplyCardVisibility(mineAll);
+      } else {
+        syncSourceRequestBtnVisibility(mineAll);
       }
 
       const mine = isRole
@@ -6562,6 +6579,7 @@ ${desc}`;
       if (!mine.length) {
         cardEl.classList.add('hidden');
         listEl.innerHTML = '';
+        if (!isRole) syncSourceRequestBtnVisibility(mineAll);
         return;
       }
 
@@ -6582,6 +6600,40 @@ ${desc}`;
               <span class="muted" style="font-size:11.5px;">#${iss.number} · ${formatDate(iss.created_at)}</span>
             </div>
             ${!isRole && p.url ? `<div class="muted" style="font-size:11.5px;word-break:break-all;">URL: ${linkifySafeHtml(p.url)}</div>` : ''}
+            ${!isRole && !isClosed && getRequestStageFromIssue(iss) === 'needs_revision' ? `
+              <div class="src-revision-box" data-src-revision-box="${iss.number}">
+                <div class="src-revision-title">Исправить заявку и отправить на повторную проверку</div>
+                <div class="create-grid-2">
+                  <label class="field-modern">
+                    <span class="field-label">Название списка</span>
+                    <input class="input input-sm" type="text" data-rev-name="${iss.number}" value="${escapeHtml(p.name || '')}" />
+                  </label>
+                  <label class="field-modern">
+                    <span class="field-label">Прямая RAW-ссылка (.txt / .csv / .json)</span>
+                    <input class="input input-sm" type="url" data-rev-url="${iss.number}" value="${escapeHtml(p.url || '')}" />
+                  </label>
+                  <label class="field-modern">
+                    <span class="field-label">Репозиторий / сайт</span>
+                    <input class="input input-sm" type="url" data-rev-repo="${iss.number}" value="${escapeHtml(p.repoUrl || '')}" />
+                  </label>
+                  <label class="field-modern">
+                    <span class="field-label">Контакт Telegram</span>
+                    <input class="input input-sm" type="text" data-rev-contact="${iss.number}" value="${escapeHtml(p.contact || '')}" />
+                  </label>
+                </div>
+                <label class="field-modern" style="margin-top:8px;">
+                  <span class="field-label">Описание / что исправлено</span>
+                  <textarea class="input input-sm textarea" rows="2" data-rev-desc="${iss.number}">${escapeHtml(p.desc || '')}</textarea>
+                </label>
+                <label class="src-rules-agree" style="margin-top:8px;">
+                  <input type="checkbox" data-rev-agree="${iss.number}" required />
+                  <span>Подтверждаю, что в списке указаны <strong>причина бана</strong> и <strong>ссылка на доказательство</strong></span>
+                </label>
+                <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+                  <button class="btn btn-primary btn-xs" type="button" data-rev-submit="${iss.number}">Отправить исправленную заявку</button>
+                </div>
+              </div>
+            ` : ''}
             <div class="app-chat-box">
               <div class="app-chat-head">
                 <span>Приватный чат с администрацией</span>
@@ -6601,6 +6653,62 @@ ${desc}`;
 
       for (const iss of mine) {
         hydrateAndBindAppChat(listEl, iss, 'applicant', () => loadMyApplications(kind), kind);
+      }
+
+      if (!isRole) {
+        listEl.querySelectorAll('[data-rev-submit]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const issNum = btn.getAttribute('data-rev-submit');
+            const lockKey = `rev:${issNum}`;
+            if (state.inFlightAppActions.has(lockKey)) return;
+            const revName = (listEl.querySelector(`[data-rev-name="${issNum}"]`)?.value || '').trim();
+            const revUrl = (listEl.querySelector(`[data-rev-url="${issNum}"]`)?.value || '').trim();
+            const revRepo = (listEl.querySelector(`[data-rev-repo="${issNum}"]`)?.value || '').trim();
+            const revContact = (listEl.querySelector(`[data-rev-contact="${issNum}"]`)?.value || '').trim();
+            const revDesc = (listEl.querySelector(`[data-rev-desc="${issNum}"]`)?.value || '').trim();
+            const agreed = Boolean(listEl.querySelector(`[data-rev-agree="${issNum}"]`)?.checked);
+            if (!revName || !/^https?:\/\//i.test(revUrl)) {
+              showToast('Укажите корректное название и прямую ссылку (https://...)');
+              return;
+            }
+            if (!agreed) {
+              showToast('Подтвердите обязательные правила (причина бана и ссылка на доказательство)');
+              return;
+            }
+            state.inFlightAppActions.add(lockKey);
+            btn.disabled = true; btn.textContent = 'Отправка...';
+            try {
+              const resp = await postApplicationChatMessage(issNum, {
+                kind: 'source-request',
+                action: 'resubmit',
+                role: 'applicant',
+                message: `Заявка скорректирована и отправлена на повторную проверку.\nНовый URL: ${revUrl}${revDesc ? `\nОписание: ${revDesc}` : ''}`,
+                updatedUrl: revUrl,
+                updatedName: revName,
+                updatedRepoUrl: revRepo,
+                updatedContact: revContact,
+                updatedDesc: revDesc,
+              });
+              await manageApplicationIssue(issNum, {
+                kind: 'source-request',
+                state: 'open',
+                addLabels: ['status:resubmitted'],
+                removeLabels: ['status:needs-revision', 'status:clarification', 'status:archived'],
+              }).catch(() => {});
+              if (resp?.notified) showToast('Исправленная заявка отправлена! Уведомление доставлено в Telegram.');
+              else showToast('Исправленная заявка отправлена на повторную проверку.');
+              await loadMyApplications('source-request');
+              if (state.canApproveSourceRequests) loadPendingSourceRequests();
+              refreshPortalPriorityAlerts();
+            } catch (err) {
+              showToast(`Ошибка: ${err.message}`);
+              btn.disabled = false;
+              btn.textContent = 'Отправить исправленную заявку';
+            } finally {
+              state.inFlightAppActions.delete(lockKey);
+            }
+          });
+        });
       }
     } catch (err) {
       if (usePrivateRequestsApi()) {
