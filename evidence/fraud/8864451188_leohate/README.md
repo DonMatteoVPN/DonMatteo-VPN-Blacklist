@@ -6,7 +6,7 @@
 - **Email:** не указан
 - **Пожаловались (1):** @DonMatteoVPN
 - **Карточка на форуме:** https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8864451188
-- **Обновлено:** 2026-12-18T11:31:55.449Z
+- **Обновлено:** 2026-12-18T13:52:41.800Z
 
 ## Описание
 Что произошло:
@@ -56,3 +56,4 @@ https://tronscan.org/#/address/TGcxXgkx3xkRcp4k1hANj4sifsCBU7LadY
 
 Скрины переписки выше. Если работаете с ними или собираетесь - будьте осторожны.
 - **2026-12-18T11:28:58.855Z** — `ADMIN_BANNED` (@DonMatteoVPN): Скам, заявитель 8993636379, взято из Чёрный список Bedolaga Social Club 🚷
+- **2026-12-18T13:52:41.800Z** — `REPORTER_REMOVED` (@DonMatteoVPN): Убран заявитель: DonMatteoVPN

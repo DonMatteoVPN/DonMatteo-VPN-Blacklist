@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T13:51:19.775Z",
+  "generatedAt": "2026-12-18T13:52:54.706Z",
   "stats": {
     "totalCases": 4,
     "banned": 4,
@@ -26,6 +26,53 @@
     "bedolagaSyncedAt": "2026-12-18T13:46:42.822Z"
   },
   "cases": [
+    {
+      "telegramId": "8864451188",
+      "telegramIds": [
+        "8864451188",
+        "8906564317"
+      ],
+      "usernames": [
+        "leohate",
+        "flotaown"
+      ],
+      "emails": [],
+      "status": "BANNED",
+      "hadPastBan": true,
+      "inBedolagaUpstream": false,
+      "externalSources": [],
+      "bedolagaReason": "",
+      "category": "fraud",
+      "author": "DonMatteoVPN",
+      "reporters": [],
+      "reporterCount": 0,
+      "evidenceFolder": "evidence/fraud/8864451188_leohate",
+      "summary": "Что произошло:\n- 23 ноября договорились о продвижении двух наших проектов через амбассадоров: каналы постят рекламу по реферальной ссылке. Цена - фикс 3250 USDT за оба проекта.\n- Условие: они показывают первый результат, мы платим, работа идёт дальше. Leonid сам дал гарантию: есл",
+      "lastVerdict": {
+        "type": "ADMIN_BANNED",
+        "actor": "DonMatteoVPN",
+        "at": "2026-12-18T11:28:58.855Z",
+        "note": "Скам, заявитель 8993636379, взято из Чёрный список Bedolaga Social Club 🚷"
+      },
+      "evidenceCount": 9,
+      "lastProofAt": null,
+      "previewImages": [
+        "evidence/fraud/8864451188_leohate/20261218112320_photo_1_2026-12-18_14-21-20.jpg",
+        "evidence/fraud/8864451188_leohate/20261218112322_photo_2_2026-12-18_14-21-20.jpg",
+        "evidence/fraud/8864451188_leohate/20261218112324_photo_3_2026-12-18_14-21-20.jpg"
+      ],
+      "commentCount": 0,
+      "latestIssueNumber": 7,
+      "timelineCount": 3,
+      "activeIssue": null,
+      "votes": {
+        "scoreFor": 0,
+        "scoreAgainst": 0,
+        "voterCount": 0
+      },
+      "createdAt": "2026-12-18T11:23:38Z",
+      "updatedAt": "2026-12-18T13:52:41.800Z"
+    },
     {
       "telegramId": "8847919571",
       "telegramIds": [
@@ -177,55 +224,6 @@
       },
       "createdAt": "2026-12-18T12:07:56Z",
       "updatedAt": "2026-12-18T13:34:01.554Z"
-    },
-    {
-      "telegramId": "8864451188",
-      "telegramIds": [
-        "8864451188",
-        "8906564317"
-      ],
-      "usernames": [
-        "leohate",
-        "flotaown"
-      ],
-      "emails": [],
-      "status": "BANNED",
-      "hadPastBan": true,
-      "inBedolagaUpstream": false,
-      "externalSources": [],
-      "bedolagaReason": "",
-      "category": "fraud",
-      "author": "DonMatteoVPN",
-      "reporters": [
-        "DonMatteoVPN"
-      ],
-      "reporterCount": 1,
-      "evidenceFolder": "evidence/fraud/8864451188_leohate",
-      "summary": "Что произошло:\n- 23 ноября договорились о продвижении двух наших проектов через амбассадоров: каналы постят рекламу по реферальной ссылке. Цена - фикс 3250 USDT за оба проекта.\n- Условие: они показывают первый результат, мы платим, работа идёт дальше. Leonid сам дал гарантию: есл",
-      "lastVerdict": {
-        "type": "ADMIN_BANNED",
-        "actor": "DonMatteoVPN",
-        "at": "2026-12-18T11:28:58.855Z",
-        "note": "Скам, заявитель 8993636379, взято из Чёрный список Bedolaga Social Club 🚷"
-      },
-      "evidenceCount": 9,
-      "lastProofAt": null,
-      "previewImages": [
-        "evidence/fraud/8864451188_leohate/20261218112320_photo_1_2026-12-18_14-21-20.jpg",
-        "evidence/fraud/8864451188_leohate/20261218112322_photo_2_2026-12-18_14-21-20.jpg",
-        "evidence/fraud/8864451188_leohate/20261218112324_photo_3_2026-12-18_14-21-20.jpg"
-      ],
-      "commentCount": 0,
-      "latestIssueNumber": 7,
-      "timelineCount": 2,
-      "activeIssue": null,
-      "votes": {
-        "scoreFor": 0,
-        "scoreAgainst": 0,
-        "voterCount": 0
-      },
-      "createdAt": "2026-12-18T11:23:38Z",
-      "updatedAt": "2026-12-18T11:31:55.449Z"
     },
     {
       "telegramId": "8310122968",
