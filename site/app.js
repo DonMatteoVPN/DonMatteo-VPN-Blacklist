@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.54
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.56
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1331,7 +1331,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.54)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.56)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -5859,6 +5859,7 @@ ${desc}`;
 
   function getRequestBucket(iss) {
     const labels = getIssueLabelSet(iss);
+    if (labels.has('status:resubmitted')) return 'active';
     if (iss?.state === 'closed' || labels.has('status:archived')) return 'history';
     if (labels.has('status:needs-revision') || labels.has('status:clarification')) return 'waiting';
     return 'active';
@@ -8147,22 +8148,59 @@ ${desc}`;
     }
   }
 
-  function savePortalInboxState(readSet, dismissedSet) {
+  function normalizeInboxKey(rawKey) {
+    const s = String(rawKey || '').trim().toLowerCase();
+    if (!s) return '';
+    let m = s.match(/^(?:portal_chat|requestchat):(\d+):(.+)$/);
+    if (m) return `chat:${m[1]}:${m[2]}`;
+    m = s.match(/^(?:portal_req|incomingrequest):(?:role-request|source-request):(\d+)(?::(resubmitted|needs_revision|clarification|open))?/);
+    if (m) return `req:${m[1]}:${m[2] || 'open'}`;
+    m = s.match(/^(?:portal_appeal|newappeal):(\d+):(.+)$/);
+    if (m) return `appeal:${m[1]}:${m[2]}`;
+    return s;
+  }
+
+  function broadcastInboxSyncToExtension(readKeys = [], dismissedKeys = [], markAllRead = false) {
+    const login = String(state.user?.linkedGithub || state.user?.login || '').trim().toLowerCase();
+    try {
+      window.postMessage({
+        source: 'dm-portal',
+        type: 'PORTAL_INBOX_STATE',
+        readKeys: Array.from(readKeys).slice(-300),
+        dismissedKeys: Array.from(dismissedKeys).slice(-300),
+        markAllRead: Boolean(markAllRead),
+      }, window.location.origin);
+    } catch {}
+    if (login) {
+      try {
+        localStorage.setItem(`dm_portal_inbox_sync_${login}`, JSON.stringify({
+          at: Date.now(),
+          readKeys: Array.from(readKeys).slice(-300),
+          dismissedKeys: Array.from(dismissedKeys).slice(-300),
+          markAllRead: Boolean(markAllRead),
+        }));
+      } catch {}
+    }
+  }
+
+  function savePortalInboxState(readSet, dismissedSet, syncOpts = null) {
     const key = getPortalInboxStorageKey();
     if (!key) return;
+    const readArr = Array.from(readSet).slice(-500);
+    const disArr = Array.from(dismissedSet).slice(-500);
     try {
-      localStorage.setItem(key, JSON.stringify({
-        readKeys: Array.from(readSet).slice(-500),
-        dismissedKeys: Array.from(dismissedSet).slice(-500),
-      }));
+      localStorage.setItem(key, JSON.stringify({ readKeys: readArr, dismissedKeys: disArr }));
     } catch {}
+    if (syncOpts) {
+      broadcastInboxSyncToExtension(syncOpts.readKeys || readArr, syncOpts.dismissedKeys || disArr, Boolean(syncOpts.markAllRead));
+    }
   }
 
   function markPortalAlertRead(alertKey, silent = false) {
     if (!alertKey) return;
     const { readKeys, dismissedKeys } = loadPortalInboxState();
     readKeys.add(String(alertKey));
-    savePortalInboxState(readKeys, dismissedKeys);
+    savePortalInboxState(readKeys, dismissedKeys, { readKeys: [String(alertKey)] });
     state.portalAlerts = state.portalAlerts.map((a) => (a.key === alertKey ? { ...a, read: true } : a));
     saveCachedPortalAlerts(state.portalAlerts);
     if (!silent) {
@@ -8201,7 +8239,7 @@ ${desc}`;
     });
 
     if (changed) {
-      savePortalInboxState(readKeys, dismissedKeys);
+      savePortalInboxState(readKeys, dismissedKeys, { readKeys: Array.from(keysToMark) });
       saveCachedPortalAlerts(state.portalAlerts);
       renderPortalPriorityBar();
       if (!$('portalInboxModal')?.classList.contains('hidden')) renderPortalInboxModal();
@@ -8212,7 +8250,7 @@ ${desc}`;
     if (!alertKey) return;
     const { readKeys, dismissedKeys } = loadPortalInboxState();
     dismissedKeys.add(String(alertKey));
-    savePortalInboxState(readKeys, dismissedKeys);
+    savePortalInboxState(readKeys, dismissedKeys, { dismissedKeys: [String(alertKey)] });
     state.portalAlerts = state.portalAlerts.filter((a) => a.key !== alertKey);
     saveCachedPortalAlerts(state.portalAlerts);
     renderPortalPriorityBar();
@@ -8222,7 +8260,7 @@ ${desc}`;
   function markAllPortalAlertsRead() {
     const { readKeys, dismissedKeys } = loadPortalInboxState();
     for (const a of state.portalAlerts) readKeys.add(String(a.key));
-    savePortalInboxState(readKeys, dismissedKeys);
+    savePortalInboxState(readKeys, dismissedKeys, { readKeys: state.portalAlerts.map((a) => String(a.key)), markAllRead: true });
     state.portalAlerts = state.portalAlerts.map((a) => ({ ...a, read: true }));
     saveCachedPortalAlerts(state.portalAlerts);
     renderPortalPriorityBar();
@@ -8234,7 +8272,8 @@ ${desc}`;
     for (const a of state.portalAlerts) {
       if (a.read) dismissedKeys.add(String(a.key));
     }
-    savePortalInboxState(readKeys, dismissedKeys);
+    const cleared = state.portalAlerts.filter((a) => a.read).map((a) => String(a.key));
+    savePortalInboxState(readKeys, dismissedKeys, { dismissedKeys: cleared });
     state.portalAlerts = state.portalAlerts.filter((a) => !a.read);
     saveCachedPortalAlerts(state.portalAlerts);
     renderPortalPriorityBar();
@@ -8364,8 +8403,9 @@ ${desc}`;
           if (isRoleReq) liveRoleActive += 1;
           else liveSourceActive += 1;
 
+          const hasResubmitChat = chatMessages.some((cm) => cm && cm.action === 'resubmit');
           const reqKey = `portal_req:${kind}:${iss.number}:${issStage || 'open'}`;
-          if (!dismissedKeys.has(reqKey)) {
+          if (!(issStage === 'resubmitted' && hasResubmitChat) && !dismissedKeys.has(reqKey)) {
             const stageBadge = issStage === 'resubmitted'
               ? 'ПОВТОРНАЯ ЗАЯВКА'
               : (issStage === 'needs_revision'
@@ -9664,6 +9704,25 @@ ${desc}`;
     $('bottomMenuBtn').addEventListener('click', toggleMenu);
     $('closeSidebarBtn').addEventListener('click', closeMobileDrawer);
     $('sidebarBackdrop').addEventListener('click', closeMobileDrawer);
+    window.addEventListener('storage', (e) => {
+      if (!e || !e.key || !e.newValue) return;
+      const login = String(state.user?.linkedGithub || state.user?.login || '').trim().toLowerCase();
+      if (!login || e.key !== `dm_portal_inbox_sync_${login}`) return;
+      try {
+        const payload = JSON.parse(e.newValue);
+        const { readKeys, dismissedKeys } = loadPortalInboxState();
+        for (const k of (payload.dismissedKeys || [])) { dismissedKeys.add(String(k)); readKeys.add(String(k)); }
+        for (const k of (payload.readKeys || [])) { readKeys.add(String(k)); }
+        const normDis = new Set(Array.from(dismissedKeys).map(normalizeInboxKey).filter(Boolean));
+        const normRead = new Set(Array.from(readKeys).map(normalizeInboxKey).filter(Boolean));
+        state.portalAlerts = (state.portalAlerts || [])
+          .filter((a) => !dismissedKeys.has(a.key) && !normDis.has(normalizeInboxKey(a.key)))
+          .map((a) => ({ ...a, read: Boolean(payload.markAllRead || a.read || readKeys.has(a.key) || normRead.has(normalizeInboxKey(a.key))) }));
+        saveCachedPortalAlerts(state.portalAlerts);
+        renderPortalPriorityBar();
+        if (!$('portalInboxModal')?.classList.contains('hidden')) renderPortalInboxModal();
+      } catch {}
+    });
     $('threadBackBtn').addEventListener('click', () => navigateTo(state.lastFeedRoute || '#/feed'));
 
     // Modals & Hotkeys
@@ -9893,6 +9952,30 @@ ${desc}`;
 
     window.addEventListener('message', (ev) => {
       if (ev.origin !== window.location.origin || !ev.data || ev.data.source !== 'dm-ext-auth-bridge') return;
+      if (data.type === 'EXT_INBOX_STATE_SYNC' && data.inboxState) {
+        const { readKeys, dismissedKeys } = loadPortalInboxState();
+        const incRead = Array.isArray(data.inboxState.readKeys) ? data.inboxState.readKeys.map(String) : [];
+        const incDis = Array.isArray(data.inboxState.dismissedKeys) ? data.inboxState.dismissedKeys.map(String) : [];
+        for (const k of incDis) { dismissedKeys.add(k); readKeys.add(k); }
+        for (const k of incRead) { readKeys.add(k); }
+        savePortalInboxState(readKeys, dismissedKeys);
+        const normDis = new Set(Array.from(dismissedKeys).map(normalizeInboxKey).filter(Boolean));
+        const normRead = new Set(Array.from(readKeys).map(normalizeInboxKey).filter(Boolean));
+        const markAll = Boolean(data.inboxState.markAllRead);
+        state.portalAlerts = (state.portalAlerts || [])
+          .filter((a) => {
+            const nk = normalizeInboxKey(a.key);
+            return !dismissedKeys.has(a.key) && (!nk || !normDis.has(nk));
+          })
+          .map((a) => {
+            const nk = normalizeInboxKey(a.key);
+            return { ...a, read: Boolean(markAll || a.read || readKeys.has(a.key) || (nk && normRead.has(nk))) };
+          });
+        saveCachedPortalAlerts(state.portalAlerts);
+        renderPortalPriorityBar();
+        if (!$('portalInboxModal')?.classList.contains('hidden')) renderPortalInboxModal();
+        return;
+      }
       if (ev.data.type === 'EXT_AUTH_READY') {
         handleExtensionAuthToken(ev.data.token, ev.data.user || null);
       } else if (ev.data.type === 'EXT_TG_AUTH_READY' && ev.data.sessionToken) {

@@ -1,11 +1,10 @@
 {
-  "version": "6.7.54",
-  "releasedAt": "2026-12-18T11:50:00.000Z",
+  "version": "6.7.56",
+  "releasedAt": "2026-12-18T12:20:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Добавлено окно ввода причины отказа при отклонении заявок на роли и базы (с предзаполнением из поля чата)",
-    "После отклонения заявки на роль у пользователя закрывается и скрывается старый блок «Мои заявки», а вместо него появляется «Подать повторную заявку» с отметкой о прошлой заявке и причине отказа"
+    "Единая синхронизация прочитанных и скрытых уведомлений между порталом, Telegram Mini App и расширением Chrome (в обе стороны)"
   ]
 }

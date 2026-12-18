@@ -1506,65 +1506,135 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
 
-  if (msg.type === 'BL_MARK_ALERTS_READ') {
-    chrome.storage.local.get([BL_SYNC.alertsKey, BL_SYNC.storageKey]).then(async (r) => {
-      const alerts = (Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : []).map((a) => ({ ...a, read: true }));
-      await chrome.storage.local.set({ [BL_SYNC.alertsKey]: alerts });
-      await updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), 0);
-      sendResponse({ ok: true, alerts });
-    });
-    return true;
-  }
-
-  if (msg.type === 'BL_MARK_ALERT_READ') {
-    chrome.storage.local.get([BL_SYNC.alertsKey, BL_SYNC.storageKey]).then(async (r) => {
-      const targetId = String(msg.id || '');
-      const alerts = (Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : []).map((a) =>
-        String(a.id) === targetId ? { ...a, read: true } : a
-      );
-      await chrome.storage.local.set({ [BL_SYNC.alertsKey]: alerts });
-      await updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), alerts.filter((a) => !a.read).length);
-      sendResponse({ ok: true, alerts });
-    });
-    return true;
-  }
-
-  if (msg.type === 'BL_DISMISS_ALERT') {
-    chrome.storage.local.get([BL_SYNC.alertsKey, BL_SYNC.storageKey]).then(async (r) => {
-      const targetId = String(msg.id || '');
-      const cur = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
-      const hit = cur.find((a) => String(a.id) === targetId);
-      const keysToDismiss = [targetId];
-      if (hit?.eventKey) keysToDismiss.push(hit.eventKey);
-      if (hit) keysToDismiss.push(`${hit.kind || ''}|${hit.title || ''}|${hit.body || ''}`);
-      await addDismissedAlertKeys(keysToDismiss);
-      const alerts = cur.filter((a) => String(a.id) !== targetId && (!hit?.eventKey || a.eventKey !== hit.eventKey));
-      await chrome.storage.local.set({ [BL_SYNC.alertsKey]: alerts });
-      await updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), alerts.filter((a) => !a.read).length);
-      sendResponse({ ok: true, alerts });
-    });
-    return true;
-  }
-
-  if (msg.type === 'BL_CLEAR_READ_ALERTS') {
-    chrome.storage.local.get([BL_SYNC.alertsKey, BL_SYNC.storageKey]).then(async (r) => {
-      const cur = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
-      const toDismiss = [];
-      for (const a of cur) {
-        if (a.read) {
-          toDismiss.push(a.id);
-          if (a.eventKey) toDismiss.push(a.eventKey);
-          toDismiss.push(`${a.kind || ''}|${a.title || ''}|${a.body || ''}`);
-        }
-      }
-      if (toDismiss.length) await addDismissedAlertKeys(toDismiss);
-      const alerts = cur.filter((a) => !a.read);
-      await chrome.storage.local.set({ [BL_SYNC.alertsKey]: alerts });
-      await updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), alerts.filter((a) => !a.read).length);
-      sendResponse({ ok: true, alerts });
-    });
-    return true;
-  }
+              const normalizeUnifiedAlertKey = (rawKey) => {
+                const s = String(rawKey || '').trim().toLowerCase();
+                if (!s) return '';
+                let m = s.match(/^(?:portal_chat|requestchat):(\d+):(.+)$/);
+                if (m) return `chat:${m[1]}:${m[2]}`;
+                m = s.match(/^(?:portal_req|incomingrequest):(?:role-request|source-request):(\d+)(?::(resubmitted|needs_revision|clarification|open))?/);
+                if (m) return `req:${m[1]}:${m[2] || 'open'}`;
+                m = s.match(/^(?:portal_appeal|newappeal):(\d+):(.+)$/);
+                if (m) return `appeal:${m[1]}:${m[2]}`;
+                return s;
+              };
+              const broadcastInboxStateToTabs = (stateObj) => {
+                try {
+                  chrome.tabs.query({}, (tabs) => {
+                    if (chrome.runtime.lastError || !Array.isArray(tabs)) return;
+                    for (const t of tabs) {
+                      if (!t?.id || !/^https?:\/\//i.test(String(t.url || ''))) continue;
+                      chrome.tabs.sendMessage(t.id, { type: 'BL_EXT_INBOX_STATE', inboxState: stateObj }, () => { void chrome.runtime.lastError; });
+                    }
+                  });
+                } catch (_) {}
+              };
+              if (msg.type === 'BL_SYNC_INBOX_STATE') {
+                const incomingRead = Array.isArray(msg.readKeys) ? msg.readKeys.map(String) : [];
+                const incomingDismissed = Array.isArray(msg.dismissedKeys) ? msg.dismissedKeys.map(String) : [];
+                const markAllReadFlag = Boolean(msg.markAllRead);
+                chrome.storage.local.get([BL_SYNC.alertsKey, BL_SYNC.storageKey, BL_SYNC.dismissedAlertsKey, 'dm_ext_read_keys_v6756'], (r) => {
+                  const curAlerts = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
+                  const curDismissed = new Set((Array.isArray(r[BL_SYNC.dismissedAlertsKey]) ? r[BL_SYNC.dismissedAlertsKey] : []).map(String));
+                  const curRead = new Set((Array.isArray(r['dm_ext_read_keys_v6756']) ? r['dm_ext_read_keys_v6756'] : []).map(String));
+                  for (const k of incomingDismissed) { curDismissed.add(k); curRead.add(k); }
+                  for (const k of incomingRead) { curRead.add(k); }
+                  const normDismissed = new Set(Array.from(curDismissed).map(normalizeUnifiedAlertKey).filter(Boolean));
+                  const normRead = new Set(Array.from(curRead).map(normalizeUnifiedAlertKey).filter(Boolean));
+                  const nextAlerts = curAlerts
+                    .filter((a) => {
+                      if (!a) return false;
+                      const nk = normalizeUnifiedAlertKey(a.eventKey || a.id);
+                      return !curDismissed.has(a.id) && !curDismissed.has(a.eventKey) && (!nk || !normDismissed.has(nk));
+                    })
+                    .map((a) => {
+                      const nk = normalizeUnifiedAlertKey(a.eventKey || a.id);
+                      const isRead = markAllReadFlag || a.read || curRead.has(a.id) || curRead.has(a.eventKey) || (nk && normRead.has(nk));
+                      return { ...a, read: Boolean(isRead) };
+                    });
+                  const trimmedDismissed = Array.from(curDismissed).slice(-600);
+                  const trimmedRead = Array.from(curRead).slice(-600);
+                  const unreadCount = nextAlerts.filter((a) => !a.read).length;
+                  chrome.storage.local.set({
+                    [BL_SYNC.alertsKey]: nextAlerts,
+                    [BL_SYNC.dismissedAlertsKey]: trimmedDismissed,
+                    dm_ext_read_keys_v6756: trimmedRead,
+                  }, () => {
+                    updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), unreadCount).then(() => {
+                      broadcastInboxStateToTabs({ readKeys: trimmedRead, dismissedKeys: trimmedDismissed, markAllRead: markAllReadFlag });
+                      sendResponse({ ok: true, alerts: nextAlerts, unreadCount });
+                    });
+                  });
+                });
+                return true;
+              }
+              if (msg.type === 'BL_MARK_ALERTS_READ') {
+                chrome.storage.local.get([BL_SYNC.alertsKey, BL_SYNC.storageKey, 'dm_ext_read_keys_v6756'], (r) => {
+                  const cur = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
+                  const readSet = new Set((Array.isArray(r['dm_ext_read_keys_v6756']) ? r['dm_ext_read_keys_v6756'] : []).map(String));
+                  const alerts = cur.map((a) => {
+                    if (a?.eventKey) readSet.add(String(a.eventKey));
+                    if (a?.id) readSet.add(String(a.id));
+                    return { ...a, read: true };
+                  });
+                  const trimmedRead = Array.from(readSet).slice(-600);
+                  chrome.storage.local.set({ [BL_SYNC.alertsKey]: alerts, dm_ext_read_keys_v6756: trimmedRead }, () => {
+                    broadcastInboxStateToTabs({ readKeys: trimmedRead, dismissedKeys: [], markAllRead: true });
+                    updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), 0).then(() => sendResponse({ ok: true, alerts }));
+                  });
+                });
+                return true;
+              }
+              if (msg.type === 'BL_MARK_ALERT_READ') {
+                chrome.storage.local.get([BL_SYNC.alertsKey, BL_SYNC.storageKey, 'dm_ext_read_keys_v6756'], (r) => {
+                  const cur = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
+                  const readSet = new Set((Array.isArray(r['dm_ext_read_keys_v6756']) ? r['dm_ext_read_keys_v6756'] : []).map(String));
+                  const added = [];
+                  const alerts = cur.map((a) => {
+                    if (a.id === msg.id) {
+                      if (a.eventKey) { readSet.add(String(a.eventKey)); added.push(String(a.eventKey)); }
+                      if (a.id) { readSet.add(String(a.id)); added.push(String(a.id)); }
+                      return { ...a, read: true };
+                    }
+                    return a;
+                  });
+                  const trimmedRead = Array.from(readSet).slice(-600);
+                  const unreadCount = alerts.filter((a) => !a.read).length;
+                  chrome.storage.local.set({ [BL_SYNC.alertsKey]: alerts, dm_ext_read_keys_v6756: trimmedRead }, () => {
+                    broadcastInboxStateToTabs({ readKeys: added.length ? added : trimmedRead, dismissedKeys: [] });
+                    updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), unreadCount).then(() => sendResponse({ ok: true, alerts, unreadCount }));
+                  });
+                });
+                return true;
+              }
+              if (msg.type === 'BL_DISMISS_ALERT') {
+                chrome.storage.local.get([BL_SYNC.alertsKey, BL_SYNC.storageKey], (r) => {
+                  const cur = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
+                  const target = cur.find((a) => a.id === msg.id);
+                  const alerts = cur.filter((a) => a.id !== msg.id);
+                  const keys = [msg.id, target?.eventKey].filter(Boolean);
+                  addDismissedAlertKeys(keys).then(() => {
+                    chrome.storage.local.set({ [BL_SYNC.alertsKey]: alerts }, () => {
+                      const unreadCount = alerts.filter((a) => !a.read).length;
+                      broadcastInboxStateToTabs({ readKeys: [], dismissedKeys: keys });
+                      updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), unreadCount).then(() => sendResponse({ ok: true, alerts, unreadCount }));
+                    });
+                  });
+                });
+                return true;
+              }
+              if (msg.type === 'BL_CLEAR_READ_ALERTS') {
+                chrome.storage.local.get([BL_SYNC.alertsKey, BL_SYNC.storageKey], (r) => {
+                  const cur = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
+                  const removedKeys = cur.filter((a) => a.read).flatMap((a) => [a.id, a.eventKey]).filter(Boolean);
+                  const alerts = cur.filter((a) => !a.read);
+                  addDismissedAlertKeys(removedKeys).then(() => {
+                    const unreadCount = alerts.filter((a) => !a.read).length;
+                    broadcastInboxStateToTabs({ readKeys: [], dismissedKeys: removedKeys });
+                    updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), unreadCount).then(() => sendResponse({ ok: true, alerts, unreadCount }));
+                  });
+                });
+                return true;
+              }
 
   if (msg.type === 'BL_OPEN_ALERTS_WINDOW') {
     (async () => {

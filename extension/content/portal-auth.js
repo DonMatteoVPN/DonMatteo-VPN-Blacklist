@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Bulletproof Portal Auth Bridge v6.7.54
+ * DonMatteo Eco System — VPN Blacklist — Bulletproof Portal Auth Bridge v6.7.56
  * - Case-insensitive path match (works for /DonMatteo-VPN-Blacklist AND /donmatteo-vpn-blacklist)
  * - Injects BOTH token AND cached user profile so portal never gets stuck in guest mode on reboot/offline
  * - Retries handshake on DOMContentLoaded / load / focus so extension auto-auth ALWAYS triggers
@@ -106,6 +106,15 @@
       try { chrome.runtime.sendMessage({ type: 'BL_REVALIDATE_AUTH' }, () => {}); } catch (_) {}
     } else if (ev.data.type === 'PORTAL_TG_SESSION' && ev.data.sessionToken) {
       try { chrome.runtime.sendMessage({ type: 'BL_TG_SET_SESSION', sessionToken: ev.data.sessionToken }, () => {}); } catch (_) {}
+    } else if (ev.data.type === 'PORTAL_INBOX_STATE') {
+      try {
+        chrome.runtime.sendMessage({
+          type: 'BL_SYNC_INBOX_STATE',
+          readKeys: Array.isArray(ev.data.readKeys) ? ev.data.readKeys : [],
+          dismissedKeys: Array.isArray(ev.data.dismissedKeys) ? ev.data.dismissedKeys : [],
+          markAllRead: Boolean(ev.data.markAllRead),
+        }, () => { void chrome.runtime.lastError; });
+      } catch (_) {}
     } else if (ev.data.type === 'PORTAL_LOGOUT') {
       try {
         if (document.documentElement) {
@@ -183,6 +192,19 @@
       const nextTg = changes[EXT_TG_AUTH_KEY]?.newValue;
       if (nextTg && nextTg.sessionToken && nextTg.sessionToken !== lastSyncedTgJwt) {
         applyExtTgAuthToPortal(nextTg, true);
+      }
+    });
+  } catch (_) {}
+
+  try {
+    chrome.runtime.onMessage.addListener((msg) => {
+      if (msg && msg.type === 'BL_EXT_INBOX_STATE' && msg.inboxState) {
+        try {
+          window.postMessage(
+            { source: 'dm-ext-auth-bridge', type: 'EXT_INBOX_STATE_SYNC', inboxState: msg.inboxState },
+            window.location.origin
+          );
+        } catch (_) {}
       }
     });
   } catch (_) {}
