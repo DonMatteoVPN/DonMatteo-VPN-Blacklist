@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-18T12:08:14.071Z",
+  "generatedAt": "2026-12-18T12:12:14.967Z",
   "stats": {
     "totalCases": 3,
-    "banned": 2,
-    "pending": 1,
+    "banned": 3,
+    "pending": 0,
     "appealed": 0,
     "unbanned": 0,
     "rejected": 0,
@@ -92,8 +92,8 @@
       ],
       "usernames": [],
       "emails": [],
-      "status": "PENDING",
-      "hadPastBan": false,
+      "status": "BANNED",
+      "hadPastBan": true,
       "inBedolagaUpstream": false,
       "externalSources": [],
       "bedolagaReason": "",
@@ -105,29 +105,26 @@
       "reporterCount": 1,
       "evidenceFolder": "evidence/sharing/9047932141",
       "summary": "шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе подписку и импортировал её через один и тот же блять сервер для абуза триала. Ну гении!\n\nВ основном подписку импортируют/используют с \n\n155.212.36.0/24\n155.212.37.0/24\n155.21",
-      "lastVerdict": null,
+      "lastVerdict": {
+        "type": "ADMIN_BANNED",
+        "actor": "DonMatteoVPN",
+        "at": "2026-12-18T12:11:39.650Z",
+        "note": "Заявитель @guryanov_yar, взято из Чёрный список Bedolaga Social Club 🚷"
+      },
       "evidenceCount": 4,
       "lastProofAt": null,
       "previewImages": [],
       "commentCount": 0,
       "latestIssueNumber": 8,
-      "timelineCount": 1,
-      "activeIssue": {
-        "number": 8,
-        "type": "report",
-        "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/8",
-        "author": "DonMatteoVPN",
-        "authorEligible": true,
-        "createdAt": "2026-12-18T12:07:56Z",
-        "expiresAt": "2026-12-20T12:07:56.000Z"
-      },
+      "timelineCount": 2,
+      "activeIssue": null,
       "votes": {
         "scoreFor": 0,
         "scoreAgainst": 0,
         "voterCount": 0
       },
       "createdAt": "2026-12-18T12:07:56Z",
-      "updatedAt": "2026-12-18T12:08:14.056Z"
+      "updatedAt": "2026-12-18T12:11:39.650Z"
     },
     {
       "telegramId": "8864451188",

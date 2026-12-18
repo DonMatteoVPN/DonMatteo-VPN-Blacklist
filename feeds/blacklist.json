@@ -3,13 +3,13 @@
   "service": "DonMatteo Eco System — VPN Blacklist",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
   "repository": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist",
-  "generatedAt": "2026-12-18T11:32:27.245Z",
+  "generatedAt": "2026-12-18T12:12:14.967Z",
   "note": "Структурированный JSON API со всеми источниками и доказательствами. Для VPN-ботов используйте blacklist.txt или feeds/blacklist-merged.txt.",
   "stats": {
-    "totalActive": 3,
-    "donmatteoVerified": 3,
+    "totalActive": 63,
+    "donmatteoVerified": 63,
     "externalUpstreamOnly": 0,
-    "bothSources": 0,
+    "bothSources": 1,
     "connectedSources": 1
   },
   "sources": {
@@ -29,11 +29,708 @@
         "enabled": true,
         "status": "ok",
         "count": 1215,
-        "syncedAt": "2026-12-18T11:16:05.030Z"
+        "syncedAt": "2026-12-18T11:56:29.375Z"
       }
     ]
   },
   "entries": [
+    {
+      "telegramId": "919623746",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "1203314109",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "1235806283",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "1272269765",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "1715807228",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "1717468640",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "5088235441",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "5194717181",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "5443689637",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "5509689408",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo+bedolaga",
+      "sources": [
+        "DonMatteo Eco System",
+        "BEDOLAGA-DEV/VPN-BLACKLIST"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": true,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": "https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок",
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "5583379511",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "6113600159",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "6207796677",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "6228364628",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "6351453375",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "6426374880",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "6752262448",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "6825759691",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "6867440444",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "7009399485",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "7011805559",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "7229212872",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "7361937347",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "7788298621",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "7964563526",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8072916258",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8177624041",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8207999407",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8306947481",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
     {
       "telegramId": "8310122968",
       "usernames": [
@@ -59,6 +756,318 @@
       "evidenceFolder": "evidence/reselling/8310122968_SilentLink_info",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8310122968",
       "updatedAt": "2026-12-15T14:02:08.991Z"
+    },
+    {
+      "telegramId": "8355017105",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8366710255",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8413031457",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8443892063",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8451080398",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8472323424",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8485199993",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8583646345",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8614854276",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8705445334",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8739803863",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8847632371",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8851154620",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
     },
     {
       "telegramId": "8864451188",
@@ -88,6 +1097,54 @@
       "updatedAt": "2026-12-18T11:31:55.449Z"
     },
     {
+      "telegramId": "8883517587",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8906463130",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
       "telegramId": "8906564317",
       "usernames": [
         "leohate",
@@ -113,6 +1170,390 @@
       "evidenceFolder": "evidence/fraud/8864451188_leohate",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8864451188",
       "updatedAt": "2026-12-18T11:31:55.449Z"
+    },
+    {
+      "telegramId": "8930780908",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8962363351",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "8963180406",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "9017015329",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "9037091297",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "9047932141",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "9078957651",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "9079961199",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "9153590019",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "9155175186",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "9156289655",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "9276812046",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "9281811031",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "9284679111",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "9297072560",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
+    },
+    {
+      "telegramId": "9297927211",
+      "usernames": [],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "sharing",
+      "categoryLabel": "Шаринг / слив ключей",
+      "reason": "Шаринг / слив ключей — шеринг подписки по репозиториям + добавление в свою сабку. То есть, каждый аккаунт выше получил в сервисе под…",
+      "externalReason": null,
+      "evidenceCount": 4,
+      "evidenceFolder": "evidence/sharing/9047932141",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9047932141",
+      "updatedAt": "2026-12-18T12:11:39.650Z"
     }
   ]
 }
