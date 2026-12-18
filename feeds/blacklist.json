@@ -3,11 +3,11 @@
   "service": "DonMatteo Eco System — VPN Blacklist",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
   "repository": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist",
-  "generatedAt": "2026-12-15T14:02:29.805Z",
+  "generatedAt": "2026-12-18T11:29:11.814Z",
   "note": "Структурированный JSON API со всеми источниками и доказательствами. Для VPN-ботов используйте blacklist.txt или feeds/blacklist-merged.txt.",
   "stats": {
-    "totalActive": 1,
-    "donmatteoVerified": 1,
+    "totalActive": 3,
+    "donmatteoVerified": 3,
     "externalUpstreamOnly": 0,
     "bothSources": 0,
     "connectedSources": 1
@@ -29,7 +29,7 @@
         "enabled": true,
         "status": "ok",
         "count": 1215,
-        "syncedAt": "2026-12-15T13:07:46.730Z"
+        "syncedAt": "2026-12-18T11:16:05.030Z"
       }
     ]
   },
@@ -59,6 +59,60 @@
       "evidenceFolder": "evidence/reselling/8310122968_SilentLink_info",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8310122968",
       "updatedAt": "2026-12-15T14:02:08.991Z"
+    },
+    {
+      "telegramId": "8864451188",
+      "usernames": [
+        "leohate",
+        "flotaown"
+      ],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "fraud",
+      "categoryLabel": "Фрод / чарджбэк / скам",
+      "reason": "Фрод / чарджбэк / скам — Что произошло: - 23 ноября договорились о продвижении двух наших проектов через амбассадоров: каналы постят р…",
+      "externalReason": null,
+      "evidenceCount": 9,
+      "evidenceFolder": "evidence/fraud/8864451188_leohate",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8864451188",
+      "updatedAt": "2026-12-18T11:28:58.855Z"
+    },
+    {
+      "telegramId": "8906564317",
+      "usernames": [
+        "leohate",
+        "flotaown"
+      ],
+      "emails": [],
+      "status": "BANNED",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "source": "donmatteo",
+      "sources": [
+        "DonMatteo Eco System"
+      ],
+      "inDonMatteo": true,
+      "inBedolaga": false,
+      "category": "fraud",
+      "categoryLabel": "Фрод / чарджбэк / скам",
+      "reason": "Фрод / чарджбэк / скам — Что произошло: - 23 ноября договорились о продвижении двух наших проектов через амбассадоров: каналы постят р…",
+      "externalReason": null,
+      "evidenceCount": 9,
+      "evidenceFolder": "evidence/fraud/8864451188_leohate",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8864451188",
+      "updatedAt": "2026-12-18T11:28:58.855Z"
     }
   ]
 }

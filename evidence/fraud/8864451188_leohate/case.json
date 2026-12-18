@@ -9,7 +9,7 @@
     "flotaown"
   ],
   "emails": [],
-  "status": "PENDING",
+  "status": "BANNED",
   "category": "fraud",
   "author": "DonMatteoVPN",
   "reporters": [
@@ -33,15 +33,7 @@
   "bedolagaReason": "",
   "externalSources": [],
   "latestIssueNumber": 7,
-  "activeIssue": {
-    "number": 7,
-    "type": "report",
-    "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/7",
-    "author": "DonMatteoVPN",
-    "authorEligible": true,
-    "createdAt": "2026-12-18T11:23:38Z",
-    "expiresAt": "2026-12-20T11:23:38.000Z"
-  },
+  "activeIssue": null,
   "commentCount": 0,
   "votes": {
     "scoreFor": 0,
@@ -49,7 +41,7 @@
     "voters": []
   },
   "createdAt": "2026-12-18T11:23:38Z",
-  "updatedAt": "2026-12-18T11:23:54.199Z",
+  "updatedAt": "2026-12-18T11:28:58.855Z",
   "timeline": [
     {
       "eventKey": "report-open-7",
@@ -71,6 +63,16 @@
         "evidence/fraud/8864451188_leohate/20261218112333_photo_8_2026-12-18_14-21-20.jpg",
         "evidence/fraud/8864451188_leohate/20261218112335_photo_9_2026-12-18_14-21-20.jpg"
       ]
+    },
+    {
+      "eventKey": "tg-staff-1797593338855",
+      "type": "ADMIN_BANNED",
+      "at": "2026-12-18T11:28:58.855Z",
+      "actor": "DonMatteoVPN",
+      "note": "Скам заявитель 8993636379 взято из Чёрный список Bedolaga Social Club 🚷"
     }
+  ],
+  "notifiedKeys": [
+    "report:8864451188:2026-12-18T11:23:38Z"
   ]
 }
