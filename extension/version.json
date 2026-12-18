@@ -1,10 +1,10 @@
 {
-  "version": "6.7.56",
-  "releasedAt": "2026-12-18T12:20:00.000Z",
+  "version": "6.7.57",
+  "releasedAt": "2026-12-18T12:35:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Единая синхронизация прочитанных и скрытых уведомлений между порталом, Telegram Mini App и расширением Chrome (в обе стороны)"
+    "Восстановлены функции normalizeExternalSourceUrl() и findExistingConfiguredSource() в site/app.js (устранена ошибка ReferenceError при отправке заявки на добавление внешней базы)"
   ]
 }

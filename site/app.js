@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.56
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.57
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1331,7 +1331,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.56)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.57)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -5453,6 +5453,30 @@
     if (m) { try { p = { ...p, ...JSON.parse(m[1]) }; } catch {} }
     if (iss?.payload && typeof iss.payload === 'object') p = { ...p, ...iss.payload };
     return p;
+  }
+
+  function normalizeExternalSourceUrl(rawUrl) {
+    let u = String(rawUrl || '').trim();
+    if (!u) return '';
+    u = u.replace(/#.*$/, '').replace(/\?.*$/, '');
+    const ghBlob = u.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/i);
+    if (ghBlob) u = `https://raw.githubusercontent.com/${ghBlob[1]}/${ghBlob[2]}/${ghBlob[3]}`;
+    u = u.replace(/^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/refs\/heads\/(.+)$/i, 'https://raw.githubusercontent.com/$1/$2/$3');
+    return u.replace(/\/+$/, '').toLowerCase();
+  }
+
+  function findExistingConfiguredSource(rawUrl, rawName = '', rawRepoUrl = '') {
+    const normUrl = normalizeExternalSourceUrl(rawUrl);
+    const normRepo = normalizeExternalSourceUrl(rawRepoUrl);
+    const nameLow = String(rawName || '').trim().toLowerCase();
+    const list = Array.isArray(state.config?.externalSources) ? state.config.externalSources : [];
+    for (const src of list) {
+      if (!src) continue;
+      if (normUrl && normalizeExternalSourceUrl(src.url) === normUrl) return src;
+      if (normRepo && src.repoUrl && normalizeExternalSourceUrl(src.repoUrl) === normRepo) return src;
+      if (nameLow && String(src.name || '').trim().toLowerCase() === nameLow && !normUrl) return src;
+    }
+    return null;
   }
 
   async function handleSourceRequestSubmit(ev) {
