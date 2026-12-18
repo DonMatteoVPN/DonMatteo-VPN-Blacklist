@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.51
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.53
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1331,7 +1331,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.51)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.53)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -6133,6 +6133,10 @@ ${desc}`;
       const msgs = await fetchApplicationChatMessages(iss);
       listBox.innerHTML = renderApplicationChatHtml(msgs);
       listBox.scrollTop = listBox.scrollHeight;
+      const cardElCheck = listBox.closest('.req-item-card');
+      if (!cardElCheck || !cardElCheck.classList.contains('is-collapsed')) {
+        markRequestChatAlertsRead(iss.number, msgs);
+      }
       const latestStage = msgs.slice().reverse().find((m) => m.action && m.action !== 'message')?.action || '';
       if (stageSlot && !initialStage && latestStage && APP_STAGE_BADGES[latestStage]) {
         stageSlot.innerHTML = APP_STAGE_BADGES[latestStage];
@@ -6248,7 +6252,8 @@ ${desc}`;
           delete window.__dmAppChatPollers[chatKey];
           return;
         }
-        if (document.visibilityState !== 'visible') return;
+        const isMiniAppView = document.body.classList.contains('tg-miniapp') || Boolean(window.Telegram?.WebApp?.initData);
+        if (!isMiniAppView && document.visibilityState !== 'visible') return;
         if (state.inFlightAppActions.has(`chat:${iss.number}`) || state.inFlightAppActions.has(`req:${iss.number}`)) return;
         try {
           const fresh = await fetchApplicationChatMessages(iss, { live: true });
@@ -6258,13 +6263,30 @@ ${desc}`;
           listBox.dataset.lastChatSig = nextSig;
           listBox.innerHTML = renderApplicationChatHtml(fresh);
           if (nearBottom) listBox.scrollTop = listBox.scrollHeight;
+          const cardElLive = listBox.closest('.req-item-card');
+          if (!cardElLive || !cardElLive.classList.contains('is-collapsed')) {
+            markRequestChatAlertsRead(iss.number, fresh);
+          }
           const latestStage = fresh.slice().reverse().find((m) => m.action && m.action !== 'message')?.action || '';
           if (stageSlot && latestStage && APP_STAGE_BADGES[latestStage]) {
             stageSlot.innerHTML = APP_STAGE_BADGES[latestStage];
           }
           refreshPortalPriorityAlerts().catch(() => {});
         } catch {}
-      }, 4500);
+      }, 3500);
+
+      if (!window.__dmAppChatFocusBound) {
+        window.__dmAppChatFocusBound = true;
+        const wakeChats = () => {
+          const pollers = window.__dmAppChatPollers || {};
+          Object.keys(pollers).forEach((k) => {
+            if (!state.token || !state.user) return;
+          });
+          if (state.token && state.user) refreshPortalPriorityAlerts().catch(() => {});
+        };
+        window.addEventListener('focus', wakeChats);
+        window.addEventListener('pageshow', wakeChats);
+      }
     }
   }
 
@@ -6295,6 +6317,9 @@ ${desc}`;
         card.classList.toggle('is-collapsed', willCollapse);
         setReqCollapsed(issNum, willCollapse);
         btn.textContent = willCollapse ? 'Развернуть ▾' : 'Свернуть ▴';
+        if (!willCollapse) {
+          markRequestChatAlertsRead(issNum);
+        }
       });
     });
 
@@ -8064,6 +8089,43 @@ ${desc}`;
     }
   }
 
+  function markRequestChatAlertsRead(issueNumber, messages = null, { onlyIncoming = false } = {}) {
+    const numStr = String(issueNumber || '').trim();
+    if (!numStr || !state.user) return;
+    const myLoginLow = String(state.user?.linkedGithub || state.user?.login || '').replace(/^@+/, '').trim().toLowerCase();
+    const { readKeys, dismissedKeys } = loadPortalInboxState();
+    const keysToMark = new Set();
+
+    if (Array.isArray(messages)) {
+      for (const cm of messages) {
+        if (!cm) continue;
+        if (onlyIncoming && myLoginLow && String(cm.actor || '').toLowerCase() === myLoginLow) continue;
+        const msgKey = `portal_chat:${numStr}:${cm.id || cm.at}`;
+        keysToMark.add(msgKey);
+      }
+    }
+
+    let changed = false;
+    state.portalAlerts = (state.portalAlerts || []).map((a) => {
+      if (!a || a.read) return a;
+      const isMatchKey = keysToMark.has(String(a.key || ''));
+      const isMatchPrefix = !Array.isArray(messages) && String(a.key || '').startsWith(`portal_chat:${numStr}:`);
+      if (isMatchKey || isMatchPrefix) {
+        readKeys.add(String(a.key));
+        changed = true;
+        return { ...a, read: true };
+      }
+      return a;
+    });
+
+    if (changed) {
+      savePortalInboxState(readKeys, dismissedKeys);
+      saveCachedPortalAlerts(state.portalAlerts);
+      renderPortalPriorityBar();
+      if (!$('portalInboxModal')?.classList.contains('hidden')) renderPortalInboxModal();
+    }
+  }
+
   function dismissPortalAlert(alertKey) {
     if (!alertKey) return;
     const { readKeys, dismissedKeys } = loadPortalInboxState();
@@ -8345,9 +8407,11 @@ ${desc}`;
     if (!bar) return;
     // Keep request/chat alerts inside the bell inbox modal; hide duplicate top banners on pages
     const hashPath = String(window.location.hash || '').replace(/^#/, '').split('?')[0];
+    const isMiniApp = document.body.classList.contains('tg-miniapp') || Boolean(window.Telegram?.WebApp?.initData);
     const barAlerts = unread.filter((a) => {
       if (!a) return false;
       if (a.kind === 'request' || a.kind === 'chat') return false;
+      if (isMiniApp && a.kind !== 'appeal') return false;
       if (a.kind === 'appeal' && hashPath === a.route) return false;
       return true;
     });
@@ -10321,7 +10385,8 @@ ${desc}`;
     if (state.vpsMode) connectVpsRealtimeStream();
     if (!state.vpsMode) {
       state.portalAlertsTimer = setInterval(() => {
-        if (document.visibilityState === 'visible' && state.token && state.user) {
+        const isMiniAppTick = document.body.classList.contains('tg-miniapp') || Boolean(window.Telegram?.WebApp?.initData);
+        if ((isMiniAppTick || document.visibilityState === 'visible') && state.token && state.user) {
           refreshPortalPriorityAlerts();
         }
       }, 40000);

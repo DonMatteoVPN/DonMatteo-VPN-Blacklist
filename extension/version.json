@@ -1,10 +1,10 @@
 {
-  "version": "6.7.51",
-  "releasedAt": "2026-12-18T11:15:00.000Z",
+  "version": "6.7.53",
+  "releasedAt": "2026-12-18T11:35:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Добавлено live-обновление приватных чатов по заявкам (каждые 4.5 сек без перезагрузки страницы, с сохранением текста в поле ввода и автопрокруткой при чтении внизу)"
+    "Сообщения из приватного чата заявки, прочитанные в открытой карточке или при live-обновлении, автоматически отмечаются прочитанными в колокольчике и счётчике на форуме и в Telegram Mini App"
   ]
 }
