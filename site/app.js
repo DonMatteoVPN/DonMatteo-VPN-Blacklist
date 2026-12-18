@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.47
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.48
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1330,7 +1330,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.47)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.48)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -6410,8 +6410,16 @@ ${desc}`;
       for (const iss of mine) {
         hydrateAndBindAppChat(listEl, iss, 'applicant', () => loadMyApplications(kind), kind);
       }
-    } catch {
-      cardEl.classList.add('hidden');
+    } catch (err) {
+      if (usePrivateRequestsApi()) {
+        cardEl.classList.remove('hidden');
+        const isOldServer = Number(err?.status) === 404 || /^not found/i.test(String(err?.message || '').trim());
+        listEl.innerHTML = isOldServer
+          ? `<div class="alert alert-err" style="font-size:12px;">Сервер приватных заявок ещё не обновлён до v6.7.48 (<code>${escapeHtml(getTelegramBackendUrl())}/health</code> вернул старую версию или маршрут 404). Администратору нужно обновить деплой сервера на Vercel.</div>`
+          : `<div class="alert alert-err" style="font-size:12px;">Не удалось загрузить ваши заявки: ${escapeHtml(err?.message || 'ошибка сети')}</div>`;
+      } else {
+        cardEl.classList.add('hidden');
+      }
     }
   }
 
@@ -6480,7 +6488,7 @@ ${desc}`;
         : (usePrivateRequestsApi()
           ? (await privateReqApi('/api/private-requests?kind=role-request&state=all')).requests
           : await ghApi(`/repos/${state.repoFull}/issues?state=all&labels=role-request&per_page=60`));
-      checkLegacyPublicRequestsButton().catch(() => {});
+      await checkLegacyPublicRequestsButton().catch(() => {});
       const allItems = (Array.isArray(issues) ? issues : []).filter((i) => i && !i.pull_request && !isRequestDeleted(i));
 
       const buckets = { active: [], waiting: [], history: [] };
@@ -6507,10 +6515,13 @@ ${desc}`;
 
       const items = buckets[state.roleReqsTab] || [];
       if (!items.length) {
+        const legacyHint = (state.roleReqsTab === 'active' && state.legacyPublicReqCount > 0 && state.canManageRoles)
+          ? `<div class="alert" style="margin-top:8px;font-size:12px;">Найдено старых заявок на GitHub: <strong>${state.legacyPublicReqCount}</strong>. Нажмите <strong>«Скрыть старые заявки (${state.legacyPublicReqCount})»</strong> выше, чтобы перенести их в приватное хранилище и очистить публичные комментарии.</div>`
+          : '';
         const emptyMsg = state.roleReqsTab === 'active'
           ? 'Новых открытых заявок на роли сейчас нет.'
           : (state.roleReqsTab === 'waiting' ? 'Нет заявок на доработке или ожидающих пояснений.' : 'История заявок на роли пуста.');
-        listEl.innerHTML = `<div class="muted">${emptyMsg}</div>`;
+        listEl.innerHTML = `<div class="muted">${emptyMsg}</div>${legacyHint}`;
         return;
       }
 
@@ -6518,6 +6529,9 @@ ${desc}`;
         const m = String(iss.body || '').match(/<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/);
         let p = { applicant: iss.user?.login || 'user', roleId: 'trusted', telegram: '', reason: iss.body || '' };
         if (m) { try { p = { ...p, ...JSON.parse(m[1]) }; } catch {} }
+        if (iss.payload && typeof iss.payload === 'object') {
+          p = { ...p, ...iss.payload };
+        }
         const def = getRoleDefById(p.roleId);
         const targetIsAdmin = String(p.roleId || '').toLowerCase() === 'admin';
         const canApprove = state.canManageRoles || (state.canApproveRoleRequests && !targetIsAdmin);
@@ -6662,7 +6676,11 @@ ${desc}`;
         });
       });
     } catch (err) {
-      listEl.innerHTML = `<div class="muted">Не удалось загрузить заявки: ${escapeHtml(err.message)}</div>`;
+      const isOldServer = Number(err?.status) === 404 || /^not found/i.test(String(err?.message || '').trim());
+      const hint = isOldServer && usePrivateRequestsApi()
+        ? `<div class="alert alert-err" style="margin-top:8px;font-size:12px;">Маршрут <code>/api/private-requests</code> не найден на сервере <code>${escapeHtml(getTelegramBackendUrl())}</code>. Пересоберите/обновите деплой <code>telegram-miniapp-server</code> на Vercel и проверьте версию в <code>/health</code> (нужна <strong>6.7.48</strong>).</div>`
+        : '';
+      listEl.innerHTML = `<div class="muted">Не удалось загрузить заявки: ${escapeHtml(err.message)}</div>${hint}`;
     }
   }
 
@@ -6683,7 +6701,7 @@ ${desc}`;
         : (usePrivateRequestsApi()
           ? (await privateReqApi('/api/private-requests?kind=source-request&state=all')).requests
           : await ghApi(`/repos/${state.repoFull}/issues?state=all&labels=source-request&per_page=60`));
-      checkLegacyPublicRequestsButton().catch(() => {});
+      await checkLegacyPublicRequestsButton().catch(() => {});
       const allItems = (Array.isArray(issues) ? issues : []).filter((i) => i && !i.pull_request && !isRequestDeleted(i));
 
       const buckets = { active: [], waiting: [], history: [] };
@@ -6710,10 +6728,13 @@ ${desc}`;
 
       const items = buckets[state.sourceReqsTab] || [];
       if (!items.length) {
+        const legacyHint = (state.sourceReqsTab === 'active' && state.legacyPublicReqCount > 0 && state.canManageRoles)
+          ? `<div class="alert" style="margin-top:8px;font-size:12px;">Найдено старых заявок на GitHub: <strong>${state.legacyPublicReqCount}</strong>. Нажмите <strong>«Скрыть старые заявки (${state.legacyPublicReqCount})»</strong> выше, чтобы перенести их в приватное хранилище и очистить публичные комментарии.</div>`
+          : '';
         const emptyMsg = state.sourceReqsTab === 'active'
           ? 'Новых открытых заявок на подключение списков сейчас нет.'
           : (state.sourceReqsTab === 'waiting' ? 'Нет заявок на доработке или ожидающих пояснений.' : 'История заявок на подключение списков пуста.');
-        listEl.innerHTML = `<div class="muted">${emptyMsg}</div>`;
+        listEl.innerHTML = `<div class="muted">${emptyMsg}</div>${legacyHint}`;
         return;
       }
 
@@ -6935,7 +6956,11 @@ ${desc}`;
         });
       });
     } catch (err) {
-      listEl.innerHTML = `<div class="muted">Не удалось загрузить заявки: ${escapeHtml(err.message)}</div>`;
+      const isOldServer = Number(err?.status) === 404 || /^not found/i.test(String(err?.message || '').trim());
+      const hint = isOldServer && usePrivateRequestsApi()
+        ? `<div class="alert alert-err" style="margin-top:8px;font-size:12px;">Маршрут <code>/api/private-requests</code> не найден на сервере <code>${escapeHtml(getTelegramBackendUrl())}</code>. Пересоберите/обновите деплой <code>telegram-miniapp-server</code> на Vercel и проверьте версию в <code>/health</code> (нужна <strong>6.7.48</strong>).</div>`
+        : '';
+      listEl.innerHTML = `<div class="muted">Не удалось загрузить заявки: ${escapeHtml(err.message)}</div>${hint}`;
     }
   }
 

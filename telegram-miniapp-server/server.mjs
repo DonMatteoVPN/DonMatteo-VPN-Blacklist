@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.47
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.48
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
  *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
@@ -309,14 +309,18 @@ async function ghApiWithToken(endpoint, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.47',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.48',
       ...(options.headers || {}),
     },
   });
   const text = await res.text();
   let json = null;
   try { json = text ? JSON.parse(text) : null; } catch {}
-  if (!res.ok) throw new Error(json?.message || `GitHub API HTTP ${res.status}`);
+  if (!res.ok) {
+    const err = new Error(json?.message || `GitHub API HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
   return json;
 }
 
@@ -362,7 +366,8 @@ async function readRepoJsonFileStrict(filePath, fallback) {
     const data = JSON.parse(Buffer.from(f.content, 'base64').toString('utf8').replace(/^\uFEFF/, ''));
     return { data, sha: f.sha };
   } catch (err) {
-    if (err && Number(err.status) === 404) {
+    const msg = String(err?.message || '').trim();
+    if (err && (Number(err.status) === 404 || /^not found$/i.test(msg))) {
       return { data: JSON.parse(JSON.stringify(fallback)), sha: null };
     }
     throw err;
@@ -722,7 +727,7 @@ async function sendBotStartWelcome(chatId) {
     reply_markup: {
       inline_keyboard: [
         isPrivate
-          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.47` } }]
+          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.48` } }]
           : [{ text: '🌐 Открыть VPN Blacklist ↗', url: `${PORTAL_URL}/#/feed` }],
       ],
     },
@@ -734,7 +739,7 @@ async function configureBotMenuButton() {
   try {
     await tgBotApi('setChatMenuButton', {
       menu_button: AUTO_SET_MENU_BUTTON
-        ? { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.47` } }
+        ? { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.48` } }
         : { type: 'default' },
     });
     await tgBotApi('setMyCommands', {
@@ -1007,7 +1012,7 @@ async function sendPrivateReqTelegramDm(chatId, { text, routeHash = '#/feed', bu
   if (!/^-?\d{5,20}$/.test(cid)) return { ok: false, error: 'Telegram Chat ID не найден' };
   const isPrivate = /^\d+$/.test(cid);
   const fullUrl = `${PORTAL_URL}/${routeHash.replace(/^\/+/, '')}`;
-  const miniUrl = `${PORTAL_URL}/?v=6.7.47${routeHash.startsWith('#') ? routeHash : `#${routeHash}`}`;
+  const miniUrl = `${PORTAL_URL}/?v=6.7.48${routeHash.startsWith('#') ? routeHash : `#${routeHash}`}`;
   try {
     const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
       method: 'POST',
@@ -1155,7 +1160,7 @@ export async function handleRequest(req, res) {
       return send(200, {
         ok: true,
         service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
-        version: '6.7.47',
+        version: '6.7.48',
         runtime: IS_SERVERLESS ? 'serverless' : 'server',
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
@@ -1587,7 +1592,7 @@ export async function handleRequest(req, res) {
       const perms = await resolveAccountPermissions(caller.permTarget);
       const callerIds = collectCallerIdentities(caller);
 
-      if (url.pathname === '/api/private-requests' && req.method === 'GET') {
+      if ((url.pathname === '/api/private-requests' || url.pathname === '/api/private-requests/') && req.method === 'GET') {
         const kindRaw = String(url.searchParams.get('kind') || 'all').toLowerCase();
         const kind = ['role-request', 'source-request', 'all'].includes(kindRaw) ? kindRaw : 'all';
         const mineOnly = url.searchParams.get('mine') === '1';
@@ -1612,7 +1617,7 @@ export async function handleRequest(req, res) {
         return send(200, { ok: true, requests: visible });
       }
 
-      if (url.pathname === '/api/private-requests' && req.method === 'POST') {
+      if ((url.pathname === '/api/private-requests' || url.pathname === '/api/private-requests/') && req.method === 'POST') {
         const body = await readJsonBody(req, 128 * 1024);
         const kind = String(body?.kind || '').trim().toLowerCase();
         if (kind !== 'role-request' && kind !== 'source-request') {
@@ -2627,7 +2632,7 @@ export async function handleRequest(req, res) {
             try {
               const ctrl = new AbortController();
               const tmr = setTimeout(() => ctrl.abort(), 7000);
-              const r = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-TG-Sync/6.7.47', 'Cache-Control': 'no-cache' } });
+              const r = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-TG-Sync/6.7.48', 'Cache-Control': 'no-cache' } });
               clearTimeout(tmr);
               if (!r.ok) throw new Error(`HTTP ${r.status}`);
               const map = parseRaw(await r.text(), sname);
@@ -2799,7 +2804,7 @@ export async function handleRequest(req, res) {
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.47#/feed` } }]
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.48#/feed` } }]
               : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
@@ -2807,7 +2812,7 @@ export async function handleRequest(req, res) {
       return send(200, { ok: true });
     }
 
-    return send(404, { ok: false, error: 'Not found' });
+    return send(404, { ok: false, error: `Not found: ${req.method} ${url.pathname}` });
   } catch (err) {
     console.error('[ERR]', req.method, url.pathname, err.message);
     return send(500, { ok: false, error: err.message || 'Server error' });
@@ -2819,7 +2824,7 @@ export default handleRequest;
 if (!IS_SERVERLESS) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[DonMatteo TG OIDC + Mini App v6.7.47] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+    console.log(`[DonMatteo TG OIDC + Mini App v6.7.48] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
     configureBotMenuButton();
     startBotPollingLoop();
   });
