@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.49
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.50
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1285,6 +1285,7 @@
       showToast(`Ошибка отображения: ${err?.message || 'попробуйте обновить'}`);
     }
     syncAuthGateAndGuards();
+    try { renderPortalPriorityBar(); } catch {}
   }
 
   async function handleRouteInner() {
@@ -1330,7 +1331,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.49)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.50)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -8275,15 +8276,24 @@ ${desc}`;
     }
 
     if (!bar) return;
-    if (!state.token || !state.user || !unread.length) {
+    // Keep request/chat alerts inside the bell inbox modal; hide duplicate top banners on pages
+    const hashPath = String(window.location.hash || '').replace(/^#/, '').split('?')[0];
+    const barAlerts = unread.filter((a) => {
+      if (!a) return false;
+      if (a.kind === 'request' || a.kind === 'chat') return false;
+      if (a.kind === 'appeal' && hashPath === a.route) return false;
+      return true;
+    });
+
+    if (!state.token || !state.user || !barAlerts.length) {
       bar.classList.add('hidden');
       bar.innerHTML = '';
       return;
     }
 
     bar.classList.remove('hidden');
-    const shown = unread.slice(0, 4);
-    const extraCount = unread.length - shown.length;
+    const shown = barAlerts.slice(0, 4);
+    const extraCount = barAlerts.length - shown.length;
 
     bar.innerHTML = shown.map((a) => `
       <div class="pp-banner ${a.kind === 'appeal' ? 'pp-appeal' : (a.kind === 'request' ? 'pp-request' : 'pp-chat')}">
