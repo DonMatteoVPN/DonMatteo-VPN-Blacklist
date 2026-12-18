@@ -13,13 +13,13 @@
   "mandatoryNotifications": {
     "admin": [
       "newReport",
-      "newProof",
-      "newAppeal"
+      "newAppeal",
+      "incomingRequest"
     ],
     "moderator": [
       "newReport",
-      "newProof",
-      "newAppeal"
+      "newAppeal",
+      "incomingRequest"
     ]
   },
   "externalSources": [
