@@ -1,10 +1,12 @@
 {
-  "version": "6.7.42",
-  "releasedAt": "2026-12-16T16:20:00.000Z",
+  "version": "6.7.45",
+  "releasedAt": "2026-12-18T09:05:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлена загрузка data/index.json и статистики реестра в loadAllData() (убран дубликат fetchJsonSafe('data/users.json'), из-за которого сдвигалась деструктуризация)"
+    "Повторная подача ранее отклонённой заявки на внешнюю базу переоткрывает существующую ветку (status:resubmitted) без создания дубля и показывает причину предыдущего отказа и пользователю, и администратору",
+    "Добавлен эндпоинт POST /api/requests/resubmit в telegram-miniapp-server для безопасного переоткрытия автором собственной отклонённой заявки",
+    "Сохранены все исправления v6.7.43–6.7.44"
   ]
 }

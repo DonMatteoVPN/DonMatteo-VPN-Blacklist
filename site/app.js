@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.42
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.45
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -79,6 +79,8 @@
     reopen: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>',
     lock: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
     login: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>',
+    sync: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+    archive: '<svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>',
   };
 
   const STATUS_META = {
@@ -209,6 +211,11 @@
     portalAlerts: [],
     portalInboxFilter: 'all',
     portalAlertsTimer: null,
+    sourceReqsTab: 'active',
+    roleReqsTab: 'active',
+    reqCollapseOverrides: {},
+    inFlightAppActions: new Set(),
+    syncingSources: new Set(),
   };
 
   const $ = (id) => document.getElementById(id);
@@ -1198,9 +1205,9 @@
 
   async function loadExternalResilient() {
     const extJson = await fetchJsonSafe('feeds/external-sources.json', 'feeds/external-sources.json');
-    if (extJson && extJson.entries && Object.keys(extJson.entries).length > 0) {
+    if (extJson && typeof extJson === 'object' && Array.isArray(extJson.sources)) {
       const map = new Map();
-      for (const [id, info] of Object.entries(extJson.entries)) {
+      for (const [id, info] of Object.entries(extJson.entries || {})) {
         const clean = String(id).replace(/\D/g, '');
         if (!/^\d{5,15}$/.test(clean)) continue;
         map.set(clean, {
@@ -1208,8 +1215,9 @@
           sources: Array.isArray(info.sources) ? info.sources : [{ id: 'external', name: 'External', reason: info.reason || '' }],
         });
       }
-      state.externalSources = Array.isArray(extJson.sources) ? extJson.sources : [];
-      state.externalSourceLabel = `Подключено источников: ${state.externalSources.filter((s) => s.enabled !== false).length || 1}`;
+      state.externalSources = extJson.sources;
+      const enabledCount = state.externalSources.filter((s) => s.enabled !== false).length;
+      state.externalSourceLabel = enabledCount ? `Подключено источников: ${enabledCount}` : 'Внешние базы отключены';
       return map;
     }
 
@@ -1318,7 +1326,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.42)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.45)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -4256,10 +4264,19 @@
     if (!container) return;
     const syncedAt = state.index?.stats?.bedolagaSyncedAt;
 
-    const configuredSources = (state.externalSources || []).filter((s) => s.enabled !== false);
-    const sourcesList = configuredSources.length
-      ? configuredSources
-      : (Array.isArray(state.config?.externalSources) && state.config.externalSources.length ? state.config.externalSources : []);
+    const syncAllDirBtn = $('syncAllExternalDirBtn');
+    if (syncAllDirBtn) {
+      syncAllDirBtn.classList.toggle('hidden', !(state.token && (state.canManageSources || state.canManageSettings)));
+    }
+
+    const runtimeById = new Map((state.externalSources || []).map((s) => [String(s.id || '').toLowerCase(), s]));
+    const cfgSources = Array.isArray(state.config?.externalSources)
+      ? state.config.externalSources.filter((s) => s.enabled !== false).map((s) => {
+          const rt = runtimeById.get(String(s.id || '').toLowerCase());
+          return { ...s, ...(rt || {}), name: s.name || rt?.name || s.id, url: s.url || rt?.url || '', enabled: s.enabled !== false };
+        })
+      : (state.externalSources || []).filter((s) => s.enabled !== false);
+    const sourcesList = cfgSources;
 
     const caseById = getCaseByAnyIdMap();
     const q = state.bedolagaQuery.trim().toLowerCase();
@@ -4331,7 +4348,7 @@
       }
     }
 
-    if (!filteredRecords.length) {
+    if (!filteredRecords.length && (!sourcesList.length || q || state.extFilterMode !== 'all')) {
       if ($('extReasonGroupsMeta')) $('extReasonGroupsMeta').textContent = 'Групп: 0';
       container.innerHTML = `<div class="empty-card">${totalAll ? 'По выбранному фильтру или запросу совпадений нет.' : 'Внешние базы пока не загружены.'}</div>`;
       return;
@@ -4362,6 +4379,7 @@
     };
 
     // Always organize top-level sections by each external database (`sourcesList`)!
+    const showEmptySources = !q && state.extFilterMode === 'all';
     const groupedBySource = sourcesList.map((src) => {
       const srcRecs = filteredRecords
         .filter((rec) => rec.srcs.some((s) => s.id === src.id))
@@ -4375,7 +4393,7 @@
           };
         });
       return { src, recs: srcRecs };
-    }).filter((g) => g.recs.length > 0);
+    }).filter((g) => g.recs.length > 0 || showEmptySources);
 
     if (!groupedBySource.length) {
       if ($('extReasonGroupsMeta')) $('extReasonGroupsMeta').textContent = 'Групп: 0';
@@ -4534,9 +4552,14 @@
                 <span class="ext-acc-chevron">${isSourceOpen ? '▴' : '▾'}</span>
               </div>
             </button>
-            ${state.canBulkUnban && activeIdsInSrc.length > 0 ? `
+            ${((state.token && (state.canManageSources || state.canManageSettings)) || (state.canBulkUnban && activeIdsInSrc.length > 0)) ? `
               <div class="ext-src-actions">
-                <button class="btn btn-secondary btn-xs" data-select-src="${escapeHtml(src.id)}" type="button">${UI_ICONS.check}<span>${allSrcSelected ? 'Снять базу' : `Выбрать базу (${activeIdsInSrc.length})`}</span></button>
+                ${state.token && (state.canManageSources || state.canManageSettings) ? `
+                  <button class="btn btn-secondary btn-xs" data-sync-ext-src="${escapeHtml(src.id)}" type="button" title="Синхронизировать эту внешнюю базу сейчас" ${state.syncingSources.has(src.id) ? 'disabled' : ''}>${UI_ICONS.sync}<span>${state.syncingSources.has(src.id) ? 'Синхр...' : 'Синхронизировать'}</span></button>
+                ` : ''}
+                ${state.canBulkUnban && activeIdsInSrc.length > 0 ? `
+                  <button class="btn btn-secondary btn-xs" data-select-src="${escapeHtml(src.id)}" type="button">${UI_ICONS.check}<span>${allSrcSelected ? 'Снять базу' : `Выбрать базу (${activeIdsInSrc.length})`}</span></button>
+                ` : ''}
               </div>
             ` : ''}
           </div>
@@ -4558,6 +4581,14 @@
         if (state.openExternalAccordions.has(sid)) state.openExternalAccordions.delete(sid);
         else state.openExternalAccordions.add(sid);
         renderExternalDirectoryPage();
+      });
+    });
+    container.querySelectorAll('[data-sync-ext-src]').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const sid = btn.getAttribute('data-sync-ext-src');
+        if (!sid) return;
+        await triggerExternalSourcesSync(sid, btn);
       });
     });
     container.querySelectorAll('[data-select-src]').forEach((btn) => {
@@ -5217,6 +5248,38 @@
     }
   }
 
+  function normalizeExternalSourceUrl(rawUrl) {
+    let u = String(rawUrl || '').trim();
+    if (!u) return '';
+    u = u.replace(/#.*$/, '').replace(/\?.*$/, '');
+    const ghBlob = u.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/i);
+    if (ghBlob) u = `https://raw.githubusercontent.com/${ghBlob[1]}/${ghBlob[2]}/${ghBlob[3]}`;
+    u = u.replace(/^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/refs\/heads\/(.+)$/i, 'https://raw.githubusercontent.com/$1/$2/$3');
+    return u.replace(/\/+$/, '').toLowerCase();
+  }
+
+  function findExistingConfiguredSource(rawUrl, rawName = '', rawRepoUrl = '') {
+    const normUrl = normalizeExternalSourceUrl(rawUrl);
+    const normRepo = normalizeExternalSourceUrl(rawRepoUrl);
+    const nameLow = String(rawName || '').trim().toLowerCase();
+    const list = Array.isArray(state.config?.externalSources) ? state.config.externalSources : [];
+    for (const src of list) {
+      if (!src) continue;
+      if (normUrl && normalizeExternalSourceUrl(src.url) === normUrl) return src;
+      if (normRepo && src.repoUrl && normalizeExternalSourceUrl(src.repoUrl) === normRepo) return src;
+      if (nameLow && String(src.name || '').trim().toLowerCase() === nameLow && !normUrl) return src;
+    }
+    return null;
+  }
+
+  function parseSourceRequestIssuePayload(iss) {
+    const m = String(iss?.body || '').match(/<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/);
+    let p = { applicant: iss?.user?.login || 'user', id: `ext_${iss?.number}`, name: iss?.title || '', url: '', repoUrl: '', contact: '', desc: '' };
+    if (m) { try { p = { ...p, ...JSON.parse(m[1]) }; } catch {} }
+    if (iss?.payload && typeof iss.payload === 'object') p = { ...p, ...iss.payload };
+    return p;
+  }
+
   async function handleSourceRequestSubmit(ev) {
     ev.preventDefault();
     if (!state.token || !state.user) { openModal('authModal'); return; }
@@ -5235,10 +5298,157 @@
     }
 
     const btn = $('submitSourceReqBtn');
-    btn.disabled = true; btn.textContent = 'Отправка...';
+    btn.disabled = true; btn.textContent = 'Проверка...';
 
     try {
       const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 28) || `ext_${Date.now().toString(36)}`;
+      const normUrl = normalizeExternalSourceUrl(url);
+      const normRepo = normalizeExternalSourceUrl(repoUrl);
+      const myLoginLow = String(state.user.login || '').toLowerCase();
+
+      // 1. Check if this database is ALREADY connected in config.externalSources
+      const alreadyAdded = findExistingConfiguredSource(url, name, repoUrl);
+      if (alreadyAdded) {
+        const statusTxt = alreadyAdded.enabled === false ? 'отключена (на паузе)' : 'уже подключена и активна';
+        msgBox.textContent = `ℹ️ База «${alreadyAdded.name}» (${alreadyAdded.id}) ${statusTxt} в системе. Повторная заявка не создана.`;
+        msgBox.className = 'alert';
+        showToast(`Эта база уже есть в списке (${alreadyAdded.name})!`);
+        return;
+      }
+
+      // 2. Check existing source-request issues to avoid duplicate branches/threads
+      let existingIssues = [];
+      try {
+        existingIssues = state.vpsMode
+          ? await vpsApi('/api/vps/requests?kind=source-request&state=all')
+          : await ghApi(`/repos/${state.repoFull}/issues?state=all&labels=source-request&per_page=80`);
+      } catch {
+        existingIssues = [];
+      }
+
+      const matchIss = (Array.isArray(existingIssues) ? existingIssues : []).find((iss) => {
+        if (!iss || iss.pull_request || isRequestDeleted(iss)) return false;
+        const p = parseSourceRequestIssuePayload(iss);
+        const pUrl = normalizeExternalSourceUrl(p.url);
+        const pRepo = normalizeExternalSourceUrl(p.repoUrl);
+        if (normUrl && pUrl && pUrl === normUrl) return true;
+        if (normRepo && pRepo && pRepo === normRepo) return true;
+        if (p.id && slug && String(p.id).toLowerCase() === slug && (!pUrl || pUrl === normUrl)) return true;
+        return false;
+      });
+
+      if (matchIss) {
+        const mp = parseSourceRequestIssuePayload(matchIss);
+        const stage = getRequestStageFromIssue(matchIss);
+        const isOwner = String(mp.applicant || matchIss.user?.login || '').toLowerCase() === myLoginLow;
+        const msgs = await fetchApplicationChatMessages(matchIss).catch(() => []);
+        const latestReject = msgs.slice().reverse().find((m) => m.action === 'reject');
+        const latestStageMsg = msgs.slice().reverse().find((m) => m.action === 'needs_revision' || m.action === 'clarification');
+
+        // Case A: Already rejected earlier -> allow resubmission as a CONTINUATION of the SAME thread & show previous rejection reason to BOTH user & admin!
+        if (stage === 'reject' || (!stage && matchIss.state === 'closed' && latestReject)) {
+          const reasonTxt = String(latestReject?.message || '').trim() || 'Причина отклонения не указана.';
+          const resubmitMsg = `Повторная подача на рассмотрение (продолжение заявки #${matchIss.number})
+Причина предыдущего отказа: «${reasonTxt}»
+
+Комментарий / исправления заявителя:
+${desc}`;
+          let reopened = false;
+
+          if (isOwner || state.canApproveSourceRequests || state.canManageSources) {
+            // Reopen the SAME issue instead of creating a duplicate
+            try {
+              if (state.vpsMode) {
+                await vpsApi('/api/vps/requests/manage', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    issueNumber: Number(matchIss.number),
+                    kind: 'source-request',
+                    state: 'open',
+                    addLabels: ['status:resubmitted'],
+                    removeLabels: ['status:rejected', 'status:archived', 'status:needs-revision', 'status:clarification'],
+                    previousRejectReason: reasonTxt,
+                  }),
+                });
+                reopened = true;
+              } else if (state.authMode === 'telegram') {
+                await tgBackendApi('/api/requests/resubmit', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    issueNumber: Number(matchIss.number),
+                    kind: 'source-request',
+                    previousRejectReason: reasonTxt,
+                  }),
+                });
+                reopened = true;
+              } else if (state.canApproveSourceRequests || state.canManageSources) {
+                await manageApplicationIssue(matchIss.number, {
+                  kind: 'source-request',
+                  state: 'open',
+                  addLabels: ['status:resubmitted'],
+                  removeLabels: ['status:rejected', 'status:archived', 'status:needs-revision', 'status:clarification'],
+                });
+                reopened = true;
+              }
+            } catch {}
+
+            await postApplicationChatMessage(matchIss.number, {
+              kind: 'source-request',
+              action: 'resubmit',
+              role: 'applicant',
+              message: resubmitMsg,
+              updatedUrl: url,
+              previousRejectReason: reasonTxt,
+            }).catch(() => {});
+          }
+
+          setReqCollapsed(matchIss.number, false);
+          $('reqSrcName').value = ''; $('reqSrcUrl').value = '';
+          $('reqSrcRepo').value = ''; $('reqSrcContact').value = ''; $('reqSrcDesc').value = '';
+          msgBox.textContent = (isOwner || state.canApproveSourceRequests || state.canManageSources)
+            ? (reopened
+                ? `🔄 Заявка #${matchIss.number} повторно открыта на рассмотрение как продолжение существующей ветки (новая заявка не создана). Причина предыдущего отказа: «${reasonTxt}» — она также отображена администратору.`
+                : `🔄 Ваша повторная подача добавлена в ту же заявку #${matchIss.number} (новая заявка не создана). Причина предыдущего отказа: «${reasonTxt}». Администратор получит уведомление и увидит причину предыдущего отказа.`)
+            : `⚠️ Заявка на эту базу уже подавалась (#${matchIss.number}) и ранее была отклонена. Причина отклонения: «${reasonTxt}». Новая ветка не создана.`;
+          msgBox.className = 'alert';
+          showToast(`Заявка #${matchIss.number} повторно отправлена на рассмотрение!`);
+          if (isOwner) loadMyApplications('source-request');
+          if (state.canApproveSourceRequests) loadPendingSourceRequests();
+          return;
+        }
+
+        // Case B: In progress / needs_revision / clarification -> notify status & route reply to the SAME thread
+        const stageLabels = {
+          needs_revision: 'На доработке',
+          clarification: 'Запрошено пояснение',
+          archived: 'В истории (закрыта)',
+          approve: 'Одобрена',
+        };
+        const effStage = stage || (latestStageMsg?.action || '');
+        const statusLabel = stageLabels[effStage] || (matchIss.state === 'closed' ? 'Закрыта' : 'На рассмотрении');
+        const commentHint = latestStageMsg?.message ? ` Комментарий проверяющего: «${String(latestStageMsg.message).slice(0, 220)}».` : '';
+
+        if (isOwner && matchIss.state !== 'closed') {
+          await postApplicationChatMessage(matchIss.number, {
+            kind: 'source-request',
+            action: 'message',
+            role: 'applicant',
+            message: `Повторное обращение / дополнение по заявке: ${desc}`,
+            updatedUrl: url,
+          }).catch(() => {});
+        }
+
+        msgBox.textContent = (isOwner && matchIss.state !== 'closed')
+          ? `ℹ️ Заявка на эту базу уже есть (#${matchIss.number}) и находится в статусе «${statusLabel}».${commentHint} Новая ветка не создана — ваше сообщение отправлено в существующую заявку #${matchIss.number}.`
+          : `ℹ️ Заявка на эту базу уже есть (#${matchIss.number}) и находится в статусе «${statusLabel}».${commentHint} Новая ветка не создана.`;
+        msgBox.className = 'alert';
+        showToast(`Заявка уже существует (#${matchIss.number} · ${statusLabel})`);
+        if (isOwner) loadMyApplications('source-request');
+        return;
+      }
+
+      // 3. No duplicates found -> create a brand new source-request issue
+      btn.textContent = 'Отправка...';
       const payload = {
         applicant: state.user.login,
         id: slug,
@@ -5275,6 +5485,7 @@
       msgBox.textContent = `✅ Заявка #${created.number} отправлена! После одобрения администратором ваш список автоматически подключится к общей базе.`;
       msgBox.className = 'alert';
       showToast(`Заявка на добавление списка #${created.number} отправлена!`);
+      loadMyApplications('source-request');
     } catch (err) {
       msgBox.textContent = `Ошибка отправки: ${err.message}`;
       msgBox.className = 'alert alert-err';
@@ -5356,17 +5567,217 @@
     `;
   }
 
+  const REQ_COLLAPSE_STORAGE_KEY = 'dm_req_collapse_overrides_v6743';
+  try {
+    const savedOverrides = JSON.parse(localStorage.getItem(REQ_COLLAPSE_STORAGE_KEY) || '{}');
+    if (savedOverrides && typeof savedOverrides === 'object') state.reqCollapseOverrides = savedOverrides;
+  } catch {}
+
+  function saveReqCollapseOverrides() {
+    try { localStorage.setItem(REQ_COLLAPSE_STORAGE_KEY, JSON.stringify(state.reqCollapseOverrides || {})); } catch {}
+  }
+
+  function getIssueLabelSet(iss) {
+    const set = new Set();
+    for (const l of (Array.isArray(iss?.labels) ? iss.labels : [])) {
+      const name = typeof l === 'string' ? l : (l?.name || '');
+      if (name) set.add(String(name).trim().toLowerCase());
+    }
+    if (iss?.payload?.reviewStage === 'needs_revision') set.add('status:needs-revision');
+    if (iss?.payload?.reviewStage === 'clarification') set.add('status:clarification');
+    if (iss?.payload?.reviewStage === 'approve') set.add('status:approved');
+    if (iss?.payload?.reviewStage === 'reject') set.add('status:rejected');
+    if (iss?.payload?.reviewStage === 'resubmitted') set.add('status:resubmitted');
+    if (iss?.payload?.archived) set.add('status:archived');
+    if (iss?.payload?.deleted) set.add('status:deleted');
+    return set;
+  }
+
+  function isRequestDeleted(iss) {
+    return getIssueLabelSet(iss).has('status:deleted') || Boolean(iss?.payload?.deleted);
+  }
+
+  function getRequestStageFromIssue(iss) {
+    const labels = getIssueLabelSet(iss);
+    if (labels.has('status:approved')) return 'approve';
+    if (labels.has('status:rejected')) return 'reject';
+    if (labels.has('status:archived')) return 'archived';
+    if (labels.has('status:needs-revision')) return 'needs_revision';
+    if (labels.has('status:clarification')) return 'clarification';
+    if (labels.has('status:resubmitted')) return 'resubmitted';
+    if (iss?.state === 'closed') return 'closed';
+    return '';
+  }
+
+  function getRequestBucket(iss) {
+    const labels = getIssueLabelSet(iss);
+    if (iss?.state === 'closed' || labels.has('status:archived')) return 'history';
+    if (labels.has('status:needs-revision') || labels.has('status:clarification')) return 'waiting';
+    return 'active';
+  }
+
+  function isReqCollapsed(issNumber, bucket) {
+    const key = String(issNumber);
+    if (Object.prototype.hasOwnProperty.call(state.reqCollapseOverrides, key)) {
+      return Boolean(state.reqCollapseOverrides[key]);
+    }
+    return bucket === 'waiting' || bucket === 'history';
+  }
+
+  function setReqCollapsed(issNumber, collapsed) {
+    state.reqCollapseOverrides[String(issNumber)] = Boolean(collapsed);
+    saveReqCollapseOverrides();
+  }
+
+  async function triggerExternalSourcesSync(sourceId = '', btnEl = null, opts = {}) {
+    if (!state.token) {
+      if (!opts.silent) showToast('Войдите в аккаунт для запуска синхронизации');
+      return { ok: false };
+    }
+    const cleanId = String(sourceId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    const lockKey = cleanId || '__all__';
+    if (state.syncingSources.has(lockKey)) return { ok: false, busy: true };
+    state.syncingSources.add(lockKey);
+
+    const prevHtml = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.innerHTML = `${UI_ICONS.sync}<span>Синхронизация...</span>`;
+      btnEl.querySelector('svg')?.classList.add('dm-spin');
+    }
+
+    try {
+      let result = null;
+      if (state.vpsMode) {
+        result = await vpsApi('/api/vps/sync-sources', {
+          method: 'POST',
+          body: JSON.stringify({ sourceId: cleanId || '' }),
+        });
+        await loadAllData();
+        renderExternalSourcesManager();
+        if (!$('view-bedolaga')?.classList.contains('hidden')) renderExternalDirectoryPage();
+        if (!opts.silent) {
+          showToast(cleanId
+            ? `База «${cleanId}» синхронизирована (всего ${result.totalUnique} записей)!`
+            : `Все внешние списки синхронизированы (${result.totalUnique} записей)!`);
+        }
+        return result;
+      }
+
+      if (state.authMode === 'telegram') {
+        result = await tgBackendApi('/api/admin/sync-sources', {
+          method: 'POST',
+          body: JSON.stringify({ sourceId: cleanId || '', force: true }),
+        });
+        if (result?.mode === 'direct') {
+          await loadAllData();
+          renderExternalSourcesManager();
+          if (!$('view-bedolaga')?.classList.contains('hidden')) renderExternalDirectoryPage();
+          if (!opts.silent) {
+            showToast(cleanId
+              ? `База «${cleanId}» синхронизирована напрямую (${result.totalUnique} записей)!`
+              : `Внешние списки синхронизированы (${result.totalUnique} записей)!`);
+          }
+          return result;
+        }
+        if (!opts.silent) {
+          showToast(cleanId
+            ? `Синхронизация базы «${cleanId}» запущена! Данные обновятся через ~25–40 сек.`
+            : 'Синхронизация всех внешних баз запущена! Данные обновятся через ~25–40 сек.');
+        }
+        setTimeout(() => {
+          loadAllData().then(() => {
+            renderExternalSourcesManager();
+            if (!$('view-bedolaga')?.classList.contains('hidden')) renderExternalDirectoryPage();
+          }).catch(() => {});
+        }, 28000);
+        return result;
+      }
+
+      await ghApi(`/repos/${state.repoFull}/actions/workflows/sync-upstream.yml/dispatches`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ref: 'main', inputs: { source_id: cleanId || '', force: 'true' } }),
+      });
+      if (!opts.silent) {
+        showToast(cleanId
+          ? `Синхронизация базы «${cleanId}» запущена! Данные обновятся через ~25–40 сек.`
+          : 'Синхронизация всех внешних баз запущена! Данные обновятся через ~25–40 сек.');
+      }
+      setTimeout(() => {
+        loadAllData().then(() => {
+          renderExternalSourcesManager();
+          if (!$('view-bedolaga')?.classList.contains('hidden')) renderExternalDirectoryPage();
+        }).catch(() => {});
+      }, 28000);
+      return { ok: true, mode: 'workflow' };
+    } catch (err) {
+      if (!opts.silent) showToast(`Ошибка запуска: ${err.message}`);
+      return { ok: false, error: err.message };
+    } finally {
+      state.syncingSources.delete(lockKey);
+      if (btnEl && btnEl.isConnected) {
+        btnEl.disabled = false;
+        btnEl.innerHTML = prevHtml;
+      }
+    }
+  }
+
+  async function manageApplicationIssue(issueNumber, { kind = 'source-request', state: nextState = null, stateReason = undefined, addLabels = [], removeLabels = [] } = {}) {
+    const num = Number(issueNumber);
+    if (!Number.isInteger(num) || num <= 0) throw new Error('Некорректный номер заявки');
+
+    if (state.vpsMode) {
+      return vpsApi('/api/vps/requests/manage', {
+        method: 'POST',
+        body: JSON.stringify({ issueNumber: num, kind, state: nextState, stateReason, addLabels, removeLabels }),
+      });
+    }
+
+    if (state.authMode === 'telegram') {
+      return tgBackendApi('/api/admin/manage-request', {
+        method: 'POST',
+        body: JSON.stringify({ issueNumber: num, kind, state: nextState, stateReason, addLabels, removeLabels }),
+      });
+    }
+
+    if (Array.isArray(addLabels) && addLabels.length) {
+      await ghApi(`/repos/${state.repoFull}/issues/${num}/labels`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ labels: addLabels }),
+      });
+    }
+    for (const lbl of (Array.isArray(removeLabels) ? removeLabels : [])) {
+      await ghApi(`/repos/${state.repoFull}/issues/${num}/labels/${encodeURIComponent(lbl)}`, {
+        method: 'DELETE',
+      }).catch(() => {});
+    }
+    if (nextState === 'open' || nextState === 'closed') {
+      await ghApi(`/repos/${state.repoFull}/issues/${num}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: nextState, ...(stateReason ? { state_reason: stateReason } : {}) }),
+      });
+    }
+    return { ok: true };
+  }
+
   const APP_STAGE_BADGES = {
     needs_revision: '<span class="badge badge-amber">На доработке</span>',
     clarification: '<span class="badge badge-blue">Запрос пояснений</span>',
     approve: '<span class="badge badge-green">Одобрена</span>',
     reject: '<span class="badge badge-red">Отклонена</span>',
+    resubmitted: '<span class="badge badge-purple">Повторная подача</span>',
+    archived: '<span class="badge badge-gray">В истории</span>',
+    closed: '<span class="badge badge-gray">Закрыта</span>',
   };
 
-  async function postApplicationChatMessage(issueNumber, { action = 'message', role = 'reviewer', message = '', updatedUrl = '' }) {
+  async function postApplicationChatMessage(issueNumber, { kind = 'source-request', action = 'message', role = 'reviewer', message = '', updatedUrl = '', previousRejectReason = '' }) {
     const actionPrefix = {
       approve: 'Одобрено',
       reject: 'Отклонено',
+      resubmit: 'Повторная подача на рассмотрение',
       needs_revision: 'Отправлено на доработку',
       clarification: 'Запрос пояснений',
       message: role === 'reviewer' ? 'Ответ проверяющего' : 'Сообщение заявителя',
@@ -5375,22 +5786,28 @@
     if (state.vpsMode) {
       await vpsApi('/api/vps/requests/chat', {
         method: 'POST',
-        body: JSON.stringify({ issueNumber: Number(issueNumber), action, message, updatedUrl }),
+        body: JSON.stringify({ issueNumber: Number(issueNumber), action, message, updatedUrl, previousRejectReason: previousRejectReason || undefined }),
       });
       notifyExtensionDataChanged();
       return;
     }
 
-    const payload = { actor: state.user.login, role, action, message, updatedUrl: updatedUrl || undefined, at: new Date().toISOString() };
+    const payload = {
+      actor: state.user.login,
+      role,
+      action,
+      message,
+      updatedUrl: updatedUrl || undefined,
+      previousRejectReason: previousRejectReason || undefined,
+      at: new Date().toISOString(),
+    };
     const body = `**${actionPrefix}** (@${state.user.login}):\n\n${message || '—'}${updatedUrl ? `\n\nОбновлённая ссылка: ${updatedUrl}` : ''}\n\n<!-- DM_APP_CHAT ${JSON.stringify(payload)} -->`;
     await submitCommunityComment(Number(issueNumber), body);
 
-    if (state.canPushDirectly && (action === 'needs_revision' || action === 'clarification')) {
-      const lbl = action === 'needs_revision' ? 'status:needs-revision' : 'status:clarification';
-      await ghApi(`/repos/${state.repoFull}/issues/${issueNumber}/labels`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ labels: [lbl] }),
-      }).catch(() => {});
+    if (role === 'reviewer' && (action === 'needs_revision' || action === 'clarification')) {
+      const addLbl = action === 'needs_revision' ? 'status:needs-revision' : 'status:clarification';
+      const rmLbl = action === 'needs_revision' ? 'status:clarification' : 'status:needs-revision';
+      await manageApplicationIssue(issueNumber, { kind, addLabels: [addLbl], removeLabels: [rmLbl] }).catch(() => {});
     }
     notifyExtensionDataChanged();
   }
@@ -5423,7 +5840,7 @@
     if (!Array.isArray(messages) || !messages.length) {
       return '<div class="muted" style="font-size:11.5px;">Сообщений пока нет — напишите пояснение или вопрос здесь.</div>';
     }
-    const actionLabel = { approve: 'Одобрено', reject: 'Отклонено', needs_revision: 'На доработку', clarification: 'Запрос пояснений', message: '' };
+    const actionLabel = { approve: 'Одобрено', reject: 'Отклонено', resubmit: 'Повторная подача', needs_revision: 'На доработку', clarification: 'Запрос пояснений', message: '' };
     return messages.map((m) => `
       <div class="app-chat-msg ${m.role === 'applicant' ? 'from-applicant' : 'from-reviewer'}">
         <div class="app-chat-msg-top">
@@ -5435,16 +5852,39 @@
     `).join('');
   }
 
-  async function hydrateAndBindAppChat(containerEl, iss, viewerRole, onReload) {
+  async function hydrateAndBindAppChat(containerEl, iss, viewerRole, onReload, kind = 'source-request') {
     const listBox = containerEl.querySelector(`[data-app-chat-list="${iss.number}"]`);
     const stageSlot = containerEl.querySelector(`[data-app-stage-slot="${iss.number}"]`);
+    const initialStage = getRequestStageFromIssue(iss);
+    if (stageSlot && initialStage && APP_STAGE_BADGES[initialStage]) {
+      stageSlot.innerHTML = APP_STAGE_BADGES[initialStage];
+    }
     if (listBox) {
       const msgs = await fetchApplicationChatMessages(iss);
       listBox.innerHTML = renderApplicationChatHtml(msgs);
       listBox.scrollTop = listBox.scrollHeight;
       const latestStage = msgs.slice().reverse().find((m) => m.action && m.action !== 'message')?.action || '';
-      if (stageSlot && latestStage && APP_STAGE_BADGES[latestStage]) {
+      if (stageSlot && !initialStage && latestStage && APP_STAGE_BADGES[latestStage]) {
         stageSlot.innerHTML = APP_STAGE_BADGES[latestStage];
+      }
+      // Show previous rejection reason banner clearly for both reviewer & applicant
+      const prevRejectMsg = msgs.slice().reverse().find((m) => m.action === 'reject');
+      const prevRejectReason = String(prevRejectMsg?.message || iss?.payload?.previousRejectReason || '').trim();
+      const cardEl = listBox.closest('.req-item-card');
+      const bodyWrap = cardEl?.querySelector('.req-card-body-wrap') || cardEl;
+      if (bodyWrap && prevRejectReason) {
+        let banner = bodyWrap.querySelector(`[data-prev-reject-banner="${iss.number}"]`);
+        if (!banner) {
+          banner = document.createElement('div');
+          banner.setAttribute('data-prev-reject-banner', String(iss.number));
+          banner.className = 'alert alert-err';
+          banner.style.fontSize = '12px';
+          banner.style.padding = '8px 11px';
+          banner.innerHTML = `<strong>Причина предыдущего отказа:</strong> ${escapeHtml(prevRejectReason)}`;
+          const chatBox = bodyWrap.querySelector('.app-chat-box');
+          if (chatBox) bodyWrap.insertBefore(banner, chatBox);
+          else bodyWrap.appendChild(banner);
+        }
       }
     }
 
@@ -5452,42 +5892,191 @@
     const inp = containerEl.querySelector(`[data-app-chat-input="${iss.number}"]`);
     if (sendBtn && inp) {
       sendBtn.addEventListener('click', async () => {
+        const lockKey = `chat:${iss.number}`;
+        if (state.inFlightAppActions.has(lockKey)) return;
         const text = inp.value.trim();
         if (!text) { showToast('Введите сообщение'); return; }
+        state.inFlightAppActions.add(lockKey);
         sendBtn.disabled = true; sendBtn.textContent = '...';
         try {
-          await postApplicationChatMessage(iss.number, { action: 'message', role: viewerRole, message: text });
+          await postApplicationChatMessage(iss.number, { kind, action: 'message', role: viewerRole, message: text });
           inp.value = '';
           showToast('Сообщение отправлено (уведомление доставится в Telegram и расширение)');
           const updated = await fetchApplicationChatMessages(iss);
           if (listBox) { listBox.innerHTML = renderApplicationChatHtml(updated); listBox.scrollTop = listBox.scrollHeight; }
         } catch (err) { showToast(`Ошибка отправки: ${err.message}`); }
-        finally { sendBtn.disabled = false; sendBtn.innerHTML = `${UI_ICONS.send}<span>Отправить</span>`; }
+        finally {
+          state.inFlightAppActions.delete(lockKey);
+          sendBtn.disabled = false;
+          sendBtn.innerHTML = `${UI_ICONS.send}<span>Отправить</span>`;
+        }
       });
     }
 
-    // Reviewer status actions: needs_revision & clarification
+    // Reviewer status actions: needs_revision & clarification (auto-collapses & moves card to Waiting tab!)
     for (const act of ['needs_revision', 'clarification']) {
       const actBtn = containerEl.querySelector(`[data-app-act="${act}"][data-app-iss="${iss.number}"]`);
       if (actBtn) {
         actBtn.addEventListener('click', async () => {
+          const lockKey = `req:${iss.number}`;
+          if (state.inFlightAppActions.has(lockKey)) return;
           const text = (inp?.value || '').trim();
           if (!text) {
             showToast(act === 'needs_revision' ? 'Напишите в поле чата ниже, что нужно доработать' : 'Напишите в поле чата ниже ваш вопрос заявителю');
             inp?.focus();
             return;
           }
-          actBtn.disabled = true;
+          state.inFlightAppActions.add(lockKey);
+          const card = actBtn.closest('.req-item-card');
+          const allBtns = card ? Array.from(card.querySelectorAll('button')) : [actBtn];
+          allBtns.forEach((b) => { b.disabled = true; });
           try {
-            await postApplicationChatMessage(iss.number, { action: act, role: 'reviewer', message: text });
+            await postApplicationChatMessage(iss.number, { kind, action: act, role: 'reviewer', message: text });
             if (inp) inp.value = '';
-            showToast(act === 'needs_revision' ? 'Отправлено на доработку! Заявитель получил уведомление.' : 'Запрос пояснений отправлен заявителю!');
+            setReqCollapsed(iss.number, true);
+            showToast(act === 'needs_revision'
+              ? 'Отправлено на доработку! Заявка свёрнута и перенесена в «На доработке / Пояснения».'
+              : 'Запрос пояснений отправлен! Заявка свёрнута и перенесена в «На доработке / Пояснения».');
             if (typeof onReload === 'function') onReload();
-          } catch (err) { showToast(`Ошибка: ${err.message}`); }
-          finally { actBtn.disabled = false; }
+          } catch (err) {
+            showToast(`Ошибка: ${err.message}`);
+            allBtns.forEach((b) => { b.disabled = false; });
+          } finally {
+            state.inFlightAppActions.delete(lockKey);
+          }
         });
       }
     }
+  }
+
+  function renderRequestFilterTabsHtml(barId, activeTab, counts) {
+    const bar = $(barId);
+    if (!bar) return;
+    const tabs = [
+      { id: 'active', label: 'Новые / в работе', count: counts.active },
+      { id: 'waiting', label: 'На доработке / Пояснения', count: counts.waiting },
+      { id: 'history', label: 'История', count: counts.history },
+    ];
+    bar.innerHTML = tabs.map((t) => `
+      <button class="req-filter-tab${activeTab === t.id ? ' active' : ''}" data-req-tab="${t.id}" type="button">
+        <span>${t.label}</span>
+        <span class="req-tab-cnt">${t.count}</span>
+      </button>
+    `).join('');
+  }
+
+  function bindCommonRequestCardControls(listEl, kind, onReload) {
+    // Collapse / Expand toggle
+    listEl.querySelectorAll('[data-toggle-collapse-req]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const issNum = btn.getAttribute('data-toggle-collapse-req');
+        const card = btn.closest('.req-item-card');
+        if (!card || !issNum) return;
+        const willCollapse = !card.classList.contains('is-collapsed');
+        card.classList.toggle('is-collapsed', willCollapse);
+        setReqCollapsed(issNum, willCollapse);
+        btn.textContent = willCollapse ? 'Развернуть ▾' : 'Свернуть ▴';
+      });
+    });
+
+    // Move to History (archive without rejection spam)
+    listEl.querySelectorAll('[data-archive-req-iss]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const issNum = btn.getAttribute('data-archive-req-iss');
+        const lockKey = `req:${issNum}`;
+        if (state.inFlightAppActions.has(lockKey)) return;
+        state.inFlightAppActions.add(lockKey);
+        const card = btn.closest('.req-item-card');
+        const allBtns = card ? Array.from(card.querySelectorAll('button')) : [btn];
+        allBtns.forEach((b) => { b.disabled = true; });
+        try {
+          await manageApplicationIssue(issNum, {
+            kind,
+            state: 'closed',
+            stateReason: 'completed',
+            addLabels: ['status:archived'],
+            removeLabels: ['status:needs-revision', 'status:clarification', 'status:resubmitted'],
+          });
+          setReqCollapsed(issNum, true);
+          showToast(`Заявка #${issNum} перемещена в историю.`);
+          onReload();
+        } catch (err) {
+          showToast(`Ошибка: ${err.message}`);
+          allBtns.forEach((b) => { b.disabled = false; });
+        } finally {
+          state.inFlightAppActions.delete(lockKey);
+        }
+      });
+    });
+
+    // Reopen from History back to Active
+    listEl.querySelectorAll('[data-reopen-req-iss]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const issNum = btn.getAttribute('data-reopen-req-iss');
+        const lockKey = `req:${issNum}`;
+        if (state.inFlightAppActions.has(lockKey)) return;
+        state.inFlightAppActions.add(lockKey);
+        const card = btn.closest('.req-item-card');
+        const allBtns = card ? Array.from(card.querySelectorAll('button')) : [btn];
+        allBtns.forEach((b) => { b.disabled = true; });
+        try {
+          await manageApplicationIssue(issNum, {
+            kind,
+            state: 'open',
+            removeLabels: ['status:archived', 'status:rejected', 'status:approved', 'status:needs-revision', 'status:clarification'],
+          });
+          setReqCollapsed(issNum, false);
+          showToast(`Заявка #${issNum} возвращена в работу.`);
+          onReload();
+        } catch (err) {
+          showToast(`Ошибка: ${err.message}`);
+          allBtns.forEach((b) => { b.disabled = false; });
+        } finally {
+          state.inFlightAppActions.delete(lockKey);
+        }
+      });
+    });
+
+    // Delete request permanently (2-click confirm, safe in Mini App & browser)
+    listEl.querySelectorAll('[data-delete-req-iss]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const issNum = btn.getAttribute('data-delete-req-iss');
+        if (btn.dataset.armed !== '1') {
+          btn.dataset.armed = '1';
+          btn.innerHTML = `${UI_ICONS.trash}<span>Точно удалить?</span>`;
+          setTimeout(() => {
+            if (btn.isConnected && btn.dataset.armed === '1' && !btn.disabled) {
+              delete btn.dataset.armed;
+              btn.innerHTML = `${UI_ICONS.trash}<span>Удалить</span>`;
+            }
+          }, 4500);
+          return;
+        }
+        delete btn.dataset.armed;
+        const lockKey = `req:${issNum}`;
+        if (state.inFlightAppActions.has(lockKey)) return;
+        state.inFlightAppActions.add(lockKey);
+        const card = btn.closest('.req-item-card');
+        const allBtns = card ? Array.from(card.querySelectorAll('button')) : [btn];
+        allBtns.forEach((b) => { b.disabled = true; });
+        try {
+          await manageApplicationIssue(issNum, {
+            kind,
+            state: 'closed',
+            stateReason: 'not_planned',
+            addLabels: ['status:deleted'],
+          });
+          showToast(`Заявка #${issNum} удалена.`);
+          onReload();
+        } catch (err) {
+          showToast(`Ошибка удаления: ${err.message}`);
+          allBtns.forEach((b) => { b.disabled = false; });
+          btn.innerHTML = `${UI_ICONS.trash}<span>Удалить</span>`;
+        } finally {
+          state.inFlightAppActions.delete(lockKey);
+        }
+      });
+    });
   }
 
   async function loadMyApplications(kind) {
@@ -5508,9 +6097,9 @@
       const myLoginLow = String(state.user.login || '').toLowerCase();
       const markerRx = isRole ? /<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/ : /<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/;
 
-      // STRICT PRIVACY: filter strictly to applications owned by the logged-in user!
+      // STRICT PRIVACY: filter strictly to non-deleted applications owned by the logged-in user!
       const mine = (Array.isArray(rawIssues) ? rawIssues : []).filter((iss) => {
-        if (!iss || iss.pull_request) return false;
+        if (!iss || iss.pull_request || isRequestDeleted(iss)) return false;
         let applicant = String(iss.user?.login || '').toLowerCase();
         const m = String(iss.body || '').match(markerRx);
         if (m) { try { const p = JSON.parse(m[1]); if (p?.applicant) applicant = String(p.applicant).toLowerCase(); } catch {} }
@@ -5558,7 +6147,7 @@
       }).join('');
 
       for (const iss of mine) {
-        hydrateAndBindAppChat(listEl, iss, 'applicant', () => loadMyApplications(kind));
+        hydrateAndBindAppChat(listEl, iss, 'applicant', () => loadMyApplications(kind), kind);
       }
     } catch {
       cardEl.classList.add('hidden');
@@ -5577,10 +6166,38 @@
     cardEl?.classList.remove('hidden');
     listEl.innerHTML = '<div class="muted">Загрузка заявок...</div>';
     try {
-      const issues = state.vpsMode ? await vpsApi('/api/vps/requests?kind=role-request') : await ghApi(`/repos/${state.repoFull}/issues?state=open&labels=role-request&per_page=50`);
-      const items = (Array.isArray(issues) ? issues : []).filter((i) => !i.pull_request);
+      const issues = state.vpsMode
+        ? await vpsApi('/api/vps/requests?kind=role-request&state=all')
+        : await ghApi(`/repos/${state.repoFull}/issues?state=all&labels=role-request&per_page=60`);
+      const allItems = (Array.isArray(issues) ? issues : []).filter((i) => i && !i.pull_request && !isRequestDeleted(i));
+
+      const buckets = { active: [], waiting: [], history: [] };
+      for (const iss of allItems) {
+        buckets[getRequestBucket(iss)].push(iss);
+      }
+      if (!buckets[state.roleReqsTab]?.length) {
+        if (buckets.active.length) state.roleReqsTab = 'active';
+        else if (buckets.waiting.length) state.roleReqsTab = 'waiting';
+      }
+
+      renderRequestFilterTabsHtml('roleReqsFilterBar', state.roleReqsTab, {
+        active: buckets.active.length,
+        waiting: buckets.waiting.length,
+        history: buckets.history.length,
+      });
+      $('roleReqsFilterBar')?.querySelectorAll('[data-req-tab]').forEach((tBtn) => {
+        tBtn.addEventListener('click', () => {
+          state.roleReqsTab = tBtn.getAttribute('data-req-tab') || 'active';
+          loadPendingRoleRequests();
+        });
+      });
+
+      const items = buckets[state.roleReqsTab] || [];
       if (!items.length) {
-        listEl.innerHTML = '<div class="muted">Открытых заявок на роли сейчас нет.</div>';
+        const emptyMsg = state.roleReqsTab === 'active'
+          ? 'Новых открытых заявок на роли сейчас нет.'
+          : (state.roleReqsTab === 'waiting' ? 'Нет заявок на доработке или ожидающих пояснений.' : 'История заявок на роли пуста.');
+        listEl.innerHTML = `<div class="muted">${emptyMsg}</div>`;
         return;
       }
 
@@ -5591,8 +6208,12 @@
         const def = getRoleDefById(p.roleId);
         const targetIsAdmin = String(p.roleId || '').toLowerCase() === 'admin';
         const canApprove = state.canManageRoles || (state.canApproveRoleRequests && !targetIsAdmin);
+        const bucket = getRequestBucket(iss);
+        const collapsed = isReqCollapsed(iss.number, bucket);
+        const isHistory = bucket === 'history';
+        const stage = getRequestStageFromIssue(iss);
         return `
-          <div class="req-item-card">
+          <div class="req-item-card${collapsed ? ' is-collapsed' : ''}${isHistory ? ' is-history' : ''}" data-req-card="${iss.number}">
             <div class="req-item-top">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <img class="mini-avatar" src="https://github.com/${encodeURIComponent(p.applicant)}.png?size=48" alt="" />
@@ -5600,45 +6221,62 @@
                 <span class="muted">→</span>
                 ${def ? renderRoleBadgeHtml(def, true) : `<span class="badge badge-gray">${escapeHtml(p.roleId)}</span>`}
                 ${p.telegram ? `<span class="badge badge-blue">TG: ${escapeHtml(p.telegram)}</span>` : ''}
-                <span data-app-stage-slot="${iss.number}"></span>
+                <span data-app-stage-slot="${iss.number}">${stage && APP_STAGE_BADGES[stage] ? APP_STAGE_BADGES[stage] : ''}</span>
               </div>
-              <a class="link" style="font-size:11.5px;" href="${escapeHtml(iss.html_url)}" target="_blank" rel="noopener noreferrer">Issue #${iss.number} ↗</a>
-            </div>
-            <div class="req-item-body">${linkifySafeHtml(p.reason || '')}</div>
-            <div class="req-item-actions" style="flex-wrap:wrap;">
-              ${canApprove
-                ? `<button class="btn btn-success btn-xs" data-approve-role-iss="${iss.number}" data-req-user="${escapeHtml(p.applicant)}" data-req-role="${escapeHtml(p.roleId)}" type="button">${UI_ICONS.check}<span>Одобрить и выдать</span></button>
-                   <button class="btn btn-secondary btn-xs" data-app-act="clarification" data-app-iss="${iss.number}" type="button">Запросить пояснения</button>
-                   <button class="btn btn-secondary btn-xs" data-app-act="needs_revision" data-app-iss="${iss.number}" type="button">На доработку</button>
-                   <button class="btn btn-danger btn-xs" data-reject-role-iss="${iss.number}" type="button">${UI_ICONS.xCircle}<span>Отклонить</span></button>`
-                : '<span class="badge badge-gray">Нет прав выдавать эту роль</span>'}
-            </div>
-            <div class="app-chat-box">
-              <div class="app-chat-head">
-                <span>Внутренний чат с @${escapeHtml(p.applicant)}</span>
-                <span class="muted">Приватно · уведомление уйдёт в Telegram и расширение</span>
+              <div class="req-top-right">
+                <button class="btn btn-secondary btn-xs" data-toggle-collapse-req="${iss.number}" type="button">${collapsed ? 'Развернуть ▾' : 'Свернуть ▴'}</button>
+                <a class="link" style="font-size:11.5px;" href="${escapeHtml(iss.html_url)}" target="_blank" rel="noopener noreferrer">Issue #${iss.number} ↗</a>
               </div>
-              <div class="app-chat-list" data-app-chat-list="${iss.number}"><div class="muted" style="font-size:11.5px;">Загрузка чата...</div></div>
-              <div class="app-chat-reply-row">
-                <input class="input input-sm" style="flex:1;min-width:180px;" type="text" data-app-chat-input="${iss.number}" placeholder="Комментарий, запрос пояснений или причина решения..." />
-                <button class="btn btn-primary btn-xs" data-app-chat-send="${iss.number}" type="button">${UI_ICONS.send}<span>Отправить</span></button>
+            </div>
+            <div class="req-card-body-wrap">
+              <div class="req-item-body">${linkifySafeHtml(p.reason || '')}</div>
+              <div class="req-item-actions" style="flex-wrap:wrap;">
+                ${!isHistory ? (canApprove
+                  ? `<button class="btn btn-success btn-xs" data-approve-role-iss="${iss.number}" data-req-user="${escapeHtml(p.applicant)}" data-req-role="${escapeHtml(p.roleId)}" type="button">${UI_ICONS.check}<span>Одобрить и выдать</span></button>
+                     <button class="btn btn-secondary btn-xs" data-app-act="clarification" data-app-iss="${iss.number}" type="button">Запросить пояснения</button>
+                     <button class="btn btn-secondary btn-xs" data-app-act="needs_revision" data-app-iss="${iss.number}" type="button">На доработку</button>
+                     <button class="btn btn-secondary btn-xs" data-archive-req-iss="${iss.number}" type="button" title="Переместить заявку в историю без отправки уведомления об отказе">${UI_ICONS.archive}<span>В историю</span></button>
+                     <button class="btn btn-danger btn-xs" data-reject-role-iss="${iss.number}" type="button">${UI_ICONS.xCircle}<span>Отклонить</span></button>
+                     <button class="btn btn-danger btn-xs" data-delete-req-iss="${iss.number}" type="button">${UI_ICONS.trash}<span>Удалить</span></button>`
+                  : '<span class="badge badge-gray">Нет прав выдавать эту роль</span>')
+                : `<button class="btn btn-secondary btn-xs" data-reopen-req-iss="${iss.number}" type="button">${UI_ICONS.reopen}<span>Вернуть в работу</span></button>
+                   <button class="btn btn-danger btn-xs" data-delete-req-iss="${iss.number}" type="button">${UI_ICONS.trash}<span>Удалить</span></button>`}
+              </div>
+              <div class="app-chat-box">
+                <div class="app-chat-head">
+                  <span>Внутренний чат с @${escapeHtml(p.applicant)}</span>
+                  <span class="muted">Приватно · уведомление уйдёт в Telegram и расширение</span>
+                </div>
+                <div class="app-chat-list" data-app-chat-list="${iss.number}"><div class="muted" style="font-size:11.5px;">Загрузка чата...</div></div>
+                ${!isHistory ? `
+                <div class="app-chat-reply-row">
+                  <input class="input input-sm" style="flex:1;min-width:180px;" type="text" data-app-chat-input="${iss.number}" placeholder="Комментарий, запрос пояснений или причина решения..." />
+                  <button class="btn btn-primary btn-xs" data-app-chat-send="${iss.number}" type="button">${UI_ICONS.send}<span>Отправить</span></button>
+                </div>` : '<div class="muted" style="font-size:11.5px;">Заявка в истории — чат доступен только для чтения.</div>'}
               </div>
             </div>
           </div>
         `;
       }).join('');
 
+      bindCommonRequestCardControls(listEl, 'role-request', loadPendingRoleRequests);
       for (const iss of items) {
-        hydrateAndBindAppChat(listEl, iss, 'reviewer', loadPendingRoleRequests);
+        hydrateAndBindAppChat(listEl, iss, 'reviewer', loadPendingRoleRequests, 'role-request');
       }
 
       listEl.querySelectorAll('[data-approve-role-iss]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const issNum = btn.getAttribute('data-approve-role-iss');
+          const lockKey = `req:${issNum}`;
+          if (state.inFlightAppActions.has(lockKey)) return;
           const user = btn.getAttribute('data-req-user');
           const rId = btn.getAttribute('data-req-role');
           const note = (listEl.querySelector(`[data-app-chat-input="${issNum}"]`)?.value || '').trim();
-          btn.disabled = true; btn.textContent = 'Выдача...';
+          state.inFlightAppActions.add(lockKey);
+          const card = btn.closest('.req-item-card');
+          const allBtns = card ? Array.from(card.querySelectorAll('button')) : [btn];
+          allBtns.forEach((b) => { b.disabled = true; });
+          btn.textContent = 'Выдача...';
           try {
             const nextAssignments = { ...state.roles.assignments };
             for (const k of Object.keys(nextAssignments)) { if (k.toLowerCase() === user.toLowerCase()) delete nextAssignments[k]; }
@@ -5648,23 +6286,28 @@
               nextRolesObj: { ...state.roles, assignments: nextAssignments },
               commitMsg: `chore(roles): approve role ${rId} for @${user} (issue #${issNum}) by @${state.user.login}`,
             });
+            await manageApplicationIssue(issNum, {
+              kind: 'role-request',
+              state: 'closed',
+              stateReason: 'completed',
+              addLabels: ['status:approved'],
+              removeLabels: ['status:needs-revision', 'status:clarification', 'status:resubmitted'],
+            });
             await postApplicationChatMessage(issNum, {
+              kind: 'role-request',
               action: 'approve',
               role: 'reviewer',
               message: note || `Заявка одобрена! Роль «${rId}» выдана пользователю @${user}.`,
             }).catch(() => {});
-            if (state.vpsMode) {
-              await vpsApi('/api/vps/requests/close', { method: 'POST', body: JSON.stringify({ issueNumber: Number(issNum) }) }).catch(() => {});
-            } else {
-              await ghApi(`/repos/${state.repoFull}/issues/${issNum}`, {
-                method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
-              }).catch(() => {});
-            }
-            showToast(`Роль выдана @${user}! Уведомление отправлено заявителю.`);
+            setReqCollapsed(issNum, true);
+            showToast(`Роль выдана @${user}! Заявка перенесена в историю.`);
             loadPendingRoleRequests();
           } catch (err) {
             showToast(`Ошибка: ${err.message}`);
-            btn.disabled = false; btn.innerHTML = `${UI_ICONS.check}<span>Одобрить и выдать</span>`;
+            allBtns.forEach((b) => { b.disabled = false; });
+            btn.innerHTML = `${UI_ICONS.check}<span>Одобрить и выдать</span>`;
+          } finally {
+            state.inFlightAppActions.delete(lockKey);
           }
         });
       });
@@ -5672,24 +6315,37 @@
       listEl.querySelectorAll('[data-reject-role-iss]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const issNum = btn.getAttribute('data-reject-role-iss');
+          const lockKey = `req:${issNum}`;
+          if (state.inFlightAppActions.has(lockKey)) return;
           const note = (listEl.querySelector(`[data-app-chat-input="${issNum}"]`)?.value || '').trim();
-          btn.disabled = true;
+          state.inFlightAppActions.add(lockKey);
+          const card = btn.closest('.req-item-card');
+          const allBtns = card ? Array.from(card.querySelectorAll('button')) : [btn];
+          allBtns.forEach((b) => { b.disabled = true; });
           try {
+            // Close FIRST so auth/network failure NEVER posts duplicate rejection comments!
+            await manageApplicationIssue(issNum, {
+              kind: 'role-request',
+              state: 'closed',
+              stateReason: 'not_planned',
+              addLabels: ['status:rejected'],
+              removeLabels: ['status:needs-revision', 'status:clarification', 'status:resubmitted'],
+            });
             await postApplicationChatMessage(issNum, {
+              kind: 'role-request',
               action: 'reject',
               role: 'reviewer',
               message: note || 'Заявка на роль отклонена проверяющим.',
             }).catch(() => {});
-            if (state.vpsMode) {
-              await vpsApi('/api/vps/requests/close', { method: 'POST', body: JSON.stringify({ issueNumber: Number(issNum) }) });
-            } else {
-              await ghApi(`/repos/${state.repoFull}/issues/${issNum}`, {
-                method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
-              });
-            }
-            showToast('Заявка отклонена, заявителю отправлено уведомление.');
+            setReqCollapsed(issNum, true);
+            showToast('Заявка отклонена и перенесена в историю.');
             loadPendingRoleRequests();
-          } catch (err) { showToast(`Ошибка: ${err.message}`); btn.disabled = false; }
+          } catch (err) {
+            showToast(`Ошибка: ${err.message}`);
+            allBtns.forEach((b) => { b.disabled = false; });
+          } finally {
+            state.inFlightAppActions.delete(lockKey);
+          }
         });
       });
     } catch (err) {
@@ -5709,10 +6365,38 @@
     cardEl?.classList.remove('hidden');
     listEl.innerHTML = '<div class="muted">Загрузка заявок и проверка предложенных списков...</div>';
     try {
-      const issues = state.vpsMode ? await vpsApi('/api/vps/requests?kind=source-request') : await ghApi(`/repos/${state.repoFull}/issues?state=open&labels=source-request&per_page=50`);
-      const items = (Array.isArray(issues) ? issues : []).filter((i) => !i.pull_request);
+      const issues = state.vpsMode
+        ? await vpsApi('/api/vps/requests?kind=source-request&state=all')
+        : await ghApi(`/repos/${state.repoFull}/issues?state=all&labels=source-request&per_page=60`);
+      const allItems = (Array.isArray(issues) ? issues : []).filter((i) => i && !i.pull_request && !isRequestDeleted(i));
+
+      const buckets = { active: [], waiting: [], history: [] };
+      for (const iss of allItems) {
+        buckets[getRequestBucket(iss)].push(iss);
+      }
+      if (!buckets[state.sourceReqsTab]?.length) {
+        if (buckets.active.length) state.sourceReqsTab = 'active';
+        else if (buckets.waiting.length) state.sourceReqsTab = 'waiting';
+      }
+
+      renderRequestFilterTabsHtml('sourceReqsFilterBar', state.sourceReqsTab, {
+        active: buckets.active.length,
+        waiting: buckets.waiting.length,
+        history: buckets.history.length,
+      });
+      $('sourceReqsFilterBar')?.querySelectorAll('[data-req-tab]').forEach((tBtn) => {
+        tBtn.addEventListener('click', () => {
+          state.sourceReqsTab = tBtn.getAttribute('data-req-tab') || 'active';
+          loadPendingSourceRequests();
+        });
+      });
+
+      const items = buckets[state.sourceReqsTab] || [];
       if (!items.length) {
-        listEl.innerHTML = '<div class="muted">Открытых заявок на подключение списков сейчас нет.</div>';
+        const emptyMsg = state.sourceReqsTab === 'active'
+          ? 'Новых открытых заявок на подключение списков сейчас нет.'
+          : (state.sourceReqsTab === 'waiting' ? 'Нет заявок на доработке или ожидающих пояснений.' : 'История заявок на подключение списков пуста.');
+        listEl.innerHTML = `<div class="muted">${emptyMsg}</div>`;
         return;
       }
 
@@ -5720,52 +6404,74 @@
         const m = String(iss.body || '').match(/<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/);
         let p = { applicant: iss.user?.login || 'user', id: `ext_${iss.number}`, name: iss.title, url: '', repoUrl: '', contact: '', desc: '' };
         if (m) { try { p = { ...p, ...JSON.parse(m[1]) }; } catch {} }
+        if (iss.payload && typeof iss.payload === 'object') p = { ...p, ...iss.payload };
         return { iss, p };
       });
 
-      listEl.innerHTML = parsedItems.map(({ iss, p }) => `
-          <div class="req-item-card">
+      listEl.innerHTML = parsedItems.map(({ iss, p }) => {
+        const bucket = getRequestBucket(iss);
+        const collapsed = isReqCollapsed(iss.number, bucket);
+        const isHistory = bucket === 'history';
+        const stage = getRequestStageFromIssue(iss);
+        return `
+          <div class="req-item-card${collapsed ? ' is-collapsed' : ''}${isHistory ? ' is-history' : ''}" data-req-card="${iss.number}">
             <div class="req-item-top">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <strong>${escapeHtml(p.name)}</strong>
                 <code>${escapeHtml(p.id)}</code>
                 <span class="muted">от @${escapeHtml(p.applicant)}</span>
                 ${p.contact ? `<span class="badge badge-blue">TG: ${escapeHtml(p.contact)}</span>` : ''}
-                <span data-app-stage-slot="${iss.number}"></span>
+                <span data-app-stage-slot="${iss.number}">${stage && APP_STAGE_BADGES[stage] ? APP_STAGE_BADGES[stage] : ''}</span>
               </div>
-              <a class="link" style="font-size:11.5px;" href="${escapeHtml(iss.html_url)}" target="_blank" rel="noopener noreferrer">Issue #${iss.number} ↗</a>
-            </div>
-            <div class="muted" style="font-size:11.5px;word-break:break-all;">URL: ${linkifySafeHtml(p.url)}</div>
-            <div class="req-item-body">${linkifySafeHtml(p.desc || '')}</div>
-
-            <!-- Live Audit Box of Submitted External List -->
-            <div class="src-audit-box" data-src-audit-box="${iss.number}">
-              <span class="muted">Проверка файла списка (подсчёт записей с обоснованием и без)...</span>
-            </div>
-
-            <div class="req-item-actions" style="flex-wrap:wrap;">
-              <button class="btn btn-success btn-xs" data-approve-src-iss="${iss.number}" data-src-payload="${escapeHtml(JSON.stringify(p))}" type="button">${UI_ICONS.check}<span>Подключить</span></button>
-              <button class="btn btn-secondary btn-xs" data-recheck-src-iss="${iss.number}" data-recheck-url="${escapeHtml(p.url)}" type="button">Перепроверить файл</button>
-              <button class="btn btn-secondary btn-xs" data-app-act="clarification" data-app-iss="${iss.number}" type="button">Запросить пояснения</button>
-              <button class="btn btn-secondary btn-xs" data-app-act="needs_revision" data-app-iss="${iss.number}" type="button">На доработку</button>
-              <button class="btn btn-danger btn-xs" data-reject-src-iss="${iss.number}" type="button">${UI_ICONS.xCircle}<span>Отклонить</span></button>
-            </div>
-
-            <div class="app-chat-box">
-              <div class="app-chat-head">
-                <span>Внутренний чат с @${escapeHtml(p.applicant)}</span>
-                <span class="muted">Приватно · уведомление уйдёт в Telegram и расширение</span>
+              <div class="req-top-right">
+                <button class="btn btn-secondary btn-xs" data-toggle-collapse-req="${iss.number}" type="button">${collapsed ? 'Развернуть ▾' : 'Свернуть ▴'}</button>
+                <a class="link" style="font-size:11.5px;" href="${escapeHtml(iss.html_url)}" target="_blank" rel="noopener noreferrer">Issue #${iss.number} ↗</a>
               </div>
-              <div class="app-chat-list" data-app-chat-list="${iss.number}"><div class="muted" style="font-size:11.5px;">Загрузка чата...</div></div>
-              <div class="app-chat-reply-row">
-                <input class="input input-sm" style="flex:1;min-width:180px;" type="text" data-app-chat-input="${iss.number}" placeholder="Комментарий, замечания по обоснованиям или причина решения..." />
-                <button class="btn btn-primary btn-xs" data-app-chat-send="${iss.number}" type="button">${UI_ICONS.send}<span>Отправить</span></button>
+            </div>
+            <div class="req-card-body-wrap">
+              <div class="muted" style="font-size:11.5px;word-break:break-all;">URL: ${linkifySafeHtml(p.url)}</div>
+              <div class="req-item-body">${linkifySafeHtml(p.desc || '')}</div>
+
+              <!-- Live Audit Box of Submitted External List -->
+              <div class="src-audit-box" data-src-audit-box="${iss.number}">
+                <span class="muted">Проверка файла списка (подсчёт записей с обоснованием и без)...</span>
+              </div>
+
+              <div class="req-item-actions" style="flex-wrap:wrap;">
+                ${!isHistory ? `
+                  <button class="btn btn-success btn-xs" data-approve-src-iss="${iss.number}" data-src-payload="${escapeHtml(JSON.stringify(p))}" type="button">${UI_ICONS.check}<span>Подключить</span></button>
+                  <button class="btn btn-secondary btn-xs" data-recheck-src-iss="${iss.number}" data-recheck-url="${escapeHtml(p.url)}" type="button">Перепроверить файл</button>
+                  <button class="btn btn-secondary btn-xs" data-app-act="clarification" data-app-iss="${iss.number}" type="button">Запросить пояснения</button>
+                  <button class="btn btn-secondary btn-xs" data-app-act="needs_revision" data-app-iss="${iss.number}" type="button">На доработку</button>
+                  <button class="btn btn-secondary btn-xs" data-archive-req-iss="${iss.number}" type="button" title="Переместить заявку в историю без отправки уведомления об отказе">${UI_ICONS.archive}<span>В историю</span></button>
+                  <button class="btn btn-danger btn-xs" data-reject-src-iss="${iss.number}" type="button">${UI_ICONS.xCircle}<span>Отклонить</span></button>
+                  <button class="btn btn-danger btn-xs" data-delete-req-iss="${iss.number}" type="button">${UI_ICONS.trash}<span>Удалить</span></button>
+                ` : `
+                  <button class="btn btn-secondary btn-xs" data-recheck-src-iss="${iss.number}" data-recheck-url="${escapeHtml(p.url)}" type="button">Проверить файл</button>
+                  <button class="btn btn-secondary btn-xs" data-reopen-req-iss="${iss.number}" type="button">${UI_ICONS.reopen}<span>Вернуть в работу</span></button>
+                  <button class="btn btn-danger btn-xs" data-delete-req-iss="${iss.number}" type="button">${UI_ICONS.trash}<span>Удалить</span></button>
+                `}
+              </div>
+
+              <div class="app-chat-box">
+                <div class="app-chat-head">
+                  <span>Внутренний чат с @${escapeHtml(p.applicant)}</span>
+                  <span class="muted">Приватно · уведомление уйдёт в Telegram и расширение</span>
+                </div>
+                <div class="app-chat-list" data-app-chat-list="${iss.number}"><div class="muted" style="font-size:11.5px;">Загрузка чата...</div></div>
+                ${!isHistory ? `
+                <div class="app-chat-reply-row">
+                  <input class="input input-sm" style="flex:1;min-width:180px;" type="text" data-app-chat-input="${iss.number}" placeholder="Комментарий, замечания по обоснованиям или причина решения..." />
+                  <button class="btn btn-primary btn-xs" data-app-chat-send="${iss.number}" type="button">${UI_ICONS.send}<span>Отправить</span></button>
+                </div>` : '<div class="muted" style="font-size:11.5px;">Заявка в истории — чат доступен только для чтения.</div>'}
               </div>
             </div>
           </div>
-        `).join('');
+        `;
+      }).join('');
 
-      // Run automatic audit of every proposed list + hydrate private chat!
+      bindCommonRequestCardControls(listEl, 'source-request', loadPendingSourceRequests);
+
       const runAuditFor = async (issNum, url) => {
         const box = listEl.querySelector(`[data-src-audit-box="${issNum}"]`);
         if (!box) return;
@@ -5780,8 +6486,23 @@
       };
 
       for (const { iss, p } of parsedItems) {
-        runAuditFor(iss.number, p.url);
-        hydrateAndBindAppChat(listEl, iss, 'reviewer', loadPendingSourceRequests);
+        const bucket = getRequestBucket(iss);
+        if (!isReqCollapsed(iss.number, bucket)) {
+          runAuditFor(iss.number, p.url);
+        } else {
+          const box = listEl.querySelector(`[data-src-audit-box="${iss.number}"]`);
+          if (box) box.innerHTML = '<span class="muted">Нажмите «Перепроверить файл» или разверните карточку для проверки.</span>';
+          const toggleBtn = listEl.querySelector(`[data-toggle-collapse-req="${iss.number}"]`);
+          if (toggleBtn) {
+            toggleBtn.addEventListener('click', () => {
+              if (!toggleBtn.dataset.auditLoaded) {
+                toggleBtn.dataset.auditLoaded = '1';
+                runAuditFor(iss.number, p.url);
+              }
+            });
+          }
+        }
+        hydrateAndBindAppChat(listEl, iss, 'reviewer', loadPendingSourceRequests, 'source-request');
       }
 
       listEl.querySelectorAll('[data-recheck-src-iss]').forEach((btn) => {
@@ -5791,11 +6512,38 @@
       listEl.querySelectorAll('[data-approve-src-iss]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const issNum = btn.getAttribute('data-approve-src-iss');
+          const lockKey = `req:${issNum}`;
+          if (state.inFlightAppActions.has(lockKey)) return;
           const p = JSON.parse(btn.getAttribute('data-src-payload'));
           const note = (listEl.querySelector(`[data-app-chat-input="${issNum}"]`)?.value || '').trim();
-          btn.disabled = true; btn.textContent = 'Подключение...';
+          state.inFlightAppActions.add(lockKey);
+          const card = btn.closest('.req-item-card');
+          const allBtns = card ? Array.from(card.querySelectorAll('button')) : [btn];
+          allBtns.forEach((b) => { b.disabled = true; });
+          btn.textContent = 'Подключение...';
           try {
             const cur = Array.isArray(state.config?.externalSources) ? state.config.externalSources.map((s) => ({ ...s })) : [];
+            const normApproveUrl = normalizeExternalSourceUrl(p.url);
+            const dupSource = cur.find((s) => normApproveUrl && normalizeExternalSourceUrl(s.url) === normApproveUrl);
+            if (dupSource) {
+              await manageApplicationIssue(issNum, {
+                kind: 'source-request',
+                state: 'closed',
+                stateReason: 'completed',
+                addLabels: ['status:approved'],
+                removeLabels: ['status:needs-revision', 'status:clarification', 'status:resubmitted'],
+              });
+              await postApplicationChatMessage(issNum, {
+                kind: 'source-request',
+                action: 'approve',
+                role: 'reviewer',
+                message: note || `Эта база уже подключена под ID «${dupSource.id}» (${dupSource.name}). Дубликат не создавался.`,
+              }).catch(() => {});
+              setReqCollapsed(issNum, true);
+              showToast(`База уже подключена под ID «${dupSource.id}» — дубликат не создан!`);
+              loadPendingSourceRequests();
+              return;
+            }
             let slug = String(p.id || 'ext').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 28) || `ext_${issNum}`;
             if (cur.some((s) => s.id === slug)) slug = `${slug}_${issNum}`;
             cur.push({ id: slug, name: p.name, url: p.url, repoUrl: p.repoUrl || '', author: String(p.applicant || '').replace(/^@+/, '').trim(), contact: String(p.contact || '').trim(), format: 'auto', enabled: true, system: false });
@@ -5805,24 +6553,30 @@
               fromSourceRequest: true,
               commitMsg: `chore(sources): approve external list "${p.name}" (issue #${issNum}) by @${state.user.login}`,
             });
+            await manageApplicationIssue(issNum, {
+              kind: 'source-request',
+              state: 'closed',
+              stateReason: 'completed',
+              addLabels: ['status:approved'],
+              removeLabels: ['status:needs-revision', 'status:clarification', 'status:resubmitted'],
+            });
             await postApplicationChatMessage(issNum, {
+              kind: 'source-request',
               action: 'approve',
               role: 'reviewer',
               message: note || `Список «${p.name}» подключён под ID ${slug}! Синхронизация и объединение запустятся автоматически.`,
             }).catch(() => {});
-            if (state.vpsMode) {
-              await vpsApi('/api/vps/requests/close', { method: 'POST', body: JSON.stringify({ issueNumber: Number(issNum) }) }).catch(() => {});
-            } else {
-              await ghApi(`/repos/${state.repoFull}/issues/${issNum}`, {
-                method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
-              }).catch(() => {});
-            }
-            showToast(`Список «${p.name}» подключён! Заявителю отправлено уведомление.`);
+            setReqCollapsed(issNum, true);
+            showToast(`Список «${p.name}» подключён! Заявка перенесена в историю.`);
             renderExternalSourcesManager();
+            triggerExternalSourcesSync(slug, null, { silent: true }).catch(() => {});
             loadPendingSourceRequests();
           } catch (err) {
             showToast(`Ошибка: ${err.message}`);
-            btn.disabled = false; btn.innerHTML = `${UI_ICONS.check}<span>Подключить</span>`;
+            allBtns.forEach((b) => { b.disabled = false; });
+            btn.innerHTML = `${UI_ICONS.check}<span>Подключить</span>`;
+          } finally {
+            state.inFlightAppActions.delete(lockKey);
           }
         });
       });
@@ -5830,24 +6584,37 @@
       listEl.querySelectorAll('[data-reject-src-iss]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const issNum = btn.getAttribute('data-reject-src-iss');
+          const lockKey = `req:${issNum}`;
+          if (state.inFlightAppActions.has(lockKey)) return;
           const note = (listEl.querySelector(`[data-app-chat-input="${issNum}"]`)?.value || '').trim();
-          btn.disabled = true;
+          state.inFlightAppActions.add(lockKey);
+          const card = btn.closest('.req-item-card');
+          const allBtns = card ? Array.from(card.querySelectorAll('button')) : [btn];
+          allBtns.forEach((b) => { b.disabled = true; });
           try {
+            // Close FIRST so auth/network failure NEVER posts duplicate rejection comments!
+            await manageApplicationIssue(issNum, {
+              kind: 'source-request',
+              state: 'closed',
+              stateReason: 'not_planned',
+              addLabels: ['status:rejected'],
+              removeLabels: ['status:needs-revision', 'status:clarification', 'status:resubmitted'],
+            });
             await postApplicationChatMessage(issNum, {
+              kind: 'source-request',
               action: 'reject',
               role: 'reviewer',
               message: note || 'Заявка на добавление списка отклонена проверяющим.',
             }).catch(() => {});
-            if (state.vpsMode) {
-              await vpsApi('/api/vps/requests/close', { method: 'POST', body: JSON.stringify({ issueNumber: Number(issNum) }) });
-            } else {
-              await ghApi(`/repos/${state.repoFull}/issues/${issNum}`, {
-                method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: 'closed' }),
-              });
-            }
-            showToast('Заявка отклонена, заявителю отправлено уведомление.');
+            setReqCollapsed(issNum, true);
+            showToast('Заявка отклонена и перенесена в историю.');
             loadPendingSourceRequests();
-          } catch (err) { showToast(`Ошибка: ${err.message}`); btn.disabled = false; }
+          } catch (err) {
+            showToast(`Ошибка: ${err.message}`);
+            allBtns.forEach((b) => { b.disabled = false; });
+          } finally {
+            state.inFlightAppActions.delete(lockKey);
+          }
         });
       });
     } catch (err) {
@@ -6070,17 +6837,23 @@
   function renderExternalSourcesManager() {
     const list = $('externalSourcesManageList');
     if (!list) return;
-    const configured = Array.isArray(state.config?.externalSources) && state.config.externalSources.length
+    const configured = Array.isArray(state.config?.externalSources)
       ? state.config.externalSources
       : [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', url: UPSTREAM_RAW_URL, repoUrl: 'https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST', enabled: true, system: true }];
-    const runtimeById = new Map((state.externalSources || []).map((s) => [s.id, s]));
+    const runtimeById = new Map((state.externalSources || []).map((s) => [String(s.id || '').toLowerCase(), s]));
+
+    if (!configured.length) {
+      list.innerHTML = '<div class="muted">Подключённых внешних баз нет. Добавьте источник в форме выше.</div>';
+      return;
+    }
 
     list.innerHTML = configured.map((src) => {
-      const rt = runtimeById.get(src.id);
+      const rt = runtimeById.get(String(src.id || '').toLowerCase());
       const countTxt = rt ? `${rt.count} ID` : 'ожидает синхр.';
+      const syncDateTxt = rt?.syncedAt ? `Обновлено: ${formatDate(rt.syncedAt)}` : 'Ещё не синхронизирована';
       const statusBadge = src.enabled === false
         ? '<span class="badge badge-gray">Выключен</span>'
-        : (rt?.status === 'error' ? `<span class="badge badge-red">Ошибка</span>` : `<span class="badge badge-green">Активен · ${countTxt}</span>`);
+        : (rt?.status === 'error' ? `<span class="badge badge-red" title="${escapeHtml(rt?.error || '')}">Ошибка · кэш ${countTxt}</span>` : `<span class="badge badge-green">Активен · ${countTxt}</span>`);
       return `
         <div class="member-row">
           <div class="member-left" style="flex-direction:column;align-items:flex-start;gap:4px;">
@@ -6088,11 +6861,17 @@
               <strong style="color:#fff;">${escapeHtml(src.name)}</strong>
               <code>${escapeHtml(src.id)}</code>
               ${statusBadge}
+              ${src.system ? '<span class="badge badge-gray">Системная</span>' : ''}
               ${src.author ? `<span class="badge badge-purple" title="Получает обязательные уведомления при апелляциях">Автор: @${escapeHtml(src.author)}</span>` : ''}
             </div>
             <div class="muted" style="font-size:11.5px;word-break:break-all;">${escapeHtml(src.url)}</div>
+            <div class="src-sync-meta-line">
+              <span>${escapeHtml(syncDateTxt)}</span>
+              ${rt?.error ? `<span style="color:#fca5a5;">· Ошибка: ${escapeHtml(rt.error)}</span>` : ''}
+            </div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${src.enabled !== false ? `<button class="btn btn-secondary btn-xs" data-sync-src="${escapeHtml(src.id)}" type="button" title="Синхронизировать эту базу сейчас" ${state.syncingSources.has(src.id) ? 'disabled' : ''}>${UI_ICONS.sync}<span>${state.syncingSources.has(src.id) ? 'Синхр...' : 'Синхронизировать'}</span></button>` : ''}
             <button class="btn btn-secondary btn-xs" data-toggle-src="${escapeHtml(src.id)}" type="button">${src.enabled === false ? 'Включить' : 'Пауза'}</button>
             <button class="btn btn-secondary btn-xs" data-edit-src="${escapeHtml(src.id)}" type="button">${UI_ICONS.edit}<span>Изменить</span></button>
             ${!src.system ? `<button class="btn btn-danger btn-xs" data-delete-src="${escapeHtml(src.id)}" type="button">${UI_ICONS.trash}<span>Удалить</span></button>` : ''}
@@ -6101,14 +6880,24 @@
       `;
     }).join('');
 
+    list.querySelectorAll('[data-sync-src]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-sync-src');
+        if (!id) return;
+        await triggerExternalSourcesSync(id, btn);
+      });
+    });
+
     list.querySelectorAll('[data-toggle-src]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-toggle-src');
         const next = configured.map((s) => (s.id === id ? { ...s, enabled: s.enabled === false } : { ...s }));
+        btn.disabled = true;
         try {
           await saveConfigChange({ externalSources: next, commitMsg: `chore(sources): toggle ${id} by @${state.user.login}` });
           showToast('Статус источника обновлён! Синхронизация запустится автоматически.');
-        } catch (err) { showToast(`Ошибка: ${err.message}`); }
+          triggerExternalSourcesSync('', null, { silent: true }).catch(() => {});
+        } catch (err) { showToast(`Ошибка: ${err.message}`); btn.disabled = false; }
       });
     });
 
@@ -6122,19 +6911,54 @@
         $('srcIdInput').value = src.id; $('srcIdInput').disabled = true;
         $('srcUrlInput').value = src.url;
         $('srcRepoUrlInput').value = src.repoUrl || '';
+        if ($('srcAuthorInput')) $('srcAuthorInput').value = src.author || '';
+        if ($('srcAuthorContactInput')) $('srcAuthorContactInput').value = src.contact || '';
         $('saveSourceBtn').textContent = 'Сохранить изменения';
         $('cancelEditSourceBtn').classList.remove('hidden');
+        const syncTopSpan = $('triggerSyncSourcesBtn')?.querySelector('span');
+        if (syncTopSpan) syncTopSpan.textContent = 'Синхронизировать эту базу';
+        $('addSourceCard')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       });
     });
 
     list.querySelectorAll('[data-delete-src]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-delete-src');
+        if (btn.dataset.armed !== '1') {
+          btn.dataset.armed = '1';
+          btn.innerHTML = `${UI_ICONS.trash}<span>Точно удалить?</span>`;
+          setTimeout(() => {
+            if (btn.isConnected && btn.dataset.armed === '1' && !btn.disabled) {
+              delete btn.dataset.armed;
+              btn.innerHTML = `${UI_ICONS.trash}<span>Удалить</span>`;
+            }
+          }, 4500);
+          return;
+        }
+        delete btn.dataset.armed;
+        btn.disabled = true;
+        const targetSrc = configured.find((s) => s.id === id);
         const next = configured.filter((s) => s.id !== id);
         try {
           await saveConfigChange({ externalSources: next, commitMsg: `chore(sources): remove ${id} by @${state.user.login}` });
-          showToast(`Источник «${id}» удалён`);
-        } catch (err) { showToast(`Ошибка: ${err.message}`); }
+          // Immediately prune deleted source from in-memory catalog so UI reflects removal right away!
+          state.externalSources = (state.externalSources || []).filter((s) => String(s.id || '').toLowerCase() !== String(id).toLowerCase());
+          for (const [uid, info] of Array.from(state.externalMap.entries())) {
+            const rem = (info.sources || []).filter((s) => String(s.id || '').toLowerCase() !== String(id).toLowerCase());
+            if (!rem.length) state.externalMap.delete(uid);
+            else state.externalMap.set(uid, { ...info, sources: rem, reason: rem[0]?.reason || info.reason });
+          }
+          state.externalIds = Array.from(state.externalMap.keys());
+          if ($('editSourceId')?.value === id) resetSourceForm();
+          renderExternalSourcesManager();
+          if (!$('view-bedolaga')?.classList.contains('hidden')) renderExternalDirectoryPage();
+          showToast(`Внешняя база «${targetSrc?.name || id}» удалена! Запущена пересборка объединённого списка.`);
+          triggerExternalSourcesSync('', null, { silent: true }).catch(() => {});
+        } catch (err) {
+          showToast(`Ошибка удаления: ${err.message}`);
+          btn.disabled = false;
+          btn.innerHTML = `${UI_ICONS.trash}<span>Удалить</span>`;
+        }
       });
     });
   }
@@ -6149,6 +6973,8 @@
       if ($('srcAuthorContactInput')) $('srcAuthorContactInput').value = '';
     $('saveSourceBtn').textContent = '+ Добавить источник';
     $('cancelEditSourceBtn').classList.add('hidden');
+    const syncTopSpan = $('triggerSyncSourcesBtn')?.querySelector('span');
+    if (syncTopSpan) syncTopSpan.textContent = 'Синхронизировать все базы';
   }
 
   function renderMandatoryNotifMatrix() {
@@ -7087,7 +7913,7 @@
       }
 
       for (const iss of (Array.isArray(accessibleIssues) ? accessibleIssues : [])) {
-        if (!iss || iss.pull_request) continue;
+        if (!iss || iss.pull_request || isRequestDeleted(iss)) continue;
         const labels = (iss.labels || []).map((l) => String(l.name || '').toLowerCase());
         const kind = iss.kind || iss._kind || (labels.includes('role-request') ? 'role-request' : 'source-request');
         const isRoleReq = kind === 'role-request';
@@ -9022,7 +9848,7 @@
       }
       const btn = $('saveSourceBtn'); btn.disabled = true; btn.textContent = 'Сохранение...';
       try {
-        const cur = Array.isArray(state.config?.externalSources) && state.config.externalSources.length
+        const cur = Array.isArray(state.config?.externalSources)
           ? state.config.externalSources.map((s) => ({ ...s }))
           : [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', url: UPSTREAM_RAW_URL, repoUrl: 'https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST', enabled: true, system: true }];
         if (editId) {
@@ -9039,21 +9865,12 @@
       finally { btn.disabled = false; btn.textContent = '+ Добавить источник'; }
     });
 
-    $('triggerSyncSourcesBtn')?.addEventListener('click', async () => {
-      if (!state.token) return;
-      try {
-        if (state.vpsMode) {
-          const r = await vpsApi('/api/vps/sync-sources', { method: 'POST', body: '{}' });
-          await loadAllData();
-          renderExternalSourcesManager();
-          showToast(`Внешние списки синхронизированы (${r.totalUnique} записей)!`);
-          return;
-        }
-        await ghApi(`/repos/${state.repoFull}/actions/workflows/sync-upstream.yml/dispatches`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }),
-        });
-        showToast('Синхронизация всех внешних списков запущена!');
-      } catch (err) { showToast(`Ошибка запуска: ${err.message}`); }
+    $('triggerSyncSourcesBtn')?.addEventListener('click', async (e) => {
+      const targetEditId = ($('editSourceId')?.value || '').trim();
+      await triggerExternalSourcesSync(targetEditId, e.currentTarget);
+    });
+    $('syncAllExternalDirBtn')?.addEventListener('click', async (e) => {
+      await triggerExternalSourcesSync('', e.currentTarget);
     });
 
     // Admin Telegram OIDC Live Preview, Health Check & Copy Buttons

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Multi-Source External Blacklist Aggregator v5.0.0
+ *  DonMatteo Eco System — VPN Blacklist — Multi-Source External Blacklist Aggregator v6.7.43
  *  Fetches BEDOLAGA-DEV/VPN-BLACKLIST + ANY third-party TXT/CSV/JSON sources
  *  configured in data/config.json -> externalSources[]
+ *  Supports targeted single-source sync (SYNC_SOURCE_ID) & forced timestamp refresh (FORCE_SYNC=1).
  * ============================================================================
  */
 import fs from 'node:fs';
@@ -19,20 +20,23 @@ const BEDOLAGA_JSON_PATH = path.join(FEEDS_DIR, 'bedolaga-upstream.json');
 const EXTERNAL_JSON_PATH = path.join(FEEDS_DIR, 'external-sources.json');
 const EXTERNAL_TXT_PATH = path.join(FEEDS_DIR, 'external-merged.txt');
 
-fs.mkdirSync(FEEDS_DIR, { recursive: true });
+const TARGET_SOURCE_ID = String(process.env.SYNC_SOURCE_ID || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+const FORCE_SYNC = /^(1|true|yes)$/i.test(String(process.env.FORCE_SYNC || '').trim());
 
+fs.mkdirSync(FEEDS_DIR, { recursive: true });
 
 function loadUnbannedIdSet() {
   const out = new Set();
-  if (!fs.existsSync(CASES_DIR)) return out;
-  for (const fn of fs.readdirSync(CASES_DIR)) {
-    if (!fn.endsWith('.json') || fn.startsWith('.')) continue;
-    const c = readJson(path.join(CASES_DIR, fn), null);
-    if (!c || c.status !== 'UNBANNED') continue;
-    const ids = [c.telegramId, ...(Array.isArray(c.telegramIds) ? c.telegramIds : [])];
-    for (const rawId of ids) {
-      const clean = String(rawId || '').replace(/\D/g, '');
-      if (/^\d{5,15}$/.test(clean)) out.add(clean);
+  if (fs.existsSync(CASES_DIR)) {
+    for (const fn of fs.readdirSync(CASES_DIR)) {
+      if (!fn.endsWith('.json') || fn.startsWith('.')) continue;
+      const c = readJson(path.join(CASES_DIR, fn), null);
+      if (!c || c.status !== 'UNBANNED') continue;
+      const ids = [c.telegramId, ...(Array.isArray(c.telegramIds) ? c.telegramIds : [])];
+      for (const rawId of ids) {
+        const clean = String(rawId || '').replace(/\D/g, '');
+        if (/^\d{5,15}$/.test(clean)) out.add(clean);
+      }
     }
   }
   const unbans = readJson(UNBANS_PATH, { entries: {} });
@@ -51,17 +55,18 @@ function readJson(p, fallback) {
   }
 }
 
-
 function stripDynamicTimestampsTxt(str) {
   return String(str || '').replace(/\|\s*Обновлено \(UTC\):\s*[^\n]+/g, '| Обновлено (UTC): <TS>');
 }
 
-function writeTextIfChanged(filePath, content) {
+function writeTextIfChanged(filePath, content, force = false) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  try {
-    const prev = fs.readFileSync(filePath, 'utf8');
-    if (stripDynamicTimestampsTxt(prev) === stripDynamicTimestampsTxt(content)) return false;
-  } catch {}
+  if (!force) {
+    try {
+      const prev = fs.readFileSync(filePath, 'utf8');
+      if (stripDynamicTimestampsTxt(prev) === stripDynamicTimestampsTxt(content)) return false;
+    } catch {}
+  }
   fs.writeFileSync(filePath, content, 'utf8');
   return true;
 }
@@ -77,14 +82,16 @@ function stripDynamicTimestampsJson(obj) {
   return out;
 }
 
-function writeJsonIfChanged(filePath, data) {
+function writeJsonIfChanged(filePath, data, force = false) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  try {
-    const prev = JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
-    if (JSON.stringify(stripDynamicTimestampsJson(prev)) === JSON.stringify(stripDynamicTimestampsJson(data))) {
-      return false;
-    }
-  } catch {}
+  if (!force) {
+    try {
+      const prev = JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
+      if (JSON.stringify(stripDynamicTimestampsJson(prev)) === JSON.stringify(stripDynamicTimestampsJson(data))) {
+        return false;
+      }
+    } catch {}
+  }
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2) + '\n', 'utf8');
   return true;
 }
@@ -167,25 +174,43 @@ function parseAnyBlacklistPayload(rawText, sourceName) {
 }
 
 function getConfiguredSources(config) {
-  const list = Array.isArray(config.externalSources) ? config.externalSources.slice() : [];
-  if (!list.length) {
-    list.push({
-      id: 'bedolaga',
-      name: config.upstreamRepo || 'BEDOLAGA-DEV/VPN-BLACKLIST',
-      url: config.upstreamBlacklistUrl || 'https://raw.githubusercontent.com/BEDOLAGA-DEV/VPN-BLACKLIST/main/blacklist.txt',
-      repoUrl: `https://github.com/${config.upstreamRepo || 'BEDOLAGA-DEV/VPN-BLACKLIST'}`,
-      format: 'auto',
-      enabled: true,
-      system: true,
-    });
+  if (Array.isArray(config?.externalSources)) {
+    return config.externalSources.slice();
   }
-  return list;
+  return [{
+    id: 'bedolaga',
+    name: config.upstreamRepo || 'BEDOLAGA-DEV/VPN-BLACKLIST',
+    url: config.upstreamBlacklistUrl || 'https://raw.githubusercontent.com/BEDOLAGA-DEV/VPN-BLACKLIST/main/blacklist.txt',
+    repoUrl: `https://github.com/${config.upstreamRepo || 'BEDOLAGA-DEV/VPN-BLACKLIST'}`,
+    format: 'auto',
+    enabled: true,
+    system: true,
+  }];
+}
+
+function restoreSourceFromCache(prevExternal, srcId, srcName, combinedEntries) {
+  let restored = 0;
+  for (const [id, entry] of Object.entries(prevExternal?.entries || {})) {
+    const matchSrc = (entry.sources || []).find((s) => String(s.id || '').toLowerCase() === srcId);
+    if (matchSrc) {
+      restored += 1;
+      const item = { id: srcId, name: srcName, reason: matchSrc.reason || entry.reason || `Бан из ${srcName}` };
+      if (!combinedEntries.has(id)) combinedEntries.set(id, { reason: item.reason, sources: [item] });
+      else {
+        const cur = combinedEntries.get(id);
+        if (!cur.sources.some((s) => s.id === srcId)) cur.sources.push(item);
+        if ((!cur.reason || cur.reason.startsWith('Бан из ')) && item.reason && !item.reason.startsWith('Бан из ')) cur.reason = item.reason;
+      }
+    }
+  }
+  return restored;
 }
 
 async function run() {
   const config = readJson(CONFIG_PATH, {});
   const sources = getConfiguredSources(config);
   const prevExternal = readJson(EXTERNAL_JSON_PATH, { sources: [], entries: {} });
+  const prevReportsById = new Map((Array.isArray(prevExternal?.sources) ? prevExternal.sources : []).map((s) => [String(s.id || '').toLowerCase(), s]));
   const nowIso = new Date().toISOString();
 
   const sourceReports = [];
@@ -196,11 +221,33 @@ async function run() {
     const srcId = String(src.id || 'ext').toLowerCase().replace(/[^a-z0-9_-]/g, '');
     const srcName = String(src.name || srcId);
     const fetchUrl = normalizeFetchUrl(src.url);
+    const prevRep = prevReportsById.get(srcId);
 
     if (src.enabled === false) {
-      sourceReports.push({ id: srcId, name: srcName, url: src.url, repoUrl: src.repoUrl || '', author: String(src.author || '').trim(), contact: String(src.contact || '').trim(), enabled: false, status: 'disabled', count: 0, syncedAt: null });
+      sourceReports.push({ id: srcId, name: srcName, url: src.url, repoUrl: src.repoUrl || '', author: String(src.author || '').trim(), contact: String(src.contact || '').trim(), enabled: false, status: 'disabled', count: 0, syncedAt: prevRep?.syncedAt || null });
       continue;
     }
+
+    // Targeted single-source sync: preserve untouched sources from cache cleanly!
+    if (TARGET_SOURCE_ID && srcId !== TARGET_SOURCE_ID && prevRep) {
+      const cachedCount = restoreSourceFromCache(prevExternal, srcId, srcName, combinedEntries);
+      sourceReports.push({
+        id: srcId,
+        name: srcName,
+        url: src.url,
+        repoUrl: src.repoUrl || '',
+        author: String(src.author || '').trim(),
+        contact: String(src.contact || '').trim(),
+        enabled: true,
+        status: prevRep.status || 'ok',
+        ...(prevRep.error ? { error: prevRep.error } : {}),
+        count: cachedCount,
+        syncedAt: prevRep.syncedAt || null,
+      });
+      console.log(`Kept cached source [${srcId}] (${cachedCount} entries) while refreshing only [${TARGET_SOURCE_ID}].`);
+      continue;
+    }
+
     if (!/^https?:\/\//i.test(fetchUrl)) {
       sourceReports.push({ id: srcId, name: srcName, url: src.url, repoUrl: src.repoUrl || '', author: String(src.author || '').trim(), contact: String(src.contact || '').trim(), enabled: true, status: 'error', error: 'Invalid URL', count: 0, syncedAt: null });
       continue;
@@ -210,7 +257,7 @@ async function run() {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 25000);
-      const res = await fetch(fetchUrl, { signal: controller.signal, headers: { 'User-Agent': 'DonMatteo-VPN-Blacklist-Sync/5.0.0' } });
+      const res = await fetch(fetchUrl, { signal: controller.signal, headers: { 'User-Agent': 'DonMatteo-VPN-Blacklist-Sync/6.7.43', 'Cache-Control': 'no-cache' } });
       clearTimeout(timer);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
@@ -231,19 +278,8 @@ async function run() {
       console.log(`  -> OK [${srcId}]: ${map.size} entries.`);
     } catch (err) {
       console.warn(`  -> WARN [${srcId}] failed: ${err.message}. Keeping previous cache.`);
-      let restored = 0;
-      for (const [id, entry] of Object.entries(prevExternal.entries || {})) {
-        const matchSrc = (entry.sources || []).find((s) => s.id === srcId);
-        if (matchSrc) {
-          restored += 1;
-          if (!combinedEntries.has(id)) combinedEntries.set(id, { reason: matchSrc.reason, sources: [matchSrc] });
-          else {
-            const cur = combinedEntries.get(id);
-            if (!cur.sources.some((s) => s.id === srcId)) cur.sources.push(matchSrc);
-          }
-        }
-      }
-      sourceReports.push({ id: srcId, name: srcName, url: src.url, repoUrl: src.repoUrl || '', author: String(src.author || '').trim(), contact: String(src.contact || '').trim(), enabled: true, status: 'error', error: err.message, count: restored, syncedAt: null });
+      const restored = restoreSourceFromCache(prevExternal, srcId, srcName, combinedEntries);
+      sourceReports.push({ id: srcId, name: srcName, url: src.url, repoUrl: src.repoUrl || '', author: String(src.author || '').trim(), contact: String(src.contact || '').trim(), enabled: true, status: 'error', error: err.message, count: restored, syncedAt: prevRep?.syncedAt || null });
     }
   }
 
@@ -256,11 +292,11 @@ async function run() {
       '# Формат: <telegram_id> # <причина бана>',
       ...bedSorted.map((id) => `${id} # ${bedolagaMap.get(id) || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST'}`),
       '',
-    ].join('\n'));
+    ].join('\n'), FORCE_SYNC);
 
     const flatBed = {};
     for (const id of bedSorted) flatBed[id] = bedolagaMap.get(id) || 'Бан из BEDOLAGA-DEV/VPN-BLACKLIST';
-    writeJsonIfChanged(BEDOLAGA_JSON_PATH, flatBed);
+    writeJsonIfChanged(BEDOLAGA_JSON_PATH, flatBed, FORCE_SYNC);
   }
 
   const sortedCombined = Array.from(combinedEntries.keys()).sort((a, b) => Number(a) - Number(b));
@@ -272,7 +308,7 @@ async function run() {
     totalUnique: sortedCombined.length,
     sources: sourceReports,
     entries: entriesObj,
-  });
+  }, FORCE_SYNC);
 
   const unbannedSet = loadUnbannedIdSet();
   const activeCombined = sortedCombined.filter((id) => !unbannedSet.has(id));
@@ -287,9 +323,9 @@ async function run() {
       return `${id} # [${srcTag}] ${entry.reason}`;
     }),
     '',
-  ].join('\n'));
+  ].join('\n'), FORCE_SYNC);
 
-  console.log(`Synced ${sourceReports.filter((s) => s.enabled).length} external source(s): ${sortedCombined.length} unique entries total.`);
+  console.log(`Synced ${sourceReports.filter((s) => s.enabled).length} external source(s): ${sortedCombined.length} unique entries total (force=${FORCE_SYNC}, target=${TARGET_SOURCE_ID || 'all'}).`);
 }
 
 run().catch((err) => {

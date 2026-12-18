@@ -75,14 +75,18 @@ function stripDynamicTimestampsJson(obj) {
   return out;
 }
 
-function writeJsonIfChanged(filePath, data) {
+const FORCE_SYNC = /^(1|true|yes)$/i.test(String(process.env.FORCE_SYNC || '').trim());
+
+function writeJsonIfChanged(filePath, data, force = false) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  try {
-    const prev = JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
-    if (JSON.stringify(stripDynamicTimestampsJson(prev)) === JSON.stringify(stripDynamicTimestampsJson(data))) {
-      return false;
-    }
-  } catch {}
+  if (!force) {
+    try {
+      const prev = JSON.parse(fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
+      if (JSON.stringify(stripDynamicTimestampsJson(prev)) === JSON.stringify(stripDynamicTimestampsJson(data))) {
+        return false;
+      }
+    } catch {}
+  }
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2) + '\n', 'utf8');
   return true;
 }
@@ -1395,7 +1399,7 @@ function rebuildFeedsAndIndex() {
         updatedAt: c.updatedAt,
       };
     }),
-  });
+  }, FORCE_SYNC);
 
   console.log(`Rebuilt feeds: ${verifiedSorted.length} DonMatteo verified, ${externalIds.length} external, ${mergedSorted.length} merged total.`);
 }

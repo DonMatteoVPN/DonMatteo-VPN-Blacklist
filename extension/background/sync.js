@@ -764,6 +764,8 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
         const issues = await res.json();
         for (const iss of (Array.isArray(issues) ? issues : [])) {
           if (!iss || iss.pull_request) continue;
+          const issLabels = (iss.labels || []).map((l) => String(l?.name || '').toLowerCase());
+          if (issLabels.includes('status:deleted')) continue;
           const markerRx = isRoleReq ? /<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/ : /<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/;
           const pm = String(iss.body || '').match(markerRx);
           let applicantLower = String(iss.user?.login || '').toLowerCase();
@@ -806,6 +808,7 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
                   const actionTitles = {
                     approve: `Заявка #${iss.number} одобрена`,
                     reject: `Заявка #${iss.number} отклонена`,
+                    resubmit: `Заявка #${iss.number}: повторная подача`,
                     needs_revision: `Заявка #${iss.number}: нужна доработка`,
                     clarification: `Заявка #${iss.number}: запрос пояснений`,
                     message: `Чат по заявке #${iss.number}`,

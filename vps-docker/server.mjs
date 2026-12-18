@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.42
+ *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.45
  *  Zero external npm dependencies! Pure Node.js 24 (`node:sqlite`, `node:http`, `node:crypto`).
  *
  *  Provides:
@@ -40,7 +40,7 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-const APP_VERSION = '6.7.42';
+const APP_VERSION = '6.7.45';
 const APP_ROOT = process.cwd();
 const SITE_DIR = path.join(APP_ROOT, 'site');
 const ASSETS_DIR = path.join(APP_ROOT, 'assets');
@@ -261,7 +261,7 @@ async function verifyGithubTokenCached(rawToken) {
   if (cached && Date.now() < cached.expiresAt) return cached.user;
   try {
     const res = await fetch('https://api.github.com/user', {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.42' },
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.45' },
     });
     if (!res.ok) return null;
     const u = await res.json();
@@ -1035,10 +1035,12 @@ function evaluateCaseQuorum(caseObj) {
 }
 
 // External Blacklist Aggregator
-async function syncExternalSourcesNow() {
+async function syncExternalSourcesNow(targetSourceId = '') {
+  const targetId = String(targetSourceId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
   const cfg = getConfig();
   const sources = Array.isArray(cfg.externalSources) ? cfg.externalSources : [];
   const prev = kvGet('external_sources', { entries: {}, sources: [] });
+  const prevById = new Map((Array.isArray(prev.sources) ? prev.sources : []).map((s) => [String(s.id || '').toLowerCase(), s]));
   const combined = new Map();
   const reports = [];
   const nowIso = new Date().toISOString();
@@ -1076,14 +1078,31 @@ async function syncExternalSourcesNow() {
   for (const src of sources) {
     const id = sanitizeSlug(src.id, 'ext');
     const name = String(src.name || id);
-    if (src.enabled === false) { reports.push({ ...src, id, name, status: 'disabled', count: 0, syncedAt: null }); continue; }
+    const prevRep = prevById.get(id);
+    if (src.enabled === false) { reports.push({ ...src, id, name, status: 'disabled', count: 0, syncedAt: prevRep?.syncedAt || null }); continue; }
+    if (targetId && id !== targetId && prevRep) {
+      let restored = 0;
+      for (const [uid, entry] of Object.entries(prev.entries || {})) {
+        const hit = (entry.sources || []).find((s) => String(s.id || '').toLowerCase() === id);
+        if (hit) {
+          restored += 1;
+          if (!combined.has(uid)) combined.set(uid, { reason: hit.reason, sources: [hit] });
+          else {
+            const cur = combined.get(uid);
+            if (!cur.sources.some((s) => s.id === id)) cur.sources.push(hit);
+          }
+        }
+      }
+      reports.push({ ...src, id, name, status: prevRep.status || 'ok', count: restored, syncedAt: prevRep.syncedAt || null });
+      continue;
+    }
     let fetchUrl = String(src.url || '').trim();
     const ghBlob = fetchUrl.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/i);
     if (ghBlob) fetchUrl = `https://raw.githubusercontent.com/${ghBlob[1]}/${ghBlob[2]}/${ghBlob[3]}`;
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 25000);
-      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.42' } });
+      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.45' } });
       clearTimeout(t);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const map = parsePayload(await res.text(), name);
@@ -1138,7 +1157,7 @@ function scheduleGitHubMirrorSync() {
       for (const [repoPath, content] of files) {
         let sha = null;
         const getRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.42' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.45' },
         });
         if (getRes.ok) {
           const prev = await getRes.json();
@@ -1148,7 +1167,7 @@ function scheduleGitHubMirrorSync() {
         }
         await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
           method: 'PUT',
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.42' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.45' },
           body: JSON.stringify({
             message: `chore(vps-mirror): sync ${repoPath}`,
             content: Buffer.from(content, 'utf8').toString('base64'),
@@ -1220,7 +1239,7 @@ async function importFromSeedAndGitHub(forceGitHub = false) {
     try {
       const ghHeaders = {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'DonMatteo-VPS-Importer/6.7.42',
+        'User-Agent': 'DonMatteo-VPS-Importer/6.7.45',
         ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
       };
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues?state=open&per_page=100`, { headers: ghHeaders });
@@ -2067,19 +2086,37 @@ const server = http.createServer(async (req, res) => {
         }
         const isApprover = kind === 'role-request' ? perms.canApproveRoleRequests : perms.canApproveSourceRequests;
         if (!mineOnly && !isApprover) return json(403, { ok: false, error: 'Нет прав на просмотр чужих заявок' });
+        const reqState = String(url.searchParams.get('state') || 'open').toLowerCase();
         const rows = mineOnly
-          ? db.prepare('SELECT * FROM requests WHERE kind = ? AND LOWER(applicant) = LOWER(?) ORDER BY id DESC LIMIT 30').all(kind, actorName)
-          : db.prepare('SELECT * FROM requests WHERE kind = ? AND status = ? ORDER BY id DESC').all(kind, 'open');
-        return json(200, rows.map((r) => ({
-          number: r.issue_number,
-          state: r.status,
-          title: r.title,
-          body: r.body,
-          payload: JSON.parse(r.payload_json || '{}'),
-          html_url: `${PUBLIC_BASE_URL}/${kind === 'role-request' ? '#/rules' : '#/bedolaga'}`,
-          created_at: r.created_at,
-          user: { login: r.applicant },
-        })));
+          ? db.prepare('SELECT * FROM requests WHERE kind = ? AND LOWER(applicant) = LOWER(?) ORDER BY id DESC LIMIT 40').all(kind, actorName)
+          : (reqState === 'all'
+            ? db.prepare('SELECT * FROM requests WHERE kind = ? ORDER BY id DESC LIMIT 100').all(kind)
+            : db.prepare('SELECT * FROM requests WHERE kind = ? AND status = ? ORDER BY id DESC').all(kind, reqState === 'closed' ? 'closed' : 'open'));
+        const out = [];
+        for (const r of rows) {
+          const payload = JSON.parse(r.payload_json || '{}');
+          if (payload.deleted) continue;
+          const labels = [{ name: kind }];
+          if (payload.reviewStage === 'needs_revision') labels.push({ name: 'status:needs-revision' });
+          if (payload.reviewStage === 'clarification') labels.push({ name: 'status:clarification' });
+          if (payload.reviewStage === 'approve') labels.push({ name: 'status:approved' });
+          if (payload.reviewStage === 'reject') labels.push({ name: 'status:rejected' });
+          if (payload.reviewStage === 'resubmitted') labels.push({ name: 'status:resubmitted' });
+          if (payload.archived) labels.push({ name: 'status:archived' });
+          out.push({
+            number: r.issue_number,
+            state: r.status,
+            title: r.title,
+            body: r.body,
+            labels,
+            payload,
+            html_url: `${PUBLIC_BASE_URL}/${kind === 'role-request' ? '#/rules' : '#/bedolaga'}`,
+            created_at: r.created_at,
+            closed_at: r.closed_at || null,
+            user: { login: r.applicant },
+          });
+        }
+        return json(200, out);
       }
 
       if (p === '/api/vps/requests/chat' && req.method === 'POST') {
@@ -2096,10 +2133,21 @@ const server = http.createServer(async (req, res) => {
         const nowChat = new Date().toISOString();
         const payload = JSON.parse(reqRow.payload_json || '{}');
         payload.chat = Array.isArray(payload.chat) ? payload.chat : [];
+        // Deduplicate rapid double-clicks within 15 seconds
+        const lastMsg = payload.chat[payload.chat.length - 1];
+        if (lastMsg && lastMsg.action === action && String(lastMsg.message || '').trim() === message && String(lastMsg.actor || '').toLowerCase() === actorName.toLowerCase() && (Date.now() - (Date.parse(lastMsg.at || '') || 0)) < 15000) {
+          return json(200, { ok: true, payload, deduplicated: true });
+        }
         if (action === 'needs_revision' || action === 'clarification') payload.reviewStage = action;
         else if (action === 'approve' || action === 'reject') payload.reviewStage = action;
+        else if (action === 'resubmit') {
+          payload.reviewStage = 'resubmitted';
+          payload.archived = false;
+          if (body?.previousRejectReason) payload.previousRejectReason = String(body.previousRejectReason).trim();
+          db.prepare('UPDATE requests SET status = ?, closed_at = NULL, closed_by = NULL WHERE issue_number = ?').run('open', issNum);
+        }
         if (body?.updatedUrl && isApplicant) payload.url = String(body.updatedUrl).trim();
-        payload.chat.push({ id: `c_${Date.now()}`, actor: actorName, role: isApprover && !isApplicant ? 'reviewer' : (isApprover && action !== 'message' ? 'reviewer' : 'applicant'), action, message, at: nowChat });
+        payload.chat.push({ id: `c_${Date.now()}`, actor: actorName, role: isApprover && !isApplicant ? 'reviewer' : (isApprover && action !== 'message' && action !== 'resubmit' ? 'reviewer' : 'applicant'), action, message, at: nowChat });
         db.prepare('UPDATE requests SET payload_json = ? WHERE issue_number = ?').run(JSON.stringify(payload), issNum);
 
         const notifStore = kvGet('notifications', { subscribers: {} });
@@ -2122,17 +2170,46 @@ const server = http.createServer(async (req, res) => {
         return json(200, { ok: true, payload });
       }
 
-      if (p === '/api/vps/requests/close' && req.method === 'POST') {
+      if ((p === '/api/vps/requests/close' || p === '/api/vps/requests/manage') && req.method === 'POST') {
         const body = await readJsonBody(req, 32 * 1024);
         const issNum = Number(body?.issueNumber || 0);
         const reqRow = db.prepare('SELECT * FROM requests WHERE issue_number = ?').get(issNum);
         if (!reqRow) return json(404, { ok: false, error: 'Заявка не найдена' });
-        if (reqRow.kind === 'role-request' && !perms.canApproveRoleRequests) return json(403, { ok: false, error: 'Нет прав' });
-        if (reqRow.kind === 'source-request' && !perms.canApproveSourceRequests) return json(403, { ok: false, error: 'Нет прав' });
-        db.prepare('UPDATE requests SET status = ?, closed_at = ?, closed_by = ? WHERE issue_number = ?')
-          .run('closed', new Date().toISOString(), actorName, issNum);
+        const isApplicantResubmit = String(reqRow.applicant || '').toLowerCase() === actorName.toLowerCase()
+          && body?.state === 'open'
+          && Array.isArray(body?.addLabels)
+          && body.addLabels.includes('status:resubmitted');
+        if (!isApplicantResubmit) {
+          if (reqRow.kind === 'role-request' && !perms.canApproveRoleRequests) return json(403, { ok: false, error: 'Нет прав' });
+          if (reqRow.kind === 'source-request' && !perms.canApproveSourceRequests) return json(403, { ok: false, error: 'Нет прав' });
+        }
+
+        const payload = JSON.parse(reqRow.payload_json || '{}');
+        const addLabels = Array.isArray(body?.addLabels) ? body.addLabels.map((l) => String(l).toLowerCase()) : [];
+        const removeLabels = Array.isArray(body?.removeLabels) ? body.removeLabels.map((l) => String(l).toLowerCase()) : [];
+
+        if (addLabels.includes('status:needs-revision')) payload.reviewStage = 'needs_revision';
+        if (addLabels.includes('status:clarification')) payload.reviewStage = 'clarification';
+        if (addLabels.includes('status:approved')) payload.reviewStage = 'approve';
+        if (addLabels.includes('status:rejected')) payload.reviewStage = 'reject';
+        if (addLabels.includes('status:resubmitted')) payload.reviewStage = 'resubmitted';
+        if (body?.previousRejectReason) payload.previousRejectReason = String(body.previousRejectReason).trim();
+        if (addLabels.includes('status:archived')) payload.archived = true;
+        if (addLabels.includes('status:deleted')) payload.deleted = true;
+        if (removeLabels.includes('status:archived')) payload.archived = false;
+        if (removeLabels.includes('status:needs-revision') && payload.reviewStage === 'needs_revision') delete payload.reviewStage;
+        if (removeLabels.includes('status:clarification') && payload.reviewStage === 'clarification') delete payload.reviewStage;
+
+        const nextStatus = p === '/api/vps/requests/close'
+          ? 'closed'
+          : (body?.state === 'open' || body?.state === 'closed' ? body.state : reqRow.status);
+        const closedAt = nextStatus === 'closed' ? (reqRow.closed_at || new Date().toISOString()) : null;
+        const closedBy = nextStatus === 'closed' ? (reqRow.closed_by || actorName) : null;
+
+        db.prepare('UPDATE requests SET status = ?, payload_json = ?, closed_at = ?, closed_by = ? WHERE issue_number = ?')
+          .run(nextStatus, JSON.stringify(payload), closedAt, closedBy, issNum);
         broadcastSse({ type: 'requests_updated', kind: reqRow.kind });
-        return json(200, { ok: true });
+        return json(200, { ok: true, state: nextStatus });
       }
 
       // 7. Admin Roles & Config Saves
@@ -2187,8 +2264,9 @@ const server = http.createServer(async (req, res) => {
 
       if (p === '/api/vps/sync-sources' && req.method === 'POST') {
         if (!perms.canManageSources && !perms.canManageSettings) return json(403, { ok: false, error: 'Нет прав' });
-        const result = await syncExternalSourcesNow();
-        return json(200, { ok: true, totalUnique: result.totalUnique });
+        const body = await readJsonBody(req, 16 * 1024).catch(() => ({}));
+        const result = await syncExternalSourcesNow(body?.sourceId || '');
+        return json(200, { ok: true, totalUnique: result.totalUnique, sourceId: body?.sourceId || 'all' });
       }
 
       // 8. Notifications Save / Get / Instant Test

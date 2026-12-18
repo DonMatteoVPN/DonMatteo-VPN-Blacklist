@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.7.42
+ *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.7.45
  *  - 3-Layer Deduplication: NEVER re-sends old alerts after updates!
  *    1) State inside `data/cases/.tg-notified-state.json` (preserved across updates)
  *    2) Per-case `notifiedKeys[]` stored directly inside `data/cases/<id>.json`
@@ -50,7 +50,7 @@ async function ghApi(endpoint, options = {}) {
     ...options,
     headers: {
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.7.42',
+      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.7.45',
       ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
       ...(options.headers || {}),
     },
@@ -366,13 +366,14 @@ function markCaseNotifiedKey(tgId, key) {
 
 
 async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pagesUrl, config) {
+  if (/^(1|true|yes)$/i.test(String(process.env.SKIP_APP_CHAT_ALERTS || '').trim())) return false;
   if (!GITHUB_TOKEN || !BOT_TOKEN) return false;
   let dirty = false;
   const subs = Object.entries(notifStore.subscribers || {});
   if (!subs.length) return false;
 
   const mandatoryMap = config?.mandatoryNotifications || {};
-  const cacheVer = String(config?.version || '6.7.42');
+  const cacheVer = String(config?.version || '6.7.45');
   const useMiniApp = Boolean(config?.telegramMiniAppEnabled);
 
   for (const label of ['role-request', 'source-request']) {
@@ -407,31 +408,36 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
       const issues = await ghApi(`/repos/${REPOSITORY}/issues?state=all&labels=${label}&per_page=25`);
       for (const iss of (Array.isArray(issues) ? issues : [])) {
         if (!iss || iss.pull_request) continue;
+        const issLabels = (iss.labels || []).map((l) => String(l?.name || '').toLowerCase());
+        if (issLabels.includes('status:deleted')) continue;
         const key = `${label}:${iss.number}`;
         if (iss.state === 'open' && !sentSet.has(key)) {
-
-        const title = isRoleReq ? 'Новая входящая заявка на роль' : 'Новая заявка на добавление внешнего списка';
-        for (const [login, sub] of recipients) {
-          const roleDef = resolveUserRoleDef(rolesJson, login);
-          const isMand = roleDef && Array.isArray(mandatoryMap[roleDef.id]) && mandatoryMap[roleDef.id].includes('incomingRequest');
-          const text = [
-            `<b>${title}</b>`,
-            `━━━━━━━━━━━━━━━━━━━━`,
-            `<b>От:</b> @${escapeHtml(iss.user?.login || 'user')}`,
-            `<b>Тема:</b> ${escapeHtml(iss.title || '')}`,
-            isMand ? `<i>Обязательное уведомление для вашей роли</i>` : `<i>Рассмотрите заявку в панели управления</i>`,
-          ].join('\n');
-          await sendTelegramRich(sub.chatId, {
-            text,
-            eventUrl: `${pagesUrl}/#/roles`,
-            buttonText: 'Открыть панель управления ↗',
-          }, useMiniApp, cacheVer);
-        }
+          const title = isRoleReq ? 'Новая входящая заявка на роль' : 'Новая заявка на добавление внешнего списка';
+          const sentNewReqChats = new Set();
+          for (const [login, sub] of recipients) {
+            const cid = String(sub.chatId || '').trim();
+            if (!cid || sentNewReqChats.has(cid)) continue;
+            sentNewReqChats.add(cid);
+            const roleDef = resolveUserRoleDef(rolesJson, login);
+            const isMand = roleDef && Array.isArray(mandatoryMap[roleDef.id]) && mandatoryMap[roleDef.id].includes('incomingRequest');
+            const text = [
+              `<b>${title}</b>`,
+              `━━━━━━━━━━━━━━━━━━━━`,
+              `<b>От:</b> @${escapeHtml(iss.user?.login || 'user')}`,
+              `<b>Тема:</b> ${escapeHtml(iss.title || '')}`,
+              isMand ? `<i>Обязательное уведомление для вашей роли</i>` : `<i>Рассмотрите заявку в панели управления</i>`,
+            ].join('\n');
+            await sendTelegramRich(cid, {
+              text,
+              eventUrl: `${pagesUrl}/#/roles`,
+              buttonText: 'Открыть панель управления ↗',
+            }, useMiniApp, cacheVer);
+          }
           sentSet.add(key);
           dirty = true;
         }
 
-        // Always deliver internal chat & status messages (`DM_APP_CHAT`) to applicant and approvers!
+        // Always deliver internal chat & status messages (`DM_APP_CHAT`) to applicant and approvers with strict deduplication!
         try {
           const comments = await ghApi(`/repos/${REPOSITORY}/issues/${iss.number}/comments?per_page=100`);
           const markerRx = isRoleReq ? /<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/ : /<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/;
@@ -450,15 +456,28 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
             if (sentSet.has(cKey)) continue;
 
             const senderLogin = String(chatObj.actor || cm.user?.login || '').trim();
+            const actionName = String(chatObj.action || 'message').toLowerCase();
+            const normMsg = String(chatObj.message || '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 140);
+            const tsMs = Date.parse(chatObj.at || cm.created_at || '') || Date.now();
+            const bucket5m = Math.floor(tsMs / (5 * 60 * 1000));
+            const contentDedupKey = `app-chat-dedup:${iss.number}:${actionName}:${senderLogin.toLowerCase()}:${bucket5m}:${normMsg}`;
+
+            if (sentSet.has(contentDedupKey)) {
+              sentSet.add(cKey);
+              dirty = true;
+              continue;
+            }
+
             const isFromApplicant = senderLogin.toLowerCase() === applicantLogin.toLowerCase() && chatObj.role !== 'reviewer';
             const actionLabels = {
               approve: 'Заявка одобрена',
               reject: 'Заявка отклонена',
+              resubmit: 'Повторная подача заявки на рассмотрение',
               needs_revision: 'Заявка отправлена на доработку',
               clarification: 'Запрос пояснений по заявке',
               message: 'Новое сообщение в чате заявки',
             };
-            const headLabel = actionLabels[chatObj.action] || 'Новое сообщение по заявке';
+            const headLabel = actionLabels[actionName] || 'Новое сообщение по заявке';
             const targetRoute = isRoleReq ? '#/rules' : '#/bedolaga';
             const msgText = [
               `<b>${headLabel} (#${iss.number})</b>`,
@@ -469,9 +488,13 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
               `\n<i>Личное сообщение по заявке (доставляется всегда)</i>`,
             ].filter(Boolean).join('\n');
 
+            const sentChatIds = new Set();
             if (isFromApplicant) {
               for (const [, sub] of allApproverSubs) {
-                await sendTelegramRich(sub.chatId, {
+                const cid = String(sub.chatId || '').trim();
+                if (!cid || sentChatIds.has(cid)) continue;
+                sentChatIds.add(cid);
+                await sendTelegramRich(cid, {
                   text: msgText,
                   eventUrl: `${pagesUrl}/#/roles`,
                   buttonText: 'Ответить в чате заявки ↗',
@@ -479,8 +502,10 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
               }
             } else if (applicantLogin) {
               const appSubEntry = subs.find(([l]) => l.toLowerCase() === applicantLogin.toLowerCase());
-              if (appSubEntry && appSubEntry[1]?.chatId && /^-?\d{5,20}$/.test(String(appSubEntry[1].chatId).trim())) {
-                await sendTelegramRich(appSubEntry[1].chatId, {
+              const cid = appSubEntry ? String(appSubEntry[1]?.chatId || '').trim() : '';
+              if (cid && /^-?\d{5,20}$/.test(cid) && !sentChatIds.has(cid)) {
+                sentChatIds.add(cid);
+                await sendTelegramRich(cid, {
                   text: msgText,
                   eventUrl: `${pagesUrl}/${targetRoute}`,
                   buttonText: 'Открыть чат по заявке ↗',
@@ -489,6 +514,7 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
             }
 
             sentSet.add(cKey);
+            sentSet.add(contentDedupKey);
             dirty = true;
           }
         } catch {}
@@ -527,7 +553,7 @@ async function run() {
       text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n${TEST_LOGIN ? `👤 Аккаунт: <code>@${escapeHtml(TEST_LOGIN)}</code>\n` : ''}🔔 Telegram-бот работает корректно!`,
       eventUrl: `${pagesUrl}/#/feed`,
       buttonText: 'Открыть форум ↗',
-    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.42'));
+    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.45'));
     console.log(`Sent direct workflow_dispatch test alert to ${TEST_CHAT_ID}`);
   }
 
@@ -611,7 +637,7 @@ async function run() {
         if (decision.send) {
           const cid = String(sub.chatId).trim();
           const rich = formatRichMessage(ev, config, pagesUrl, decision.mandatory, decision.stakeholderCtx || null);
-          await sendTelegramRich(cid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.42'));
+          await sendTelegramRich(cid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.45'));
           sentChatIds.add(cid);
           sentCount += 1;
         }
@@ -630,7 +656,7 @@ async function run() {
             const rich = formatRichMessage(ev, config, pagesUrl, true, {
               type: 'source_author', isComplaintAuthor: false, isSourceAuthor: true, sourceNames: [String(cfgSrc.name || cfgSrc.id)],
             });
-            await sendTelegramRich(directCid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.42'));
+            await sendTelegramRich(directCid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.45'));
             sentChatIds.add(directCid);
             sentCount += 1;
           }

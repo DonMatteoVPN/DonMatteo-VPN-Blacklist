@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.42
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.45
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
  *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
@@ -307,7 +307,7 @@ async function ghApiWithToken(endpoint, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.42',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.45',
       ...(options.headers || {}),
     },
   });
@@ -720,7 +720,7 @@ async function sendBotStartWelcome(chatId) {
     reply_markup: {
       inline_keyboard: [
         isPrivate
-          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.42` } }]
+          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.45` } }]
           : [{ text: '🌐 Открыть VPN Blacklist ↗', url: `${PORTAL_URL}/#/feed` }],
       ],
     },
@@ -732,7 +732,7 @@ async function configureBotMenuButton() {
   try {
     await tgBotApi('setChatMenuButton', {
       menu_button: AUTO_SET_MENU_BUTTON
-        ? { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.42` } }
+        ? { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.45` } }
         : { type: 'default' },
     });
     await tgBotApi('setMyCommands', {
@@ -866,7 +866,7 @@ export async function handleRequest(req, res) {
       return send(200, {
         ok: true,
         service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
-        version: '6.7.42',
+        version: '6.7.45',
         runtime: IS_SERVERLESS ? 'serverless' : 'server',
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
@@ -1663,6 +1663,241 @@ export async function handleRequest(req, res) {
       return send(200, { ok: true, config: nextCfg });
     }
 
+    // 11b. Trigger Manual External Blacklist Sync (all sources or single sourceId)
+    if (url.pathname === '/api/admin/sync-sources' && req.method === 'POST') {
+      const actorId = tgUser.linkedGithub || tgUser.login;
+      const perms = await resolveAccountPermissions(tgUser);
+      if (!perms.canManageSources && !perms.canManageSettings) {
+        return send(403, { ok: false, error: 'Нет прав на синхронизацию внешних списков' });
+      }
+      const body = await readJsonBody(req, 32 * 1024);
+      const sourceId = String(body?.sourceId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      const forceFlag = body?.force === false ? 'false' : 'true';
+
+      // Primary path: dispatch GitHub Actions sync-upstream.yml workflow (rebuilds all feeds & index)
+      try {
+        await ghRepoApi(`/repos/${GITHUB_REPO}/actions/workflows/sync-upstream.yml/dispatches`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ref: 'main',
+            inputs: { source_id: sourceId, force: forceFlag },
+          }),
+        });
+        return send(200, {
+          ok: true,
+          mode: 'workflow',
+          sourceId: sourceId || 'all',
+          triggeredBy: actorId,
+        });
+      } catch (dispatchErr) {
+        // Fallback if token lacks Actions dispatch scope: fetch source(s) directly & update feeds/external-sources.json!
+        try {
+          const { data: cfg } = await readRepoJsonFile('data/config.json', {});
+          const sources = Array.isArray(cfg?.externalSources) ? cfg.externalSources : [];
+          const { data: prevExt, sha: extSha } = await readRepoJsonFile('feeds/external-sources.json', { sources: [], entries: {} });
+          const prevById = new Map((Array.isArray(prevExt?.sources) ? prevExt.sources : []).map((s) => [String(s.id || '').toLowerCase(), s]));
+          const nowIso = new Date().toISOString();
+          const combined = new Map();
+          const reports = [];
+
+          const restorePrev = (sid, sname) => {
+            let cnt = 0;
+            for (const [id, entry] of Object.entries(prevExt?.entries || {})) {
+              const hit = (entry.sources || []).find((s) => String(s.id || '').toLowerCase() === sid);
+              if (!hit) continue;
+              cnt += 1;
+              const item = { id: sid, name: sname, reason: hit.reason || entry.reason || `Бан из ${sname}` };
+              if (!combined.has(id)) combined.set(id, { reason: item.reason, sources: [item] });
+              else {
+                const cur = combined.get(id);
+                if (!cur.sources.some((s) => s.id === sid)) cur.sources.push(item);
+              }
+            }
+            return cnt;
+          };
+
+          const parseRaw = (rawText, sname) => {
+            const defReason = `Бан из ${sname}`;
+            const map = new Map();
+            const t = String(rawText || '').trim();
+            if (!t) return map;
+            if (t.startsWith('{') || t.startsWith('[')) {
+              try {
+                const parsed = JSON.parse(t.replace(/^\uFEFF/, ''));
+                const add = (idRaw, rRaw) => {
+                  const id = String(idRaw || '').replace(/\D/g, '');
+                  if (!/^\d{5,15}$/.test(id)) return;
+                  const r = String(rRaw || '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180) || defReason;
+                  if (!map.has(id)) map.set(id, r);
+                };
+                if (Array.isArray(parsed)) parsed.forEach((it) => (typeof it === 'object' && it) ? add(it.telegramId || it.telegram_id || it.id, it.reason || it.note) : add(it, ''));
+                else if (Array.isArray(parsed?.entries)) parsed.entries.forEach((e) => e && add(e.telegramId || e.telegram_id || e.id, e.reason || e.summary));
+                else if (Array.isArray(parsed?.ids)) parsed.ids.forEach((id) => add(id, ''));
+                else if (parsed && typeof parsed === 'object') Object.entries(parsed).forEach(([k, v]) => /^\d{5,15}$/.test(k) && add(k, typeof v === 'string' ? v : v?.reason));
+                return map;
+              } catch {}
+            }
+            for (const line of t.split(/\r?\n/)) {
+              const s = line.trim();
+              if (!s || s.startsWith('#') || s.startsWith('//')) continue;
+              const m = s.match(/^["']?(\d{5,15})["']?(?:\s*(?:#|[-—|:;,]|\s)\s*(.*))?$/);
+              if (m && !map.has(m[1])) {
+                const r = String(m[2] || '').replace(/^#+\s*/, '').replace(/^["']|["']$/g, '').replace(/\s+/g, ' ').trim().slice(0, 180) || defReason;
+                map.set(m[1], r);
+              }
+            }
+            return map;
+          };
+
+          for (const src of sources) {
+            const sid = String(src.id || 'ext').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+            const sname = String(src.name || sid);
+            const prevRep = prevById.get(sid);
+            if (src.enabled === false) {
+              reports.push({ id: sid, name: sname, url: src.url, repoUrl: src.repoUrl || '', author: String(src.author || ''), contact: String(src.contact || ''), enabled: false, status: 'disabled', count: 0, syncedAt: prevRep?.syncedAt || null });
+              continue;
+            }
+            if (sourceId && sid !== sourceId && prevRep) {
+              const c = restorePrev(sid, sname);
+              reports.push({ id: sid, name: sname, url: src.url, repoUrl: src.repoUrl || '', author: String(src.author || ''), contact: String(src.contact || ''), enabled: true, status: prevRep.status || 'ok', count: c, syncedAt: prevRep.syncedAt || null });
+              continue;
+            }
+            let fetchUrl = String(src.url || '').trim();
+            const ghBlob = fetchUrl.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/i);
+            if (ghBlob) fetchUrl = `https://raw.githubusercontent.com/${ghBlob[1]}/${ghBlob[2]}/${ghBlob[3]}`;
+            try {
+              const ctrl = new AbortController();
+              const tmr = setTimeout(() => ctrl.abort(), 7000);
+              const r = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-TG-Sync/6.7.45', 'Cache-Control': 'no-cache' } });
+              clearTimeout(tmr);
+              if (!r.ok) throw new Error(`HTTP ${r.status}`);
+              const map = parseRaw(await r.text(), sname);
+              for (const [id, reason] of map.entries()) {
+                if (!combined.has(id)) combined.set(id, { reason, sources: [{ id: sid, name: sname, reason }] });
+                else {
+                  const cur = combined.get(id);
+                  if (!cur.sources.some((s) => s.id === sid)) cur.sources.push({ id: sid, name: sname, reason });
+                }
+              }
+              reports.push({ id: sid, name: sname, url: src.url, repoUrl: src.repoUrl || '', author: String(src.author || ''), contact: String(src.contact || ''), enabled: true, status: 'ok', count: map.size, syncedAt: nowIso });
+            } catch (fe) {
+              const c = restorePrev(sid, sname);
+              reports.push({ id: sid, name: sname, url: src.url, repoUrl: src.repoUrl || '', author: String(src.author || ''), contact: String(src.contact || ''), enabled: true, status: 'error', error: fe.message, count: c, syncedAt: prevRep?.syncedAt || null });
+            }
+          }
+
+          const entriesObj = {};
+          for (const id of Array.from(combined.keys()).sort((a, b) => Number(a) - Number(b))) entriesObj[id] = combined.get(id);
+          const nextExt = { generatedAt: nowIso, totalUnique: combined.size, sources: reports, entries: entriesObj };
+          await writeRepoJsonFile('feeds/external-sources.json', nextExt, extSha, `chore(sync): manual sync ${sourceId || 'all'} by @${actorId} via Telegram`);
+          return send(200, { ok: true, mode: 'direct', sourceId: sourceId || 'all', totalUnique: combined.size, syncedAt: nowIso });
+        } catch (fallbackErr) {
+          return send(500, { ok: false, error: `Ошибка запуска синхронизации: ${dispatchErr.message} (fallback: ${fallbackErr.message})` });
+        }
+      }
+    }
+
+    // 11c. Manage Incoming Requests (close, reopen, archive, delete, status labels) via server token
+    if (url.pathname === '/api/admin/manage-request' && req.method === 'POST') {
+      const perms = await resolveAccountPermissions(tgUser);
+      const body = await readJsonBody(req, 32 * 1024);
+      const issueNumber = Number(body?.issueNumber || 0);
+      const kind = String(body?.kind || '').trim().toLowerCase();
+      if (!Number.isInteger(issueNumber) || issueNumber <= 0) {
+        return send(400, { ok: false, error: 'Некорректный номер заявки' });
+      }
+      const allowed = kind === 'role-request'
+        ? Boolean(perms.canApproveRoleRequests || perms.canManageRoles)
+        : (kind === 'source-request'
+          ? Boolean(perms.canApproveSourceRequests || perms.canManageSources || perms.canManageRoles)
+          : Boolean(perms.canApproveRoleRequests || perms.canApproveSourceRequests || perms.canManageRoles));
+      if (!allowed) {
+        return send(403, { ok: false, error: 'Нет прав на управление этой заявкой' });
+      }
+
+      const ALLOWED_STATUS_LABELS = new Set([
+        'status:needs-revision',
+        'status:clarification',
+        'status:resubmitted',
+        'status:archived',
+        'status:deleted',
+        'status:rejected',
+        'status:approved',
+      ]);
+      const addLabels = (Array.isArray(body?.addLabels) ? body.addLabels : [])
+        .map((l) => String(l || '').trim().toLowerCase())
+        .filter((l) => ALLOWED_STATUS_LABELS.has(l));
+      const removeLabels = (Array.isArray(body?.removeLabels) ? body.removeLabels : [])
+        .map((l) => String(l || '').trim().toLowerCase())
+        .filter((l) => ALLOWED_STATUS_LABELS.has(l));
+
+      if (addLabels.length) {
+        await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}/labels`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ labels: addLabels }),
+        });
+      }
+      for (const lbl of removeLabels) {
+        await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}/labels/${encodeURIComponent(lbl)}`, {
+          method: 'DELETE',
+        }).catch(() => {});
+      }
+
+      const nextState = body?.state === 'open' || body?.state === 'closed' ? body.state : null;
+      const stateReason = body?.stateReason === 'completed' || body?.stateReason === 'not_planned' ? body.stateReason : undefined;
+      if (nextState) {
+        await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ state: nextState, ...(stateReason ? { state_reason: stateReason } : {}) }),
+        });
+      }
+
+      return send(200, { ok: true, issueNumber, state: nextState, addLabels, removeLabels });
+    }
+
+    // 11d. Allow applicant to resubmit their OWN previously rejected source/role request in the SAME issue
+    if (url.pathname === '/api/requests/resubmit' && req.method === 'POST') {
+      const actorId = String(tgUser.linkedGithub || tgUser.login || '').trim().toLowerCase();
+      const perms = await resolveAccountPermissions(tgUser);
+      const body = await readJsonBody(req, 16 * 1024);
+      const issueNumber = Number(body?.issueNumber || 0);
+      if (!Number.isInteger(issueNumber) || issueNumber <= 0) {
+        return send(400, { ok: false, error: 'Некорректный номер заявки' });
+      }
+      const iss = await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}`);
+      if (!iss || iss.pull_request) return send(404, { ok: false, error: 'Заявка не найдена' });
+      const labels = (iss.labels || []).map((l) => String(l?.name || '').toLowerCase());
+      const isSource = labels.includes('source-request');
+      const isRole = labels.includes('role-request');
+      if (!isSource && !isRole) return send(400, { ok: false, error: 'Это не заявка' });
+      const markerRx = isRole ? /<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/ : /<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/;
+      let applicantLow = String(iss.user?.login || '').toLowerCase();
+      const m = String(iss.body || '').match(markerRx);
+      if (m) { try { const p = JSON.parse(m[1]); if (p?.applicant) applicantLow = String(p.applicant).toLowerCase(); } catch {} }
+      const isOwner = Boolean(actorId && applicantLow === actorId);
+      const isStaff = isSource ? Boolean(perms.canApproveSourceRequests || perms.canManageSources) : Boolean(perms.canApproveRoleRequests || perms.canManageRoles);
+      if (!isOwner && !isStaff) {
+        return send(403, { ok: false, error: 'Повторно подать эту заявку может только её автор или проверяющий' });
+      }
+      await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}/labels`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ labels: ['status:resubmitted'] }),
+      });
+      for (const lbl of ['status:rejected', 'status:archived', 'status:needs-revision', 'status:clarification']) {
+        await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}/labels/${encodeURIComponent(lbl)}`, { method: 'DELETE' }).catch(() => {});
+      }
+      await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: 'open' }),
+      });
+      return send(200, { ok: true, issueNumber, state: 'open', resubmitted: true });
+    }
+
     // 12. Save & Test Telegram Notifications
     if (url.pathname === '/api/notifications/save' && req.method === 'POST') {
       const body = await readJsonBody(req, 64 * 1024);
@@ -1706,7 +1941,7 @@ export async function handleRequest(req, res) {
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.42#/feed` } }]
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.45#/feed` } }]
               : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
@@ -1726,7 +1961,7 @@ export default handleRequest;
 if (!IS_SERVERLESS) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[DonMatteo TG OIDC + Mini App v6.7.42] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+    console.log(`[DonMatteo TG OIDC + Mini App v6.7.45] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
     configureBotMenuButton();
     startBotPollingLoop();
   });
