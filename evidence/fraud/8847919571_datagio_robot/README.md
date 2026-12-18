@@ -4,9 +4,9 @@
 - **Категория:** Фрод / чарджбэк / скам (`fraud`)
 - **Username:** @datagio_robot
 - **Email:** не указан
-- **Пожаловались (2):** @DonMatteoVPN, @tg:@Aershovs
+- **Пожаловались (1):** @tg:@Aershovs
 - **Карточка на форуме:** https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8847919571
-- **Обновлено:** 2026-12-18T13:48:38.359Z
+- **Обновлено:** 2026-12-18T13:51:06.725Z
 
 ## Описание
 Хотел купить домен, пополнил вчера баланс с утра, у них не работает покупка домена 
@@ -21,3 +21,4 @@
 Пишу в поддержку просто дублируют мой вопрос или не отвечают
 - **2026-12-18T12:38:53.233Z** — `ADMIN_BANNED` (@DonMatteoVPN): Скам бот. Заявитель @Aershovs, взято из Чёрный список Bedolaga Social Club 🚷
 - **2026-12-18T13:48:38.359Z** — `REPORTER_ADDED` (@DonMatteoVPN): Указан заявитель: tg:@Aershovs
+- **2026-12-18T13:51:06.725Z** — `REPORTER_REMOVED` (@DonMatteoVPN): Убран заявитель: DonMatteoVPN

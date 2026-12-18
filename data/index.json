@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T13:48:51.836Z",
+  "generatedAt": "2026-12-18T13:51:19.775Z",
   "stats": {
     "totalCases": 4,
     "banned": 4,
@@ -43,10 +43,9 @@
       "category": "fraud",
       "author": "DonMatteoVPN",
       "reporters": [
-        "DonMatteoVPN",
         "tg:@Aershovs"
       ],
-      "reporterCount": 2,
+      "reporterCount": 1,
       "evidenceFolder": "evidence/fraud/8847919571_datagio_robot",
       "summary": "Хотел купить домен, пополнил вчера баланс с утра, у них не работает покупка домена \nПишу в поддержку просто дублируют мой вопрос или не отвечают",
       "lastVerdict": {
@@ -62,7 +61,7 @@
       ],
       "commentCount": 0,
       "latestIssueNumber": 9,
-      "timelineCount": 3,
+      "timelineCount": 4,
       "activeIssue": null,
       "votes": {
         "scoreFor": 0,
@@ -70,7 +69,7 @@
         "voterCount": 0
       },
       "createdAt": "2026-12-18T12:37:37Z",
-      "updatedAt": "2026-12-18T13:48:38.359Z"
+      "updatedAt": "2026-12-18T13:51:06.725Z"
     },
     {
       "telegramId": "9047932141",
