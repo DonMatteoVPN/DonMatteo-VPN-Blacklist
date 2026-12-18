@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.45
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.46
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -216,6 +216,8 @@
     reqCollapseOverrides: {},
     inFlightAppActions: new Set(),
     syncingSources: new Set(),
+    pendingRoleReqCount: 0,
+    pendingSourceReqCount: 0,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -1326,7 +1328,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.45)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.46)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -1923,7 +1925,11 @@
     if (canAccessHub) {
       $('navRolesLabel').textContent = 'Управление';
       $('navRolesBadge').textContent = state.canManageRoles ? 'ADMIN' : 'STAFF';
+    } else {
+      state.pendingRoleReqCount = 0;
+      state.pendingSourceReqCount = 0;
     }
+    updateAdminRequestBadges();
     mountTelegramLoginWidgets();
     updateBellDot();
     syncAuthGateAndGuards();
@@ -4266,7 +4272,7 @@
 
     const syncAllDirBtn = $('syncAllExternalDirBtn');
     if (syncAllDirBtn) {
-      syncAllDirBtn.classList.toggle('hidden', !(state.token && (state.canManageSources || state.canManageSettings)));
+      syncAllDirBtn.classList.toggle('hidden', !canSyncExternalSources());
     }
 
     const runtimeById = new Map((state.externalSources || []).map((s) => [String(s.id || '').toLowerCase(), s]));
@@ -4552,9 +4558,9 @@
                 <span class="ext-acc-chevron">${isSourceOpen ? '▴' : '▾'}</span>
               </div>
             </button>
-            ${((state.token && (state.canManageSources || state.canManageSettings)) || (state.canBulkUnban && activeIdsInSrc.length > 0)) ? `
+            ${(canSyncExternalSources() || (state.canBulkUnban && activeIdsInSrc.length > 0)) ? `
               <div class="ext-src-actions">
-                ${state.token && (state.canManageSources || state.canManageSettings) ? `
+                ${canSyncExternalSources() ? `
                   <button class="btn btn-secondary btn-xs" data-sync-ext-src="${escapeHtml(src.id)}" type="button" title="Синхронизировать эту внешнюю базу сейчас" ${state.syncingSources.has(src.id) ? 'disabled' : ''}>${UI_ICONS.sync}<span>${state.syncingSources.has(src.id) ? 'Синхр...' : 'Синхронизировать'}</span></button>
                 ` : ''}
                 ${state.canBulkUnban && activeIdsInSrc.length > 0 ? `
@@ -5272,6 +5278,37 @@
     return null;
   }
 
+  function canSyncExternalSources() {
+    return Boolean(state.token && (state.canApproveSourceRequests || state.canManageRoles));
+  }
+
+  function updateAdminRequestBadges() {
+    const roleCnt = (state.token && state.canApproveRoleRequests) ? Math.max(0, Number(state.pendingRoleReqCount || 0)) : 0;
+    const srcCnt = (state.token && state.canApproveSourceRequests) ? Math.max(0, Number(state.pendingSourceReqCount || 0)) : 0;
+    const total = roleCnt + srcCnt;
+
+    const setPill = (id, count) => {
+      const el = $(id);
+      if (!el) return;
+      el.textContent = count > 99 ? '99+' : String(count);
+      el.classList.toggle('hidden', count <= 0);
+    };
+    setPill('navRolesReqCount', total);
+    setPill('bottomMenuReqBadge', total);
+    setPill('rolesTabAssignCount', roleCnt);
+    setPill('rolesTabSourcesCount', srcCnt);
+    setPill('pendingRoleReqsCountBadge', roleCnt);
+    setPill('pendingSourceReqsCountBadge', srcCnt);
+  }
+
+  function parseRoleRequestIssuePayload(iss) {
+    const m = String(iss?.body || '').match(/<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/);
+    let p = { applicant: iss?.user?.login || 'user', roleId: 'trusted', telegram: '', reason: iss?.body || '' };
+    if (m) { try { p = { ...p, ...JSON.parse(m[1]) }; } catch {} }
+    if (iss?.payload && typeof iss.payload === 'object') p = { ...p, ...iss.payload };
+    return p;
+  }
+
   function parseSourceRequestIssuePayload(iss) {
     const m = String(iss?.body || '').match(/<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/);
     let p = { applicant: iss?.user?.login || 'user', id: `ext_${iss?.number}`, name: iss?.title || '', url: '', repoUrl: '', contact: '', desc: '' };
@@ -5294,6 +5331,14 @@
     if (!name || !/^https?:\/\//i.test(url) || !desc) {
       msgBox.textContent = 'Укажите название, корректный URL (https://...) и описание списка.';
       msgBox.className = 'alert alert-err';
+      return;
+    }
+
+    const rulesAgreeCb = $('reqSrcRulesAgree');
+    if (rulesAgreeCb && !rulesAgreeCb.checked) {
+      msgBox.textContent = 'Подтвердите, что в вашей базе указаны причина бана и ссылка на доказательство для каждой записи.';
+      msgBox.className = 'alert alert-err';
+      rulesAgreeCb.focus();
       return;
     }
 
@@ -5405,6 +5450,7 @@ ${desc}`;
           setReqCollapsed(matchIss.number, false);
           $('reqSrcName').value = ''; $('reqSrcUrl').value = '';
           $('reqSrcRepo').value = ''; $('reqSrcContact').value = ''; $('reqSrcDesc').value = '';
+          if ($('reqSrcRulesAgree')) $('reqSrcRulesAgree').checked = false;
           msgBox.textContent = (isOwner || state.canApproveSourceRequests || state.canManageSources)
             ? (reopened
                 ? `🔄 Заявка #${matchIss.number} повторно открыта на рассмотрение как продолжение существующей ветки (новая заявка не создана). Причина предыдущего отказа: «${reasonTxt}» — она также отображена администратору.`
@@ -5482,6 +5528,7 @@ ${desc}`;
 
       $('reqSrcName').value = ''; $('reqSrcUrl').value = '';
       $('reqSrcRepo').value = ''; $('reqSrcContact').value = ''; $('reqSrcDesc').value = '';
+      if ($('reqSrcRulesAgree')) $('reqSrcRulesAgree').checked = false;
       msgBox.textContent = `✅ Заявка #${created.number} отправлена! После одобрения администратором ваш список автоматически подключится к общей базе.`;
       msgBox.className = 'alert';
       showToast(`Заявка на добавление списка #${created.number} отправлена!`);
@@ -5530,19 +5577,25 @@ ${desc}`;
     }
 
     let weakCount = 0;
+    let withProofUrlCount = 0;
     const reasonCounts = new Map();
     for (const e of entries) {
       if (isWeakExternalReason(e.reason)) weakCount += 1;
+      if (/https?:\/\/\S+/i.test(String(e.reason || ''))) withProofUrlCount += 1;
       const g = normalizeReasonForGroup(e.reason, true);
       reasonCounts.set(g.label, (reasonCounts.get(g.label) || 0) + 1);
     }
     const justifiedCount = entries.length - weakCount;
+    const missingProofUrlCount = entries.length - withProofUrlCount;
     const topReasons = Array.from(reasonCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 4);
     return {
       total: entries.length,
       justifiedCount,
       weakCount,
       justifiedPct: entries.length ? Math.round((justifiedCount / entries.length) * 100) : 0,
+      withProofUrlCount,
+      missingProofUrlCount,
+      proofUrlPct: entries.length ? Math.round((withProofUrlCount / entries.length) * 100) : 0,
       topReasons,
       samples: entries.slice(0, 5),
     };
@@ -5559,8 +5612,10 @@ ${desc}`;
     return `
       <div class="src-audit-stats">
         <span class="badge badge-blue">Всего ID: ${report.total}</span>
-        <span class="badge badge-green">С обоснованием: ${report.justifiedCount} (${report.justifiedPct}%)</span>
-        <span class="badge ${report.weakCount > 0 ? 'badge-amber' : 'badge-gray'}">Без обоснования: ${report.weakCount}</span>
+        <span class="badge badge-green">С причиной: ${report.justifiedCount} (${report.justifiedPct}%)</span>
+        <span class="badge ${report.weakCount > 0 ? 'badge-amber' : 'badge-gray'}">Без причины: ${report.weakCount}</span>
+        <span class="badge ${report.missingProofUrlCount === 0 && report.total > 0 ? 'badge-green' : 'badge-amber'}">Со ссылкой на док-во: ${report.withProofUrlCount} (${report.proofUrlPct}%)</span>
+        <span class="badge ${report.missingProofUrlCount > 0 ? 'badge-red' : 'badge-gray'}">Без ссылки: ${report.missingProofUrlCount}</span>
       </div>
       ${topHtml}
       ${sampleHtml}
@@ -5632,6 +5687,10 @@ ${desc}`;
   async function triggerExternalSourcesSync(sourceId = '', btnEl = null, opts = {}) {
     if (!state.token) {
       if (!opts.silent) showToast('Войдите в аккаунт для запуска синхронизации');
+      return { ok: false };
+    }
+    if (!opts.silent && !canSyncExternalSources()) {
+      showToast('Синхронизация доступна только проверяющим заявки на базы и главному администратору');
       return { ok: false };
     }
     const cleanId = String(sourceId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
@@ -6175,10 +6234,11 @@ ${desc}`;
       for (const iss of allItems) {
         buckets[getRequestBucket(iss)].push(iss);
       }
-      if (!buckets[state.roleReqsTab]?.length) {
-        if (buckets.active.length) state.roleReqsTab = 'active';
-        else if (buckets.waiting.length) state.roleReqsTab = 'waiting';
+      if (!Object.prototype.hasOwnProperty.call(buckets, state.roleReqsTab)) {
+        state.roleReqsTab = 'active';
       }
+      state.pendingRoleReqCount = buckets.active.length + buckets.waiting.length;
+      updateAdminRequestBadges();
 
       renderRequestFilterTabsHtml('roleReqsFilterBar', state.roleReqsTab, {
         active: buckets.active.length,
@@ -6374,10 +6434,11 @@ ${desc}`;
       for (const iss of allItems) {
         buckets[getRequestBucket(iss)].push(iss);
       }
-      if (!buckets[state.sourceReqsTab]?.length) {
-        if (buckets.active.length) state.sourceReqsTab = 'active';
-        else if (buckets.waiting.length) state.sourceReqsTab = 'waiting';
+      if (!Object.prototype.hasOwnProperty.call(buckets, state.sourceReqsTab)) {
+        state.sourceReqsTab = 'active';
       }
+      state.pendingSourceReqCount = buckets.active.length + buckets.waiting.length;
+      updateAdminRequestBadges();
 
       renderRequestFilterTabsHtml('sourceReqsFilterBar', state.sourceReqsTab, {
         active: buckets.active.length,
@@ -6870,8 +6931,8 @@ ${desc}`;
               ${rt?.error ? `<span style="color:#fca5a5;">· Ошибка: ${escapeHtml(rt.error)}</span>` : ''}
             </div>
           </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${src.enabled !== false ? `<button class="btn btn-secondary btn-xs" data-sync-src="${escapeHtml(src.id)}" type="button" title="Синхронизировать эту базу сейчас" ${state.syncingSources.has(src.id) ? 'disabled' : ''}>${UI_ICONS.sync}<span>${state.syncingSources.has(src.id) ? 'Синхр...' : 'Синхронизировать'}</span></button>` : ''}
+          <div class="src-manage-actions">
+            ${(src.enabled !== false && canSyncExternalSources()) ? `<button class="btn btn-secondary btn-xs" data-sync-src="${escapeHtml(src.id)}" type="button" title="Синхронизировать эту базу сейчас" ${state.syncingSources.has(src.id) ? 'disabled' : ''}>${UI_ICONS.sync}<span>${state.syncingSources.has(src.id) ? 'Синхр...' : 'Синхронизировать'}</span></button>` : ''}
             <button class="btn btn-secondary btn-xs" data-toggle-src="${escapeHtml(src.id)}" type="button">${src.enabled === false ? 'Включить' : 'Пауза'}</button>
             <button class="btn btn-secondary btn-xs" data-edit-src="${escapeHtml(src.id)}" type="button">${UI_ICONS.edit}<span>Изменить</span></button>
             ${!src.system ? `<button class="btn btn-danger btn-xs" data-delete-src="${escapeHtml(src.id)}" type="button">${UI_ICONS.trash}<span>Удалить</span></button>` : ''}
@@ -7116,171 +7177,6 @@ ${desc}`;
 
   function getOrCreatePresenceSid() {
     try {
-      let sid = sessionStorage.getItem('dm_presence_sid_v6738');
-      if (!sid) { sid = `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`; sessionStorage.setItem('dm_presence_sid_v6738', sid); }
-      return sid;
-    } catch { return `s_${Date.now().toString(36)}`; }
-  }
-
-  async function sendPresenceHeartbeat() {
-    const base = getTelegramBackendUrl();
-    if (!base) return;
-    try {
-      const headers = { 'Content-Type': 'application/json' };
-      if (state.token) headers.Authorization = `Bearer ${state.token}`;
-      const res = await fetch(`${base}/api/presence`, { method: 'POST', headers, body: JSON.stringify({ sid: getOrCreatePresenceSid() }) });
-      if (res.ok) {
-        const data = await res.json().catch(() => null);
-        if (data && data.ok) {
-          state.onlineGuests = Number(data.onlineGuests || 0);
-          state.onlineAuthed = Number(data.onlineAuthed || 0);
-          if ($('usersOnlineGuestsVal')) $('usersOnlineGuestsVal').textContent = String(state.onlineGuests);
-          if ($('usersOnlineAuthedVal')) $('usersOnlineAuthedVal').textContent = String(state.onlineAuthed);
-        }
-      }
-    } catch {}
-  }
-
-  function renderAdminUsersList() {
-    const wrap = $('usersListContainer');
-    if (!wrap) return;
-    const q = ($('usersSearchInput')?.value || '').trim().toLowerCase();
-    const regF = $('usersRegFilter')?.value || 'all';
-    const stF = $('usersStatusFilter')?.value || 'all';
-    const sortBy = $('usersSortSelect')?.value || 'lastSeen';
-
-    const all = Array.isArray(state.adminUsersList) ? state.adminUsersList : [];
-    if ($('usersOnlineGuestsVal')) $('usersOnlineGuestsVal').textContent = String(state.onlineGuests || 0);
-    if ($('usersOnlineAuthedVal')) $('usersOnlineAuthedVal').textContent = String(state.onlineAuthed || 0);
-    if ($('usersTotalVal')) $('usersTotalVal').textContent = String(all.length);
-    if ($('usersBannedVal')) $('usersBannedVal').textContent = String(all.filter((u) => u.banned).length);
-
-    const list = all.filter((u) => {
-      if (regF !== 'all' && u.regType !== regF) return false;
-      if (stF === 'active' && u.banned) return false;
-      if (stF === 'banned' && !u.banned) return false;
-      if (q) {
-        const hay = `${u.githubLogin || ''} ${u.telegramId || ''} ${u.username || ''} ${u.displayName || ''} ${u.roleName || ''}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    }).sort((a, b) => {
-      if (sortBy === 'banned' && a.banned !== b.banned) return a.banned ? -1 : 1;
-      if (sortBy === 'name') return String(a.displayName || a.githubLogin || a.key).localeCompare(String(b.displayName || b.githubLogin || b.key), 'ru');
-      if (sortBy === 'firstSeen') return (Date.parse(b.firstSeenAt || '') || 0) - (Date.parse(a.firstSeenAt || '') || 0);
-      return (Date.parse(b.lastSeenAt || '') || 0) - (Date.parse(a.lastSeenAt || '') || 0);
-    });
-
-    if (!list.length) { wrap.innerHTML = '<div class="muted">Пользователи по выбранному фильтру не найдены.</div>'; return; }
-
-    const canBan = Boolean(state.canBanUsers || state.canManageRoles);
-    wrap.innerHTML = list.map((u) => {
-      const regBadge = u.regType === 'both'
-        ? '<span class="badge badge-green">GitHub + Telegram</span>'
-        : (u.regType === 'telegram' ? '<span class="badge badge-blue">Telegram</span>' : '<span class="badge badge-gray">GitHub</span>');
-      const roleBadge = u.roleName ? `<span class="badge badge-orange">${escapeHtml(u.roleIcon || '')} ${escapeHtml(u.roleName)}</span>` : '';
-      const banBadge = u.banned ? '<span class="badge badge-red">Заблокирован</span>' : '';
-      const ava = u.avatarUrl || 'assets/dm-blacklist-128.png';
-      const title = u.githubLogin ? `@${u.githubLogin}` : (u.displayName || u.key);
-      const subParts = [u.telegramId ? `TG ID: ${u.telegramId}` : null, u.username ? `@${u.username}` : null, u.lastSeenAt ? `Вход: ${formatDate(u.lastSeenAt)}` : null].filter(Boolean).join(' · ');
-      return `
-        <div class="user-admin-row ${u.banned ? 'is-banned' : ''}">
-          <div class="member-left">
-            <img class="member-ava" src="${escapeHtml(ava)}" alt="" />
-            <div>
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                ${u.isOnline ? '<span class="user-online-dot" title="Онлайн"></span>' : ''}
-                <strong style="color:#fff;">${escapeHtml(title)}</strong>${regBadge}${roleBadge}${banBadge}
-              </div>
-              <div class="user-admin-meta">
-                <span>${escapeHtml(subParts || 'Зарегистрирован на платформе')}</span>
-                ${u.banned && u.banReason ? `<span style="color:#fca5a5;">· Причина: ${escapeHtml(u.banReason)}</span>` : ''}
-              </div>
-            </div>
-          </div>
-          ${canBan && !u.isOwner ? `<button class="btn ${u.banned ? 'btn-success' : 'btn-danger'} btn-xs" type="button" data-user-ban-action="${u.banned ? 'unban' : 'ban'}" data-user-key="${escapeHtml(u.key)}" data-user-gh="${escapeHtml(u.githubLogin || '')}" data-user-tg="${escapeHtml(u.telegramId || '')}">${u.banned ? 'Разблокировать' : 'Заблокировать'}</button>` : ''}
-        </div>
-      `;
-    }).join('');
-
-    wrap.querySelectorAll('[data-user-ban-action]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const action = btn.getAttribute('data-user-ban-action');
-        const key = btn.getAttribute('data-user-key');
-        const githubLogin = btn.getAttribute('data-user-gh');
-        const telegramId = btn.getAttribute('data-user-tg');
-        let reason = '';
-        if (action === 'ban') {
-          const inp = window.prompt('Укажите причину блокировки доступа к форуму и инфраструктуре (необязательно):', '');
-          if (inp === null) return;
-          reason = inp.trim();
-        }
-        btn.disabled = true;
-        try {
-          const base = getTelegramBackendUrl();
-          if (!base) throw new Error('Не настроен URL сервера Auth');
-          const res = await fetch(`${base}/api/admin/users/ban`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
-            body: JSON.stringify({ action, key, githubLogin, telegramId, reason }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
-          showToast(action === 'ban' ? 'Пользователь заблокирован на платформе' : 'Блокировка снята');
-          await loadAdminUsersPanel();
-        } catch (err) { showToast(`Ошибка: ${err.message}`); btn.disabled = false; }
-      });
-    });
-  }
-
-  async function loadAdminUsersPanel() {
-    const wrap = $('usersListContainer');
-    if (!wrap || !(state.canManageUsers || state.canBanUsers || state.canManageRoles)) return;
-    const base = getTelegramBackendUrl();
-    if (!base) { wrap.innerHTML = '<div class="muted">Укажите URL сервера Telegram Auth в Настройках.</div>'; return; }
-    try {
-      const res = await fetch(`${base}/api/admin/users`, { cache: 'no-store', headers: { Authorization: `Bearer ${state.token}` } });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      state.onlineGuests = Number(data.onlineGuests || 0);
-      state.onlineAuthed = Number(data.onlineAuthed || 0);
-      state.adminUsersList = Array.isArray(data.users) ? data.users : [];
-      renderAdminUsersList();
-    } catch (err) { wrap.innerHTML = `<div class="muted" style="color:#fca5a5;">Не удалось загрузить пользователей: ${escapeHtml(err.message)}</div>`; }
-  }
-
-
-  function getCurrentUserPlatformBan() {
-    if (!state.user) return null;
-    if (state.user.platformBanned) return { reason: state.user.banReason || 'Доступ к форуму ограничен администрацией' };
-    const bans = state.usersStore?.bans || {};
-    const cands = new Set(collectIdentityCandidates(state.user.login, [state.user.rawTelegramLogin, state.user.linkedGithub, state.user.telegramId]));
-    for (const [k, rec] of Object.entries(bans)) {
-      if (!rec || rec.active === false) continue;
-      const kl = String(k || '').replace(/^@+/, '').trim().toLowerCase();
-      if (cands.has(kl)) return rec;
-      if (rec.githubLogin && cands.has(String(rec.githubLogin).toLowerCase())) return rec;
-      if (rec.telegramId) {
-        const tid = String(rec.telegramId).replace(/\D/g, '');
-        if (tid && (cands.has(tid) || cands.has(`tg:${tid}`))) return rec;
-      }
-    }
-    return null;
-  }
-
-  function syncPlatformBanUi() {
-    const ban = getCurrentUserPlatformBan();
-    const banner = $('platformBannedBanner');
-    if (banner) {
-      if (ban) {
-        banner.textContent = `⛔ Ваш аккаунт заблокирован на платформе (${ban.reason || 'доступ ограничен администрацией'}). Подача жалоб, комментарии и голосование отключены.`;
-        banner.classList.remove('hidden');
-      } else banner.classList.add('hidden');
-    }
-  }
-
-  function getOrCreatePresenceSid() {
-    try {
       let sid = sessionStorage.getItem('dm_presence_sid_v6740');
       if (!sid) { sid = `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`; sessionStorage.setItem('dm_presence_sid_v6740', sid); }
       return sid;
@@ -7446,7 +7342,9 @@ ${desc}`;
     $('grantRoleCard')?.classList.toggle('hidden', !canAssignDirect);
     $('pendingRoleRequestsCard')?.classList.toggle('hidden', !state.canApproveRoleRequests);
     $('addSourceCard')?.classList.toggle('hidden', !state.canManageSources);
+    $('triggerSyncSourcesBtn')?.classList.toggle('hidden', !canSyncExternalSources());
     $('pendingSourceRequestsCard')?.classList.toggle('hidden', !state.canApproveSourceRequests);
+    updateAdminRequestBadges();
 
     const allowedTabs = [
       canSeeAssignTab ? 'assign' : null,
@@ -7904,13 +7802,16 @@ ${desc}`;
         accessibleIssues = await vpsApi('/api/vps/requests?all_accessible=1');
       } else {
         const [rRes, sRes] = await Promise.all([
-          ghApiConditional(`/repos/${state.repoFull}/issues?state=all&labels=role-request&per_page=25`),
-          ghApiConditional(`/repos/${state.repoFull}/issues?state=all&labels=source-request&per_page=25`),
+          ghApiConditional(`/repos/${state.repoFull}/issues?state=all&labels=role-request&per_page=60`),
+          ghApiConditional(`/repos/${state.repoFull}/issues?state=all&labels=source-request&per_page=60`),
         ]);
         const rArr = Array.isArray(rRes.data) ? rRes.data.map((x) => ({ ...x, _kind: 'role-request' })) : [];
         const sArr = Array.isArray(sRes.data) ? sRes.data.map((x) => ({ ...x, _kind: 'source-request' })) : [];
         accessibleIssues = [...rArr, ...sArr];
       }
+
+      let liveRoleActive = 0;
+      let liveSourceActive = 0;
 
       for (const iss of (Array.isArray(accessibleIssues) ? accessibleIssues : [])) {
         if (!iss || iss.pull_request || isRequestDeleted(iss)) continue;
@@ -7919,13 +7820,45 @@ ${desc}`;
         const isRoleReq = kind === 'role-request';
         const isApprover = isRoleReq ? state.canApproveRoleRequests : state.canApproveSourceRequests;
 
-        const markerRx = isRoleReq ? /<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/ : /<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/;
-        const pm = String(iss.body || '').match(markerRx);
-        let applicantLow = String(iss.user?.login || '').toLowerCase();
-        if (pm) { try { const p = JSON.parse(pm[1]); if (p?.applicant) applicantLow = String(p.applicant).trim().toLowerCase(); } catch {} }
+        const reqPayload = isRoleReq ? parseRoleRequestIssuePayload(iss) : parseSourceRequestIssuePayload(iss);
+        const applicantLow = String(reqPayload.applicant || iss.user?.login || '').replace(/^@+/, '').trim().toLowerCase();
         const isMyApp = Boolean(myLoginLow && applicantLow === myLoginLow);
 
         if (!isApprover && !isMyApp) continue;
+
+        const issBucket = getRequestBucket(iss);
+        const issStage = getRequestStageFromIssue(iss);
+        if (isApprover && issBucket !== 'history') {
+          if (isRoleReq) liveRoleActive += 1;
+          else liveSourceActive += 1;
+
+          const reqKey = `portal_req:${kind}:${iss.number}:${issStage || 'open'}`;
+          if (!dismissedKeys.has(reqKey)) {
+            const stageBadge = issStage === 'resubmitted'
+              ? 'ПОВТОРНАЯ ЗАЯВКА'
+              : (issStage === 'needs_revision'
+                ? 'НА ДОРАБОТКЕ'
+                : (issStage === 'clarification'
+                  ? 'ОЖИДАЕТ ПОЯСНЕНИЙ'
+                  : (isRoleReq ? 'ЗАЯВКА НА РОЛЬ' : 'ЗАЯВКА НА БАЗУ')));
+            collected.push({
+              key: reqKey,
+              kind: 'request',
+              badge: stageBadge,
+              title: isRoleReq
+                ? `Заявка на роль #${iss.number} от @${reqPayload.applicant}`
+                : `Заявка на базу «${reqPayload.name || iss.title}» (#${iss.number}) от @${reqPayload.applicant}`,
+              body: isRoleReq
+                ? String(reqPayload.reason || 'Ожидает рассмотрения в разделе «Выдача ролей».').slice(0, 180)
+                : String(reqPayload.url || 'Ожидает проверки в разделе «Внешние списки».').slice(0, 180),
+              route: '/roles',
+              manageTab: isRoleReq ? 'assign' : 'sources',
+              reqTab: issBucket,
+              at: iss.updated_at || iss.created_at || new Date().toISOString(),
+              read: readKeys.has(reqKey),
+            });
+          }
+        }
 
         let chatMessages = [];
         if (state.vpsMode) {
@@ -7954,6 +7887,7 @@ ${desc}`;
         const actionBadges = {
           approve: 'ЗАЯВКА ОДОБРЕНА',
           reject: 'ЗАЯВКА ОТКЛОНЕНА',
+          resubmit: 'ПОВТОРНАЯ ПОДАЧА',
           needs_revision: 'НА ДОРАБОТКУ',
           clarification: 'ЗАПРОС ПОЯСНЕНИЙ',
           message: 'ЧАТ ПО ЗАЯВКЕ · ЛС',
@@ -7965,7 +7899,7 @@ ${desc}`;
           const key = `portal_chat:${iss.number}:${cm.id || cm.at}`;
           if (dismissedKeys.has(key)) continue;
 
-          const targetRoute = isMyApp ? (isRoleReq ? '/rules' : '/bedolaga') : '/roles';
+          const targetRoute = isMyApp && !isApprover ? (isRoleReq ? '/rules' : '/bedolaga') : '/roles';
           collected.push({
             key,
             kind: 'chat',
@@ -7973,11 +7907,17 @@ ${desc}`;
             title: `${iss.title || `Заявка #${iss.number}`} (от @${cm.actor})`,
             body: String(cm.message || 'Новое личное сообщение по заявке.').slice(0, 180),
             route: targetRoute,
+            manageTab: isRoleReq ? 'assign' : 'sources',
+            reqTab: issBucket,
             at: cm.at || iss.updated_at || iss.created_at,
             read: readKeys.has(key),
           });
         }
       }
+
+      if (state.canApproveRoleRequests) state.pendingRoleReqCount = liveRoleActive;
+      if (state.canApproveSourceRequests) state.pendingSourceReqCount = liveSourceActive;
+      updateAdminRequestBadges();
     } catch {}
 
     // Sort newest first, unread on top
@@ -8013,17 +7953,17 @@ ${desc}`;
     const extraCount = unread.length - shown.length;
 
     bar.innerHTML = shown.map((a) => `
-      <div class="pp-banner ${a.kind === 'appeal' ? 'pp-appeal' : 'pp-chat'}">
+      <div class="pp-banner ${a.kind === 'appeal' ? 'pp-appeal' : (a.kind === 'request' ? 'pp-request' : 'pp-chat')}">
         <div class="pp-banner-main">
           <div class="pp-banner-top">
-            <span class="badge ${a.kind === 'appeal' ? 'badge-purple' : 'badge-blue'}">${escapeHtml(a.badge)}</span>
+            <span class="badge ${a.kind === 'appeal' ? 'badge-purple' : (a.kind === 'request' ? 'badge-orange' : 'badge-blue')}">${escapeHtml(a.badge)}</span>
             <span class="pp-banner-title">${escapeHtml(a.title)}</span>
             <span class="muted" style="font-size:11px;">· ${formatDate(a.at)}</span>
           </div>
           <div class="pp-banner-desc">${escapeHtml(a.body)}</div>
         </div>
         <div class="pp-banner-actions">
-          <button class="btn btn-primary btn-xs" data-pp-open="${escapeHtml(a.key)}" data-pp-route="${escapeHtml(a.route)}" type="button">Открыть →</button>
+          <button class="btn btn-primary btn-xs" data-pp-open="${escapeHtml(a.key)}" data-pp-route="${escapeHtml(a.route)}" data-pp-tab="${escapeHtml(a.manageTab || '')}" data-pp-reqtab="${escapeHtml(a.reqTab || '')}" type="button">Открыть →</button>
           <button class="btn btn-secondary btn-xs" data-pp-read="${escapeHtml(a.key)}" type="button" title="Отметить прочитанным">${UI_ICONS.check}<span>Прочитано</span></button>
           <button class="icon-btn icon-btn-sm" data-pp-dismiss="${escapeHtml(a.key)}" type="button" title="Закрыть навсегда">✕</button>
         </div>
@@ -8038,8 +7978,17 @@ ${desc}`;
       btn.addEventListener('click', () => {
         const k = btn.getAttribute('data-pp-open');
         const route = btn.getAttribute('data-pp-route');
+        const mTab = btn.getAttribute('data-pp-tab') || 'assign';
+        const rTab = btn.getAttribute('data-pp-reqtab') || '';
         markPortalAlertRead(k, false);
-        if (route === '/roles') switchManageTab('assign');
+        if (route === '/roles') {
+          if (rTab) {
+            if (mTab === 'sources') state.sourceReqsTab = rTab;
+            else if (mTab === 'assign') state.roleReqsTab = rTab;
+          }
+          state.activeManageTab = mTab;
+          switchManageTab(mTab);
+        }
         navigateTo(route);
       });
     });
@@ -8084,10 +8033,10 @@ ${desc}`;
     }
 
     listEl.innerHTML = filtered.map((a) => `
-      <div class="pinbox-item ${a.read ? 'read' : 'unread'} ${a.kind === 'appeal' ? 'pp-appeal' : 'pp-chat'}">
+      <div class="pinbox-item ${a.read ? 'read' : 'unread'} ${a.kind === 'appeal' ? 'pp-appeal' : (a.kind === 'request' ? 'pp-request' : 'pp-chat')}">
         <div class="pp-banner-main">
           <div class="pp-banner-top">
-            <span class="badge ${a.kind === 'appeal' ? 'badge-purple' : 'badge-blue'}">${escapeHtml(a.badge)}</span>
+            <span class="badge ${a.kind === 'appeal' ? 'badge-purple' : (a.kind === 'request' ? 'badge-orange' : 'badge-blue')}">${escapeHtml(a.badge)}</span>
             <span class="badge ${a.read ? 'badge-gray' : 'badge-orange'}">${a.read ? 'Прочитано' : 'Новое'}</span>
             <span class="pp-banner-title">${escapeHtml(a.title)}</span>
             <span class="muted" style="font-size:11px;">· ${formatDate(a.at)}</span>
@@ -8095,7 +8044,7 @@ ${desc}`;
           <div class="pp-banner-desc">${escapeHtml(a.body)}</div>
         </div>
         <div class="pp-banner-actions">
-          <button class="btn btn-primary btn-xs" data-pinbox-open="${escapeHtml(a.key)}" data-pinbox-route="${escapeHtml(a.route)}" type="button">Перейти →</button>
+          <button class="btn btn-primary btn-xs" data-pinbox-open="${escapeHtml(a.key)}" data-pinbox-route="${escapeHtml(a.route)}" data-pinbox-tab="${escapeHtml(a.manageTab || '')}" data-pinbox-reqtab="${escapeHtml(a.reqTab || '')}" type="button">Перейти →</button>
           ${!a.read ? `<button class="btn btn-secondary btn-xs" data-pinbox-read="${escapeHtml(a.key)}" type="button" title="Отметить прочитанным">${UI_ICONS.check}</button>` : ''}
           <button class="icon-btn icon-btn-sm" data-pinbox-dismiss="${escapeHtml(a.key)}" type="button" title="Закрыть навсегда">✕</button>
         </div>
@@ -8106,9 +8055,18 @@ ${desc}`;
       btn.addEventListener('click', () => {
         const k = btn.getAttribute('data-pinbox-open');
         const route = btn.getAttribute('data-pinbox-route');
+        const mTab = btn.getAttribute('data-pinbox-tab') || 'assign';
+        const rTab = btn.getAttribute('data-pinbox-reqtab') || '';
         markPortalAlertRead(k, false);
         closeModal('portalInboxModal');
-        if (route === '/roles') switchManageTab('assign');
+        if (route === '/roles') {
+          if (rTab) {
+            if (mTab === 'sources') state.sourceReqsTab = rTab;
+            else if (mTab === 'assign') state.roleReqsTab = rTab;
+          }
+          state.activeManageTab = mTab;
+          switchManageTab(mTab);
+        }
         navigateTo(route);
       });
     });

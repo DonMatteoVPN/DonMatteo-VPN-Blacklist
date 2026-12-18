@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.7.45
+ *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.7.46
  *  - 3-Layer Deduplication: NEVER re-sends old alerts after updates!
  *    1) State inside `data/cases/.tg-notified-state.json` (preserved across updates)
  *    2) Per-case `notifiedKeys[]` stored directly inside `data/cases/<id>.json`
@@ -50,7 +50,7 @@ async function ghApi(endpoint, options = {}) {
     ...options,
     headers: {
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.7.45',
+      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.7.46',
       ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
       ...(options.headers || {}),
     },
@@ -373,7 +373,7 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
   if (!subs.length) return false;
 
   const mandatoryMap = config?.mandatoryNotifications || {};
-  const cacheVer = String(config?.version || '6.7.45');
+  const cacheVer = String(config?.version || '6.7.46');
   const useMiniApp = Boolean(config?.telegramMiniAppEnabled);
 
   for (const label of ['role-request', 'source-request']) {
@@ -411,6 +411,11 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
         const issLabels = (iss.labels || []).map((l) => String(l?.name || '').toLowerCase());
         if (issLabels.includes('status:deleted')) continue;
         const key = `${label}:${iss.number}`;
+        const markerRxTop = isRoleReq ? /<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/ : /<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/;
+        let realApplicant = iss.user?.login || 'user';
+        const pmTop = String(iss.body || '').match(markerRxTop);
+        if (pmTop) { try { const pTop = JSON.parse(pmTop[1]); if (pTop?.applicant) realApplicant = String(pTop.applicant).replace(/^@+/, '').trim(); } catch {} }
+
         if (iss.state === 'open' && !sentSet.has(key)) {
           const title = isRoleReq ? 'Новая входящая заявка на роль' : 'Новая заявка на добавление внешнего списка';
           const sentNewReqChats = new Set();
@@ -423,7 +428,7 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
             const text = [
               `<b>${title}</b>`,
               `━━━━━━━━━━━━━━━━━━━━`,
-              `<b>От:</b> @${escapeHtml(iss.user?.login || 'user')}`,
+              `<b>От:</b> @${escapeHtml(realApplicant)}`,
               `<b>Тема:</b> ${escapeHtml(iss.title || '')}`,
               isMand ? `<i>Обязательное уведомление для вашей роли</i>` : `<i>Рассмотрите заявку в панели управления</i>`,
             ].join('\n');
@@ -553,7 +558,7 @@ async function run() {
       text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n${TEST_LOGIN ? `👤 Аккаунт: <code>@${escapeHtml(TEST_LOGIN)}</code>\n` : ''}🔔 Telegram-бот работает корректно!`,
       eventUrl: `${pagesUrl}/#/feed`,
       buttonText: 'Открыть форум ↗',
-    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.45'));
+    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.46'));
     console.log(`Sent direct workflow_dispatch test alert to ${TEST_CHAT_ID}`);
   }
 
@@ -637,7 +642,7 @@ async function run() {
         if (decision.send) {
           const cid = String(sub.chatId).trim();
           const rich = formatRichMessage(ev, config, pagesUrl, decision.mandatory, decision.stakeholderCtx || null);
-          await sendTelegramRich(cid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.45'));
+          await sendTelegramRich(cid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.46'));
           sentChatIds.add(cid);
           sentCount += 1;
         }
@@ -656,7 +661,7 @@ async function run() {
             const rich = formatRichMessage(ev, config, pagesUrl, true, {
               type: 'source_author', isComplaintAuthor: false, isSourceAuthor: true, sourceNames: [String(cfgSrc.name || cfgSrc.id)],
             });
-            await sendTelegramRich(directCid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.45'));
+            await sendTelegramRich(directCid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.46'));
             sentChatIds.add(directCid);
             sentCount += 1;
           }

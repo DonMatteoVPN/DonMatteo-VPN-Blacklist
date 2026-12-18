@@ -755,44 +755,89 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
 
   if (canApproveRoleRequests || canApproveSourceRequests || currentLoginLower) {
     const ghHeaders = { Accept: 'application/vnd.github+json', ...(authRec?.token ? { Authorization: `Bearer ${authRec.token}` } : {}) };
+    const tgBase = String(config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
+
+    const fetchIssuesWithFallback = async (lbl) => {
+      try {
+        const res = await fetch(`https://api.github.com/repos/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues?state=all&labels=${lbl}&per_page=50`, { cache: 'no-store', headers: ghHeaders });
+        if (res.ok) {
+          const d = await res.json().catch(() => null);
+          if (Array.isArray(d)) return d;
+        }
+      } catch (_) {}
+      if (tgBase) {
+        try {
+          const pr = await fetch(`${tgBase}/api/issues?state=all&labels=${lbl}&per_page=50`, { cache: 'no-store' });
+          if (pr.ok) {
+            const d = await pr.json().catch(() => null);
+            if (Array.isArray(d?.issues)) return d.issues;
+          }
+        } catch (_) {}
+      }
+      return [];
+    };
+
+    const fetchCommentsWithFallback = async (issNum) => {
+      try {
+        const cr = await fetch(`https://api.github.com/repos/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/${issNum}/comments?per_page=60`, { cache: 'no-store', headers: ghHeaders });
+        if (cr.ok) {
+          const d = await cr.json().catch(() => null);
+          if (Array.isArray(d)) return d;
+        }
+      } catch (_) {}
+      if (tgBase) {
+        try {
+          const pr = await fetch(`${tgBase}/api/issue-comments?issue=${issNum}&per_page=60`, { cache: 'no-store' });
+          if (pr.ok) {
+            const d = await pr.json().catch(() => null);
+            if (Array.isArray(d?.items)) return d.items;
+          }
+        } catch (_) {}
+      }
+      return [];
+    };
+
     for (const lbl of ['role-request', 'source-request']) {
       const isRoleReq = lbl === 'role-request';
       const isApproverForKind = isRoleReq ? canApproveRoleRequests : canApproveSourceRequests;
       try {
-        const res = await fetch(`https://api.github.com/repos/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues?state=all&labels=${lbl}&per_page=25`, { cache: 'no-store', headers: ghHeaders });
-        if (!res.ok) continue;
-        const issues = await res.json();
+        const issues = await fetchIssuesWithFallback(lbl);
         for (const iss of (Array.isArray(issues) ? issues : [])) {
           if (!iss || iss.pull_request) continue;
           const issLabels = (iss.labels || []).map((l) => String(l?.name || '').toLowerCase());
           if (issLabels.includes('status:deleted')) continue;
+          const isArchived = issLabels.includes('status:archived');
+          const isResubmitted = issLabels.includes('status:resubmitted');
           const markerRx = isRoleReq ? /<!--\s*DM_ROLE_REQUEST\s*([\s\S]*?)\s*-->/ : /<!--\s*DM_SOURCE_REQUEST\s*([\s\S]*?)\s*-->/;
           const pm = String(iss.body || '').match(markerRx);
-          let applicantLower = String(iss.user?.login || '').toLowerCase();
-          if (pm) { try { const parsed = JSON.parse(pm[1]); if (parsed?.applicant) applicantLower = String(parsed.applicant).trim().toLowerCase(); } catch {} }
+          let applicantName = String(iss.user?.login || 'user').replace(/^@+/, '').trim();
+          if (pm) { try { const parsed = JSON.parse(pm[1]); if (parsed?.applicant) applicantName = String(parsed.applicant).replace(/^@+/, '').trim(); } catch {} }
+          const applicantLower = applicantName.toLowerCase();
           const isMyApplication = Boolean(currentLoginLower && applicantLower === currentLoginLower);
 
           if (!isApproverForKind && !isMyApplication) continue;
 
           const targetRoute = isRoleReq ? '#/rules' : '#/bedolaga';
-          const aKey = `${lbl}:${iss.number}`;
+          const aKey = isResubmitted ? `${lbl}:${iss.number}:resubmitted:${iss.updated_at || ''}` : `${lbl}:${iss.number}`;
           if (!nextSeenApps.has(aKey)) {
             nextSeenApps.add(aKey);
-            if (prevSnap && iss.state === 'open' && isApproverForKind && !isMyApplication) {
+            if (iss.state === 'open' && !isArchived && isApproverForKind) {
               triggered.push({
                 eventKey: `incomingRequest:${aKey}`,
                 kind: 'incomingRequest',
+                alwaysDeliver: true,
                 icon: '',
-                title: isRoleReq ? `Заявка на роль #${iss.number}` : `Заявка на внешний список #${iss.number}`,
-                body: `От @${iss.user?.login || 'user'}: ${iss.title || ''}`,
+                title: isResubmitted
+                  ? (isRoleReq ? `Повторная заявка на роль #${iss.number}` : `Повторная заявка на базу #${iss.number}`)
+                  : (isRoleReq ? `Заявка на роль #${iss.number}` : `Заявка на внешний список #${iss.number}`),
+                body: `От @${applicantName}: ${iss.title || ''}`,
                 url: `${BL_SYNC.portalUrl}/#/roles`,
               });
             }
           }
 
-          const cmRes = await fetch(`https://api.github.com/repos/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/${iss.number}/comments?per_page=60`, { cache: 'no-store', headers: ghHeaders });
-          if (cmRes.ok) {
-            const comments = await cmRes.json();
+          const comments = await fetchCommentsWithFallback(iss.number);
+          if (comments.length) {
             for (const cm of (Array.isArray(comments) ? comments : [])) {
               const cmMatch = String(cm?.body || '').match(/<!--\s*DM_APP_CHAT\s*([\s\S]*?)\s*-->/);
               if (!cmMatch) continue;

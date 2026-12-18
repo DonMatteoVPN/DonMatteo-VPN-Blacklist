@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.45
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.46
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
  *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
@@ -307,7 +307,7 @@ async function ghApiWithToken(endpoint, token, options = {}) {
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.45',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.46',
       ...(options.headers || {}),
     },
   });
@@ -720,7 +720,7 @@ async function sendBotStartWelcome(chatId) {
     reply_markup: {
       inline_keyboard: [
         isPrivate
-          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.45` } }]
+          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.46` } }]
           : [{ text: '🌐 Открыть VPN Blacklist ↗', url: `${PORTAL_URL}/#/feed` }],
       ],
     },
@@ -732,7 +732,7 @@ async function configureBotMenuButton() {
   try {
     await tgBotApi('setChatMenuButton', {
       menu_button: AUTO_SET_MENU_BUTTON
-        ? { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.45` } }
+        ? { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.46` } }
         : { type: 'default' },
     });
     await tgBotApi('setMyCommands', {
@@ -866,7 +866,7 @@ export async function handleRequest(req, res) {
       return send(200, {
         ok: true,
         service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
-        version: '6.7.45',
+        version: '6.7.46',
         runtime: IS_SERVERLESS ? 'serverless' : 'server',
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
@@ -1667,8 +1667,8 @@ export async function handleRequest(req, res) {
     if (url.pathname === '/api/admin/sync-sources' && req.method === 'POST') {
       const actorId = tgUser.linkedGithub || tgUser.login;
       const perms = await resolveAccountPermissions(tgUser);
-      if (!perms.canManageSources && !perms.canManageSettings) {
-        return send(403, { ok: false, error: 'Нет прав на синхронизацию внешних списков' });
+      if (!perms.canApproveSourceRequests && !perms.canManageRoles) {
+        return send(403, { ok: false, error: 'Синхронизация доступна только проверяющим заявки на базы и главному администратору' });
       }
       const body = await readJsonBody(req, 32 * 1024);
       const sourceId = String(body?.sourceId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
@@ -1769,7 +1769,7 @@ export async function handleRequest(req, res) {
             try {
               const ctrl = new AbortController();
               const tmr = setTimeout(() => ctrl.abort(), 7000);
-              const r = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-TG-Sync/6.7.45', 'Cache-Control': 'no-cache' } });
+              const r = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-TG-Sync/6.7.46', 'Cache-Control': 'no-cache' } });
               clearTimeout(tmr);
               if (!r.ok) throw new Error(`HTTP ${r.status}`);
               const map = parseRaw(await r.text(), sname);
@@ -1941,7 +1941,7 @@ export async function handleRequest(req, res) {
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.45#/feed` } }]
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.46#/feed` } }]
               : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
@@ -1961,7 +1961,7 @@ export default handleRequest;
 if (!IS_SERVERLESS) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[DonMatteo TG OIDC + Mini App v6.7.45] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+    console.log(`[DonMatteo TG OIDC + Mini App v6.7.46] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
     configureBotMenuButton();
     startBotPollingLoop();
   });

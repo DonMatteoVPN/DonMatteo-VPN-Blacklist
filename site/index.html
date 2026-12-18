@@ -12,7 +12,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=6.7.45" />
+  <link rel="stylesheet" href="styles.css?v=6.7.46" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -106,7 +106,7 @@
           <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
           <div class="brand-meta">
             <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
-            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.7.45</span></span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.7.46</span></span>
           </div>
         </a>
       </div>
@@ -185,11 +185,14 @@
       <div class="nav-group">
         <div class="nav-group-title">Инструменты</div>
         <a href="#/integrate" data-nav="integrate" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg></span><span class="nav-txt">Подключение к боту</span></span></a>
-        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.7.45</span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.7.46</span></a>
         <a href="#/rules" data-nav="rules" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="nav-txt">Правила и роли</span></span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
           <span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span><span id="navRolesLabel" class="nav-txt">Управление</span></span>
-          <span id="navRolesBadge" class="nav-count nav-count-red">ADMIN</span>
+          <span class="nav-badges-group">
+            <span id="navRolesReqCount" class="nav-count-pill hidden" title="Активных заявок (роли и базы)">0</span>
+            <span id="navRolesBadge" class="nav-count nav-count-red">ADMIN</span>
+          </span>
         </a>
       </div>
     </aside>
@@ -325,6 +328,18 @@
               <span class="field-label">Описание базы и формат записей <b class="req-star">*</b></span>
               <textarea id="reqSrcDesc" class="input input-modern textarea" rows="2" placeholder="Кто ведёт список, как проверяются нарушения, примерно сколько записей..." required></textarea>
             </label>
+            <div class="src-rules-callout" role="note">
+              <div class="src-rules-title">Обязательные правила для подключения внешней базы</div>
+              <ul class="src-rules-list">
+                <li><strong>Причина бана обязательна:</strong> у каждой записи должна быть указана конкретная причина нарушения (пустые строки и общие отписки без сути не принимаются).</li>
+                <li><strong>Ссылка на доказательство обязательна:</strong> к каждой записи должна быть приложена прямая ссылка (<code>https://...</code>) на подтверждение бана (сообщение, тред, скриншот или карточку кейса).</li>
+                <li><strong>Открытый RAW-файл:</strong> ссылка должна вести напрямую на актуальный файл <code>.txt</code>, <code>.csv</code> или <code>.json</code> и открываться без авторизации.</li>
+              </ul>
+              <label class="src-rules-agree">
+                <input id="reqSrcRulesAgree" type="checkbox" required />
+                <span>Подтверждаю, что в моей базе указаны <strong>причина бана</strong> и <strong>ссылка на доказательство</strong> для каждой записи</span>
+              </label>
+            </div>
             <div id="sourceReqMsg" class="alert hidden"></div>
             <div class="form-footer">
               <button id="cancelSourceReqBtn" class="btn btn-secondary btn-sm" type="button">Отмена</button>
@@ -598,7 +613,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Vivaldi · Яндекс</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.7.45</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.7.46</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">
@@ -783,10 +798,10 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
 
         <div id="rolesAdminContent" class="hidden">
           <div class="mode-pills" role="tablist">
-            <button id="rolesTabAssign" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Выдача ролей</span></button>
+            <button id="rolesTabAssign" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Выдача ролей</span><span id="rolesTabAssignCount" class="tab-count-badge hidden" title="Активных заявок на роли">0</span></button>
             <button id="rolesTabBuilder" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg><span>Конструктор ролей</span></button>
             <button id="rolesTabCategories" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Категории</span></button>
-            <button id="rolesTabSources" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>Внешние списки</span></button>
+            <button id="rolesTabSources" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>Внешние списки</span><span id="rolesTabSourcesCount" class="tab-count-badge hidden" title="Активных заявок на подключение баз">0</span></button>
             <button id="rolesTabUsers" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" y1="8" x2="23" y2="14"/><line x1="23" y1="8" x2="17" y2="14"/></svg><span>Пользователи</span></button>
             <button id="rolesTabSettings" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg><span>Настройки</span></button>
           </div>
@@ -811,7 +826,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
 
             <div id="pendingRoleRequestsCard" class="panel-card hidden">
               <div class="code-card-top">
-                <h3 class="card-h3">Входящие заявки на роли</h3>
+                <div class="card-h3-row"><h3 class="card-h3">Входящие заявки на роли</h3><span id="pendingRoleReqsCountBadge" class="badge badge-orange hidden">0</span></div>
                 <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                   <button id="refreshRoleReqsBtn" class="btn btn-secondary btn-xs" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>Обновить</span></button>
                 </div>
@@ -948,7 +963,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
 
             <div id="pendingSourceRequestsCard" class="panel-card hidden">
               <div class="code-card-top">
-                <h3 class="card-h3">Входящие заявки на подключение списков</h3>
+                <div class="card-h3-row"><h3 class="card-h3">Входящие заявки на подключение списков</h3><span id="pendingSourceReqsCountBadge" class="badge badge-orange hidden">0</span></div>
                 <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                   <button id="refreshSourceReqsBtn" class="btn btn-secondary btn-xs" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>Обновить</span></button>
                 </div>
@@ -965,7 +980,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
             </div>
           </div>
 
-          <!-- TAB 5: Enterprise Structured Settings (v6.7.45) -->
+          <!-- TAB 5: Enterprise Structured Settings (v6.7.46) -->
           <!-- TAB: Platform Users, Online Guests & Access Bans -->
           <div id="rolesUsersPanel" class="hidden stack-cards">
             <div class="panel-card">
@@ -1271,7 +1286,7 @@ JWT_SECRET=&lt;Случайная строка 32+ символов, напри�
     <a href="#/bedolaga" data-mnav="bedolaga" class="mnav-item"><span class="mnav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span><span>Базы</span></a>
     <a href="#/create" data-mnav="create" class="mnav-item mnav-create"><span class="mnav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span><span>Жалоба</span></a>
     <a href="#/rules" data-mnav="rules" class="mnav-item"><span class="mnav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span>Правила</span></a>
-    <button id="bottomMenuBtn" class="mnav-item" type="button"><span class="mnav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></span><span>Меню</span></button>
+    <button id="bottomMenuBtn" class="mnav-item" type="button"><span id="bottomMenuReqBadge" class="mnav-badge hidden" title="Активных заявок">0</span><span class="mnav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></span><span>Меню</span></button>
   </nav>
 
   <div id="lightboxModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Просмотр изображения">
@@ -1680,6 +1695,6 @@ JWT_SECRET=&lt;Случайная строка 32+ символов, напри�
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="app.js?v=6.7.45"></script>
+  <script src="app.js?v=6.7.46"></script>
 </body>
 </html>
