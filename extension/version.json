@@ -1,12 +1,11 @@
 {
-  "version": "6.7.48",
-  "releasedAt": "2026-12-18T10:30:00.000Z",
+  "version": "6.7.49",
+  "releasedAt": "2026-12-18T10:55:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлена ошибка Not Found при первом чтении приватного хранилища data/private-requests.enc.json (в ghApiWithToken добавлена передача err.status = res.status и корректная обработка отсутствующего файла и 409/422 конфликтов)",
-    "Исправлено чтение iss.payload в loadPendingRoleRequests() (роль, Telegram и описание приватной заявки на роль больше не сбрасываются на trusted)",
-    "Добавлены понятные подсказки, если сервер на Vercel ещё не обновлён до v6.7.48 или есть старые заявки на GitHub, ожидающие переноса кнопкой «Скрыть старые заявки»"
+    "Убраны технические детали (URL, номера версий и коды ошибок) из сообщений о заявках для пользователей — теперь выводится понятное пояснение",
+    "Обновлены подсказки для администратора при ошибке деплоя сервера заявок на Vercel с понятным планом действий"
   ]
 }

@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.48
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.49
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -1330,7 +1330,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.48)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.49)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -6415,8 +6415,8 @@ ${desc}`;
         cardEl.classList.remove('hidden');
         const isOldServer = Number(err?.status) === 404 || /^not found/i.test(String(err?.message || '').trim());
         listEl.innerHTML = isOldServer
-          ? `<div class="alert alert-err" style="font-size:12px;">Сервер приватных заявок ещё не обновлён до v6.7.48 (<code>${escapeHtml(getTelegramBackendUrl())}/health</code> вернул старую версию или маршрут 404). Администратору нужно обновить деплой сервера на Vercel.</div>`
-          : `<div class="alert alert-err" style="font-size:12px;">Не удалось загрузить ваши заявки: ${escapeHtml(err?.message || 'ошибка сети')}</div>`;
+          ? '<div class="alert" style="font-size:12px;">Раздел заявок сейчас временно недоступен — идёт обновление. Попробуйте зайти чуть позже.</div>'
+          : '<div class="alert" style="font-size:12px;">Не удалось загрузить заявки. Попробуйте обновить страницу чуть позже.</div>';
       } else {
         cardEl.classList.add('hidden');
       }
@@ -6678,7 +6678,7 @@ ${desc}`;
     } catch (err) {
       const isOldServer = Number(err?.status) === 404 || /^not found/i.test(String(err?.message || '').trim());
       const hint = isOldServer && usePrivateRequestsApi()
-        ? `<div class="alert alert-err" style="margin-top:8px;font-size:12px;">Маршрут <code>/api/private-requests</code> не найден на сервере <code>${escapeHtml(getTelegramBackendUrl())}</code>. Пересоберите/обновите деплой <code>telegram-miniapp-server</code> на Vercel и проверьте версию в <code>/health</code> (нужна <strong>6.7.48</strong>).</div>`
+        ? '<div class="alert alert-err" style="margin-top:8px;font-size:12px;">Сборка сервера заявок на Vercel не обновилась до актуальной версии (маршрут приватных заявок не найден). Откройте логи последнего Error-деплоя в Vercel, исправьте причину или выполните повторный деплой после снятия лимита и проверьте <code>/health</code>.</div>'
         : '';
       listEl.innerHTML = `<div class="muted">Не удалось загрузить заявки: ${escapeHtml(err.message)}</div>${hint}`;
     }
@@ -6958,7 +6958,7 @@ ${desc}`;
     } catch (err) {
       const isOldServer = Number(err?.status) === 404 || /^not found/i.test(String(err?.message || '').trim());
       const hint = isOldServer && usePrivateRequestsApi()
-        ? `<div class="alert alert-err" style="margin-top:8px;font-size:12px;">Маршрут <code>/api/private-requests</code> не найден на сервере <code>${escapeHtml(getTelegramBackendUrl())}</code>. Пересоберите/обновите деплой <code>telegram-miniapp-server</code> на Vercel и проверьте версию в <code>/health</code> (нужна <strong>6.7.48</strong>).</div>`
+        ? '<div class="alert alert-err" style="margin-top:8px;font-size:12px;">Сборка сервера заявок на Vercel не обновилась до актуальной версии (маршрут приватных заявок не найден). Откройте логи последнего Error-деплоя в Vercel, исправьте причину или выполните повторный деплой после снятия лимита и проверьте <code>/health</code>.</div>'
         : '';
       listEl.innerHTML = `<div class="muted">Не удалось загрузить заявки: ${escapeHtml(err.message)}</div>${hint}`;
     }
