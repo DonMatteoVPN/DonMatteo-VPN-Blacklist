@@ -131,6 +131,19 @@
       ],
       "firstSeenAt": "2026-12-19T16:06:46.862Z",
       "lastSeenAt": "2026-12-19T17:57:34.959Z"
+    },
+    "tg:174174863": {
+      "key": "tg:174174863",
+      "githubLogin": "",
+      "telegramId": "174174863",
+      "username": "seleznevdan",
+      "displayName": "Даня",
+      "avatarUrl": "https://t.me/i/userpic/320/Md6MprXMv3NgUCzA9_foUd0OifgsGJ4WSVv6TzZoG4w.jpg",
+      "methods": [
+        "telegram"
+      ],
+      "firstSeenAt": "2026-12-19T20:00:45.655Z",
+      "lastSeenAt": "2026-12-19T20:00:45.655Z"
     }
   },
   "bans": {}
