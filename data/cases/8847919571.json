@@ -7,7 +7,7 @@
     "datagio_robot"
   ],
   "emails": [],
-  "status": "BANNED",
+  "status": "APPEALED",
   "category": "fraud",
   "author": "DonMatteoVPN",
   "reporters": [
@@ -23,7 +23,14 @@
   "bedolagaReason": "",
   "externalSources": [],
   "latestIssueNumber": 9,
-  "activeIssue": null,
+  "activeIssue": {
+    "number": 9,
+    "type": "appeal",
+    "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/9",
+    "author": "DonMatteoVPN",
+    "createdAt": "2026-12-19T01:30:45.371Z",
+    "expiresAt": "2026-12-21T01:30:45.371Z"
+  },
   "commentCount": 0,
   "votes": {
     "scoreFor": 0,
@@ -31,7 +38,7 @@
     "voters": []
   },
   "createdAt": "2026-12-18T12:37:37Z",
-  "updatedAt": "2026-12-18T13:51:06.725Z",
+  "updatedAt": "2026-12-19T01:30:45.371Z",
   "timeline": [
     {
       "eventKey": "report-open-9",
@@ -68,6 +75,14 @@
       "actor": "DonMatteoVPN",
       "targetReporter": "DonMatteoVPN",
       "note": "Убран заявитель: DonMatteoVPN"
+    },
+    {
+      "eventKey": "tg-reopen-1797643845371",
+      "type": "ADMIN_REOPENED",
+      "at": "2026-12-19T01:30:45.371Z",
+      "actor": "DonMatteoVPN",
+      "issueNumber": 9,
+      "note": "Обращение переоткрыто через Telegram"
     }
   ],
   "notifiedKeys": [
