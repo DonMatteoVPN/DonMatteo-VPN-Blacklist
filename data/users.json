@@ -118,6 +118,19 @@
       ],
       "firstSeenAt": "2026-12-19T01:30:40.866Z",
       "lastSeenAt": "2026-12-19T01:50:09.801Z"
+    },
+    "tg:8360056460": {
+      "key": "tg:8360056460",
+      "githubLogin": "",
+      "telegramId": "8360056460",
+      "username": "Tvvinky",
+      "displayName": "Mcfly22",
+      "avatarUrl": "https://t.me/i/userpic/320/c42COkvxDEtb7bkj1SJGL3DQsiOOdlAZzkmo0bWOKIhPJUfhNA7EVX5y-zL_k0eM.svg",
+      "methods": [
+        "telegram"
+      ],
+      "firstSeenAt": "2026-12-19T16:06:46.862Z",
+      "lastSeenAt": "2026-12-19T16:06:46.862Z"
     }
   },
   "bans": {}
