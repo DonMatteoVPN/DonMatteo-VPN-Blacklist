@@ -144,6 +144,19 @@
       ],
       "firstSeenAt": "2026-12-19T20:00:45.655Z",
       "lastSeenAt": "2026-12-19T21:46:06.994Z"
+    },
+    "tg:140768662": {
+      "key": "tg:140768662",
+      "githubLogin": "",
+      "telegramId": "140768662",
+      "username": "vazernhk",
+      "displayName": "Vasiliy Ponomarenko",
+      "avatarUrl": "https://t.me/i/userpic/320/yvs_0v4hFORQ_5E1UlkP6blUbaVzROuonuUs-TLGfEM.jpg",
+      "methods": [
+        "telegram"
+      ],
+      "firstSeenAt": "2026-12-19T23:48:09.177Z",
+      "lastSeenAt": "2026-12-19T23:48:09.177Z"
     }
   },
   "bans": {}
