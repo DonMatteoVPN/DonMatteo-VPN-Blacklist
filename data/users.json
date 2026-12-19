@@ -105,6 +105,19 @@
       ],
       "firstSeenAt": "2026-12-18T15:12:19.556Z",
       "lastSeenAt": "2026-12-18T15:12:19.556Z"
+    },
+    "tg:528126853": {
+      "key": "tg:528126853",
+      "githubLogin": "",
+      "telegramId": "528126853",
+      "username": "guryanov_yar",
+      "displayName": "Вадим Гурьянов",
+      "avatarUrl": "https://t.me/i/userpic/320/5u4m1oJBHvyNjPRxeVo7eKxBpvUKFFqAKi4GXuJQ1vs.svg",
+      "methods": [
+        "telegram"
+      ],
+      "firstSeenAt": "2026-12-19T01:30:40.866Z",
+      "lastSeenAt": "2026-12-19T01:30:40.866Z"
     }
   },
   "bans": {}
