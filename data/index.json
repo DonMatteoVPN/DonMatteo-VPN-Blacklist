@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-18T13:53:10.297Z",
+  "generatedAt": "2026-12-19T01:31:01.806Z",
   "stats": {
     "totalCases": 4,
-    "banned": 4,
+    "banned": 3,
     "pending": 0,
-    "appealed": 0,
+    "appealed": 1,
     "unbanned": 0,
     "rejected": 0,
     "bedolagaCount": 1215,
@@ -26,6 +26,59 @@
     "bedolagaSyncedAt": "2026-12-18T13:46:42.822Z"
   },
   "cases": [
+    {
+      "telegramId": "8847919571",
+      "telegramIds": [
+        "8847919571"
+      ],
+      "usernames": [
+        "datagio_robot"
+      ],
+      "emails": [],
+      "status": "APPEALED",
+      "hadPastBan": true,
+      "inBedolagaUpstream": false,
+      "externalSources": [],
+      "bedolagaReason": "",
+      "category": "fraud",
+      "author": "DonMatteoVPN",
+      "reporters": [
+        "tg:@Aershovs"
+      ],
+      "reporterCount": 1,
+      "evidenceFolder": "evidence/fraud/8847919571_datagio_robot",
+      "summary": "Хотел купить домен, пополнил вчера баланс с утра, у них не работает покупка домена \nПишу в поддержку просто дублируют мой вопрос или не отвечают",
+      "lastVerdict": {
+        "type": "ADMIN_BANNED",
+        "actor": "DonMatteoVPN",
+        "at": "2026-12-18T12:38:53.233Z",
+        "note": "Скам бот. Заявитель @Aershovs, взято из Чёрный список Bedolaga Social Club 🚷"
+      },
+      "evidenceCount": 1,
+      "lastProofAt": null,
+      "previewImages": [
+        "evidence/fraud/8847919571_datagio_robot/20261218123734_image.png"
+      ],
+      "commentCount": 2,
+      "latestIssueNumber": 9,
+      "timelineCount": 6,
+      "activeIssue": {
+        "number": 9,
+        "type": "report",
+        "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/9",
+        "author": "DonMatteoVPN",
+        "authorEligible": true,
+        "createdAt": "2026-12-19T01:30:47Z",
+        "expiresAt": "2026-12-21T01:30:47.000Z"
+      },
+      "votes": {
+        "scoreFor": 0,
+        "scoreAgainst": 0,
+        "voterCount": 0
+      },
+      "createdAt": "2026-12-18T12:37:37Z",
+      "updatedAt": "2026-12-19T01:31:01.791Z"
+    },
     {
       "telegramId": "8864451188",
       "telegramIds": [
@@ -74,51 +127,6 @@
       },
       "createdAt": "2026-12-18T11:23:38Z",
       "updatedAt": "2026-12-18T13:52:50.139Z"
-    },
-    {
-      "telegramId": "8847919571",
-      "telegramIds": [
-        "8847919571"
-      ],
-      "usernames": [
-        "datagio_robot"
-      ],
-      "emails": [],
-      "status": "BANNED",
-      "hadPastBan": true,
-      "inBedolagaUpstream": false,
-      "externalSources": [],
-      "bedolagaReason": "",
-      "category": "fraud",
-      "author": "DonMatteoVPN",
-      "reporters": [
-        "tg:@Aershovs"
-      ],
-      "reporterCount": 1,
-      "evidenceFolder": "evidence/fraud/8847919571_datagio_robot",
-      "summary": "Хотел купить домен, пополнил вчера баланс с утра, у них не работает покупка домена \nПишу в поддержку просто дублируют мой вопрос или не отвечают",
-      "lastVerdict": {
-        "type": "ADMIN_BANNED",
-        "actor": "DonMatteoVPN",
-        "at": "2026-12-18T12:38:53.233Z",
-        "note": "Скам бот. Заявитель @Aershovs, взято из Чёрный список Bedolaga Social Club 🚷"
-      },
-      "evidenceCount": 1,
-      "lastProofAt": null,
-      "previewImages": [
-        "evidence/fraud/8847919571_datagio_robot/20261218123734_image.png"
-      ],
-      "commentCount": 0,
-      "latestIssueNumber": 9,
-      "timelineCount": 4,
-      "activeIssue": null,
-      "votes": {
-        "scoreFor": 0,
-        "scoreAgainst": 0,
-        "voterCount": 0
-      },
-      "createdAt": "2026-12-18T12:37:37Z",
-      "updatedAt": "2026-12-18T13:51:06.725Z"
     },
     {
       "telegramId": "9047932141",

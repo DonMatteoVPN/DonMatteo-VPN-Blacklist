@@ -7,7 +7,7 @@
     "datagio_robot"
   ],
   "emails": [],
-  "status": "BANNED",
+  "status": "APPEALED",
   "category": "fraud",
   "author": "DonMatteoVPN",
   "reporters": [
@@ -23,15 +23,23 @@
   "bedolagaReason": "",
   "externalSources": [],
   "latestIssueNumber": 9,
-  "activeIssue": null,
-  "commentCount": 0,
+  "activeIssue": {
+    "number": 9,
+    "type": "report",
+    "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/9",
+    "author": "DonMatteoVPN",
+    "authorEligible": true,
+    "createdAt": "2026-12-19T01:30:47Z",
+    "expiresAt": "2026-12-21T01:30:47.000Z"
+  },
+  "commentCount": 2,
   "votes": {
     "scoreFor": 0,
     "scoreAgainst": 0,
     "voters": []
   },
   "createdAt": "2026-12-18T12:37:37Z",
-  "updatedAt": "2026-12-18T13:51:06.725Z",
+  "updatedAt": "2026-12-19T01:31:01.791Z",
   "timeline": [
     {
       "eventKey": "report-open-9",
@@ -68,6 +76,23 @@
       "actor": "DonMatteoVPN",
       "targetReporter": "DonMatteoVPN",
       "note": "Убран заявитель: DonMatteoVPN"
+    },
+    {
+      "eventKey": "tg-reopen-1797643845371",
+      "type": "ADMIN_REOPENED",
+      "at": "2026-12-19T01:30:45.371Z",
+      "actor": "DonMatteoVPN",
+      "issueNumber": 9,
+      "note": "Обращение переоткрыто через Telegram"
+    },
+    {
+      "eventKey": "reopen-comment-7858402056",
+      "type": "ADMIN_REOPENED",
+      "at": "2026-12-19T01:30:47Z",
+      "actor": "DonMatteoVPN",
+      "issueNumber": 9,
+      "issueUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/9",
+      "note": "Переоткрыто через Telegram"
     }
   ],
   "notifiedKeys": [

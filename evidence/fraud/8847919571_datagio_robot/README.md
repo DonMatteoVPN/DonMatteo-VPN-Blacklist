@@ -1,12 +1,12 @@
 # Досье нарушителя — Telegram ID `8847919571`
 
-- **Статус:** `BANNED`
+- **Статус:** `APPEALED`
 - **Категория:** Фрод / чарджбэк / скам (`fraud`)
 - **Username:** @datagio_robot
 - **Email:** не указан
 - **Пожаловались (1):** @tg:@Aershovs
 - **Карточка на форуме:** https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8847919571
-- **Обновлено:** 2026-12-18T13:51:06.725Z
+- **Обновлено:** 2026-12-19T01:31:01.791Z
 
 ## Описание
 Хотел купить домен, пополнил вчера баланс с утра, у них не работает покупка домена 
@@ -22,3 +22,5 @@
 - **2026-12-18T12:38:53.233Z** — `ADMIN_BANNED` (@DonMatteoVPN): Скам бот. Заявитель @Aershovs, взято из Чёрный список Bedolaga Social Club 🚷
 - **2026-12-18T13:48:38.359Z** — `REPORTER_ADDED` (@DonMatteoVPN): Указан заявитель: tg:@Aershovs
 - **2026-12-18T13:51:06.725Z** — `REPORTER_REMOVED` (@DonMatteoVPN): Убран заявитель: DonMatteoVPN
+- **2026-12-19T01:30:45.371Z** — `ADMIN_REOPENED` (@DonMatteoVPN): Обращение переоткрыто через Telegram
+- **2026-12-19T01:30:47Z** — `ADMIN_REOPENED` (@DonMatteoVPN): Переоткрыто через Telegram
