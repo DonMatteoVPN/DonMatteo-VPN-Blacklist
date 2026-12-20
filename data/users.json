@@ -160,13 +160,13 @@
       "methods": [
         "telegram"
       ],
-      "visitCount": 1,
+      "visitCount": 2,
       "activeDays30": [
         "2026-12-20"
       ],
-      "lastVisitBumpAt": "2026-12-20T21:16:28.304Z",
+      "lastVisitBumpAt": "2026-12-20T21:47:15.653Z",
       "firstSeenAt": "2026-12-19T23:48:09.177Z",
-      "lastSeenAt": "2026-12-20T21:46:15.175Z"
+      "lastSeenAt": "2026-12-20T21:47:15.653Z"
     }
   },
   "bans": {}
