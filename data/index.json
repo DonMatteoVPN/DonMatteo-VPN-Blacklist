@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T22:28:19.763Z",
+  "generatedAt": "2026-12-20T23:57:14.689Z",
   "stats": {
     "totalCases": 3,
     "banned": 3,
@@ -12,10 +12,20 @@
     "tier1Count": 65,
     "tier2Count": 0,
     "tier3ActiveCount": 1214,
+    "tier3ForumCount": 0,
+    "tier3ForumCases": 0,
     "verifiedMergedCount": 65,
     "consensusCount": 65,
     "maxCount": 1278,
     "systemWhitelistCount": 4,
+    "unbannedAllCount": 1,
+    "unbannedVerifiedOnlyCount": 1213,
+    "acquittedCount": 0,
+    "pardonedCount": 0,
+    "tempBanCount": 0,
+    "recidivistCount": 0,
+    "quarantinedSourcesCount": 0,
+    "emailsCount": 0,
     "quorumMode": "dynamic",
     "effectiveBanQuorum": 5,
     "effectiveAppealQuorum": 6,
@@ -40,7 +50,7 @@
           "withProofUrlCount": 1121,
           "proofUrlPct": 92
         },
-        "syncedAt": "2026-12-20T21:23:40.753Z",
+        "syncedAt": "2026-12-20T23:57:14.231Z",
         "health": {
           "score": 82,
           "grade": "B",
@@ -53,7 +63,7 @@
         }
       }
     ],
-    "bedolagaSyncedAt": "2026-12-20T21:23:40.753Z"
+    "bedolagaSyncedAt": "2026-12-20T23:57:14.231Z"
   },
   "cases": [
     {
@@ -71,6 +81,11 @@
       "hadPastBan": true,
       "unbanReasonType": null,
       "expiresAt": null,
+      "revoteRound": 0,
+      "nextRevoteAt": null,
+      "tier3ExpiresAt": null,
+      "tier3Reason": null,
+      "appealFromStatus": null,
       "banCount": 1,
       "isRecidivist": false,
       "inBedolagaUpstream": false,
@@ -181,6 +196,11 @@
       "hadPastBan": true,
       "unbanReasonType": null,
       "expiresAt": null,
+      "revoteRound": 0,
+      "nextRevoteAt": null,
+      "tier3ExpiresAt": null,
+      "tier3Reason": null,
+      "appealFromStatus": null,
       "banCount": 1,
       "isRecidivist": false,
       "inBedolagaUpstream": false,
@@ -233,6 +253,11 @@
       "hadPastBan": true,
       "unbanReasonType": null,
       "expiresAt": null,
+      "revoteRound": 0,
+      "nextRevoteAt": null,
+      "tier3ExpiresAt": null,
+      "tier3Reason": null,
+      "appealFromStatus": null,
       "banCount": 1,
       "isRecidivist": false,
       "inBedolagaUpstream": false,
