@@ -250,6 +250,14 @@ const BAN_RATIO = Number(gov.banMinApprovalRatio ?? 0.75);
 const BAN_WINDOW_MS = Number(gov.banVotingWindowHours ?? 24) * 3600 * 1000;
 const APPEAL_RATIO = Number(gov.appealMinApprovalRatio ?? 0.75);
 const APPEAL_WINDOW_MS = Number(gov.appealVotingWindowHours ?? 48) * 3600 * 1000;
+const AUTO_TIER3_PARTIAL = gov.autoTier3OnPartialQuorum !== false;
+const PARTIAL_MIN_SCORE = Math.max(1, Number(gov.partialQuorumMinScore ?? 2));
+const PARTIAL_MIN_RATIO = Math.min(1, Math.max(0.5, Number(gov.partialQuorumMinRatio ?? 0.70)));
+const REVOTE_ENABLED = gov.revoteEnabled !== false;
+const REVOTE_DELAY_MS = Math.max(1, Number(gov.revoteDelayHours ?? 72)) * 3600 * 1000;
+const MAX_REVOTE_ROUNDS = Math.max(0, Number(gov.maxRevoteRounds ?? 2));
+const REVOTE_ON_NEW_EVIDENCE = gov.revoteOnNewEvidence !== false;
+const TIER3_TTL_DAYS = Math.max(0, Number(gov.tier3TtlDays ?? 90));
 
 const USERS_PATH = path.join(ROOT, 'data', 'users.json');
 
@@ -737,9 +745,10 @@ async function inspectIssueComments(issueNumber) {
 
     const staffRole = getStaffRole(login);
     if (staffRole && staffRole.canDecideBans) {
-      const m = text.match(/(?:^|\n)\s*\/(ban|approve|reject|unban|deny|delete|reopen)\b(?:\s+([^\n]+))?/i);
+      const m = text.match(/(?:^|\n)\s*\/(ban|ban3|tier3|approve|reject|unban|deny|delete|reopen)\b(?:\s+([^\n]+))?/i);
       if (m && (m[1].toLowerCase() !== 'delete' || staffRole.canManageRoles)) {
-        const cmdLow = m[1].toLowerCase();
+        const rawCmd = m[1].toLowerCase();
+        const cmdLow = rawCmd === 'ban3' ? 'tier3' : rawCmd;
         if (cmdLow === 'reopen') {
           // A /reopen clears any earlier decision commands on this thread!
           override = {
@@ -804,8 +813,8 @@ async function inspectIssueComments(issueNumber) {
     if (!t) return true;
     if (/<!--\s*(?:DM_PROOF_ADDITION|DM_APP_CHAT)\s*[\s\S]*?-->/i.test(t)) return true;
     const stripped = t.replace(/^Telegram\s*\([^)]*\)\s*·\s*привязан к GitHub\s*\*\*@?[^*]+\*\*\s*\n*/i, '').replace(/^Telegram:\s*[^\n]*\n*/i, '').trim();
-    if (/^\/(ban|unban|reject|deny|approve|reopen|delete)\b/i.test(stripped)) return true;
-    if (/^(?:📎|🔨|✅|🚫|⚖️)\s*\*\*(?:Жалоба и доказательства|Решение|Апелляция)/i.test(stripped)) return true;
+    if (/^\/(ban|ban3|tier3|unban|reject|deny|approve|reopen|delete)\b/i.test(stripped)) return true;
+    if (/^(?:📎|🔨|✅|🚫|⚖️|🟠|🔄)\s*\*\*(?:Жалоба и доказательства|Решение|Апелляция|Повторное голосование|Автоматическое решение)/i.test(stripped)) return true;
     return false;
   };
   const visibleCommentCount = comments.filter((c) => !isSystemComment(c?.body)).length;
@@ -924,6 +933,33 @@ async function handleClosedIssueProofAdditionsIfAny() {
       if (added) { caseObj.lastProofAt = pa.at; changed = true; }
     }
     if (changed) {
+      if (caseObj.status === 'TIER3' && REVOTE_ON_NEW_EVIDENCE && proofAdditions.some((pa) => (pa.urls || []).length > 0)) {
+        const nowIsoRv = new Date().toISOString();
+        const nextRound = (Number(caseObj.revoteRound) || 0) + 1;
+        await ghApi(`/repos/${REPOSITORY}/issues/${EVENT_ISSUE_NUMBER}`, { method: 'PATCH', body: JSON.stringify({ state: 'open' }) }).catch(() => {});
+        caseObj.status = 'PENDING';
+        caseObj.nextRevoteAt = null;
+        caseObj.tier3ExpiresAt = null;
+        caseObj.revoteRound = nextRound;
+        caseObj.activeIssue = {
+          number: iss.number,
+          type: 'report',
+          url: iss.html_url,
+          author: iss.user?.login || caseObj.author,
+          createdAt: iss.created_at,
+          expiresAt: new Date(Date.now() + BAN_WINDOW_MS).toISOString(),
+          revoteRound: nextRound,
+        };
+        appendTimeline(caseObj, {
+          eventKey: `revote-proof-${iss.number}-${nextRound}-${Date.now()}`,
+          type: 'AUTO_REVOTE_STARTED',
+          at: nowIsoRv,
+          actor: 'DonMatteo Blacklist Judge',
+          issueNumber: iss.number,
+          issueUrl: iss.html_url,
+          note: `Новые доказательства добавлены — повторное голосование (раунд ${nextRound}/${1 + MAX_REVOTE_ROUNDS}), прежние голоса сохранены`,
+        });
+      }
       caseObj.updatedAt = new Date().toISOString();
       saveCase(caseObj);
       console.log(`Merged proof/ID additions on closed Issue #${EVENT_ISSUE_NUMBER} for ID ${caseObj.telegramId}`);
@@ -1081,19 +1117,22 @@ async function processOpenIssues() {
           });
           if (added) caseObj.lastProofAt = pa.at;
         }
-        const lblMap = { BANNED: 'status:banned', REJECTED: 'status:rejected', UNBANNED: 'status:unbanned' };
+        const lblMap = { BANNED: 'status:banned', TIER3: 'status:tier3', REJECTED: 'status:rejected', UNBANNED: 'status:unbanned' };
         caseObj.activeIssue = null;
         await finalizeIssue(issue.number, lblMap[caseObj.status] || 'status:rejected', `✅ Решение по \`${tgId}\` уже зафиксировано (**${caseObj.status}**). Ветка закрыта автоматически.`);
         saveCase(caseObj);
         continue;
       }
-      if (caseObj.status !== 'BANNED' && caseObj.status !== 'APPEALED') caseObj.status = 'PENDING';
+      if (caseObj.status !== 'BANNED' && caseObj.status !== 'APPEALED' && caseObj.status !== 'TIER3') caseObj.status = 'PENDING';
     } else {
       appendTimeline(caseObj, {
         eventKey: `appeal-open-${issue.number}`, type: 'APPEAL_OPENED', at: issue.created_at, actor: reporter,
         issueNumber: issue.number, issueUrl: issue.html_url, note: parsed.reason, evidence: mirroredProofs,
       });
-      if (caseObj.status === 'BANNED' || extInfo) caseObj.status = 'APPEALED';
+      if (caseObj.status === 'BANNED' || caseObj.status === 'TIER3' || extInfo) {
+        if (!caseObj.appealFromStatus) caseObj.appealFromStatus = caseObj.status === 'TIER3' ? 'TIER3' : (caseObj.status === 'BANNED' ? 'BANNED' : null);
+        caseObj.status = 'APPEALED';
+      }
     }
 
     const tally = await tallyReactions(issue.number);
@@ -1101,6 +1140,7 @@ async function processOpenIssues() {
     caseObj.commentCount = commentCount;
 
     // Merge all inline proof/complaint additions from comments into the SAME folder & add actor to reporters[]!
+    let newProofAddedThisRun = false;
     for (const pa of proofAdditions) {
       if (pa.isComplaint) addReporter(caseObj, pa.actor);
       if (pa.emails && pa.emails.length) caseObj.emails = normalizeEmailList([...(caseObj.emails || []), ...pa.emails]);
@@ -1120,18 +1160,69 @@ async function processOpenIssues() {
         note: pa.note || 'Добавлены новые доказательства в ветку',
         evidence: mirroredCommentProofs,
       });
-      if (added) caseObj.lastProofAt = pa.at;
+      if (added) {
+        caseObj.lastProofAt = pa.at;
+        newProofAddedThisRun = true;
+      }
     }
 
+    const wasPausedForRevote = Boolean(caseObj.status === 'TIER3' && caseObj.activeIssue?.pausedForRevote);
     const windowMs = parsed.type === 'appeal' ? APPEAL_WINDOW_MS : BAN_WINDOW_MS;
-    const latestReopenAtMs = Math.max(0, ...(caseObj.timeline || []).filter((e) => e && /_REOPENED$/.test(e.type || '')).map((e) => Date.parse(e.at || '') || 0));
+    const latestReopenAtMs = Math.max(0, ...(caseObj.timeline || []).filter((e) => e && (/_REOPENED$/.test(e.type || '') || e.type === 'AUTO_REVOTE_STARTED')).map((e) => Date.parse(e.at || '') || 0));
     const effectiveStartMs = Math.max(createdMs, latestReopenAtMs);
     const expiresAt = new Date(effectiveStartMs + windowMs).toISOString();
+
+    if (wasPausedForRevote && !override) {
+      const revoteDue = Boolean(caseObj.nextRevoteAt && now >= (Date.parse(caseObj.nextRevoteAt) || Infinity));
+      if ((newProofAddedThisRun && REVOTE_ON_NEW_EVIDENCE) || revoteDue) {
+        const nextRound = Number(caseObj.revoteRound || 1) + 1;
+        caseObj.status = 'PENDING';
+        caseObj.nextRevoteAt = null;
+        caseObj.tier3ExpiresAt = null;
+        caseObj.revoteRound = nextRound;
+        caseObj.activeIssue = {
+          number: issue.number, type: 'report', url: issue.html_url, author: reporter,
+          authorEligible: reporterAge >= MIN_AGE_DAYS || Boolean(getStaffRole(reporter)),
+          createdAt: issue.created_at,
+          expiresAt: new Date(now + BAN_WINDOW_MS).toISOString(),
+          pausedForRevote: false,
+          revoteRound: nextRound,
+        };
+        caseObj.votes = tally;
+        appendTimeline(caseObj, {
+          eventKey: `revote-start-${issue.number}-r${nextRound}`,
+          type: 'AUTO_REVOTE_STARTED',
+          at: new Date(now).toISOString(),
+          actor: 'DonMatteo Blacklist Judge',
+          issueNumber: issue.number,
+          issueUrl: issue.html_url,
+          scoreFor: tally.scoreFor,
+          scoreAgainst: tally.scoreAgainst,
+          note: newProofAddedThisRun
+            ? `Повторное голосование (раунд ${nextRound}/${1 + MAX_REVOTE_ROUNDS}): добавлены новые доказательства, прежние голоса сохранены`
+            : `Повторное голосование (раунд ${nextRound}/${1 + MAX_REVOTE_ROUNDS}): истекла пауза, прежние голоса сохранены`,
+        });
+        if (GITHUB_TOKEN) {
+          await ghApi(`/repos/${REPOSITORY}/issues/${issue.number}/comments`, {
+            method: 'POST',
+            body: JSON.stringify({ body: `🔄 **Повторное голосование (раунд ${nextRound}/${1 + MAX_REVOTE_ROUNDS}):** отданные ранее голоса сохранены — добираем кворум! (ЗА: ${tally.scoreFor}, ПРОТИВ: ${tally.scoreAgainst}, кворум: ${BAN_QUORUM})` }),
+          }).catch(() => {});
+        }
+        caseObj.updatedAt = new Date().toISOString();
+        saveCase(caseObj);
+        continue;
+      }
+      caseObj.votes = tally;
+      caseObj.updatedAt = new Date().toISOString();
+      if (JSON.stringify({ ...caseObj, updatedAt: '' }) !== beforeCaseSnapshot) saveCase(caseObj);
+      continue;
+    }
 
     caseObj.activeIssue = {
       number: issue.number, type: parsed.type, url: issue.html_url, author: reporter,
       authorEligible: reporterAge >= MIN_AGE_DAYS || Boolean(getStaffRole(reporter)),
       createdAt: issue.created_at, expiresAt,
+      ...(caseObj.revoteRound ? { revoteRound: caseObj.revoteRound } : {}),
     };
     caseObj.votes = tally;
 
@@ -1141,6 +1232,7 @@ async function processOpenIssues() {
     const expired = now >= effectiveStartMs + windowMs;
 
     let decision = null;
+    let pauseForRevoteDecision = null;
     if (override && override.command === 'delete') {
       eraseCaseCompletelyFromDisk(caseObj.telegramId || tgId, caseObj);
       await finalizeIssue(issue.number, 'status:deleted', `🗑 **Обращение полностью удалено главным администратором (@${override.actor}).**${override.note ? `\n\nПричина: ${override.note}` : ''}`);
@@ -1159,6 +1251,12 @@ async function processOpenIssues() {
         note: override.note || 'Обращение переоткрыто для повторного рассмотрения',
       });
       const reopenMs = Date.parse(override.at || '') || now;
+      if (caseObj.status === 'TIER3') {
+        caseObj.status = 'PENDING';
+        caseObj.nextRevoteAt = null;
+        caseObj.tier3ExpiresAt = null;
+        caseObj.activeIssue.pausedForRevote = false;
+      }
       caseObj.activeIssue.createdAt = override.at || new Date().toISOString();
       caseObj.activeIssue.expiresAt = new Date(reopenMs + windowMs).toISOString();
     } else if (override) {
@@ -1169,7 +1267,12 @@ async function processOpenIssues() {
         decision = { nextStatus: 'UNBANNED', label: 'status:unbanned', eventType: `${prefix}_UNBANNED`, actor: override.actor, unbanReasonType: isAcq ? 'acquitted' : 'pardoned',
           message: `✅ **Решение — ${who}:** бан с \`${tgId}\` **СНЯТ** (${isAcq ? 'Оправдан — невиновность доказана' : 'Помилован'}).${override.note ? `\n\nКомментарий: ${override.note}` : ''}` };
       } else if (parsed.type === 'report') {
-        if (override.command === 'ban' || override.command === 'approve') {
+        if (override.command === 'tier3') {
+          const dmMatch = String(override.note || '').match(/^\s*(\d+)\s*d\b/i);
+          const tier3Days = dmMatch ? Math.max(0, Number(dmMatch[1])) : TIER3_TTL_DAYS;
+          decision = { nextStatus: 'TIER3', label: 'status:tier3', eventType: `${prefix}_TIER3`, actor: override.actor, tier3Days, tier3Reason: 'manual',
+            message: `🟠 **Решение — ${who}:** недостаточно доказательств для 100% ЧС — пользователь \`${tgId}\` внесён в **Tier 3 (только \`blacklist-max.txt\`)**${tier3Days > 0 ? ` на ${tier3Days} дн.` : ' бессрочно'}.${override.note ? `\n\nКомментарий: ${override.note}` : ''}` };
+        } else if (override.command === 'ban' || override.command === 'approve') {
           const dmMatch = String(override.note || '').match(/^\s*(\d+)\s*d\b/i);
           const durationDays = dmMatch ? Math.max(0, Number(dmMatch[1])) : 0;
           decision = { nextStatus: 'BANNED', label: 'status:banned', eventType: `${prefix}_BANNED`, actor: override.actor, durationDays,
@@ -1183,8 +1286,9 @@ async function processOpenIssues() {
           decision = { nextStatus: 'UNBANNED', label: 'status:unbanned', eventType: `${prefix}_UNBANNED`, actor: override.actor, unbanReasonType: 'acquitted',
             message: `✅ **Решение — ${who}:** апелляция одобрена, \`${tgId}\` **ОПРАВДАН (невиновность доказана)** и исключён из всех активных списков.${override.note ? `\n\nКомментарий: ${override.note}` : ''}` };
         } else if (override.command === 'reject' || override.command === 'deny' || override.command === 'ban') {
-          decision = { nextStatus: 'BANNED', label: 'status:appeal-denied', eventType: `${prefix}_APPEAL_DENIED`, actor: override.actor,
-            message: `🔴 **Решение — ${who}:** апелляция по \`${tgId}\` **ОТКЛОНЕНА**, блокировка остаётся в силе.${override.note ? `\n\nКомментарий: ${override.note}` : ''}` };
+          const backStatus = caseObj.appealFromStatus === 'TIER3' ? 'TIER3' : 'BANNED';
+          decision = { nextStatus: backStatus, label: backStatus === 'TIER3' ? 'status:tier3' : 'status:appeal-denied', eventType: `${prefix}_APPEAL_DENIED`, actor: override.actor,
+            message: `🔴 **Решение — ${who}:** апелляция по \`${tgId}\` **ОТКЛОНЕНА**, статус ${backStatus === 'TIER3' ? '**Tier 3 (только Max)**' : 'блокировки'} остаётся в силе.${override.note ? `\n\nКомментарий: ${override.note}` : ''}` };
         }
       }
     } else if (parsed.type === 'report') {
@@ -1193,9 +1297,22 @@ async function processOpenIssues() {
       if (totalScore >= BAN_QUORUM && ratioFor >= BAN_RATIO) {
         decision = { nextStatus: 'BANNED', label: 'status:banned', eventType: 'AUTO_BANNED', actor: 'DonMatteo Blacklist Judge',
           message: `🔨 **Автоматическое решение:** кворум набран (${totalScore} / ${BAN_QUORUM}), ЗА: ${tally.scoreFor} (${pctFor}%), ПРОТИВ: ${tally.scoreAgainst} (${pctAgainst}%). Пользователь \`${tgId}\` добавлен в \`blacklist.txt\`.` };
-      } else if ((totalScore >= BAN_QUORUM && ratioAgainst >= BAN_RATIO) || expired) {
+      } else if (totalScore >= BAN_QUORUM && ratioAgainst >= BAN_RATIO) {
         decision = { nextStatus: 'REJECTED', label: 'status:rejected', eventType: 'AUTO_REJECTED', actor: 'DonMatteo Blacklist Judge',
           message: `⚪ **Автоматическое решение:** заявка по \`${tgId}\` **отклонена** (голосов: ${totalScore} / ${BAN_QUORUM} · ЗА: ${tally.scoreFor} [${pctFor}%], ПРОТИВ: ${tally.scoreAgainst} [${pctAgainst}%]).` };
+      } else if (expired) {
+        if (AUTO_TIER3_PARTIAL && tally.scoreFor >= PARTIAL_MIN_SCORE && ratioFor >= PARTIAL_MIN_RATIO) {
+          const completedRound = Number(caseObj.revoteRound || 0) + 1;
+          if (REVOTE_ENABLED && completedRound <= MAX_REVOTE_ROUNDS) {
+            pauseForRevoteDecision = { completedRound, nextRevoteAt: new Date(now + REVOTE_DELAY_MS).toISOString(), pctFor, pctAgainst };
+          } else {
+            decision = { nextStatus: 'TIER3', label: 'status:tier3', eventType: 'AUTO_TIER3', actor: 'DonMatteo Blacklist Judge', tier3Days: TIER3_TTL_DAYS, tier3Reason: 'partial_quorum', revoteRound: completedRound,
+              message: `🟠 **Автоматическое решение:** после финального раунда кворум не набран (${totalScore} / ${BAN_QUORUM}, ЗА: ${tally.scoreFor} [${pctFor}%]). Пользователь \`${tgId}\` оставлен в **Tier 3 (только \`blacklist-max.txt\`)**${TIER3_TTL_DAYS > 0 ? ` на ${TIER3_TTL_DAYS} дн.` : ' бессрочно'}.` };
+          }
+        } else {
+          decision = { nextStatus: 'REJECTED', label: 'status:rejected', eventType: 'AUTO_REJECTED', actor: 'DonMatteo Blacklist Judge',
+            message: `⚪ **Автоматическое решение:** заявка по \`${tgId}\` **отклонена** (голосов: ${totalScore} / ${BAN_QUORUM} · ЗА: ${tally.scoreFor} [${pctFor}%], ПРОТИВ: ${tally.scoreAgainst} [${pctAgainst}%]).` };
+        }
       }
     } else {
       const pctFor = Math.round(ratioFor * 100);
@@ -1204,9 +1321,45 @@ async function processOpenIssues() {
         decision = { nextStatus: 'UNBANNED', label: 'status:unbanned', eventType: 'AUTO_UNBANNED', actor: 'DonMatteo Blacklist Judge', unbanReasonType: 'acquitted',
           message: `✅ **Автоматическое решение по апелляции:** кворум набран (${totalScore} / ${APPEAL_QUORUM}), ЗА: ${tally.scoreFor} (${pctFor}%), ПРОТИВ: ${tally.scoreAgainst} (${pctAgainst}%). Пользователь \`${tgId}\` **оправдан (невиновность доказана)** и исключён из активных списков.` };
       } else if ((totalScore >= APPEAL_QUORUM && ratioAgainst >= APPEAL_RATIO) || expired) {
-        decision = { nextStatus: 'BANNED', label: 'status:appeal-denied', eventType: 'AUTO_APPEAL_DENIED', actor: 'DonMatteo Blacklist Judge',
+        const backStatus = caseObj.appealFromStatus === 'TIER3' ? 'TIER3' : 'BANNED';
+        decision = { nextStatus: backStatus, label: backStatus === 'TIER3' ? 'status:tier3' : 'status:appeal-denied', eventType: 'AUTO_APPEAL_DENIED', actor: 'DonMatteo Blacklist Judge',
           message: `🔴 **Автоматическое решение по апелляции:** апелляция по \`${tgId}\` **отклонена** (голосов: ${totalScore} / ${APPEAL_QUORUM} · ЗА: ${tally.scoreFor} [${pctFor}%], ПРОТИВ: ${tally.scoreAgainst} [${pctAgainst}%]).` };
       }
+    }
+
+    if (pauseForRevoteDecision) {
+      caseObj.status = 'TIER3';
+      caseObj.tier3Reason = 'partial_quorum';
+      caseObj.revoteRound = pauseForRevoteDecision.completedRound;
+      caseObj.nextRevoteAt = pauseForRevoteDecision.nextRevoteAt;
+      caseObj.tier3ExpiresAt = null;
+      caseObj.activeIssue = {
+        ...caseObj.activeIssue,
+        pausedForRevote: true,
+        revoteRound: pauseForRevoteDecision.completedRound,
+        nextRevoteAt: pauseForRevoteDecision.nextRevoteAt,
+      };
+      appendTimeline(caseObj, {
+        eventKey: `auto-tier3-${issue.number}-r${pauseForRevoteDecision.completedRound}`,
+        type: 'AUTO_TIER3',
+        at: new Date().toISOString(),
+        actor: 'DonMatteo Blacklist Judge',
+        issueNumber: issue.number,
+        issueUrl: issue.html_url,
+        scoreFor: tally.scoreFor,
+        scoreAgainst: tally.scoreAgainst,
+        note: `Недобор кворума (${totalScore}/${BAN_QUORUM}, ЗА ${pauseForRevoteDecision.pctFor}%) — перенесён в Tier 3 (Max), повторное голосование через ${Math.round(REVOTE_DELAY_MS / 3600_000)} ч (раунд ${pauseForRevoteDecision.completedRound + 1}/${1 + MAX_REVOTE_ROUNDS})`,
+      });
+      if (GITHUB_TOKEN) {
+        await ghApi(`/repos/${REPOSITORY}/issues/${issue.number}/labels`, { method: 'POST', body: JSON.stringify({ labels: ['status:tier3'] }) }).catch(() => {});
+        await ghApi(`/repos/${REPOSITORY}/issues/${issue.number}/comments`, {
+          method: 'POST',
+          body: JSON.stringify({ body: `🟠 **Автоматическое решение:** кворум не набран (${totalScore} / ${BAN_QUORUM}, ЗА: ${tally.scoreFor} [${pauseForRevoteDecision.pctFor}%]). Кейс перенесён в **Tier 3 (только \`blacklist-max.txt\`)**. Повторное голосование (раунд ${pauseForRevoteDecision.completedRound + 1}/${1 + MAX_REVOTE_ROUNDS}) стартует автоматически через ${Math.round(REVOTE_DELAY_MS / 3600_000)} ч — или сразу при добавлении новых доказательств. Все отданные голоса сохранены.` }),
+        }).catch(() => {});
+      }
+      caseObj.updatedAt = new Date().toISOString();
+      saveCase(caseObj);
+      continue;
     }
 
     if (decision) {
@@ -1216,6 +1369,10 @@ async function processOpenIssues() {
         caseObj.banCount = (Number(caseObj.banCount) || 0) + 1;
         caseObj.hadPastBan = true;
         caseObj.unbanReasonType = null;
+        caseObj.nextRevoteAt = null;
+        caseObj.tier3ExpiresAt = null;
+        caseObj.tier3Reason = null;
+        caseObj.appealFromStatus = null;
         const isRecid = caseObj.banCount >= 2 || (Boolean(caseObj.hadPastBan) && caseObj.banCount > 1);
         caseObj.isRecidivist = isRecid;
         if (isRecid && gov.autoPermanentOnRecidivism !== false) {
@@ -1223,9 +1380,24 @@ async function processOpenIssues() {
         } else if (Number(decision.durationDays || 0) > 0) {
           caseObj.expiresAt = new Date(Date.now() + Number(decision.durationDays) * 86400_000).toISOString();
         }
+      } else if (decision.nextStatus === 'TIER3') {
+        caseObj.tier3Reason = decision.tier3Reason || caseObj.tier3Reason || 'manual';
+        caseObj.nextRevoteAt = null;
+        caseObj.expiresAt = null;
+        caseObj.appealFromStatus = null;
+        if (decision.revoteRound !== undefined) caseObj.revoteRound = decision.revoteRound;
+        const t3Days = decision.tier3Days !== undefined ? Number(decision.tier3Days) : TIER3_TTL_DAYS;
+        caseObj.tier3ExpiresAt = t3Days > 0 ? new Date(Date.now() + t3Days * 86400_000).toISOString() : null;
       } else if (decision.nextStatus === 'UNBANNED') {
         caseObj.unbanReasonType = decision.unbanReasonType || (parsed.type === 'appeal' ? 'acquitted' : 'pardoned');
         caseObj.expiresAt = null;
+        caseObj.nextRevoteAt = null;
+        caseObj.tier3ExpiresAt = null;
+        caseObj.appealFromStatus = null;
+      } else {
+        caseObj.nextRevoteAt = null;
+        caseObj.tier3ExpiresAt = null;
+        caseObj.appealFromStatus = null;
       }
       appendTimeline(caseObj, {
         eventKey: `verdict-${issue.number}-${decision.eventType}`, type: decision.eventType,
@@ -1233,7 +1405,7 @@ async function processOpenIssues() {
         issueUrl: issue.html_url, scoreFor: tally.scoreFor, scoreAgainst: tally.scoreAgainst, note: override?.note || '',
       });
       await finalizeIssue(issue.number, decision.label, decision.message);
-      await dispatchWebhooks(config, decision.nextStatus === 'BANNED' ? 'banDecided' : 'unbanDecided', { telegramId: tgId, status: decision.nextStatus, unbanReasonType: caseObj.unbanReasonType || null, isRecidivist: Boolean(caseObj.isRecidivist), expiresAt: caseObj.expiresAt || null });
+      await dispatchWebhooks(config, decision.nextStatus === 'BANNED' ? 'banDecided' : 'unbanDecided', { telegramId: tgId, status: decision.nextStatus, unbanReasonType: caseObj.unbanReasonType || null, isRecidivist: Boolean(caseObj.isRecidivist), expiresAt: caseObj.expiresAt || null, tier3ExpiresAt: caseObj.tier3ExpiresAt || null });
     }
 
     const afterCaseSnapshot = JSON.stringify({ ...caseObj, updatedAt: '' });
@@ -1275,13 +1447,17 @@ async function processOpenIssues() {
         const prefix = override.actorRole === 'admin' ? 'ADMIN' : 'MOD';
         if (override.command === 'unban' || (override.command === 'approve' && isAppeal)) {
           nextStatus = 'UNBANNED'; evType = `${prefix}_UNBANNED`;
+        } else if (override.command === 'tier3' && !isAppeal) {
+          nextStatus = 'TIER3'; evType = `${prefix}_TIER3`;
         } else if (override.command === 'ban' || (override.command === 'approve' && !isAppeal)) {
           nextStatus = 'BANNED'; evType = `${prefix}_BANNED`;
         } else if (override.command === 'deny' && isAppeal) {
-          nextStatus = 'BANNED'; evType = `${prefix}_APPEAL_DENIED`;
+          nextStatus = c.appealFromStatus === 'TIER3' ? 'TIER3' : 'BANNED'; evType = `${prefix}_APPEAL_DENIED`;
         } else {
           nextStatus = 'REJECTED'; evType = `${prefix}_REJECTED`;
         }
+      } else if (issLabels.includes('status:tier3')) {
+        nextStatus = 'TIER3'; evType = 'ADMIN_TIER3';
       } else if (issLabels.includes('status:banned')) {
         nextStatus = 'BANNED'; evType = 'ADMIN_BANNED';
       } else if (issLabels.includes('status:unbanned')) {
@@ -1422,6 +1598,22 @@ function rebuildFeedsAndIndex() {
       writeFolderDossier(c);
       dispatchWebhooks(config, 'unbanDecided', { telegramId: c.telegramId, status: 'UNBANNED', unbanReasonType: 'pardoned', reason: 'TEMP_BAN_EXPIRED' }).catch(() => {});
     }
+    if (c.status === 'TIER3' && c.tier3ExpiresAt && (Date.parse(c.tier3ExpiresAt) || Infinity) <= expireNowMs) {
+      const oldT3Exp = c.tier3ExpiresAt;
+      c.status = 'REJECTED';
+      c.tier3ExpiresAt = null;
+      c.nextRevoteAt = null;
+      appendTimeline(c, {
+        eventKey: `tier3-expired-${oldT3Exp}`,
+        type: 'AUTO_TIER3_EXPIRED',
+        at: new Date(expireNowMs).toISOString(),
+        actor: 'DonMatteo Blacklist Judge',
+        note: 'Истёк срок наблюдения в Tier 3 без новых доказательств — снят из Max и перенесён в архив',
+      });
+      c.updatedAt = new Date(expireNowMs).toISOString();
+      saveCase(c);
+      writeFolderDossier(c);
+    }
     if (c.status === 'UNBANNED' && !c.unbanReasonType) {
       const hasAutoUnban = tl.some((ev) => ev?.type === 'AUTO_UNBANNED' || ev?.type === 'APPEAL_OPENED');
       c.unbanReasonType = hasAutoUnban ? 'acquitted' : 'pardoned';
@@ -1471,12 +1663,20 @@ function rebuildFeedsAndIndex() {
     }
   }
 
-  const activeBanned = allCases.filter((c) => c.status === 'BANNED' || c.status === 'APPEALED');
+  const activeBanned = allCases.filter((c) => c.status === 'BANNED' || (c.status === 'APPEALED' && c.appealFromStatus !== 'TIER3'));
   const activeBannedMap = new Map();
   for (const c of activeBanned) {
     for (const oneId of getCaseAllTelegramIds(c)) {
       if (whitelistSet.has(oneId)) continue;
       if (!activeBannedMap.has(oneId)) activeBannedMap.set(oneId, c);
+    }
+  }
+  const activeTier3Forum = allCases.filter((c) => c.status === 'TIER3' || (c.status === 'APPEALED' && c.appealFromStatus === 'TIER3'));
+  const tier3ForumMap = new Map();
+  for (const c of activeTier3Forum) {
+    for (const oneId of getCaseAllTelegramIds(c)) {
+      if (whitelistSet.has(oneId) || activeBannedMap.has(oneId)) continue;
+      if (!tier3ForumMap.has(oneId)) tier3ForumMap.set(oneId, c);
     }
   }
   const allUnbannedIds = new Set();
@@ -1617,6 +1817,19 @@ function rebuildFeedsAndIndex() {
     '',
   ].join('\n'));
 
+  for (const id of Array.from(tier3ForumMap.keys()).sort((a, b) => Number(a) - Number(b))) {
+    if (allUnbannedIds.has(id)) continue;
+    const c = tier3ForumMap.get(id);
+    const caseUrl = `${cleanPagesUrl}/#/case/${c.telegramId}`;
+    const extInfo = externalMap.get(id) || null;
+    const lineT3 = `[Tier3/Forum: мало пруфов] ${c.category || 'нарушение'} — ${caseUrl}`;
+    if (!maxMap.has(id)) maxMap.set(id, lineT3);
+    if (extInfo && (1 + (extInfo.sourceCount || 0)) >= consensusMin && !consensusMap.has(id)) {
+      const extTag = (extInfo.sources || []).map((s) => s.name).join(' + ') || 'External';
+      consensusMap.set(id, `[Consensus/Tier3: DonMatteo + ${extTag}] ${c.category || 'нарушение'} — ${caseUrl}`);
+    }
+  }
+
   const verifiedMergedSorted = Array.from(verifiedMergedMap.keys()).sort((a, b) => Number(a) - Number(b));
   const verifiedMergedContent = [
     '# DonMatteo Eco System — VPN Blacklist — Tier 1+2: Проверенный объединённый список (DonMatteo + проверенные внешние базы)',
@@ -1655,6 +1868,7 @@ function rebuildFeedsAndIndex() {
 
   for (const id of maxSorted) {
     const dmCase = activeBannedMap.get(id);
+    const dmT3Case = !dmCase ? tier3ForumMap.get(id) : null;
     const extInfo = externalMap.get(id) || null;
     const extSourceNames = extInfo ? extInfo.sources.map((s) => s.name) : [];
     const inBed = Boolean(extInfo && extInfo.sources.some((s) => s.id === 'bedolaga'));
@@ -1684,6 +1898,35 @@ function rebuildFeedsAndIndex() {
         evidenceFolder: dmCase.evidenceFolder || null,
         caseUrl: `${cleanPagesUrl}/#/case/${dmCase.telegramId}`,
         updatedAt: dmCase.updatedAt || nowIso,
+      });
+    } else if (dmT3Case) {
+      const srcIds = ['donmatteo-tier3', ...(extInfo ? extInfo.sources.map((s) => s.id) : [])];
+      richEntries.push({
+        telegramId: id,
+        usernames: dmT3Case.usernames || [],
+        emails: normalizeEmailList(dmT3Case.emails || []),
+        status: 'TIER3',
+        trustTier: 'unverified',
+        forumTier3: true,
+        sourceCount: 1 + (extInfo?.sourceCount || 0),
+        consensus: Boolean(extInfo && (1 + (extInfo.sourceCount || 0)) >= consensusMin),
+        reporters: dmT3Case.reporters || [dmT3Case.author || 'DonMatteoVPN'],
+        reporterCount: (dmT3Case.reporters || [dmT3Case.author || 'DonMatteoVPN']).length,
+        source: srcIds.join('+'),
+        sources: ['DonMatteo Tier 3 (мало пруфов)', ...extSourceNames],
+        inDonMatteo: true,
+        inBedolaga: inBed,
+        category: dmT3Case.category || 'other',
+        categoryLabel: getCategoryLabel(dmT3Case.category),
+        reason: buildCaseReasonLine(dmT3Case),
+        externalReason: extInfo ? extInfo.reason : null,
+        evidenceCount: (dmT3Case.evidence || []).length,
+        evidenceFolder: dmT3Case.evidenceFolder || null,
+        revoteRound: Number(dmT3Case.revoteRound || 0),
+        nextRevoteAt: dmT3Case.nextRevoteAt || null,
+        tier3ExpiresAt: dmT3Case.tier3ExpiresAt || null,
+        caseUrl: `${cleanPagesUrl}/#/case/${dmT3Case.telegramId}`,
+        updatedAt: dmT3Case.updatedAt || nowIso,
       });
     } else {
       const isTier2 = extInfo?.trustTier === 'verified' && !verifiedOnlyUnbannedIds.has(id);
@@ -1772,6 +2015,8 @@ function rebuildFeedsAndIndex() {
     tier1Count: verifiedSorted.length,
     tier2Count: activeExternalVerifiedIds.length,
     tier3ActiveCount: activeExternalUnverifiedIds.length,
+    tier3ForumCount: tier3ForumMap.size,
+    tier3ForumCases: allCases.filter((c) => c.status === 'TIER3').length,
     verifiedMergedCount: verifiedMergedSorted.length,
     consensusCount: consensusSorted.length,
     maxCount: maxSorted.length,
@@ -1818,6 +2063,11 @@ function rebuildFeedsAndIndex() {
         hadPastBan,
         unbanReasonType: c.status === 'UNBANNED' ? (c.unbanReasonType || 'pardoned') : null,
         expiresAt: c.status === 'BANNED' ? (c.expiresAt || null) : null,
+        revoteRound: Number(c.revoteRound || 0),
+        nextRevoteAt: c.status === 'TIER3' ? (c.nextRevoteAt || null) : null,
+        tier3ExpiresAt: c.status === 'TIER3' ? (c.tier3ExpiresAt || null) : null,
+        tier3Reason: c.status === 'TIER3' ? (c.tier3Reason || null) : null,
+        appealFromStatus: c.status === 'APPEALED' ? (c.appealFromStatus || null) : null,
         banCount: Number(c.banCount || 0),
         isRecidivist: Boolean(c.isRecidivist),
         inBedolagaUpstream: Boolean(c.inBedolagaUpstream),

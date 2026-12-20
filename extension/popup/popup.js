@@ -585,9 +585,11 @@
       const expStr = found.status === 'BANNED' && found.expiresAt ? new Date(found.expiresAt).toLocaleDateString('ru-RU') : '';
       const tierBadge = found.status === 'BANNED'
         ? `🔴 Tier 1${isRecid ? ` · 🔥 Рецидив ×${Math.max(2, Number(found.banCount) || 2)}` : ''}`
-        : ((found.status === 'PENDING' || found.status === 'APPEALED')
-          ? '🟣 Tier 4'
-          : (isAcq ? '✅ Оправдан (невиновность доказана)' : '⚪ Tier 5 · Помилован (ранее в ЧС)'));
+        : (found.status === 'TIER3'
+          ? '🟠 Tier 3 · Мало пруфов (форум)'
+          : ((found.status === 'PENDING' || found.status === 'APPEALED')
+            ? '🟣 Tier 4'
+            : (isAcq ? '✅ Оправдан (невиновность доказана)' : '⚪ Tier 5 · Помилован (ранее в ЧС)')));
       title.textContent = `${tierBadge} · ID ${found.telegramId}${expStr ? ` · ⏳ до ${expStr}` : ''}${repCnt > 1 ? ` · Жалоб: ${repCnt}` : ''}`;
       const cleanUsers = (found.usernames || []).map((u) => String(u || '').replace(/^@+/, '').trim()).filter(Boolean);
       if (cleanUsers.length) {
@@ -972,6 +974,7 @@
       const c = cases.find((x) => String(x.telegramId) === d || (x.usernames || []).some((u) => String(u).replace(/^@+/, '').toLowerCase() === low) || (x.emails || []).some((em) => String(em).toLowerCase() === low));
       if (c) {
         if (c.status === 'BANNED') return { q: tok, id: String(c.telegramId), kind: 't1', lbl: 'Tier 1 ЧС', cls: 'dm-bulk-t1' };
+        if (c.status === 'TIER3') return { q: tok, id: String(c.telegramId), kind: 't3', lbl: 'Tier 3 (форум)', cls: 'dm-bulk-t3' };
         if (c.status === 'PENDING' || c.status === 'APPEALED') return { q: tok, id: String(c.telegramId), kind: 't4', lbl: 'Tier 4', cls: 'dm-bulk-t2' };
         const acq = String(c.unbanReasonType || c.lastVerdict?.unbanReasonType || '').toLowerCase() === 'acquitted';
         return { q: tok, id: String(c.telegramId), kind: acq ? 'acq' : 'par', lbl: acq ? 'Оправдан' : 'Помилован', cls: acq ? 'dm-bulk-ok' : 'dm-bulk-pardon' };

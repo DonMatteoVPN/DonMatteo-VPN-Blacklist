@@ -421,7 +421,7 @@
         for (const oneId of allIds) unbannedIdSet.add(oneId);
         if (!c.hadPastBan) continue;
       }
-      if (!['BANNED', 'PENDING', 'APPEALED', 'UNBANNED'].includes(c.status)) continue;
+      if (!['BANNED', 'TIER3', 'PENDING', 'APPEALED', 'UNBANNED'].includes(c.status)) continue;
 
       for (const oneId of allIds) idCaseMap.set(oneId, c);
       for (const u of (c.usernames || [])) {
@@ -506,31 +506,40 @@
     const hl = getHighlightPrefs();
     const repCnt = c.reporterCount || (c.reporters || []).length || 1;
     const isBanned = c.status === 'BANNED';
+    const isTier3Forum = c.status === 'TIER3';
     const isAppealed = c.status === 'APPEALED';
     const isVoting = c.status === 'PENDING' || isAppealed;
-    const isAcquitted = !isBanned && !isVoting && String(c.unbanReasonType || c.lastVerdict?.unbanReasonType || '').toLowerCase() === 'acquitted';
+    const isAcquitted = !isBanned && !isTier3Forum && !isVoting && String(c.unbanReasonType || c.lastVerdict?.unbanReasonType || '').toLowerCase() === 'acquitted';
     const isRecidivist = Boolean(c.isRecidivist || Number(c.banCount) > 1);
     const recidivistCount = Math.max(2, Number(c.banCount) || 2);
     const expiresLabel = (isBanned && c.expiresAt) ? formatDateShort(c.expiresAt) : '';
+    const t3ExpLabel = (isTier3Forum && c.tier3ExpiresAt) ? formatDateShort(c.tier3ExpiresAt) : '';
     if (isBanned && !hl.tier1) return null;
+    if (isTier3Forum && !hl.tier3) return null;
     if (isVoting && !hl.tier4) return null;
-    if (!isBanned && !isVoting && !hl.tier5) return null;
-    const theme = isBanned ? 'red' : (isAppealed ? 'purple' : (isVoting ? 'purple' : 'green'));
+    if (!isBanned && !isTier3Forum && !isVoting && !hl.tier5) return null;
+    const theme = isBanned ? 'red' : (isTier3Forum ? 'orange' : (isAppealed ? 'purple' : (isVoting ? 'purple' : 'green')));
     const markClass = isBanned
       ? 'dm-bl-hit dm-bl-t1'
-      : (isVoting ? 'dm-bl-hit dm-bl-t4 dm-bl-purple' : (isAcquitted ? 'dm-bl-hit dm-bl-t5 dm-bl-t5-ok' : 'dm-bl-hit dm-bl-t5 dm-bl-past'));
-    const badgePrefix = isBanned ? 'ЧС (пруфы):' : (isAppealed ? 'Апелляция:' : (isVoting ? 'На проверке:' : (isAcquitted ? '✓ Оправдан:' : '📜 Помилован:')));
-    const shortTag = isBanned ? 'ЧС' : (isAppealed ? 'АПЕЛЛ.' : (isVoting ? 'ПРОВЕРКА' : (isAcquitted ? 'ОПРАВДАН' : 'ПОМИЛОВАН')));
+      : (isTier3Forum
+        ? 'dm-bl-hit dm-bl-t3'
+        : (isVoting ? 'dm-bl-hit dm-bl-t4 dm-bl-purple' : (isAcquitted ? 'dm-bl-hit dm-bl-t5 dm-bl-t5-ok' : 'dm-bl-hit dm-bl-t5 dm-bl-past')));
+    const badgePrefix = isBanned ? 'ЧС (пруфы):' : (isTier3Forum ? 'Tier 3 (мало пруфов):' : (isAppealed ? 'Апелляция:' : (isVoting ? 'На проверке:' : (isAcquitted ? '✓ Оправдан:' : '📜 Помилован:'))));
+    const shortTag = isBanned ? 'ЧС' : (isTier3Forum ? 'TIER 3' : (isAppealed ? 'АПЕЛЛ.' : (isVoting ? 'ПРОВЕРКА' : (isAcquitted ? 'ОПРАВДАН' : 'ПОМИЛОВАН'))));
     const headerTag = isBanned
       ? `Tier 1 · В ЧС${isRecidivist ? ` · Рецидив ×${recidivistCount}` : ''}`
-      : (isAppealed ? 'Tier 4 · Апелляция' : (isVoting ? 'Tier 4 · На проверке' : (isAcquitted ? '✓ Оправдан (апелляция)' : 'Tier 5 · Помилован')));
+      : (isTier3Forum
+        ? 'Tier 3 · Слабые пруфы (форум)'
+        : (isAppealed ? 'Tier 4 · Апелляция' : (isVoting ? 'Tier 4 · На проверке' : (isAcquitted ? '✓ Оправдан (апелляция)' : 'Tier 5 · Помилован'))));
     const statusLabel = isBanned
       ? `Подтверждённый ЧС DonMatteo (с пруфами)${expiresLabel ? ` · до ${expiresLabel}` : ''}${isRecidivist ? ` · Рецидив ×${recidivistCount}` : ''}`
-      : (isAppealed ? 'На апелляции' : (c.status === 'PENDING' ? 'На голосовании' : (isAcquitted ? 'Оправдан — невиновность доказана' : 'Помилован (ранее был в ЧС)')));
+      : (isTier3Forum
+        ? `Форум Tier 3 (мало пруфов · только в Max)${t3ExpLabel ? ` · до ${t3ExpLabel}` : ''}`
+        : (isAppealed ? 'На апелляции' : (c.status === 'PENDING' ? 'На голосовании' : (isAcquitted ? 'Оправдан — невиновность доказана' : 'Помилован (ранее был в ЧС)'))));
 
     return {
-      tier: isBanned ? 'tier1' : (isVoting ? 'tier4' : 'tier5'),
-      unbanReasonType: !isBanned && !isVoting ? (isAcquitted ? 'acquitted' : 'pardoned') : null,
+      tier: isBanned ? 'tier1' : (isTier3Forum ? 'tier3' : (isVoting ? 'tier4' : 'tier5')),
+      unbanReasonType: !isBanned && !isTier3Forum && !isVoting ? (isAcquitted ? 'acquitted' : 'pardoned') : null,
       isRecidivist,
       banCount: Number(c.banCount) || 0,
       expiresAt: c.expiresAt || null,

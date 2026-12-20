@@ -354,14 +354,32 @@ async function main() {
     await memberPage.screenshot({ path: path.join(SHOT_DIR, 'desktop-1440-case-9047932141-fixed.png'), fullPage: true });
     console.log('[E2E 4B] Case 9047932141 verified: 7 unique proofs (3 unique imgs), addition in main description, 0 system comments, removed reporter stayed removed!');
 
-    // 4C. Verify #/rules role-request & #/create form render cleanly without errors
-    await memberPage.goto(`${baseUrl}/#/rules`, { waitUntil: 'networkidle' });
+    // 4C. Verify #/rules?apply=role, #/bedolaga?apply=source, #/extension guide & #/create form render cleanly without errors
+    await memberPage.goto(`${baseUrl}/#/rules?apply=role`, { waitUntil: 'networkidle' });
+    await memberPage.waitForTimeout(450);
+    assert.ok(await memberPage.locator('#roleRequestForm').isVisible(), '#/rules?apply=role must auto-open #roleRequestForm');
+    assert.ok((await memberPage.locator('#view-rules').innerText()).includes('ненадёжные сервисы'), 'Rules page must explain broad anti-scam mission');
+    await memberPage.screenshot({ path: path.join(SHOT_DIR, 'desktop-1440-rules.png'), fullPage: true });
+    await memberPage.setViewportSize({ width: 390, height: 844 });
+    await memberPage.waitForTimeout(250);
+    await memberPage.screenshot({ path: path.join(SHOT_DIR, 'mobile-390-rules.png'), fullPage: false });
+    await memberPage.setViewportSize({ width: 1440, height: 900 });
+
+    await memberPage.goto(`${baseUrl}/#/extension`, { waitUntil: 'networkidle' });
     await memberPage.waitForTimeout(400);
+    const extPageTxt = await memberPage.locator('#view-extension').innerText();
+    assert.ok(extPageTxt.includes('Цветовые уровни подсветки') && extPageTxt.includes('Зачем нужно расширение'), 'Extension guide must include color legend and benefits');
+    await memberPage.screenshot({ path: path.join(SHOT_DIR, 'desktop-1440-extension.png'), fullPage: true });
+
+    await memberPage.goto(`${baseUrl}/#/bedolaga?apply=source`, { waitUntil: 'networkidle' });
+    await memberPage.waitForTimeout(450);
+    assert.ok(await memberPage.locator('#sourceRequestCard').isVisible(), '#/bedolaga?apply=source must auto-open #sourceRequestCard');
+
     await memberPage.goto(`${baseUrl}/#/create`, { waitUntil: 'networkidle' });
     await memberPage.waitForTimeout(400);
     const hasForm = await memberPage.locator('#formTgId').isVisible();
     assert.ok(hasForm, 'Create complaint form must render cleanly');
-    console.log('[E2E 4C] #/rules and #/create verified cleanly');
+    console.log('[E2E 4C] #/rules?apply=role, #/extension, #/bedolaga?apply=source and #/create verified cleanly');
 
     // 5. Admin tests ALL #/roles tabs + saves appealCooldownDays + adds/removes whitelist ID + forum category
     await adminPage.goto(`${baseUrl}/#/roles`, { waitUntil: 'networkidle' });

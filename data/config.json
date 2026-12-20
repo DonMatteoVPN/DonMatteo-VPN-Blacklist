@@ -92,6 +92,14 @@
       "maxAppealQuorum": 80
     },
     "autoPermanentOnRecidivism": true,
+    "autoTier3OnPartialQuorum": true,
+    "partialQuorumMinScore": 2,
+    "partialQuorumMinRatio": 0.7,
+    "revoteEnabled": true,
+    "revoteDelayHours": 72,
+    "maxRevoteRounds": 2,
+    "revoteOnNewEvidence": true,
+    "tier3TtlDays": 90,
     "tempBanPresetDays": [
       7,
       30,

@@ -336,3 +336,78 @@ test('Phase B: zero-hardcode whitelist, anti-poisoning quarantine + bypass, sour
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('Wave 2: TIER3 forum case routing (Max only, consensus overlap, appeal protection & TTL auto-expiry)', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dm-tier3-feeds-'));
+  try {
+    fs.mkdirSync(path.join(tmp, 'scripts'), { recursive: true });
+    fs.mkdirSync(path.join(tmp, 'data/cases'), { recursive: true });
+    fs.mkdirSync(path.join(tmp, 'feeds'), { recursive: true });
+    fs.copyFileSync(path.join(REPO_ROOT, 'scripts/judge.mjs'), path.join(tmp, 'scripts/judge.mjs'));
+
+    const cfg = {
+      serviceName: 'Test Tier 3',
+      pagesUrl: 'https://example.test/portal',
+      systemWhitelist: [{ id: '777000', label: 'TG' }],
+      externalPolicy: { consensusMinSources: 2 },
+      externalSources: [{ id: 'bed', name: 'Bed', trustTier: 'unverified', enabled: true }],
+      governance: { quorumMode: 'fixed', banQuorumScore: 6, tier3TtlDays: 90 },
+      categories: [{ id: 'fraud', label: 'Фрод' }],
+    };
+    fs.writeFileSync(path.join(tmp, 'data/config.json'), JSON.stringify(cfg, null, 2));
+    fs.writeFileSync(path.join(tmp, 'data/roles.json'), JSON.stringify({ roleDefinitions: [], assignments: {} }));
+    fs.writeFileSync(path.join(tmp, 'data/unbans.json'), JSON.stringify({ version: 2, entries: {} }));
+    fs.writeFileSync(path.join(tmp, 'feeds/external-sources.json'), JSON.stringify({
+      generatedAt: new Date().toISOString(),
+      sources: [{ id: 'bed', name: 'Bed', trustTier: 'unverified', enabled: true, status: 'ok', count: 1 }],
+      entries: {
+        '500000002': { reason: 'Overlap ext', trustTier: 'unverified', sourceCount: 1, sources: [{ id: 'bed', name: 'Bed', reason: 'Overlap ext', trustTier: 'unverified' }] },
+      },
+    }));
+
+    // 1. TIER3 forum-only (no overlap -> Max ONLY, NOT blacklist.txt/merged/consensus)
+    fs.writeFileSync(path.join(tmp, 'data/cases/500000001.json'), JSON.stringify({
+      telegramId: '500000001', status: 'TIER3', category: 'fraud', summary: 'Weak proof case',
+      tier3Reason: 'partial_quorum', tier3ExpiresAt: new Date(Date.now() + 86400_000 * 30).toISOString(),
+      evidence: [], timeline: [],
+    }));
+    // 2. TIER3 appealed (appealFromStatus='TIER3') WITH external overlap -> Max + Consensus (NOT Tier 1!)
+    fs.writeFileSync(path.join(tmp, 'data/cases/500000002.json'), JSON.stringify({
+      telegramId: '500000002', status: 'APPEALED', appealFromStatus: 'TIER3', category: 'fraud', summary: 'Appealed T3 overlap',
+      evidence: [], timeline: [],
+    }));
+    // 3. TIER3 with expired TTL -> auto-archived to REJECTED (AUTO_TIER3_EXPIRED), dropped from Max
+    fs.writeFileSync(path.join(tmp, 'data/cases/500000003.json'), JSON.stringify({
+      telegramId: '500000003', status: 'TIER3', category: 'fraud', summary: 'Expired T3',
+      tier3ExpiresAt: new Date(Date.now() - 3600_000).toISOString(),
+      evidence: [], timeline: [],
+    }));
+
+    await execFileAsync('node', ['scripts/judge.mjs', '--rebuild-only'], {
+      cwd: tmp,
+      env: { ...process.env, FORCE_SYNC: '1' },
+    });
+
+    const strictIds = parseFeedIds(path.join(tmp, 'blacklist.txt'));
+    const mergedIds = parseFeedIds(path.join(tmp, 'feeds/blacklist-merged.txt'));
+    const consensusIds = parseFeedIds(path.join(tmp, 'feeds/blacklist-consensus.txt'));
+    const maxIds = parseFeedIds(path.join(tmp, 'feeds/blacklist-max.txt'));
+
+    assert.equal(strictIds.length, 0, 'TIER3 & TIER3-appeal cases MUST NOT leak into strict blacklist.txt');
+    assert.equal(mergedIds.length, 0, 'TIER3 cases MUST NOT leak into blacklist-merged.txt');
+    assert.ok(!consensusIds.includes('500000001'), 'Forum-only TIER3 must NOT enter consensus without external overlap');
+    assert.ok(consensusIds.includes('500000002'), 'TIER3 with external overlap MUST enter consensus (>=2 sources)');
+    assert.ok(maxIds.includes('500000001') && maxIds.includes('500000002'), 'Active TIER3 cases MUST appear in blacklist-max.txt');
+    assert.ok(!maxIds.includes('500000003'), 'Expired TIER3 case MUST leave blacklist-max.txt');
+
+    const expCase = JSON.parse(fs.readFileSync(path.join(tmp, 'data/cases/500000003.json'), 'utf8'));
+    assert.equal(expCase.status, 'REJECTED');
+    assert.ok((expCase.timeline || []).some((e) => e.type === 'AUTO_TIER3_EXPIRED'));
+
+    const idx = JSON.parse(fs.readFileSync(path.join(tmp, 'data/index.json'), 'utf8'));
+    assert.equal(idx.stats.tier3ForumCount, 2);
+    assert.equal(idx.stats.tier3ForumCases, 1);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

@@ -832,6 +832,8 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
           });
         }
         else if (c.status === 'BANNED') triggered.push({ eventKey: `banDecided:${id}:${verdStamp}`, kind: 'banDecided', icon: '', title: `Вынесен бан: ID ${idLabel}${userTag}`, body: c.lastVerdict?.note || c.summary || 'Добавлен в чёрный список', url, telegramId: id });
+        else if (c.status === 'TIER3') triggered.push({ eventKey: `tier3:${id}:${verdStamp}`, kind: 'newReport', icon: '', title: `Tier 3 (мало пруфов): ID ${idLabel}${userTag}`, body: c.nextRevoteAt ? 'Перенесён в Tier 3 (Max) до повторного голосования' : (c.lastVerdict?.note || 'Добавлен в Tier 3 (только Max)'), url, telegramId: id });
+        else if (c.status === 'PENDING' && old.status === 'TIER3') triggered.push({ eventKey: `revote:${id}:${c.revoteRound || 1}`, kind: 'newReport', icon: '', title: `Повторное голосование: ID ${idLabel}${userTag}`, body: `Раунд ${(Number(c.revoteRound) || 1) + 1} — прежние голоса сохранены`, url, telegramId: id });
         else if (c.status === 'UNBANNED') triggered.push({ eventKey: `unbanDecided:${id}:${verdStamp}`, kind: 'unbanDecided', icon: '', title: `Бан снят: ID ${idLabel}${userTag}`, body: c.lastVerdict?.note || 'Пользователь разбанен', url, telegramId: id });
       }
       if ((c.evidenceCount || 0) > (old.evidenceCount || 0) || repCnt > (old.reporterCount || 1) || (c.lastProofAt && c.lastProofAt !== old.lastProofAt)) {
@@ -1332,8 +1334,10 @@ async function fetchDatabaseAndCheckUpdateInner() {
     const allUnbannedSet = new Set(unbannedAllSet);
     for (const c of cases) {
       const cIds = [String(c.telegramId), ...(Array.isArray(c.telegramIds) ? c.telegramIds.map(String) : [])].filter((x) => /^\d{5,15}$/.test(x) && !whitelistSet.has(x));
-      if (c.status === 'BANNED' || c.status === 'APPEALED') {
+      if (c.status === 'BANNED' || (c.status === 'APPEALED' && c.appealFromStatus !== 'TIER3')) {
         for (const id of cIds) { dmActiveSet.add(id); allUnbannedSet.delete(id); }
+      } else if (c.status === 'TIER3' || (c.status === 'APPEALED' && c.appealFromStatus === 'TIER3')) {
+        for (const id of cIds) { totalActiveSet.add(id); allUnbannedSet.delete(id); }
       } else if (c.status === 'UNBANNED') {
         for (const id of cIds) allUnbannedSet.add(id);
       }
@@ -1351,6 +1355,7 @@ async function fetchDatabaseAndCheckUpdateInner() {
       ...(index.stats || {}),
       totalCases: cases.length,
       banned: cases.filter((c) => c.status === 'BANNED').length,
+      tier3: cases.filter((c) => c.status === 'TIER3').length,
       pending: cases.filter((c) => c.status === 'PENDING').length,
       appealed: cases.filter((c) => c.status === 'APPEALED').length,
       unbanned: cases.filter((c) => c.status === 'UNBANNED').length,

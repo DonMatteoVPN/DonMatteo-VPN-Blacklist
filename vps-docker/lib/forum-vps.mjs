@@ -343,6 +343,11 @@ export function initForumVpsTables(db) {
   tryAlter("ALTER TABLE cases ADD COLUMN ban_count INTEGER NOT NULL DEFAULT 0");
   tryAlter("ALTER TABLE cases ADD COLUMN is_recidivist INTEGER NOT NULL DEFAULT 0");
   tryAlter("ALTER TABLE cases ADD COLUMN reporters_removed_json TEXT NOT NULL DEFAULT '[]'");
+  tryAlter("ALTER TABLE cases ADD COLUMN revote_round INTEGER NOT NULL DEFAULT 0");
+  tryAlter("ALTER TABLE cases ADD COLUMN next_revote_at TEXT");
+  tryAlter("ALTER TABLE cases ADD COLUMN tier3_expires_at TEXT");
+  tryAlter("ALTER TABLE cases ADD COLUMN tier3_reason TEXT");
+  tryAlter("ALTER TABLE cases ADD COLUMN appeal_from_status TEXT");
 }
 
 export function computeEffectiveQuorums(cfg, audienceMetrics = {}) {

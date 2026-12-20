@@ -94,6 +94,17 @@ test('5-tier classifier, systemWhitelist, split unbans and minUnverifiedSources 
   assert.equal(api.hasCase('777000'), false);
   assert.equal(api.hasExt('777000'), false);
 
+  // Wave 2: Forum TIER3 case classified as orange tier3 (and suppressed when hl.tier3=false)
+  const t3Case = { telegramId: '888111222', status: 'TIER3', summary: 'Weak proof scammer' };
+  api.setState({ systemWhitelist: [], unbannedIds: [], unbannedVerifiedOnlyIds: [], cases: [t3Case], externalMap: {} }, { highlightLevels: { tier1: true, tier2: true, tier3: true, tier4: true, tier5: true } });
+  assert.equal(api.hasCase('888111222'), true);
+  assert.equal(api.classifyCase(t3Case).tier, 'tier3');
+  assert.equal(api.classifyCase(t3Case).theme, 'orange');
+  assert.match(api.classifyCase(t3Case).markClass, /dm-bl-t3/);
+  api.setState({ systemWhitelist: [], unbannedIds: [], unbannedVerifiedOnlyIds: [], cases: [t3Case], externalMap: {} }, { highlightLevels: { tier1: true, tier2: true, tier3: false, tier4: true, tier5: true } });
+  assert.equal(api.classifyCase(t3Case), null);
+  api.setState(sampleDb, { highlightLevels: { tier1: true, tier2: true, tier3: true, tier4: true, tier5: true }, minUnverifiedSources: 1 });
+
   // Split unbans behavior
   assert.equal(api.hasExt('300000001'), false, 'scope=all suppresses ALL external tiers');
   assert.equal(api.hasExt('300000002'), false, 'scope=verified_only suppresses Tier 2 verified');

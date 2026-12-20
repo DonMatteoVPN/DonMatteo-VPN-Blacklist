@@ -25,6 +25,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { initForumVpsTables, createForumVpsHandler, computeEffectiveQuorums, importVercelDataFromSeed } from './lib/forum-vps.mjs';
+import { isForwardedMessage, evaluateBotLookupMessage } from './lib/bot-lookup.mjs';
 
 // Load local .env when running outside Docker
 const envPath = path.join(process.cwd(), '.env');
@@ -581,6 +582,11 @@ function rowToCase(r) {
     expiresAt: r.expires_at || null,
     banCount: Number(r.ban_count || 0),
     isRecidivist: Boolean(r.is_recidivist),
+    revoteRound: Number(r.revote_round || 0),
+    nextRevoteAt: r.next_revote_at || null,
+    tier3ExpiresAt: r.tier3_expires_at || null,
+    tier3Reason: r.tier3_reason || null,
+    appealFromStatus: r.appeal_from_status || null,
     lastVerdict: r.last_verdict_json ? JSON.parse(r.last_verdict_json) : null,
     lastProofAt: r.last_proof_at || null,
     commentCount,
@@ -617,13 +623,18 @@ function dedupeProofRefsVps(list) {
 function upsertCase(c) {
   const reps = Array.from(new Set((Array.isArray(c.reporters) ? c.reporters : [c.author || 'DonMatteoVPN']).filter(Boolean)));
   const timeline = Array.isArray(c.timeline) ? c.timeline : [];
-  const lastVerdict = timeline.slice().reverse().find((ev) => ev && /^((ADMIN|MOD|AUTO)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED))$/.test(ev.type || '')) || c.lastVerdict || null;
+  const lastVerdict = timeline.slice().reverse().find((ev) => ev && /^((ADMIN|MOD|AUTO)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED|TIER3))$/.test(ev.type || '')) || c.lastVerdict || null;
   const hadPastBan = Boolean(c.hadPastBan || c.status === 'BANNED' || timeline.some((ev) => /_BANNED$/.test(ev?.type || '')));
 
   const banCount = Number(c.banCount || 0) || (timeline.filter((ev) => /_BANNED$/.test(ev?.type || '')).length || (c.status === 'BANNED' ? 1 : 0));
   const isRecidivist = Boolean(c.isRecidivist || banCount >= 2);
   const unbanReasonType = c.status === 'UNBANNED' ? (c.unbanReasonType || (timeline.some((ev) => ev?.type === 'AUTO_UNBANNED' || ev?.type === 'APPEAL_OPENED') ? 'acquitted' : 'pardoned')) : null;
   const expiresAt = c.status === 'BANNED' ? (c.expiresAt || null) : null;
+  const revoteRound = Number(c.revoteRound || 0);
+  const nextRevoteAt = c.status === 'TIER3' ? (c.nextRevoteAt || null) : null;
+  const tier3ExpiresAt = c.status === 'TIER3' ? (c.tier3ExpiresAt || null) : null;
+  const tier3Reason = c.status === 'TIER3' ? (c.tier3Reason || null) : null;
+  const appealFromStatus = c.status === 'APPEALED' ? (c.appealFromStatus || null) : null;
 
   db.prepare(`
     INSERT INTO cases (
@@ -631,8 +642,9 @@ function upsertCase(c) {
       telegram_ids_json, usernames_json, emails_json, reporters_json, evidence_json, timeline_json,
       votes_json, active_issue_json, latest_issue_number, had_past_ban,
       unban_reason_type, expires_at, ban_count, is_recidivist, reporters_removed_json,
+      revote_round, next_revote_at, tier3_expires_at, tier3_reason, appeal_from_status,
       last_verdict_json, last_proof_at, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(telegram_id) DO UPDATE SET
       status = excluded.status,
       category = excluded.category,
@@ -654,6 +666,11 @@ function upsertCase(c) {
       ban_count = excluded.ban_count,
       is_recidivist = excluded.is_recidivist,
       reporters_removed_json = excluded.reporters_removed_json,
+      revote_round = excluded.revote_round,
+      next_revote_at = excluded.next_revote_at,
+      tier3_expires_at = excluded.tier3_expires_at,
+      tier3_reason = excluded.tier3_reason,
+      appeal_from_status = excluded.appeal_from_status,
       last_verdict_json = excluded.last_verdict_json,
       last_proof_at = excluded.last_proof_at,
       updated_at = excluded.updated_at
@@ -679,6 +696,11 @@ function upsertCase(c) {
     banCount,
     isRecidivist ? 1 : 0,
     JSON.stringify(Array.from(new Set((Array.isArray(c.reportersRemoved) ? c.reportersRemoved : []).map((x) => String(x || '').replace(/^@+/, '').trim().toLowerCase()).filter(Boolean)))),
+    revoteRound,
+    nextRevoteAt,
+    tier3ExpiresAt,
+    tier3Reason,
+    appealFromStatus,
     lastVerdict ? JSON.stringify(lastVerdict) : null,
     c.lastProofAt || null,
     c.createdAt || new Date().toISOString(),
@@ -731,7 +753,7 @@ function buildIndexJson() {
 
   const activeIds = new Set();
   const activeEmailSet = new Set();
-  for (const c of all.filter((x) => x.status === 'BANNED' || x.status === 'APPEALED')) {
+  for (const c of all.filter((x) => x.status === 'BANNED' || (x.status === 'APPEALED' && x.appealFromStatus !== 'TIER3'))) {
     const ids = normalizeTelegramIds([c.telegramId, ...(c.telegramIds || [])]).filter((id) => !whitelistSet.has(id));
     ids.forEach((id) => activeIds.add(id));
     if (ids.length > 0) normalizeEmails(c.emails).forEach((em) => activeEmailSet.add(em));
@@ -775,6 +797,16 @@ function buildIndexJson() {
       if (srcCount >= consensusMin) consensusSet.add(clean);
     }
   }
+  const tier3ForumIds = new Set();
+  for (const c of all.filter((x) => x.status === 'TIER3' || (x.status === 'APPEALED' && x.appealFromStatus === 'TIER3'))) {
+    for (const id of normalizeTelegramIds([c.telegramId, ...(c.telegramIds || [])])) {
+      if (whitelistSet.has(id) || activeIds.has(id) || allUnbannedSet.has(id)) continue;
+      tier3ForumIds.add(id);
+      maxSet.add(id);
+      const extHit = ext.entries?.[id];
+      if (extHit && (1 + (extHit.sourceCount || (extHit.sources || []).length || 1)) >= consensusMin) consensusSet.add(id);
+    }
+  }
   const nowMs = Date.now();
   return {
     generatedAt: new Date().toISOString(),
@@ -790,6 +822,8 @@ function buildIndexJson() {
       tier1Count: activeIds.size,
       tier2Count,
       tier3ActiveCount,
+      tier3ForumCount: tier3ForumIds.size,
+      tier3ForumCases: all.filter((c) => c.status === 'TIER3').length,
       verifiedMergedCount: verifiedMergedSet.size,
       consensusCount: consensusSet.size,
       maxCount: maxSet.size,
@@ -819,6 +853,11 @@ function buildIndexJson() {
       hadPastBan: c.hadPastBan,
       unbanReasonType: c.unbanReasonType || null,
       expiresAt: c.expiresAt || null,
+      revoteRound: Number(c.revoteRound || 0),
+      nextRevoteAt: c.status === 'TIER3' ? (c.nextRevoteAt || null) : null,
+      tier3ExpiresAt: c.status === 'TIER3' ? (c.tier3ExpiresAt || null) : null,
+      tier3Reason: c.status === 'TIER3' ? (c.tier3Reason || null) : null,
+      appealFromStatus: c.status === 'APPEALED' ? (c.appealFromStatus || null) : null,
       banCount: Number(c.banCount || 0),
       isRecidivist: Boolean(c.isRecidivist),
       inBedolagaUpstream: c.inBedolagaUpstream,
@@ -867,12 +906,20 @@ function rebuildAllFeedsFiles() {
   const consensusMin = Math.max(2, Number(cfg.externalPolicy?.consensusMinSources) || 2);
   const cfgTierMap = new Map((Array.isArray(cfg.externalSources) ? cfg.externalSources : []).map((s) => [String(s?.id || '').toLowerCase(), String(s?.trustTier || '').toLowerCase() === 'verified' ? 'verified' : 'unverified']));
 
-  const activeBanned = all.filter((c) => c.status === 'BANNED' || c.status === 'APPEALED');
+  const activeBanned = all.filter((c) => c.status === 'BANNED' || (c.status === 'APPEALED' && c.appealFromStatus !== 'TIER3'));
   const activeMap = new Map();
   for (const c of activeBanned) {
     for (const oneId of normalizeTelegramIds([c.telegramId, ...(c.telegramIds || [])])) {
       if (whitelistSet.has(oneId)) continue;
       if (!activeMap.has(oneId)) activeMap.set(oneId, c);
+    }
+  }
+  const activeTier3Forum = all.filter((c) => c.status === 'TIER3' || (c.status === 'APPEALED' && c.appealFromStatus === 'TIER3'));
+  const tier3ForumMap = new Map();
+  for (const c of activeTier3Forum) {
+    for (const oneId of normalizeTelegramIds([c.telegramId, ...(c.telegramIds || [])])) {
+      if (whitelistSet.has(oneId) || activeMap.has(oneId)) continue;
+      if (!tier3ForumMap.has(oneId)) tier3ForumMap.set(oneId, c);
     }
   }
   const allUnbannedSet = new Set();
@@ -959,6 +1006,18 @@ function rebuildAllFeedsFiles() {
     }
   }
 
+  for (const id of Array.from(tier3ForumMap.keys()).sort((a, b) => Number(a) - Number(b))) {
+    if (allUnbannedSet.has(id)) continue;
+    const c = tier3ForumMap.get(id);
+    const e = extEntries[id] || null;
+    const caseUrl = `${PUBLIC_BASE_URL}/#/case/${c.telegramId}`;
+    if (!maxMap.has(id)) maxMap.set(id, `[Tier3/Forum: мало пруфов] ${getCategoryLabel(c.category)} — ${caseUrl}`);
+    if (e && (1 + (e.sourceCount || (e.sources || []).length || 1)) >= consensusMin && !consensusMap.has(id)) {
+      const extTag = (e.sources || []).map((s) => s.name).join(' + ') || 'External';
+      consensusMap.set(id, `[Consensus/Tier3: DonMatteo + ${extTag}] ${getCategoryLabel(c.category)} — ${caseUrl}`);
+    }
+  }
+
   const externalMergedTxt = [
     '# DonMatteo Eco System — VPN Blacklist — Tier 2: Проверенные внешние источники',
     `# Активных ID: ${activeExtVerified.length} | Обновлено (UTC): ${nowIso}`,
@@ -1003,6 +1062,7 @@ function rebuildAllFeedsFiles() {
 
   const richEntries = maxSorted.map((id) => {
     const dm = activeMap.get(id);
+    const dmT3 = !dm ? tier3ForumMap.get(id) : null;
     const e = extEntries[id] || null;
     const extNames = e ? (e.sources || []).map((s) => s.name) : [];
     if (dm) {
@@ -1014,6 +1074,20 @@ function rebuildAllFeedsFiles() {
         category: dm.category, categoryLabel: getCategoryLabel(dm.category),
         reason: reasonFor(dm), evidenceCount: dm.evidence.length, evidenceFolder: dm.evidenceFolder,
         caseUrl: `${PUBLIC_BASE_URL}/#/case/${id}`, updatedAt: dm.updatedAt,
+      };
+    }
+    if (dmT3) {
+      return {
+        telegramId: id, usernames: dmT3.usernames, emails: dmT3.emails, status: 'TIER3',
+        trustTier: 'unverified', forumTier3: true,
+        sourceCount: 1 + (e?.sourceCount || e?.sources?.length || 0),
+        consensus: Boolean(e && (1 + (e.sourceCount || e.sources?.length || 0)) >= consensusMin),
+        reporters: dmT3.reporters, reporterCount: dmT3.reporters.length,
+        sources: ['DonMatteo Tier 3 (мало пруфов)', ...extNames], inDonMatteo: true,
+        category: dmT3.category, categoryLabel: getCategoryLabel(dmT3.category),
+        reason: reasonFor(dmT3), evidenceCount: dmT3.evidence.length, evidenceFolder: dmT3.evidenceFolder,
+        revoteRound: Number(dmT3.revoteRound || 0), nextRevoteAt: dmT3.nextRevoteAt || null, tier3ExpiresAt: dmT3.tier3ExpiresAt || null,
+        caseUrl: `${PUBLIC_BASE_URL}/#/case/${dmT3.telegramId}`, updatedAt: dmT3.updatedAt,
       };
     }
     const isT2 = activeExtVerified.includes(id);
@@ -1045,7 +1119,7 @@ function rebuildAllFeedsFiles() {
     stats: {
       totalActive: richEntries.length, donmatteoVerified: verifiedSorted.length,
       verifiedMerged: verifiedMergedSorted.length, tier2ExternalVerified: activeExtVerified.length,
-      tier3ExternalUnverified: activeExtUnverified.length, consensusCount: consensusSorted.length,
+      tier3ExternalUnverified: activeExtUnverified.length, tier3ForumCount: tier3ForumMap.size, consensusCount: consensusSorted.length,
       maxCount: maxSorted.length, systemWhitelistCount: whitelistSet.size,
       externalUpstreamOnly: maxSorted.length - verifiedSorted.length,
     },
@@ -1095,63 +1169,6 @@ async function tgBotApi(method, body) {
   return json.result;
 }
 
-function buildBotLookupReply(queryRaw) {
-  const raw = String(queryRaw || '').trim().replace(/^\/check\s+/i, '').replace(/^@/, '');
-  const cleanId = raw.replace(/\D/g, '');
-  const isId = /^\d{4,15}$/.test(cleanId) && cleanId === raw;
-  const low = raw.toLowerCase();
-  const cfg = getConfig();
-  const wlList = Array.isArray(cfg?.systemWhitelist) ? cfg.systemWhitelist : [];
-  if (isId && wlList.some((w) => String(typeof w === 'object' ? w?.id : w || '').replace(/\D/g, '') === cleanId)) {
-    return {
-      text: `🛡 <b>Системный аккаунт (Белый список)</b>\nID: <code>${cleanId}</code>\nЗащищён от попадания во все фиды.`,
-      url: `${PUBLIC_BASE_URL}/#/bedolaga`,
-    };
-  }
-  const cases = getAllCases();
-  const found = cases.find((c) =>
-    (isId && (String(c.telegramId) === cleanId || (c.telegramIds || []).includes(cleanId))) ||
-    (c.usernames || []).some((u) => String(u).toLowerCase() === low) ||
-    (c.emails || []).some((e) => String(e).toLowerCase() === low)
-  );
-  if (found) {
-    let badge = '⚪ В архиве';
-    if (found.status === 'BANNED') badge = `🔴 Tier 1 — В ЧС (DonMatteo, с пруфами)${found.isRecidivist ? ` · 🔥 Рецидив ×${found.banCount}` : ''}`;
-    else if (found.status === 'APPEALED') badge = '🟣 Tier 4 — На апелляции';
-    else if (found.status === 'PENDING') badge = '🟣 Tier 4 — На проверке';
-    else if (found.status === 'UNBANNED') {
-      badge = found.unbanReasonType === 'acquitted'
-        ? '✅ Оправдан (невиновность доказана)'
-        : '📜 Ранее в ЧС · Помилован';
-    }
-    const expTxt = (found.status === 'BANNED' && found.expiresAt) ? `\n⏳ Срок до: ${String(found.expiresAt).slice(0, 10)}` : '';
-    return {
-      text: `<b>${badge}</b>\nID: <code>${escapeHtml(found.telegramId)}</code>\nКатегория: ${escapeHtml(getCategoryLabel(found.category))}${expTxt}\nПричина: ${escapeHtml(String(found.summary || '').slice(0, 200))}`,
-      url: `${PUBLIC_BASE_URL}/#/case/${found.telegramId}`,
-    };
-  }
-  const ext = kvGet('external_sources', { entries: {} });
-  const unbans = kvGet('unbans', { entries: {} });
-  const unbRec = isId ? unbans?.entries?.[cleanId] : null;
-  if (unbRec && unbRec.scope === 'all') {
-    const lbl = unbRec.unbanType === 'acquitted' ? '✅ Оправдан (невиновность доказана)' : '📜 Помилован (снят из всех баз)';
-    return { text: `<b>${lbl}</b>\nID: <code>${cleanId}</code>\nПричина: ${escapeHtml(String(unbRec.reason || '').slice(0, 180))}`, url: `${PUBLIC_BASE_URL}/#/bedolaga/${cleanId}` };
-  }
-  const extHit = isId ? ext?.entries?.[cleanId] : null;
-  if (extHit) {
-    const isVer = String(extHit.trustTier || '').toLowerCase() === 'verified' && !(unbRec && unbRec.scope === 'verified_only');
-    const srcs = (extHit.sources || []).map((s) => s.name || s.id).join(', ') || 'внешняя база';
-    const cnt = Number(extHit.sourceCount || (extHit.sources || []).length || 1);
-    const badge = isVer ? '🔵 Tier 2 — Внешний ЧС (с пруфами)' : `🟠 Tier 3 — Без строгих пруфов${cnt >= 2 ? ` (🔥 ×${cnt} баз)` : ''}`;
-    return { text: `<b>${badge}</b>\nID: <code>${cleanId}</code>\nИсточники: ${escapeHtml(srcs)}\nПричина: ${escapeHtml(String(extHit.reason || '').slice(0, 180))}`, url: `${PUBLIC_BASE_URL}/#/bedolaga/${cleanId}` };
-  }
-  return {
-    text: `🟢 <b>Не найден в ЧС</b>\nЗапрос: <code>${escapeHtml(raw)}</code>\nСовпадений в DonMatteo и внешних базах нет.`,
-    url: `${PUBLIC_BASE_URL}/#/create?${isId ? `id=${cleanId}` : `user=${encodeURIComponent(raw)}`}`,
-    createBtn: true,
-  };
-}
-
 async function handleTelegramBotMessage(msg) {
   if (!msg?.chat) return;
   const cid = String(msg.chat.id);
@@ -1159,32 +1176,50 @@ async function handleTelegramBotMessage(msg) {
   if (fromIdStr) {
     const banRow = db.prepare('SELECT reason FROM platform_bans WHERE active = 1 AND (lower(ban_key) = ? OR lower(ban_key) = ? OR telegram_id = ?)').get(fromIdStr, `tg:${fromIdStr}`, fromIdStr);
     if (banRow) {
-      await tgBotApi('sendMessage', { chat_id: cid, text: `Доступ к боту ограничен: ${banRow.reason || 'аккаунт заблокирован на платформе'}.` }).catch(() => {});
+      await tgBotApi('sendMessage', { chat_id: cid, text: `Доступ к боту ограничен: ${banRow.reason || 'аккаунт заблокирован на платформе'}.` }).catch((err) => console.error('[BOT] ban notice error:', err?.message || err));
       return;
     }
   }
-  const fwdUser = msg.forward_from || (msg.forward_origin?.type === 'user' ? msg.forward_origin.sender_user : null);
   const txt = String(msg.text || msg.caption || '').trim();
-  if (/^\/(start|id|app)\b/i.test(txt)) {
+  if (!isForwardedMessage(msg) && /^\/(start|id|app)\b/i.test(txt)) {
     await tgBotApi('sendMessage', {
       chat_id: cid, parse_mode: 'HTML',
-      text: `<b>DonMatteo Eco System — VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Ваш Telegram Chat ID:</b> <code>${cid}</code>\n\nОтправьте ID, @username, email или <b>перешлите сообщение</b> для мгновенной проверки!`,
+      text: `<b>DonMatteo Eco System — VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Ваш Telegram Chat ID:</b> <code>${cid}</code>\n\nОтправьте ID, @username, email, команду <code>/check</code> или <b>перешлите сообщение</b> — бот проверит и автора, и всех упомянутых в тексте!`,
       reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}` } }]] },
-    }).catch(() => {});
+    }).catch((err) => console.error('[BOT] welcome error:', err?.message || err));
     return;
   }
   const cfg = getConfig();
-  if (cfg.botLookupEnabled === false) return;
-  const query = fwdUser?.id ? String(fwdUser.id) : txt;
-  if (!query || query.length < 3 || /^\/(?!check\b)/i.test(query)) return;
-  const looksLikeLookup = Boolean(fwdUser?.id) || /^\/check\b/i.test(query) || /^\d{4,15}$/.test(query) || /^@[A-Za-z0-9_]{3,64}$/.test(query) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(query);
-  if (!looksLikeLookup) return;
-  const res = buildBotLookupReply(query);
-  await tgBotApi('sendMessage', {
-    chat_id: cid, parse_mode: 'HTML', disable_web_page_preview: true,
-    text: res.text,
-    reply_markup: { inline_keyboard: [[{ text: res.createBtn ? '⚠ Подать жалобу' : 'Открыть карточку ↗', url: res.url }]] },
-  }).catch(() => {});
+  const result = evaluateBotLookupMessage(msg, {
+    cfg,
+    cases: getAllCases(),
+    ext: kvGet('external_sources', { entries: {} }),
+    unbans: kvGet('unbans', { entries: {} }),
+    portalUrl: PUBLIC_BASE_URL,
+    categoryLabelFn: getCategoryLabel,
+  });
+  if (!result) return;
+  try {
+    await tgBotApi('sendMessage', {
+      chat_id: cid,
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
+      text: result.text,
+      reply_markup: result.replyMarkup,
+    });
+  } catch (err) {
+    console.error('[BOT] HTML sendMessage failed, retrying plain text:', err?.message || err);
+    try {
+      await tgBotApi('sendMessage', {
+        chat_id: cid,
+        disable_web_page_preview: true,
+        text: result.plainText || result.text.replace(/<[^>]+>/g, ''),
+        reply_markup: result.replyMarkup,
+      });
+    } catch (err2) {
+      console.error('[BOT] Plain sendMessage failed:', err2?.message || err2);
+    }
+  }
 }
 
 function parseVpsAuthorLogins(raw) {
@@ -1328,54 +1363,143 @@ function evaluateCaseQuorum(caseObj) {
   const quorum = isAppeal ? effQ.appealQuorum : effQ.banQuorum;
   const minRatio = Number(isAppeal ? (gov.appealMinApprovalRatio ?? 0.75) : (gov.banMinApprovalRatio ?? 0.75));
   const winMs = Number(isAppeal ? (gov.appealVotingWindowHours ?? 48) : (gov.banVotingWindowHours ?? 24)) * 3600_000;
+  const autoTier3Partial = gov.autoTier3OnPartialQuorum !== false;
+  const partialMinScore = Math.max(1, Number(gov.partialQuorumMinScore ?? 2));
+  const partialMinRatio = Math.min(1, Math.max(0.5, Number(gov.partialQuorumMinRatio ?? 0.7)));
+  const revoteEnabled = gov.revoteEnabled !== false;
+  const revoteDelayMs = Math.max(1, Number(gov.revoteDelayHours ?? 72)) * 3600_000;
+  const maxRevoteRounds = Math.max(0, Number(gov.maxRevoteRounds ?? 2));
+  const tier3TtlDays = Math.max(0, Number(gov.tier3TtlDays ?? 90));
 
   const tally = computeVotesForIssue(caseObj.activeIssue.number);
   caseObj.votes = tally;
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+
+  // If paused in Tier 3 waiting for next revote round, trigger revote once nextRevoteAt arrives (preserving votes!)
+  if (!isAppeal && caseObj.status === 'TIER3' && caseObj.activeIssue.pausedForRevote) {
+    if (caseObj.nextRevoteAt && nowMs >= (Date.parse(caseObj.nextRevoteAt) || Infinity)) {
+      const nextRound = Number(caseObj.revoteRound || 1) + 1;
+      caseObj.status = 'PENDING';
+      caseObj.nextRevoteAt = null;
+      caseObj.tier3ExpiresAt = null;
+      caseObj.revoteRound = nextRound;
+      caseObj.activeIssue = {
+        ...caseObj.activeIssue,
+        pausedForRevote: false,
+        revoteRound: nextRound,
+        nextRevoteAt: null,
+        expiresAt: new Date(nowMs + winMs).toISOString(),
+      };
+      caseObj.timeline = Array.isArray(caseObj.timeline) ? caseObj.timeline : [];
+      caseObj.timeline.push({
+        eventKey: `revote-${caseObj.activeIssue.number}-r${nextRound}`,
+        type: 'AUTO_REVOTE_STARTED',
+        at: nowIso,
+        actor: 'DonMatteo Blacklist Judge',
+        issueNumber: caseObj.activeIssue.number,
+        scoreFor: tally.scoreFor,
+        scoreAgainst: tally.scoreAgainst,
+        note: `Повторное голосование (раунд ${nextRound}/${1 + maxRevoteRounds}): прежние голоса сохранены`,
+      });
+      caseObj.updatedAt = nowIso;
+      upsertCase(caseObj);
+      rebuildAllFeedsFiles();
+      broadcastSse({ type: 'case_updated', telegramId: caseObj.telegramId, status: 'PENDING', revoteRound: nextRound });
+      return true;
+    }
+    upsertCase(caseObj);
+    return false;
+  }
+
   const total = tally.scoreFor + tally.scoreAgainst;
   const rFor = total > 0 ? tally.scoreFor / total : 0;
   const rAgainst = total > 0 ? tally.scoreAgainst / total : 0;
-  const createdMs = Date.parse(caseObj.activeIssue.createdAt || caseObj.createdAt || '') || Date.now();
-  const expired = Date.now() >= createdMs + winMs;
+  const createdMs = Date.parse(caseObj.activeIssue.roundStartedAt || caseObj.activeIssue.createdAt || caseObj.createdAt || '') || nowMs;
+  const expired = nowMs >= (Date.parse(caseObj.activeIssue.expiresAt || '') || (createdMs + winMs));
 
   let nextStatus = null; let evType = null;
+  let pausedForRevote = false;
   if (!isAppeal) {
     if (total >= quorum && rFor >= minRatio) { nextStatus = 'BANNED'; evType = 'AUTO_BANNED'; }
-    else if ((total >= quorum && rAgainst >= minRatio) || expired) { nextStatus = 'REJECTED'; evType = 'AUTO_REJECTED'; }
+    else if (total >= quorum && rAgainst >= minRatio) { nextStatus = 'REJECTED'; evType = 'AUTO_REJECTED'; }
+    else if (expired) {
+      if (autoTier3Partial && tally.scoreFor >= partialMinScore && rFor >= partialMinRatio) {
+        const completedRound = Number(caseObj.revoteRound || 0) + 1;
+        caseObj.revoteRound = completedRound;
+        caseObj.tier3Reason = 'partial_quorum';
+        nextStatus = 'TIER3';
+        evType = 'AUTO_TIER3';
+        if (revoteEnabled && completedRound <= maxRevoteRounds) {
+          pausedForRevote = true;
+          caseObj.nextRevoteAt = new Date(nowMs + revoteDelayMs).toISOString();
+          caseObj.tier3ExpiresAt = null;
+        } else {
+          caseObj.nextRevoteAt = null;
+          caseObj.tier3ExpiresAt = tier3TtlDays > 0 ? new Date(nowMs + tier3TtlDays * 86400_000).toISOString() : null;
+        }
+      } else {
+        nextStatus = 'REJECTED';
+        evType = 'AUTO_REJECTED';
+      }
+    }
   } else {
     if (total >= quorum && rFor >= minRatio) { nextStatus = 'UNBANNED'; evType = 'AUTO_UNBANNED'; }
-    else if ((total >= quorum && rAgainst >= minRatio) || expired) { nextStatus = 'BANNED'; evType = 'AUTO_APPEAL_DENIED'; }
+    else if ((total >= quorum && rAgainst >= minRatio) || expired) {
+      nextStatus = caseObj.appealFromStatus === 'TIER3' ? 'TIER3' : 'BANNED';
+      evType = 'AUTO_APPEAL_DENIED';
+    }
   }
 
   if (nextStatus) {
+    const issNum = caseObj.activeIssue.number;
     caseObj.status = nextStatus;
     if (nextStatus === 'BANNED' && evType === 'AUTO_BANNED') {
       caseObj.banCount = (Number(caseObj.banCount) || 0) + 1;
       caseObj.hadPastBan = true;
       caseObj.isRecidivist = caseObj.banCount >= 2;
       caseObj.unbanReasonType = null;
+      caseObj.nextRevoteAt = null;
+      caseObj.tier3ExpiresAt = null;
+      caseObj.tier3Reason = null;
+      caseObj.appealFromStatus = null;
       if (caseObj.isRecidivist && gov.autoPermanentOnRecidivism !== false) caseObj.expiresAt = null;
     } else if (nextStatus === 'UNBANNED') {
       caseObj.unbanReasonType = 'acquitted';
       caseObj.expiresAt = null;
+      caseObj.nextRevoteAt = null;
+      caseObj.tier3ExpiresAt = null;
+      caseObj.appealFromStatus = null;
+    } else if (nextStatus === 'TIER3' && evType === 'AUTO_APPEAL_DENIED') {
+      caseObj.appealFromStatus = null;
     }
-    const issNum = caseObj.activeIssue.number;
-    caseObj.activeIssue = null;
+    if (pausedForRevote) {
+      caseObj.activeIssue = {
+        ...caseObj.activeIssue,
+        pausedForRevote: true,
+        revoteRound: caseObj.revoteRound,
+        nextRevoteAt: caseObj.nextRevoteAt,
+      };
+    } else {
+      caseObj.activeIssue = null;
+    }
     caseObj.timeline = Array.isArray(caseObj.timeline) ? caseObj.timeline : [];
     caseObj.timeline.push({
-      eventKey: `auto-${issNum}-${evType}`, type: evType, at: new Date().toISOString(),
+      eventKey: `auto-${issNum}-${evType}-r${caseObj.revoteRound || 0}`, type: evType, at: nowIso,
       actor: 'DonMatteo Blacklist Judge', issueNumber: issNum, scoreFor: tally.scoreFor, scoreAgainst: tally.scoreAgainst,
+      ...(pausedForRevote ? { note: `Недобор кворума (${total}/${quorum}) — перенесён в Tier 3 (Max), повторное голосование через ${Math.round(revoteDelayMs / 3600_000)} ч (прежние голоса сохранены)` } : {}),
     });
-    caseObj.updatedAt = new Date().toISOString();
+    caseObj.updatedAt = nowIso;
     upsertCase(caseObj);
     rebuildAllFeedsFiles();
-    broadcastSse({ type: 'case_updated', telegramId: caseObj.telegramId, status: nextStatus });
+    broadcastSse({ type: 'case_updated', telegramId: caseObj.telegramId, status: nextStatus, revoteRound: caseObj.revoteRound || 0, nextRevoteAt: caseObj.nextRevoteAt || null, tier3ExpiresAt: caseObj.tier3ExpiresAt || null });
     dispatchWebhooks(cfg, nextStatus === 'BANNED' ? 'banDecided' : 'unbanDecided', { telegramId: caseObj.telegramId, status: nextStatus, unbanReasonType: caseObj.unbanReasonType || null }).catch(() => {});
 
-    if (nextStatus === 'BANNED' || nextStatus === 'UNBANNED') {
-      notifyTelegramEvent(nextStatus === 'BANNED' ? 'banDecided' : 'unbanDecided', {
+    if (nextStatus === 'BANNED' || nextStatus === 'UNBANNED' || nextStatus === 'TIER3') {
+      notifyTelegramEvent(nextStatus === 'BANNED' ? 'banDecided' : (nextStatus === 'UNBANNED' ? 'unbanDecided' : 'newReport'), {
         telegramId: caseObj.telegramId, category: caseObj.category,
         url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/case/${caseObj.telegramId}`,
-        text: `<b>${nextStatus === 'BANNED' ? 'Вынесен бан (в ЧС)' : 'Бан снят (Разбанен)'}</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Telegram ID:</b> <code>${escapeHtml(caseObj.telegramId)}</code>\n<b>Голоса:</b> ЗА ${tally.scoreFor} / ПРОТИВ ${tally.scoreAgainst}`,
+        text: `<b>${nextStatus === 'BANNED' ? 'Вынесен бан (в ЧС)' : (nextStatus === 'TIER3' ? 'Перенесён в Tier 3 (мало пруфов · Max)' : 'Бан снят (Разбанен)')}</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Telegram ID:</b> <code>${escapeHtml(caseObj.telegramId)}</code>\n<b>Голоса:</b> ЗА ${tally.scoreFor} / ПРОТИВ ${tally.scoreAgainst}${pausedForRevote ? `\n<i>Повторный раунд через ${Math.round(revoteDelayMs / 3600_000)} ч (голоса сохранены)</i>` : ''}`,
       });
     }
     return true;
@@ -2229,6 +2353,9 @@ const server = http.createServer(async (req, res) => {
         caseObj.emails = normalizeEmails([...caseObj.emails, ...emails]);
         if (!isAppeal && !caseObj.reporters.some((r) => r.toLowerCase() === actorName.toLowerCase())) caseObj.reporters.push(actorName);
         caseObj.evidence = dedupeProofRefsVps([...caseObj.evidence, ...proofs]);
+        if (isAppeal && (caseObj.status === 'BANNED' || caseObj.status === 'TIER3')) {
+          caseObj.appealFromStatus = caseObj.status;
+        }
         caseObj.status = isAppeal ? 'APPEALED' : 'PENDING';
         caseObj.latestIssueNumber = issueNumber;
         caseObj.activeIssue = {
@@ -2306,6 +2433,34 @@ const server = http.createServer(async (req, res) => {
               at: nowIso, actor: actorName, issueNumber, note: parsed.note || 'Добавлены новые доказательства', evidence: addedProofs,
             });
             caseObj.lastProofAt = nowIso;
+            const govCfgP = getConfig().governance || {};
+            if (caseObj.status === 'TIER3' && addedProofs.length > 0 && govCfgP.revoteOnNewEvidence !== false) {
+              const winMsP = Number(govCfgP.banVotingWindowHours ?? 24) * 3600_000;
+              const nextRound = (Number(caseObj.revoteRound) || 0) + 1;
+              caseObj.status = 'PENDING';
+              caseObj.nextRevoteAt = null;
+              caseObj.tier3ExpiresAt = null;
+              caseObj.revoteRound = nextRound;
+              caseObj.activeIssue = {
+                number: Number(caseObj.latestIssueNumber || issueNumber),
+                type: 'report',
+                url: `${PUBLIC_BASE_URL}/#/case/${caseObj.telegramId}`,
+                author: caseObj.author || actorName,
+                createdAt: nowIso,
+                roundStartedAt: nowIso,
+                expiresAt: new Date(Date.now() + winMsP).toISOString(),
+                pausedForRevote: false,
+                revoteRound: nextRound,
+              };
+              caseObj.timeline.push({
+                eventKey: `revote-proof-${createdComment.id}`,
+                type: 'AUTO_REVOTE_STARTED',
+                at: nowIso,
+                actor: 'DonMatteo Blacklist Judge',
+                issueNumber,
+                note: `Новые доказательства добавлены — повторное голосование (раунд ${nextRound}), прежние голоса сохранены`,
+              });
+            }
             caseObj.updatedAt = nowIso;
             upsertCase(caseObj);
             rebuildAllFeedsFiles();
@@ -2390,7 +2545,7 @@ const server = http.createServer(async (req, res) => {
         }
 
         if (!caseObj) return json(404, { ok: false, error: 'Кейс не найден' });
-        if (cmd === '/unban' && caseObj.status === 'BANNED' && !caseObj.activeIssue && !perms.canDirectUnban) {
+        if (cmd === '/unban' && (caseObj.status === 'BANNED' || caseObj.status === 'TIER3') && !caseObj.activeIssue && !perms.canDirectUnban) {
           return json(403, { ok: false, error: 'Снятие бана напрямую без апелляции доступно только администратору.' });
         }
 
@@ -2398,10 +2553,16 @@ const server = http.createServer(async (req, res) => {
         const prefix = perms.canManageRoles ? 'ADMIN' : 'MOD';
         if (cmd === '/reopen') {
           const wasBanned = caseObj.status === 'BANNED';
+          const wasTier3 = caseObj.status === 'TIER3';
           const reopenStatus = wasBanned ? 'APPEALED' : 'PENDING';
           const gov = getConfig().governance || {};
           const winMs = Number(wasBanned ? (gov.appealVotingWindowHours ?? 48) : (gov.banVotingWindowHours ?? 24)) * 3600_000;
           const issNum = Number(caseObj.latestIssueNumber || nextIssueNumber());
+          if (wasTier3) {
+            caseObj.nextRevoteAt = null;
+            caseObj.tier3ExpiresAt = null;
+            caseObj.revoteRound = (Number(caseObj.revoteRound) || 0) + 1;
+          }
           caseObj.status = reopenStatus;
           caseObj.latestIssueNumber = issNum;
           caseObj.activeIssue = {
@@ -2410,7 +2571,10 @@ const server = http.createServer(async (req, res) => {
             url: `${PUBLIC_BASE_URL}/#/case/${tgId}`,
             author: caseObj.author || actorName,
             createdAt: nowIso,
+            roundStartedAt: nowIso,
             expiresAt: new Date(Date.now() + winMs).toISOString(),
+            pausedForRevote: false,
+            revoteRound: caseObj.revoteRound || 0,
           };
           caseObj.updatedAt = nowIso;
           caseObj.timeline.push({ eventKey: `reopen-${Date.now()}`, type: `${prefix}_REOPENED`, at: nowIso, actor: actorName, issueNumber: issNum, note: note || 'Обращение переоткрыто для повторного рассмотрения' });
@@ -2420,15 +2584,27 @@ const server = http.createServer(async (req, res) => {
           return json(200, { ok: true, status: reopenStatus, activeIssue: caseObj.activeIssue, updatedAt: nowIso });
         }
 
+        const isTier3Cmd = cmd === '/tier3' || cmd === '/ban3';
         const wasAppeal = caseObj.status === 'APPEALED' || caseObj.activeIssue?.type === 'appeal';
-        const nextStatus = (cmd === '/unban' || (cmd === '/approve' && wasAppeal))
-          ? 'UNBANNED'
-          : ((cmd === '/ban' || (cmd === '/approve' && !wasAppeal) || (cmd === '/deny' && wasAppeal)) ? 'BANNED' : 'REJECTED');
-        const evType = nextStatus === 'UNBANNED' ? `${prefix}_UNBANNED` : (cmd === '/deny' && wasAppeal ? `${prefix}_APPEAL_DENIED` : (nextStatus === 'BANNED' ? `${prefix}_BANNED` : `${prefix}_REJECTED`));
+        const appealBackStatus = caseObj.appealFromStatus === 'TIER3' ? 'TIER3' : 'BANNED';
+        const nextStatus = isTier3Cmd
+          ? 'TIER3'
+          : ((cmd === '/unban' || (cmd === '/approve' && wasAppeal))
+            ? 'UNBANNED'
+            : ((cmd === '/ban' || (cmd === '/approve' && !wasAppeal))
+              ? 'BANNED'
+              : ((cmd === '/deny' && wasAppeal) ? appealBackStatus : 'REJECTED')));
+        const evType = isTier3Cmd
+          ? `${prefix}_TIER3`
+          : (nextStatus === 'UNBANNED'
+            ? `${prefix}_UNBANNED`
+            : (cmd === '/deny' && wasAppeal ? `${prefix}_APPEAL_DENIED` : (nextStatus === 'BANNED' ? `${prefix}_BANNED` : `${prefix}_REJECTED`)));
 
         const caseObj_unbanType = body?.unbanType === 'acquitted' ? 'acquitted' : (body?.unbanType === 'pardoned' ? 'pardoned' : (wasAppeal ? 'acquitted' : 'pardoned'));
-        const durDays = Math.max(0, Math.min(3650, Number(body?.durationDays || 0)));
         const govCfg = getConfig().governance || {};
+        const durDays = Math.max(0, Math.min(3650, Number(body?.durationDays ?? 0)));
+        const t3DefaultDays = Math.max(0, Math.min(3650, Number(govCfg.tier3TtlDays ?? 90)));
+        const t3Days = body?.durationDays !== undefined ? durDays : t3DefaultDays;
         caseObj.status = nextStatus;
         caseObj.activeIssue = null;
         if (nextStatus === 'BANNED' && cmd !== '/deny') {
@@ -2436,22 +2612,39 @@ const server = http.createServer(async (req, res) => {
           caseObj.hadPastBan = true;
           caseObj.isRecidivist = caseObj.banCount >= 2;
           caseObj.unbanReasonType = null;
+          caseObj.nextRevoteAt = null;
+          caseObj.tier3ExpiresAt = null;
+          caseObj.tier3Reason = null;
+          caseObj.appealFromStatus = null;
           caseObj.expiresAt = (caseObj.isRecidivist && govCfg.autoPermanentOnRecidivism !== false)
             ? null
             : (durDays > 0 ? new Date(Date.now() + durDays * 86400_000).toISOString() : null);
+        } else if (nextStatus === 'TIER3') {
+          caseObj.tier3Reason = cmd === '/deny' ? (caseObj.tier3Reason || 'manual') : 'manual';
+          caseObj.nextRevoteAt = null;
+          caseObj.expiresAt = null;
+          caseObj.appealFromStatus = null;
+          caseObj.tier3ExpiresAt = t3Days > 0 ? new Date(Date.now() + t3Days * 86400_000).toISOString() : null;
         } else if (nextStatus === 'UNBANNED') {
           caseObj.unbanReasonType = caseObj_unbanType;
           caseObj.expiresAt = null;
+          caseObj.nextRevoteAt = null;
+          caseObj.tier3ExpiresAt = null;
+          caseObj.appealFromStatus = null;
+        } else {
+          caseObj.nextRevoteAt = null;
+          caseObj.tier3ExpiresAt = null;
+          caseObj.appealFromStatus = null;
         }
         caseObj.updatedAt = nowIso;
-        const verdictEv = { eventKey: `staff-${Date.now()}`, type: evType, at: nowIso, actor: actorName, note: note || 'Решение вынесено через панель управления', unbanReasonType: caseObj.unbanReasonType || null, expiresAt: caseObj.expiresAt || null };
+        const verdictEv = { eventKey: `staff-${Date.now()}`, type: evType, at: nowIso, actor: actorName, note: note || (nextStatus === 'TIER3' ? 'Перенесён в Tier 3 (мало пруфов · только Max)' : 'Решение вынесено через панель управления'), unbanReasonType: caseObj.unbanReasonType || null, expiresAt: caseObj.expiresAt || null, tier3ExpiresAt: caseObj.tier3ExpiresAt || null };
         caseObj.lastVerdict = { ...verdictEv };
         caseObj.timeline.push(verdictEv);
         upsertCase(caseObj);
         rebuildAllFeedsFiles();
-        forumVpsHandler.recordAuditLog({ actor: actorName, action: nextStatus === 'UNBANNED' ? (caseObj_unbanType === 'acquitted' ? 'case_acquit' : 'case_pardon') : 'case_decision', target: tgId, summary: `${evType} · ID ${tgId}${caseObj.expiresAt ? ` до ${caseObj.expiresAt.slice(0, 10)}` : ''}${note ? ` — ${note}` : ''}` });
-        dispatchWebhooks(getConfig(), nextStatus === 'BANNED' ? 'banDecided' : 'unbanDecided', { telegramId: tgId, status: nextStatus, unbanReasonType: caseObj.unbanReasonType || null, expiresAt: caseObj.expiresAt || null, isRecidivist: Boolean(caseObj.isRecidivist), actor: actorName }).catch(() => {});
-        broadcastSse({ type: 'case_updated', telegramId: tgId, status: nextStatus, lastVerdict: verdictEv, unbanReasonType: caseObj.unbanReasonType, expiresAt: caseObj.expiresAt, banCount: caseObj.banCount, isRecidivist: caseObj.isRecidivist });
+        forumVpsHandler.recordAuditLog({ actor: actorName, action: nextStatus === 'UNBANNED' ? (caseObj_unbanType === 'acquitted' ? 'case_acquit' : 'case_pardon') : (nextStatus === 'TIER3' ? 'case_tier3' : 'case_decision'), target: tgId, summary: `${evType} · ID ${tgId}${(caseObj.expiresAt || caseObj.tier3ExpiresAt) ? ` до ${String(caseObj.expiresAt || caseObj.tier3ExpiresAt).slice(0, 10)}` : ''}${note ? ` — ${note}` : ''}` });
+        dispatchWebhooks(getConfig(), nextStatus === 'BANNED' ? 'banDecided' : 'unbanDecided', { telegramId: tgId, status: nextStatus, unbanReasonType: caseObj.unbanReasonType || null, expiresAt: caseObj.expiresAt || null, tier3ExpiresAt: caseObj.tier3ExpiresAt || null, isRecidivist: Boolean(caseObj.isRecidivist), actor: actorName }).catch(() => {});
+        broadcastSse({ type: 'case_updated', telegramId: tgId, status: nextStatus, lastVerdict: verdictEv, unbanReasonType: caseObj.unbanReasonType, expiresAt: caseObj.expiresAt, tier3ExpiresAt: caseObj.tier3ExpiresAt, banCount: caseObj.banCount, isRecidivist: caseObj.isRecidivist });
 
         if (nextStatus === 'BANNED' || nextStatus === 'UNBANNED') {
           const allCaseIds = normalizeTelegramIds([tgId, ...(Array.isArray(caseObj.telegramIds) ? caseObj.telegramIds : [])]);
@@ -3021,6 +3214,18 @@ async function bootVps() {
         changedExp = true;
         broadcastSse({ type: 'case_updated', telegramId: c.telegramId, status: 'UNBANNED', unbanReasonType: 'pardoned' });
         dispatchWebhooks(getConfig(), 'unbanDecided', { telegramId: c.telegramId, status: 'UNBANNED', unbanReasonType: 'pardoned', reason: 'TEMP_BAN_EXPIRED' }).catch(() => {});
+      }
+      if (c.status === 'TIER3' && c.tier3ExpiresAt && (Date.parse(c.tier3ExpiresAt) || Infinity) <= nowMs) {
+        const oldT3Exp = c.tier3ExpiresAt;
+        c.status = 'REJECTED';
+        c.tier3ExpiresAt = null;
+        c.nextRevoteAt = null;
+        c.timeline = Array.isArray(c.timeline) ? c.timeline : [];
+        c.timeline.push({ eventKey: `tier3-exp-${oldT3Exp}`, type: 'AUTO_TIER3_EXPIRED', at: new Date(nowMs).toISOString(), actor: 'DonMatteo Blacklist Judge', note: 'Истёк срок наблюдения в Tier 3 без новых доказательств — снят из Max и перенесён в архив' });
+        c.updatedAt = new Date(nowMs).toISOString();
+        upsertCase(c);
+        changedExp = true;
+        broadcastSse({ type: 'case_updated', telegramId: c.telegramId, status: 'REJECTED' });
       }
       if (c.activeIssue) evaluateCaseQuorum(c);
     }

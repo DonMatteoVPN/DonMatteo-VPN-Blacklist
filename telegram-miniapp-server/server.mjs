@@ -18,6 +18,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createForumHandler } from './lib/forum-handler.mjs';
+import { isForwardedMessage, buildBotLookupIndexes, evaluateBotLookupMessage } from './lib/bot-lookup.mjs';
 
 const envPath = path.join(process.cwd(), '.env');
 if (fs.existsSync(envPath)) {
@@ -54,6 +55,14 @@ const BOT_TOKEN = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
 const TELEGRAM_WEBHOOK_SECRET = String(process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
 let configuredWebhookSecret = '';
 const TELEGRAM_API_BASE = String(process.env.TELEGRAM_API_BASE || 'https://api.telegram.org').trim().replace(/\/+$/, '');
+
+const DERIVED_WEBHOOK_SECRET = (IS_SERVERLESS && BOT_TOKEN)
+  ? crypto.createHmac('sha256', JWT_SECRET).update('dm-tg-webhook-secret-v1').digest('hex').slice(0, 48)
+  : '';
+
+function getExpectedWebhookSecret() {
+  return TELEGRAM_WEBHOOK_SECRET || configuredWebhookSecret || DERIVED_WEBHOOK_SECRET;
+}
 
 function verifyWebhookSecretHeader(req, expected) {
   if (!expected) return true;
@@ -351,11 +360,37 @@ async function verifyCallerGithubToken(ghToken) {
 }
 
 async function readRepoJsonFile(filePath, fallback) {
+  const fetchRawFallback = async (sha = null) => {
+    if (!GITHUB_REPO_TOKEN) return null;
+    try {
+      const rawRes = await fetch(`${GITHUB_API_BASE}/repos/${GITHUB_REPO}/contents/${filePath}`, {
+        headers: {
+          Authorization: `Bearer ${GITHUB_REPO_TOKEN}`,
+          Accept: 'application/vnd.github.raw+json',
+          'User-Agent': 'DonMatteo-TG-OIDC-Server/7.0.0',
+        },
+      });
+      if (!rawRes.ok) return null;
+      const txt = await rawRes.text();
+      return { data: JSON.parse(txt.replace(/^\uFEFF/, '')), sha };
+    } catch {
+      return null;
+    }
+  };
   try {
     const f = await ghRepoApi(`/repos/${GITHUB_REPO}/contents/${filePath}`);
-    const data = JSON.parse(Buffer.from(f.content, 'base64').toString('utf8').replace(/^\uFEFF/, ''));
-    return { data, sha: f.sha };
-  } catch {
+    if (f && typeof f.content === 'string' && f.content.length > 0) {
+      const data = JSON.parse(Buffer.from(f.content, 'base64').toString('utf8').replace(/^\uFEFF/, ''));
+      return { data, sha: f.sha };
+    }
+    const raw = await fetchRawFallback(f?.sha || null);
+    if (raw) return raw;
+    return { data: fallback, sha: null };
+  } catch (err) {
+    if (Number(err?.status) === 403 || /too_large|too large/i.test(String(err?.message || ''))) {
+      const raw = await fetchRawFallback(null);
+      if (raw) return raw;
+    }
     return { data: fallback, sha: null };
   }
 }
@@ -490,7 +525,7 @@ const livePresenceMap = new Map();
 const guestVisitsMap = new Map();
 const PRESENCE_TTL_MS = 130_000;
 const recentUserRecordWrites = new Map();
-let botLookupCache = { at: 0, cfg: null, idx: null, ext: null, unbans: null };
+let botLookupCache = { at: 0, cfg: null, idx: null, ext: null, unbans: null, indexes: null };
 
 function computeEffectiveQuorums(cfg, audienceMetrics = {}) {
   const g = cfg?.governance || {};
@@ -818,80 +853,53 @@ async function tgBotApi(method, body) {
 }
 
 async function getBotLookupData() {
-  if (Date.now() - botLookupCache.at < 60_000 && botLookupCache.cfg) return botLookupCache;
+  if (Date.now() - botLookupCache.at < 60_000 && botLookupCache.cfg && botLookupCache.indexes) return botLookupCache;
   const [cfgR, idxR, extR, unbR] = await Promise.all([
     readRepoJsonFile('data/config.json', {}).catch(() => ({ data: {} })),
     readRepoJsonFile('data/index.json', { cases: [] }).catch(() => ({ data: { cases: [] } })),
     readRepoJsonFile('feeds/external-sources.json', { entries: {} }).catch(() => ({ data: { entries: {} } })),
     readRepoJsonFile('data/unbans.json', { entries: {} }).catch(() => ({ data: { entries: {} } })),
   ]);
-  botLookupCache = { at: Date.now(), cfg: cfgR.data || {}, idx: idxR.data || { cases: [] }, ext: extR.data || { entries: {} }, unbans: unbR.data || { entries: {} } };
+  const cfg = cfgR.data || {};
+  const idx = idxR.data || { cases: [] };
+  const ext = extR.data || { entries: {} };
+  const unbans = unbR.data || { entries: {} };
+  const indexes = buildBotLookupIndexes({ cfg, cases: idx.cases || [], ext, unbans });
+  botLookupCache = { at: Date.now(), cfg, idx, ext, unbans, indexes };
   return botLookupCache;
 }
 
 async function handleBotLookupMessage(msg) {
   if (!msg?.chat) return false;
   const cid = String(msg.chat.id);
-  const fwdUser = msg.forward_from || (msg.forward_origin?.type === 'user' ? msg.forward_origin.sender_user : null);
-  const txt = String(msg.text || msg.caption || '').trim();
   const data = await getBotLookupData();
-  if (data.cfg.botLookupEnabled === false) return false;
-  const raw = fwdUser?.id ? String(fwdUser.id) : txt.replace(/^\/check\s+/i, '').trim();
-  const looksLikeLookup = Boolean(fwdUser?.id) || /^\/check\b/i.test(txt) || /^\d{4,15}$/.test(raw) || /^@[A-Za-z0-9_]{3,64}$/.test(raw) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw);
-  if (!looksLikeLookup) return false;
-  const clean = raw.replace(/^@/, '');
-  const cleanId = clean.replace(/\D/g, '');
-  const isId = /^\d{4,15}$/.test(cleanId) && cleanId === clean;
-  const low = clean.toLowerCase();
-  const wlList = Array.isArray(data.cfg?.systemWhitelist) ? data.cfg.systemWhitelist : [];
-  let replyText = '';
-  let btnUrl = `${PORTAL_URL}/#/feed`;
-  let btnText = 'Открыть портал ↗';
-  if (isId && wlList.some((w) => String(typeof w === 'object' ? w?.id : w || '').replace(/\D/g, '') === cleanId)) {
-    replyText = `🛡 <b>Системный аккаунт (Белый список)</b>\nID: <code>${cleanId}</code>\nЗащищён от попадания во все фиды.`;
-    btnUrl = `${PORTAL_URL}/#/bedolaga`;
-  } else {
-    const found = (data.idx?.cases || []).find((c) =>
-      (isId && (String(c.telegramId) === cleanId || (c.telegramIds || []).includes(cleanId))) ||
-      (c.usernames || []).some((u) => String(u).toLowerCase() === low) ||
-      (c.emails || []).some((e) => String(e).toLowerCase() === low)
-    );
-    if (found) {
-      let badge = '⚪ В архиве';
-      if (found.status === 'BANNED') badge = `🔴 Tier 1 — В ЧС (DonMatteo, с пруфами)${found.isRecidivist ? ` · 🔥 Рецидив ×${found.banCount || 2}` : ''}`;
-      else if (found.status === 'APPEALED') badge = '🟣 Tier 4 — На апелляции';
-      else if (found.status === 'PENDING') badge = '🟣 Tier 4 — На проверке';
-      else if (found.status === 'UNBANNED') badge = found.unbanReasonType === 'acquitted' ? '✅ Оправдан (невиновность доказана)' : '📜 Ранее в ЧС · Помилован';
-      replyText = `<b>${badge}</b>\nID: <code>${escapeHtmlServer(found.telegramId)}</code>\nПричина: ${escapeHtmlServer(String(found.summary || '').slice(0, 200))}`;
-      btnUrl = `${PORTAL_URL}/#/case/${found.telegramId}`;
-      btnText = 'Открыть карточку ↗';
-    } else {
-      const unbRec = isId ? data.unbans?.entries?.[cleanId] : null;
-      if (unbRec && unbRec.scope === 'all') {
-        const lbl = unbRec.unbanType === 'acquitted' ? '✅ Оправдан (невиновность доказана)' : '📜 Помилован (снят из всех баз)';
-        replyText = `<b>${lbl}</b>\nID: <code>${cleanId}</code>\nПричина: ${escapeHtmlServer(String(unbRec.reason || '').slice(0, 180))}`;
-        btnUrl = `${PORTAL_URL}/#/bedolaga/${cleanId}`;
-      } else {
-        const extHit = isId ? data.ext?.entries?.[cleanId] : null;
-        if (extHit) {
-          const isVer = String(extHit.trustTier || '').toLowerCase() === 'verified' && !(unbRec && unbRec.scope === 'verified_only');
-          const srcs = (extHit.sources || []).map((s) => s.name || s.id).join(', ') || 'внешняя база';
-          const cnt = Number(extHit.sourceCount || (extHit.sources || []).length || 1);
-          const badge = isVer ? '🔵 Tier 2 — Внешний ЧС (с пруфами)' : `🟠 Tier 3 — Без строгих пруфов${cnt >= 2 ? ` (🔥 ×${cnt} баз)` : ''}`;
-          replyText = `<b>${badge}</b>\nID: <code>${cleanId}</code>\nИсточники: ${escapeHtmlServer(srcs)}\nПричина: ${escapeHtmlServer(String(extHit.reason || '').slice(0, 180))}`;
-          btnUrl = `${PORTAL_URL}/#/bedolaga/${cleanId}`;
-        } else {
-          replyText = `🟢 <b>Не найден в ЧС</b>\nЗапрос: <code>${escapeHtmlServer(clean)}</code>\nСовпадений в DonMatteo и внешних базах нет.`;
-          btnUrl = `${PORTAL_URL}/#/create?${isId ? `id=${cleanId}` : `user=${encodeURIComponent(clean)}`}`;
-          btnText = '⚠ Подать жалобу';
-        }
-      }
+  const result = evaluateBotLookupMessage(msg, {
+    cfg: data.cfg,
+    indexes: data.indexes,
+    portalUrl: PORTAL_URL,
+  });
+  if (!result) return false;
+  try {
+    await tgBotApi('sendMessage', {
+      chat_id: cid,
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
+      text: result.text,
+      reply_markup: result.replyMarkup,
+    });
+  } catch (err) {
+    console.error('[BOT] HTML sendMessage failed, retrying plain text:', err?.message || err);
+    try {
+      await tgBotApi('sendMessage', {
+        chat_id: cid,
+        disable_web_page_preview: true,
+        text: result.plainText || result.text.replace(/<[^>]+>/g, ''),
+        reply_markup: result.replyMarkup,
+      });
+    } catch (err2) {
+      console.error('[BOT] Plain sendMessage failed:', err2?.message || err2);
     }
   }
-  await tgBotApi('sendMessage', {
-    chat_id: cid, parse_mode: 'HTML', disable_web_page_preview: true, text: replyText,
-    reply_markup: { inline_keyboard: [[{ text: btnText, url: btnUrl }]] },
-  }).catch(() => {});
   return true;
 }
 
@@ -903,6 +911,9 @@ function sanitizeFileName(rawName) {
 }
 
 function readJsonBody(req, maxBytes = 15 * 1024 * 1024) {
+  if (req && req.readableEnded && req.body && typeof req.body === 'object') {
+    return Promise.resolve(req.body);
+  }
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
@@ -953,7 +964,9 @@ async function sendBotStartWelcome(chatId) {
   const text = [
     `<b>DonMatteo Eco System — VPN Blacklist</b>`,
     `━━━━━━━━━━━━━━━━━━━━`,
-    `Единая база нарушителей VPN-сообщества: пробивка по Telegram ID, @username и Email, жалобы с доказательствами, апелляции и уведомления.`,
+    `Единая база нарушителей и мошенников: проверка по Telegram ID, @username, ссылкам t.me и Email, жалобы с доказательствами, апелляции и уведомления.`,
+    ``,
+    `<b>Как проверить:</b> отправьте ID, @username, email, команду <code>/check</code> или <b>перешлите сообщение</b> — бот проверит и автора, и всех упомянутых в тексте.`,
     ``,
     `<b>Ваш Chat ID:</b> <code>${cid}</code>`,
     isPrivate ? `Откройте Mini App по кнопке ниже:` : `Откройте портал по кнопке ниже:`,
@@ -984,6 +997,7 @@ async function configureBotMenuButton() {
     await tgBotApi('setMyCommands', {
       commands: [
         { command: 'start', description: 'Открыть VPN Blacklist (Mini App) и узнать Chat ID' },
+        { command: 'check', description: 'Проверить ID, @username или email по базам ЧС' },
       ],
     }).catch(() => {});
   } catch (err) { console.warn('[BOT] setChatMenuButton warning:', err.message); }
@@ -997,7 +1011,7 @@ async function ensureServerlessBotWebhook(req, force = false) {
   if (!force && configuredWebhookUrl === targetWebhook) {
     return { ok: true, webhookUrl: targetWebhook, cached: true };
   }
-  const secret = TELEGRAM_WEBHOOK_SECRET || crypto.createHmac('sha256', JWT_SECRET).update('dm-tg-webhook-secret-v1').digest('hex').slice(0, 48);
+  const secret = TELEGRAM_WEBHOOK_SECRET || DERIVED_WEBHOOK_SECRET || crypto.createHmac('sha256', JWT_SECRET).update('dm-tg-webhook-secret-v1').digest('hex').slice(0, 48);
   try {
     await tgBotApi('setWebhook', {
       url: targetWebhook,
@@ -1025,10 +1039,10 @@ async function startBotPollingLoop() {
         offset = upd.update_id + 1;
         const msg = upd.message;
         if (!msg || !msg.chat) continue;
-        if (msg.text && /^\/(start|id|app)\b/i.test(String(msg.text).trim())) {
-          await sendBotStartWelcome(msg.chat.id).catch(() => {});
+        if (!isForwardedMessage(msg) && msg.text && /^\/(start|id|app)\b/i.test(String(msg.text).trim())) {
+          await sendBotStartWelcome(msg.chat.id).catch((err) => console.error('[BOT] welcome error:', err?.message || err));
         } else {
-          await handleBotLookupMessage(msg).catch(() => {});
+          await handleBotLookupMessage(msg).catch((err) => console.error('[BOT] lookup error:', err?.message || err));
         }
       }
     } catch (err) {
@@ -1411,7 +1425,7 @@ export async function handleRequest(req, res) {
         miniAppConfigured: Boolean(BOT_TOKEN),
         githubConfigured: Boolean(GITHUB_REPO_TOKEN),
         botWebhookConfigured: IS_SERVERLESS ? Boolean(configuredWebhookUrl || webhookRes?.ok) : Boolean(BOT_TOKEN),
-        webhookSecretProtected: Boolean(TELEGRAM_WEBHOOK_SECRET || configuredWebhookSecret),
+        webhookSecretProtected: Boolean(getExpectedWebhookSecret()),
         webhookUrl: IS_SERVERLESS ? (configuredWebhookUrl || `${resolvePublicBaseUrl(req)}/bot/webhook`) : null,
         redirectUri: resolveRedirectUri(req),
         allowedOrigin: ALLOWED_CORS_ORIGIN,
@@ -1505,7 +1519,7 @@ export async function handleRequest(req, res) {
     // ------------------------------------------------------------------------
     // Serverless Telegram Webhook (/start -> concise info + Chat ID + Mini App button)
     if (url.pathname === '/bot/webhook' && req.method === 'POST') {
-      const expectedSecret = TELEGRAM_WEBHOOK_SECRET || configuredWebhookSecret;
+      const expectedSecret = getExpectedWebhookSecret();
       if (expectedSecret && !verifyWebhookSecretHeader(req, expectedSecret)) {
         return send(401, { ok: false, error: 'Invalid webhook secret token' });
       }
@@ -1520,16 +1534,16 @@ export async function handleRequest(req, res) {
             await tgBotApi('sendMessage', {
               chat_id: msg.chat.id,
               text: `Доступ к боту и сервису ограничен: ${banW.reason || 'аккаунт заблокирован на платформе'}.`,
-            }).catch(() => {});
+            }).catch((err) => console.error('[BOT] ban notice error:', err?.message || err));
           }
           return send(200, { ok: true, blocked: true });
         }
       }
       if (msg && msg.chat && BOT_TOKEN) {
-        if (msg.text && /^\/(start|id|app)\b/i.test(String(msg.text).trim())) {
-          await sendBotStartWelcome(msg.chat.id).catch(() => {});
+        if (!isForwardedMessage(msg) && msg.text && /^\/(start|id|app)\b/i.test(String(msg.text).trim())) {
+          await sendBotStartWelcome(msg.chat.id).catch((err) => console.error('[BOT] welcome error:', err?.message || err));
         } else {
-          await handleBotLookupMessage(msg).catch(() => {});
+          await handleBotLookupMessage(msg).catch((err) => console.error('[BOT] lookup error:', err?.message || err));
         }
       }
       return send(200, { ok: true });
@@ -2644,7 +2658,7 @@ export async function handleRequest(req, res) {
       }
 
       if (!latestCase || !sha) return send(404, { ok: false, error: 'Кейс не найден' });
-      if (cmd === '/unban' && latestCase.status === 'BANNED' && !latestCase.activeIssue && !perms.canDirectUnban) {
+      if (cmd === '/unban' && (latestCase.status === 'BANNED' || latestCase.status === 'TIER3') && !latestCase.activeIssue && !perms.canDirectUnban) {
         return send(403, { ok: false, error: 'Снятие бана напрямую без апелляции доступно только администратору.' });
       }
 
@@ -2652,7 +2666,13 @@ export async function handleRequest(req, res) {
       const nowIso = new Date().toISOString();
       if (cmd === '/reopen') {
         const wasBanned = latestCase.status === 'BANNED';
+        const wasTier3 = latestCase.status === 'TIER3';
         const reopenStatus = wasBanned ? 'APPEALED' : 'PENDING';
+        if (wasTier3) {
+          latestCase.nextRevoteAt = null;
+          latestCase.tier3ExpiresAt = null;
+          latestCase.revoteRound = (Number(latestCase.revoteRound) || 0) + 1;
+        }
         latestCase.status = reopenStatus;
         latestCase.activeIssue = issueNumber > 0 ? {
           number: issueNumber,
@@ -2672,18 +2692,28 @@ export async function handleRequest(req, res) {
         }
         return send(200, { ok: true, status: reopenStatus, activeIssue: latestCase.activeIssue, updatedAt: latestCase.updatedAt });
       }
+      const isTier3Cmd = cmd === '/tier3' || cmd === '/ban3';
       const wasAppeal = latestCase.status === 'APPEALED' || latestCase.activeIssue?.type === 'appeal';
-      const nextStatus = (cmd === '/unban' || (cmd === '/approve' && wasAppeal))
-        ? 'UNBANNED'
-        : ((cmd === '/ban' || (cmd === '/approve' && !wasAppeal) || (cmd === '/deny' && wasAppeal)) ? 'BANNED' : 'REJECTED');
-      const evType = nextStatus === 'UNBANNED'
-        ? `${prefix}_UNBANNED`
-        : ((cmd === '/deny' && wasAppeal) ? `${prefix}_APPEAL_DENIED` : (nextStatus === 'BANNED' ? `${prefix}_BANNED` : `${prefix}_REJECTED`));
+      const appealBackStatus = latestCase.appealFromStatus === 'TIER3' ? 'TIER3' : 'BANNED';
+      const nextStatus = isTier3Cmd
+        ? 'TIER3'
+        : ((cmd === '/unban' || (cmd === '/approve' && wasAppeal))
+          ? 'UNBANNED'
+          : ((cmd === '/ban' || (cmd === '/approve' && !wasAppeal))
+            ? 'BANNED'
+            : ((cmd === '/deny' && wasAppeal) ? appealBackStatus : 'REJECTED')));
+      const evType = isTier3Cmd
+        ? `${prefix}_TIER3`
+        : (nextStatus === 'UNBANNED'
+          ? `${prefix}_UNBANNED`
+          : ((cmd === '/deny' && wasAppeal) ? `${prefix}_APPEAL_DENIED` : (nextStatus === 'BANNED' ? `${prefix}_BANNED` : `${prefix}_REJECTED`)));
 
       const { data: cfgDec } = await readRepoJsonFile('data/config.json', {});
       const govCfg = cfgDec?.governance || {};
       const parsedNoteDays = (note.match(/\b(\d{1,4})d\b/i) || [])[1];
       const durDays = Math.max(0, Math.min(3650, Number(body?.durationDays || parsedNoteDays || 0)));
+      const t3DefaultDays = Math.max(0, Math.min(3650, Number(govCfg.tier3TtlDays ?? 90)));
+      const t3Days = body?.durationDays !== undefined ? durDays : (parsedNoteDays !== undefined ? durDays : t3DefaultDays);
       const resolvedUnbanType = ['acquitted', 'pardoned'].includes(body?.unbanType)
         ? body.unbanType
         : (wasAppeal ? 'acquitted' : 'pardoned');
@@ -2695,14 +2725,30 @@ export async function handleRequest(req, res) {
         latestCase.hadPastBan = true;
         latestCase.isRecidivist = latestCase.banCount >= 2;
         latestCase.unbanReasonType = null;
+        latestCase.nextRevoteAt = null;
+        latestCase.tier3ExpiresAt = null;
+        latestCase.tier3Reason = null;
+        latestCase.appealFromStatus = null;
         latestCase.expiresAt = (latestCase.isRecidivist && govCfg.autoPermanentOnRecidivism !== false)
           ? null
           : (durDays > 0 ? new Date(Date.now() + durDays * 86400_000).toISOString() : null);
+      } else if (nextStatus === 'TIER3') {
+        latestCase.tier3Reason = cmd === '/deny' ? (latestCase.tier3Reason || 'manual') : 'manual';
+        latestCase.nextRevoteAt = null;
+        latestCase.expiresAt = null;
+        latestCase.appealFromStatus = null;
+        latestCase.tier3ExpiresAt = t3Days > 0 ? new Date(Date.now() + t3Days * 86400_000).toISOString() : null;
       } else if (nextStatus === 'UNBANNED') {
         latestCase.unbanReasonType = resolvedUnbanType;
         latestCase.expiresAt = null;
+        latestCase.nextRevoteAt = null;
+        latestCase.tier3ExpiresAt = null;
+        latestCase.appealFromStatus = null;
       } else {
         latestCase.hadPastBan = Boolean(latestCase.hadPastBan || nextStatus === 'BANNED');
+        latestCase.nextRevoteAt = null;
+        latestCase.tier3ExpiresAt = null;
+        latestCase.appealFromStatus = null;
       }
       latestCase.updatedAt = new Date().toISOString();
       const verdictEv = {
@@ -2710,9 +2756,10 @@ export async function handleRequest(req, res) {
         type: evType,
         at: latestCase.updatedAt,
         actor: actorId,
-        note: note || (nextStatus === 'UNBANNED' ? 'Бан снят через Telegram-сессию' : 'Решение вынесено через Telegram-сессию'),
+        note: note || (nextStatus === 'UNBANNED' ? 'Бан снят через Telegram-сессию' : (nextStatus === 'TIER3' ? 'Перенесён в Tier 3 (мало пруфов · только Max)' : 'Решение вынесено через Telegram-сессию')),
         unbanReasonType: latestCase.unbanReasonType || null,
         expiresAt: latestCase.expiresAt || null,
+        tier3ExpiresAt: latestCase.tier3ExpiresAt || null,
       };
       latestCase.lastVerdict = { ...verdictEv };
       latestCase.timeline = Array.isArray(latestCase.timeline) ? latestCase.timeline : [];
@@ -2721,20 +2768,21 @@ export async function handleRequest(req, res) {
       await writeRepoJsonFile(casePath, latestCase, sha, `chore(judge): ${cmd} ${tgId} by @${actorId} (via Telegram)`);
       await globalThis.__dmForumHandler?.recordAuditEntry?.({
         actor: actorId,
-        action: nextStatus === 'UNBANNED' ? (resolvedUnbanType === 'acquitted' ? 'case_acquit' : 'case_pardon') : 'case_decision',
+        action: nextStatus === 'UNBANNED' ? (resolvedUnbanType === 'acquitted' ? 'case_acquit' : 'case_pardon') : (nextStatus === 'TIER3' ? 'case_tier3' : 'case_decision'),
         target: tgId,
-        summary: `${evType} · ID ${tgId}${latestCase.expiresAt ? ` до ${latestCase.expiresAt.slice(0, 10)}` : ''}${note ? ` — ${note}` : ''}`,
+        summary: `${evType} · ID ${tgId}${(latestCase.expiresAt || latestCase.tier3ExpiresAt) ? ` до ${String(latestCase.expiresAt || latestCase.tier3ExpiresAt).slice(0, 10)}` : ''}${note ? ` — ${note}` : ''}`,
       });
       dispatchWebhooks(cfgDec, nextStatus === 'BANNED' ? 'banDecided' : 'unbanDecided', {
         telegramId: tgId,
         status: nextStatus,
         unbanReasonType: latestCase.unbanReasonType || null,
         expiresAt: latestCase.expiresAt || null,
+        tier3ExpiresAt: latestCase.tier3ExpiresAt || null,
         isRecidivist: Boolean(latestCase.isRecidivist),
         actor: actorId,
       }).catch(() => {});
       if (issueNumber > 0) {
-        const labelMap = { BANNED: 'status:banned', REJECTED: 'status:rejected', UNBANNED: 'status:unbanned' };
+        const labelMap = { BANNED: 'status:banned', TIER3: 'status:tier3', REJECTED: 'status:rejected', UNBANNED: 'status:unbanned' };
         await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}/comments`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ body: `${cmd} ${note ? `${note} ` : ''}(вынесено ${actorLabel} через Telegram)` }),

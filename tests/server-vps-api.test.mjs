@@ -69,14 +69,21 @@ before(async () => {
       '100000003': 'qa_member',
     },
   }));
-  fs.writeFileSync(path.join(seedDir, 'data/unbans.json'), JSON.stringify({ version: 2, entries: { '777000': { scope: 'all', reason: 'wl' } } }));
+  fs.writeFileSync(path.join(seedDir, 'data/unbans.json'), JSON.stringify({
+    version: 2,
+    entries: {
+      '777000': { scope: 'all', reason: 'wl' },
+      '833444555': { scope: 'all', unbanReasonType: 'acquitted', reason: 'Ошибка доказана' },
+    },
+  }));
   fs.writeFileSync(path.join(seedDir, 'data/notifications.json'), JSON.stringify({ subscribers: {} }));
   fs.writeFileSync(path.join(seedDir, 'feeds/external-sources.json'), JSON.stringify({
     generatedAt: new Date().toISOString(),
-    sources: [{ id: 'bedolaga', name: 'BEDOLAGA', trustTier: 'unverified', enabled: true, status: 'ok', count: 2 }],
+    sources: [{ id: 'bedolaga', name: 'BEDOLAGA', trustTier: 'unverified', enabled: true, status: 'ok', count: 3 }],
     entries: {
       '555000111': { reason: 'Unverified test 1', trustTier: 'unverified', sourceCount: 1, sources: [{ id: 'bedolaga', name: 'BEDOLAGA', trustTier: 'unverified', reason: 'Unverified test 1' }] },
       '555000222': { reason: 'Unverified test 2', trustTier: 'unverified', sourceCount: 1, sources: [{ id: 'bedolaga', name: 'BEDOLAGA', trustTier: 'unverified', reason: 'Unverified test 2' }] },
+      '822333444': { reason: '@ext_scam_handle https://t.me/c/2941121338/98424/367252 скам', trustTier: 'unverified', sourceCount: 1, sources: [{ id: 'bedolaga', name: 'BEDOLAGA', trustTier: 'unverified', reason: '@ext_scam_handle https://t.me/c/2941121338/98424/367252 скам' }] },
     },
   }));
 
@@ -495,6 +502,85 @@ test('Phase B: audience analytics, temp ban + recidivism, acquittal, audit log, 
   assert.match(mockTgSent[1].body.text, /611222333|ЧС|repeat_scam/i);
   assert.match(mockTgSent[2].body.text, /бел|whitelist|системн/i);
   assert.match(mockTgSent[3].body.text, /555000222/);
+
+  // 6. Multi-entity forwarded message tests (author + mentions + hidden_user + channel + /start forward + t.me/c non-extraction)
+  mockTgSent = [];
+  const multiText = 'Пишите @ext_scam_handle или t.me/repeat_scam, пруф https://t.me/c/2941121338/98424/367252 и 833444555';
+  await api('/bot/webhook', {
+    method: 'POST',
+    headers: secHdr,
+    body: {
+      message: {
+        chat: { id: 9001, type: 'private' },
+        from: { id: 9001 },
+        forward_origin: { type: 'user', sender_user: { id: 611222333, username: 'repeat_scam', first_name: 'RepeatScam' } },
+        text: multiText,
+      },
+    },
+  });
+  await api('/bot/webhook', {
+    method: 'POST',
+    headers: secHdr,
+    body: {
+      message: {
+        chat: { id: 9001, type: 'private' },
+        from: { id: 9001 },
+        forward_origin: { type: 'hidden_user', sender_user_name: 'Скрытый' },
+        caption: 'Проверьте 611222333',
+      },
+    },
+  });
+  await api('/bot/webhook', {
+    method: 'POST',
+    headers: secHdr,
+    body: {
+      message: {
+        chat: { id: 9001, type: 'private' },
+        from: { id: 9001 },
+        forward_origin: { type: 'hidden_user', sender_user_name: 'Скрытый' },
+        text: 'Обычное сообщение без ID',
+      },
+    },
+  });
+  await api('/bot/webhook', {
+    method: 'POST',
+    headers: secHdr,
+    body: {
+      message: {
+        chat: { id: 9001, type: 'private' },
+        from: { id: 9001 },
+        forward_origin: { type: 'channel', chat: { id: -100555666, title: 'ScamCh', username: 'scam_ch' } },
+        text: 'Реклама @ext_scam_handle',
+      },
+    },
+  });
+  await api('/bot/webhook', {
+    method: 'POST',
+    headers: secHdr,
+    body: {
+      message: {
+        chat: { id: 9001, type: 'private' },
+        from: { id: 9001 },
+        forward_origin: { type: 'user', sender_user: { id: 611222333, first_name: 'FwdStart' } },
+        text: '/start promo',
+      },
+    },
+  });
+  assert.equal(mockTgSent.length, 5, `Expected 5 multi-entity VPS bot replies, got ${mockTgSent.length}`);
+  assert.match(mockTgSent[0].body.text, /611222333/);
+  assert.match(mockTgSent[0].body.text, /ext_scam_handle/);
+  assert.match(mockTgSent[0].body.text, /833444555/);
+  assert.match(mockTgSent[0].body.text, /Оправдан/i);
+  assert.match(mockTgSent[0].body.text, /Упомянутые в сообщении \(2\)/);
+  assert.ok(!mockTgSent[0].body.text.includes('<code>2941121338</code>'), 'URL channel ID from t.me/c/... must NOT be extracted');
+  assert.ok(!mockTgSent[0].body.text.includes('<code>367252</code>'), 'URL message ID from t.me/c/... must NOT be extracted');
+  assert.match(mockTgSent[1].body.text, /приватности|скрыт/i);
+  assert.match(mockTgSent[1].body.text, /611222333/);
+  assert.match(mockTgSent[2].body.text, /приватности|скрыт/i);
+  assert.match(mockTgSent[3].body.text, /ScamCh|scam_ch/i);
+  assert.match(mockTgSent[3].body.text, /ext_scam_handle/);
+  assert.match(mockTgSent[4].body.text, /Проверка пересланного сообщения/i);
+  assert.ok(!mockTgSent[4].body.text.includes('Ваш Telegram Chat ID'), 'Forwarded /start must NOT trigger welcome message');
 });
 
 test('VPS Security hardening: upload magic-bytes, role gate, upload cooldown & hourly post cap', async () => {
@@ -552,4 +638,73 @@ test('Proof deduplication (relative vs raw GitHub URL) & reportersRemoved respec
 
   const c2 = await api('/data/cases/909111222.json');
   assert.deepEqual(c2.data.evidence, ['evidence/sharing/909111222/a.jpg', 'evidence/sharing/909111222/b.jpg'], 'Duplicate raw vs relative proofs must collapse to 2 canonical items');
+});
+
+test('Wave 2: /tier3 manual decision, promotion to Tier 1, governance settings persistence & bot lookup', async () => {
+  // 1. Persist all 8 new Tier 3 / revote governance keys
+  const cfgBefore = (await api('/data/config.json')).data;
+  const upd = await api('/api/vps/admin/update-config', {
+    method: 'POST',
+    token: adminTok,
+    body: {
+      governance: {
+        ...cfgBefore.governance,
+        autoTier3OnPartialQuorum: true,
+        partialQuorumMinScore: 3,
+        partialQuorumMinRatio: 0.65,
+        revoteEnabled: true,
+        revoteDelayHours: 48,
+        maxRevoteRounds: 3,
+        revoteOnNewEvidence: true,
+        tier3TtlDays: 120,
+      },
+    },
+  });
+  assert.equal(upd.status, 200);
+  const cfgAfter = (await api('/data/config.json')).data;
+  assert.equal(cfgAfter.governance.partialQuorumMinScore, 3);
+  assert.equal(cfgAfter.governance.revoteDelayHours, 48);
+  assert.equal(cfgAfter.governance.maxRevoteRounds, 3);
+  assert.equal(cfgAfter.governance.tier3TtlDays, 120);
+
+  // 2. Create a report, move to /tier3 -> excluded from blacklist.txt, present in blacklist-max.txt
+  const created = await api('/api/vps/issues', {
+    method: 'POST',
+    token: adminTok,
+    body: {
+      title: '[REPORT] Telegram ID 908887776',
+      labels: ['report'],
+      body: '<!-- DM_BLACKLIST_DATA {"type":"report","telegramId":"908887776","category":"fraud","reason":"Scam suspicion"} -->',
+    },
+  });
+  assert.equal(created.status, 200);
+  const t3Res = await api('/api/vps/staff/decision', {
+    method: 'POST',
+    token: adminTok,
+    body: { telegramId: '908887776', command: '/tier3', note: 'Need more proof' },
+  });
+  assert.equal(t3Res.status, 200);
+  assert.equal(t3Res.data.status, 'TIER3');
+  assert.ok(t3Res.data.lastVerdict?.tier3ExpiresAt, 'TIER3 must carry configurable tier3ExpiresAt');
+
+  const strictTxt = await fetch(`${baseUrl}/blacklist.txt`).then((r) => r.text());
+  const maxTxt = await fetch(`${baseUrl}/feeds/blacklist-max.txt`).then((r) => r.text());
+  assert.ok(!strictTxt.includes('908887776'), 'TIER3 must NOT appear in strict blacklist.txt');
+  assert.ok(maxTxt.includes('908887776') && maxTxt.includes('Tier3/Forum'), 'TIER3 MUST appear in blacklist-max.txt');
+
+  // 3. Reopen -> vote -> promote to Tier 1 (/ban)
+  const reopen = await api('/api/vps/staff/decision', {
+    method: 'POST',
+    token: adminTok,
+    body: { telegramId: '908887776', command: '/reopen', note: 'New proof check' },
+  });
+  assert.equal(reopen.data.status, 'PENDING');
+  const promote = await api('/api/vps/staff/decision', {
+    method: 'POST',
+    token: adminTok,
+    body: { telegramId: '908887776', command: '/ban', note: 'Confirmed scam' },
+  });
+  assert.equal(promote.data.status, 'BANNED');
+  const strictAfter = await fetch(`${baseUrl}/blacklist.txt`).then((r) => r.text());
+  assert.ok(strictAfter.includes('908887776'), 'Promoted TIER3 -> BANNED MUST enter strict blacklist.txt');
 });

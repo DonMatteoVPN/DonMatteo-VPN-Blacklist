@@ -82,6 +82,21 @@ before(async () => {
     stats: {},
     cases: [{ telegramId: '711222333', status: 'BANNED', usernames: ['tg_scam_test'], summary: 'TG lookup ban test', banCount: 1 }],
   });
+  putSeed('feeds/external-sources.json', {
+    entries: {
+      '822333444': {
+        reason: '@ext_scam_handle https://t.me/c/2941121338/98424/367252 скам',
+        trustTier: 'unverified',
+        sourceCount: 1,
+        sources: [{ id: 'bedolaga', name: 'BEDOLAGA', trustTier: 'unverified' }],
+      },
+    },
+  });
+  putSeed('data/unbans.json', {
+    entries: {
+      '833444555': { scope: 'all', unbanReasonType: 'acquitted', reason: 'Ошибка доказана' },
+    },
+  });
   putSeed('data/forum/index.json', { version: 1, updatedAt: new Date().toISOString(), nextTopicId: 1, nextPostId: 1, topics: [] });
 
   mockGhServer = http.createServer((req, res) => {
@@ -220,7 +235,7 @@ async function api(p, { method = 'GET', token = '', body, headers = {} } = {}) {
 }
 
 test('telegram-miniapp-server has zero imports outside its own directory', () => {
-  const files = ['server.mjs', 'lib/forum-core.mjs', 'lib/forum-handler.mjs'];
+  const files = ['server.mjs', 'lib/forum-core.mjs', 'lib/forum-handler.mjs', 'lib/bot-lookup.mjs'];
   for (const f of files) {
     const src = fs.readFileSync(path.join(TG_SERVER_DIR, f), 'utf8');
     for (const m of src.matchAll(/(?:from|import)\s+['"]([^'"]+)['"]/g)) {
@@ -404,6 +419,131 @@ test('Phase B: encrypted audit-log.enc.json, audience summary, enriched users, w
   assert.match(mockTgSent[0].body.text, /711222333|ЧС|Tier 1/i);
   assert.match(mockTgSent[1].body.text, /бел|whitelist|системн/i);
   assert.match(mockTgSent[2].body.text, /711222333/);
+
+  // 5. Multi-entity forwarded message tests (author + mentions + hidden_user + channel + /start forward + group guard)
+  mockTgSent = [];
+  const multiText = 'Пишите @ext_scam_handle или t.me/tg_scam_test, вот CleanGuy и пруф https://t.me/c/2941121338/98424/367252 а также 833444555';
+  const cleanIdx = multiText.indexOf('CleanGuy');
+  await api('/bot/webhook', {
+    method: 'POST',
+    headers: secHdr,
+    body: {
+      message: {
+        chat: { id: 8001, type: 'private' },
+        from: { id: 8001 },
+        forward_origin: { type: 'user', sender_user: { id: 711222333, username: 'tg_scam_test', first_name: 'Scammer' } },
+        text: multiText,
+        entities: [{ type: 'text_mention', offset: cleanIdx, length: 8, user: { id: 999888777, first_name: 'CleanGuy' } }],
+      },
+    },
+  });
+  await api('/bot/webhook', {
+    method: 'POST',
+    headers: secHdr,
+    body: {
+      message: {
+        chat: { id: 8001, type: 'private' },
+        from: { id: 8001 },
+        forward_origin: { type: 'hidden_user', sender_user_name: 'Скрытый' },
+        caption: 'Посмотрите ID 711222333 в базе',
+      },
+    },
+  });
+  await api('/bot/webhook', {
+    method: 'POST',
+    headers: secHdr,
+    body: {
+      message: {
+        chat: { id: 8001, type: 'private' },
+        from: { id: 8001 },
+        forward_origin: { type: 'hidden_user', sender_user_name: 'Скрытый' },
+        text: 'Привет как дела',
+      },
+    },
+  });
+  await api('/bot/webhook', {
+    method: 'POST',
+    headers: secHdr,
+    body: {
+      message: {
+        chat: { id: 8001, type: 'private' },
+        from: { id: 8001 },
+        forward_origin: { type: 'channel', chat: { id: -100555666, title: 'ScamCh', username: 'scam_ch' } },
+        text: 'Покупайте у @ext_scam_handle',
+      },
+    },
+  });
+  await api('/bot/webhook', {
+    method: 'POST',
+    headers: secHdr,
+    body: {
+      message: {
+        chat: { id: 8001, type: 'private' },
+        from: { id: 8001 },
+        forward_origin: { type: 'user', sender_user: { id: 711222333, first_name: 'FwdStart' } },
+        text: '/start promo',
+      },
+    },
+  });
+  // Group chat: non-/check forward must stay quiet; explicit /check replies
+  await api('/bot/webhook', {
+    method: 'POST',
+    headers: secHdr,
+    body: {
+      message: {
+        chat: { id: -100999, type: 'supergroup' },
+        from: { id: 8001 },
+        forward_origin: { type: 'user', sender_user: { id: 711222333 } },
+        text: 'random forward in group',
+      },
+    },
+  });
+  await api('/bot/webhook', {
+    method: 'POST',
+    headers: secHdr,
+    body: {
+      message: {
+        chat: { id: -100999, type: 'supergroup' },
+        from: { id: 8001 },
+        text: '/check 711222333',
+      },
+    },
+  });
+
+  assert.equal(mockTgSent.length, 6, `Expected 6 multi-entity bot replies (group forward silent), got ${mockTgSent.length}`);
+  const rMulti = mockTgSent[0].body.text;
+  assert.match(rMulti, /711222333/);
+  assert.match(rMulti, /Tier 1/i);
+  assert.match(rMulti, /ext_scam_handle/);
+  assert.match(rMulti, /Tier 3/i);
+  assert.match(rMulti, /999888777/);
+  assert.match(rMulti, /833444555/);
+  assert.match(rMulti, /Оправдан/i);
+  assert.match(rMulti, /Упомянутые в сообщении \(3\)/);
+  assert.ok(!rMulti.includes('<code>2941121338</code>'), 'URL channel ID from t.me/c/... must NOT be extracted');
+  assert.ok(!rMulti.includes('<code>367252</code>'), 'URL message ID from t.me/c/... must NOT be extracted');
+
+  const rHiddenHit = mockTgSent[1].body.text;
+  assert.match(rHiddenHit, /приватности|скрыт/i);
+  assert.match(rHiddenHit, /711222333/);
+  assert.match(rHiddenHit, /Tier 1/i);
+
+  const rHiddenEmpty = mockTgSent[2].body.text;
+  assert.match(rHiddenEmpty, /приватности|скрыт/i);
+  assert.match(rHiddenEmpty, /не найдено/i);
+
+  const rChan = mockTgSent[3].body.text;
+  assert.match(rChan, /ScamCh|scam_ch/i);
+  assert.match(rChan, /ext_scam_handle/);
+  assert.match(rChan, /Tier 3/i);
+
+  const rFwdStart = mockTgSent[4].body.text;
+  assert.match(rFwdStart, /Проверка пересланного сообщения/i);
+  assert.match(rFwdStart, /711222333/);
+  assert.ok(!rFwdStart.includes('Ваш Chat ID'), 'Forwarded /start must NOT trigger welcome message');
+
+  assert.equal(String(mockTgSent[5].body.chat_id), '-100999');
+  assert.match(mockTgSent[5].body.text, /711222333/);
 });
 
 test('Security hardening: upload magic-bytes, role gate, upload cooldown & persistent hourly post cap', async () => {

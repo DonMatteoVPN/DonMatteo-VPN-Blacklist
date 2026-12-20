@@ -91,6 +91,7 @@
 
   const STATUS_META = {
     BANNED: { label: 'В чёрном списке', badge: 'badge-red', icon: '<span class="sdot sdot-red"></span>' },
+    TIER3: { label: 'Tier 3 · Мало пруфов', badge: 'badge-orange', icon: '<span class="sdot sdot-orange"></span>' },
     PENDING: { label: 'На голосовании', badge: 'badge-amber', icon: '<span class="sdot sdot-amber"></span>' },
     APPEALED: { label: 'На апелляции', badge: 'badge-purple', icon: '<span class="sdot sdot-purple"></span>' },
     UNBANNED: { label: 'Разбанен', badge: 'badge-green', icon: '<span class="sdot sdot-green"></span>' },
@@ -103,14 +104,19 @@
     PROOF_ADDED: 'Добавлены доказательства в единую папку',
     APPEAL_OPENED: 'Подана апелляция на разбан',
     AUTO_BANNED: 'Автоматический бан по кворуму сообщества',
+    AUTO_TIER3: 'Авто-перенос в Tier 3 (недобор кворума · Max)',
+    AUTO_REVOTE_STARTED: 'Запущено повторное голосование (голоса сохранены)',
+    AUTO_TIER3_EXPIRED: 'Истёк срок наблюдения в Tier 3 (в архив)',
     AUTO_REJECTED: 'Заявка отклонена автоматически',
     AUTO_UNBANNED: 'Разбанен по кворуму апелляции',
     AUTO_APPEAL_DENIED: 'Апелляция отклонена автоматически',
     ADMIN_BANNED: 'Заблокирован главным управляющим',
+    ADMIN_TIER3: 'Перенесён в Tier 3 главным управляющим',
     ADMIN_REJECTED: 'Заявка отклонена главным управляющим',
     ADMIN_UNBANNED: 'Бан снят главным управляющим',
     ADMIN_APPEAL_DENIED: 'Апелляция отклонена главным управляющим',
     MOD_BANNED: 'Заблокирован модератором',
+    MOD_TIER3: 'Перенесён в Tier 3 модератором',
     MOD_REJECTED: 'Заявка отклонена модератором',
     MOD_UNBANNED: 'Бан снят модератором',
     MOD_APPEAL_DENIED: 'Апелляция отклонена модератором',
@@ -1696,7 +1702,26 @@
     if (profileMatch) { activateView('view-profile', 'forum', ''); await window.DM_FORUM?.renderProfileView(decodeURIComponent(profileMatch[1])); return; }
 
     if (pathPart === '/bulk') { activateView('view-bulk', 'bulk', 'bulk'); renderBulkCheckPage(); return; }
-    if (pathPart === '/bedolaga') { state.lastFeedRoute = '#/bedolaga'; activateView('view-bedolaga', 'bedolaga', 'bedolaga'); renderExternalDirectoryPage(); loadMyApplications('source-request'); return; }
+    if (pathPart === '/bedolaga') {
+      state.lastFeedRoute = '#/bedolaga';
+      const wantsSrcApply = qs.get('apply') === 'source';
+      activateView('view-bedolaga', wantsSrcApply ? 'apply-source' : 'bedolaga', 'bedolaga');
+      renderExternalDirectoryPage();
+      loadMyApplications('source-request');
+      if (wantsSrcApply) {
+        setTimeout(() => {
+          if (!state.token || !state.user) {
+            openModal('authModal');
+          } else {
+            autofillTelegramContactFields();
+            syncSourceRequestBtnVisibility();
+            const card = $('sourceRequestCard');
+            if (card) { card.classList.remove('hidden'); card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+          }
+        }, 120);
+      }
+      return;
+    }
 
     if (pathPart === '/create' || pathPart === '/report' || pathPart === '/appeal') {
       activateView('view-create', '', 'create');
@@ -1707,7 +1732,26 @@
 
     if (pathPart === '/integrate') { activateView('view-integrate', 'integrate', ''); return; }
     if (pathPart === '/extension') { activateView('view-extension', 'extension', ''); renderExtensionPage(); return; }
-    if (pathPart === '/rules' || pathPart === '/governance') { activateView('view-rules', 'rules', 'rules'); renderPublicRulesRoster(); loadMyApplications('role-request'); return; }
+    if (pathPart === '/rules' || pathPart === '/governance') {
+      const wantsRoleApply = qs.get('apply') === 'role';
+      activateView('view-rules', wantsRoleApply ? 'apply-role' : 'rules', 'rules');
+      renderPublicRulesRoster();
+      loadMyApplications('role-request');
+      if (wantsRoleApply) {
+        setTimeout(() => {
+          if (!state.token || !state.user) {
+            $('rulesGuestRolesNotice')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } else {
+            autofillTelegramContactFields();
+            $('roleRequestForm')?.classList.remove('hidden');
+            $('roleReqMsg')?.classList.add('hidden');
+            syncRoleApplyCardVisibility(state.myRoleRequestsCache);
+            $('roleApplyCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        }, 120);
+      }
+      return;
+    }
     if (pathPart === '/roles') { activateView('view-roles', 'roles', ''); renderAdminRolesPage(); return; }
 
     const statusParam = (qs.get('status') || 'ALL').toUpperCase();
@@ -2693,6 +2737,7 @@
 
     const caseByIdMap = getCaseByAnyIdMap();
     const dmActiveBanIds = new Set();
+    const dmTier3ForumIds = new Set();
     const allUnbannedIds = new Set();
     const acquittedIds = new Set();
     const pardonedIds = new Set();
@@ -2701,12 +2746,14 @@
     const nowMs = Date.now();
     let tempBansCount = 0;
     let recidivistCount = 0;
+    let tier3ForumCasesCount = 0;
 
     for (const c of cases) {
       if (c.isRecidivist || Number(c.banCount || 0) > 1) recidivistCount += 1;
       if (c.status === 'BANNED' && c.expiresAt && Date.parse(c.expiresAt) > nowMs) tempBansCount += 1;
+      if (c.status === 'TIER3') tier3ForumCasesCount += 1;
       const cIds = getCaseTelegramIds(c).map((x) => String(x)).filter((x) => !whitelistSet.has(x));
-      if (c.status === 'BANNED' || c.status === 'APPEALED') {
+      if (c.status === 'BANNED' || (c.status === 'APPEALED' && c.appealFromStatus !== 'TIER3')) {
         for (const oneId of cIds) dmActiveBanIds.add(oneId);
         if (cIds.length > 0) {
           for (const em of (c.emails || [])) {
@@ -2714,6 +2761,8 @@
             if (cleanEm) activeEmailSet.add(cleanEm);
           }
         }
+      } else if (c.status === 'TIER3' || (c.status === 'APPEALED' && c.appealFromStatus === 'TIER3')) {
+        for (const oneId of cIds) dmTier3ForumIds.add(oneId);
       } else if (c.status === 'UNBANNED') {
         const isAcq = isCaseAcquitted(c);
         for (const oneId of cIds) {
@@ -2722,6 +2771,9 @@
           else if (!acquittedIds.has(oneId)) pardonedIds.add(oneId);
         }
       }
+    }
+    for (const id of Array.from(dmTier3ForumIds)) {
+      if (dmActiveBanIds.has(id) || allUnbannedIds.has(id)) dmTier3ForumIds.delete(id);
     }
     for (const [rawUid, rec] of Object.entries(state.unbans?.entries || {})) {
       const cleanUid = String(rawUid || '').replace(/\D/g, '');
@@ -2800,13 +2852,22 @@
       }
     }
 
+    for (const t3Id of dmTier3ForumIds) {
+      maxSet.add(t3Id);
+      const extInfo = state.externalMap.get(t3Id);
+      if (extInfo && (1 + Math.max(1, Number(extInfo.sourceCount || (extInfo.sources || []).length || 1))) >= consensusMin) {
+        consensusSet.add(t3Id);
+      }
+    }
+    const tier3CombinedSet = new Set([...tier3ActiveSet, ...dmTier3ForumIds]);
+
     const tier1Count = dmActiveBanIds.size;
     const tier2Count = tier2ActiveSet.size;
-    const tier3Count = tier3ActiveSet.size;
+    const tier3Count = tier3CombinedSet.size;
     const verifiedMergedCount = verifiedMergedSet.size;
     const consensusCount = consensusSet.size;
     const maxCount = maxSet.size;
-    const extActiveCount = tier2Count + tier3Count;
+    const extActiveCount = tier2Count + tier3ActiveSet.size;
     const emailsCount = activeEmailSet.size;
     const quarantinedCount = (state.externalSources || []).filter((x) => x.status === 'quarantined').length;
     const extFullUnbannedCount = state.externalIds.filter((id) => allUnbannedIds.has(String(id))).length;
@@ -2814,10 +2875,11 @@
     $('cntAll').textContent = total;
     $('cntPending').textContent = pending;
     $('cntBanned').textContent = banned;
+    if ($('cntTier3Forum')) $('cntTier3Forum').textContent = String(tier3ForumCasesCount);
     $('cntAppealed').textContent = appealed;
     $('cntArchive').textContent = archive;
     $('cntBedolaga').textContent = extActiveCount;
-    $('cntBedolaga')?.setAttribute('title', `Активных во внешних базах: ${extActiveCount} (Tier 2: ${tier2Count}, Tier 3: ${tier3Count}; снято из чистых: ${verifiedOnlyUnbannedIds.size}, полных разбанов: ${extFullUnbannedCount}, всего в выгрузке: ${extRawTotal})`);
+    $('cntBedolaga')?.setAttribute('title', `Активных во внешних базах: ${extActiveCount} (Tier 2: ${tier2Count}, Tier 3 внешн.: ${tier3ActiveSet.size}, Tier 3 форум: ${dmTier3ForumIds.size}; снято из чистых: ${verifiedOnlyUnbannedIds.size}, полных разбанов: ${extFullUnbannedCount}, всего в выгрузке: ${extRawTotal})`);
 
     // Accepted / Rejected complaint stats across forum cases
     const acceptedCases = cases.filter((c) => c.status === 'BANNED' || c.status === 'APPEALED' || (c.status === 'UNBANNED' && c.hadPastBan));
@@ -3111,9 +3173,10 @@
     let list = Array.isArray(state.index.cases) ? state.index.cases.slice() : [];
 
     const headingMap = {
-      ALL: ['Лента жалоб', 'Публичные кейсы с доказательствами в единых ветках, подсчётом всех пожаловавшихся и внешними базами.'],
+      ALL: ['Лента жалоб', 'Общий антифрод-реестр с доказательствами: фиксируются не только нарушители VPN, но и любые скамеры, мошенники и ненадёжные сервисы.'],
       PENDING: ['Активные голосования', 'Открытые жалобы, ожидающие кворума сообщества или решения модератора/управляющего.'],
-      BANNED: ['Подтверждённый чёрный список', 'Пользователи с доказанными нарушениями — включены в blacklist.txt.'],
+      BANNED: ['Подтверждённый чёрный список', 'Пользователи и сервисы с доказанными нарушениями — включены в чистый blacklist.txt (Tier 1).'],
+      TIER3: ['Tier 3 — Мало пруфов / под наблюдением', 'Кейсы с недостаточными пруфами или недобором кворума: попадают ТОЛЬКО в blacklist-max.txt (и в консенсус при совпадении с внешней базой).'],
       APPEALED: ['Открытые апелляции', 'Пересмотр блокировок с контрдоказательствами.'],
       ACCEPTED: ['Принятые жалобы', 'Кейсы, по которым жалоба подтвердилась и пользователь был внесён в чёрный список.'],
       REJECTED: ['Отклонённые жалобы', 'Жалобы, отклонённые голосованием или решением модерации.'],
@@ -3232,13 +3295,15 @@
                 <span class="vote-score ${scoreColor}">${pctFor}%</span>
                 <span class="vote-sub">${totalScore} / ${quorum}</span>
               </div>` : `
-              <div class="thread-vote-col verdict-tile ${c.status === 'BANNED' ? 'verdict-banned' : (c.status === 'UNBANNED' ? 'verdict-unbanned' : 'verdict-rejected')}" title="Итоговое решение: ${escapeHtml(meta.label)}${totalScore > 0 ? ` · ЗА: ${scoreFor} / ПРОТИВ: ${scoreAgainst}` : ''}">
+              <div class="thread-vote-col verdict-tile ${c.status === 'BANNED' ? 'verdict-banned' : (c.status === 'TIER3' ? 'verdict-tier3' : (c.status === 'UNBANNED' ? 'verdict-unbanned' : 'verdict-rejected'))}" title="Итоговое решение: ${escapeHtml(meta.label)}${totalScore > 0 ? ` · ЗА: ${scoreFor} / ПРОТИВ: ${scoreAgainst}` : ''}">
                 <span class="verdict-svg-wrap" aria-hidden="true">${c.status === 'BANNED'
                   ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="8.5" y1="8.5" x2="15.5" y2="15.5"/><line x1="15.5" y1="8.5" x2="8.5" y2="15.5"/></svg>'
-                  : (c.status === 'UNBANNED'
-                    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="8.5 12 11 14.5 15.5 9.5"/></svg>'
-                    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>')}</span>
-                <span class="verdict-svg-label">${c.status === 'BANNED' ? 'В ЧС' : (c.status === 'UNBANNED' ? (isCaseAcquitted(c) ? 'ОПРАВД.' : 'ПОМИЛ.') : 'ОТКЛ.')}</span>
+                  : (c.status === 'TIER3'
+                    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+                    : (c.status === 'UNBANNED'
+                      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="8.5 12 11 14.5 15.5 9.5"/></svg>'
+                      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>'))}</span>
+                <span class="verdict-svg-label">${c.status === 'BANNED' ? 'В ЧС' : (c.status === 'TIER3' ? 'TIER 3' : (c.status === 'UNBANNED' ? (isCaseAcquitted(c) ? 'ОПРАВД.' : 'ПОМИЛ.') : 'ОТКЛ.'))}</span>
               </div>`}
               <div class="thread-body">
                 <div class="thread-meta-top">
@@ -4170,8 +4235,9 @@
     const cat = getCategoryInfo(fullCase.category);
     const reporters = getCaseReporters(fullCase);
     const isVoting = Boolean(fullCase.activeIssue && (fullCase.status === 'PENDING' || fullCase.status === 'APPEALED'));
-    const isClosedDecision = ['BANNED', 'REJECTED', 'UNBANNED'].includes(fullCase.status) && !isVoting;
-    const finalVerdict = fullCase.lastVerdict || (fullCase.timeline || []).slice().reverse().find((ev) => ev && /^((ADMIN|MOD|AUTO)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED))$/.test(ev.type || '')) || null;
+    const isTier3Status = fullCase.status === 'TIER3';
+    const isClosedDecision = ['BANNED', 'REJECTED', 'UNBANNED', 'TIER3'].includes(fullCase.status) && !isVoting;
+    const finalVerdict = fullCase.lastVerdict || (fullCase.timeline || []).slice().reverse().find((ev) => ev && /^((ADMIN|MOD|AUTO)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED|TIER3))$/.test(ev.type || '')) || null;
     const isAppeal = fullCase.status === 'APPEALED';
     const eqThread = getEffectiveQuorumsClient();
     const quorum = isAppeal ? eqThread.appealQuorum : eqThread.banQuorum;
@@ -4259,7 +4325,7 @@
               })()}
               <button class="btn btn-secondary btn-sm" id="copyIdBtn" type="button">${UI_ICONS.copy}<span>Копировать ID</span></button>
               <a href="${escapeHtml(githubFolderUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">${UI_ICONS.folder}<span>Папка в GitHub</span></a>
-              ${fullCase.status === 'BANNED'
+              ${(fullCase.status === 'BANNED' || fullCase.status === 'TIER3')
                 ? `<a href="#/create?mode=appeal&id=${escapeHtml(fullCase.telegramId)}&user=${escapeHtml((fullCase.usernames || [])[0] || '')}" class="btn btn-purple btn-sm">Подать апелляцию</a>`
                 : ''}
             </div>
@@ -4290,6 +4356,16 @@
           </div>
 
           <div class="op-body">${linkifySafeHtml(fullCase.summary || '—')}<div id="threadSummaryAdditions">${renderSummaryAdditionsHtml(initialAdditions)}</div></div>
+          ${isTier3Status ? `
+          <div class="tier3-info-banner">
+            <strong>🟠 Статус Tier 3 — недостаточно доказательств для 100% ЧС (только <code>blacklist-max.txt</code>)</strong><br />
+            ${fullCase.nextRevoteAt
+              ? `Кейс ожидает повторного голосования (раунд ${(Number(fullCase.revoteRound) || 1) + 1} / ${1 + Number(state.config?.governance?.maxRevoteRounds ?? 2)}) — запуск <strong>${escapeHtml(formatDate(fullCase.nextRevoteAt))}</strong> или сразу при добавлении новых доказательств. Все прежние голоса сохранены.`
+              : (fullCase.tier3ExpiresAt
+                ? `Финальный раунд завершён без кворума. Запись хранится в <code>Max</code> до <strong>${escapeHtml(formatDate(fullCase.tier3ExpiresAt))}</strong>, после чего без новых пруфов уйдёт в архив.`
+                : 'Запись находится в <code>blacklist-max.txt</code> бессрочно до решения администратора, новых доказательств или апелляции.')}
+          </div>
+          ` : ''}
           ${isClosedDecision ? `
           <div class="verdict-closed-card verdict-${fullCase.status.toLowerCase()}">
             <div class="verdict-closed-head">
@@ -4407,8 +4483,10 @@
               </select>` : ''}
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              ${fullCase.status === 'BANNED' && state.canDirectUnban ? `<button class="btn btn-success btn-sm" id="directUnbanCaseBtn" type="button">${UI_ICONS.unlock}<span>Снять бан напрямую</span></button>` : ''}
-              <button class="btn btn-primary btn-sm" id="reopenCaseBtn" type="button">${UI_ICONS.reopen}<span>Переоткрыть обращение</span></button>
+              ${fullCase.status === 'TIER3' ? `<button class="btn btn-danger btn-sm" data-admin-cmd="/ban" type="button">${UI_ICONS.ban}<span>Повысить до Tier 1 (ЧС)</span></button>` : ''}
+              ${(fullCase.status === 'BANNED' || fullCase.status === 'TIER3') && state.canDirectUnban ? `<button class="btn btn-success btn-sm" id="directUnbanCaseBtn" type="button">${UI_ICONS.unlock}<span>Снять бан напрямую</span></button>` : ''}
+              <button class="btn btn-primary btn-sm" id="reopenCaseBtn" type="button">${UI_ICONS.reopen}<span>${fullCase.status === 'TIER3' ? 'Запустить голосование' : 'Переоткрыть обращение'}</span></button>
+              ${fullCase.status === 'TIER3' ? `<button class="btn btn-secondary btn-sm" data-admin-cmd="/reject" type="button">${UI_ICONS.xCircle}<span>В архив</span></button>` : ''}
               ${state.canManageRoles ? `<button class="btn btn-danger btn-sm" id="adminDeleteCaseBtn" type="button" style="margin-left:auto;">${UI_ICONS.trash}<span>Удалить обращение</span></button>` : ''}
             </div>
           </div>
@@ -4433,7 +4511,8 @@
               ${fullCase.status === 'APPEALED'
                 ? `<button class="btn btn-success btn-sm" data-admin-cmd="/unban" type="button">${UI_ICONS.unlock}<span>Снять бан</span></button>
                    <button class="btn btn-danger btn-sm" data-admin-cmd="/deny" type="button">${UI_ICONS.ban}<span>Оставить в бане</span></button>`
-                : `<button class="btn btn-danger btn-sm" data-admin-cmd="/ban" type="button">${UI_ICONS.ban}<span>Выдать бан</span></button>
+                : `<button class="btn btn-danger btn-sm" data-admin-cmd="/ban" type="button">${UI_ICONS.ban}<span>В ЧС (Tier 1)</span></button>
+                   <button class="btn btn-secondary btn-sm" data-admin-cmd="/tier3" type="button" title="Недостаточно доказательств для 100% ЧС — только в blacklist-max.txt"><span>🟠 В Tier 3 (Max)</span></button>
                    <button class="btn btn-secondary btn-sm" data-admin-cmd="/reject" type="button">${UI_ICONS.xCircle}<span>Отклонить жалобу</span></button>`
               }
               ${state.canManageRoles ? `<button class="btn btn-danger btn-sm" id="adminDeleteCaseBtn" type="button" style="margin-left:auto;">${UI_ICONS.trash}<span>Удалить обращение</span></button>` : ''}
@@ -4826,13 +4905,21 @@
 
         try {
           const wasAppealLocal = fullCase.status === 'APPEALED' || fullCase.activeIssue?.type === 'appeal';
-          const fallbackNextStatus = (cmd === '/unban' || (cmd === '/approve' && wasAppealLocal))
-            ? 'UNBANNED'
-            : ((cmd === '/ban' || (cmd === '/approve' && !wasAppealLocal) || (cmd === '/deny' && wasAppealLocal)) ? 'BANNED' : 'REJECTED');
+          const isTier3Local = cmd === '/tier3' || cmd === '/ban3';
+          const appealBackLocal = fullCase.appealFromStatus === 'TIER3' ? 'TIER3' : 'BANNED';
+          const fallbackNextStatus = isTier3Local
+            ? 'TIER3'
+            : ((cmd === '/unban' || (cmd === '/approve' && wasAppealLocal))
+              ? 'UNBANNED'
+              : ((cmd === '/ban' || (cmd === '/approve' && !wasAppealLocal))
+                ? 'BANNED'
+                : ((cmd === '/deny' && wasAppealLocal) ? appealBackLocal : 'REJECTED')));
           const prefixLocal = state.canManageRoles ? 'ADMIN' : 'MOD';
-          const fallbackEvType = fallbackNextStatus === 'UNBANNED'
-            ? `${prefixLocal}_UNBANNED`
-            : (cmd === '/deny' && wasAppealLocal ? `${prefixLocal}_APPEAL_DENIED` : (fallbackNextStatus === 'BANNED' ? `${prefixLocal}_BANNED` : `${prefixLocal}_REJECTED`));
+          const fallbackEvType = isTier3Local
+            ? `${prefixLocal}_TIER3`
+            : (fallbackNextStatus === 'UNBANNED'
+              ? `${prefixLocal}_UNBANNED`
+              : (cmd === '/deny' && wasAppealLocal ? `${prefixLocal}_APPEAL_DENIED` : (fallbackNextStatus === 'BANNED' ? `${prefixLocal}_BANNED` : `${prefixLocal}_REJECTED`)));
 
           const durationDays = Number($('staffBanDurationSelect')?.value || 0);
           const unbanType = $('staffUnbanTypeSelect')?.value || (wasAppealLocal ? 'acquitted' : 'pardoned');
@@ -4877,14 +4964,17 @@
           const wasAppeal = fullCase.status === 'APPEALED' || fullCase.activeIssue?.type === 'appeal';
           let nextStatus = fullCase.status;
           let verdictSuffix = 'REJECTED';
-          if (cmd === '/unban' || (cmd === '/approve' && wasAppeal)) {
+          if (cmd === '/tier3' || cmd === '/ban3') {
+            nextStatus = 'TIER3';
+            verdictSuffix = 'TIER3';
+          } else if (cmd === '/unban' || (cmd === '/approve' && wasAppeal)) {
             nextStatus = 'UNBANNED';
             verdictSuffix = 'UNBANNED';
           } else if (cmd === '/ban' || (cmd === '/approve' && !wasAppeal)) {
             nextStatus = 'BANNED';
             verdictSuffix = 'BANNED';
           } else if (cmd === '/deny' && wasAppeal) {
-            nextStatus = 'BANNED';
+            nextStatus = fullCase.appealFromStatus === 'TIER3' ? 'TIER3' : 'BANNED';
             verdictSuffix = 'APPEAL_DENIED';
           } else if (cmd === '/reject' || cmd === '/deny') {
             nextStatus = 'REJECTED';
@@ -4952,7 +5042,7 @@
 
             // Close the GitHub Issue immediately so open-issues queries never resurrect it as PENDING!
             if (targetIssueNum) {
-              const labelMap = { BANNED: 'status:banned', REJECTED: 'status:rejected', UNBANNED: 'status:unbanned' };
+              const labelMap = { BANNED: 'status:banned', TIER3: 'status:tier3', REJECTED: 'status:rejected', UNBANNED: 'status:unbanned' };
               await ghApi(`/repos/${state.repoFull}/issues/${targetIssueNum}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
@@ -4991,6 +5081,7 @@
 
           const toastMap = {
             BANNED: `ID ${fullCase.telegramId} перенесён в «Чёрный список»!`,
+            TIER3: `ID ${fullCase.telegramId} перенесён в «Tier 3 (мало пруфов · Max)»!`,
             REJECTED: `Жалоба по ID ${fullCase.telegramId} отклонена и перенесена в «Архив и разбаны»!`,
             UNBANNED: `Бан с ID ${fullCase.telegramId} снят — карточка перенесена в «Архив и разбаны»!`,
           };
@@ -8844,6 +8935,14 @@ ${desc}`;
     if ($('setDynMinAppeal')) $('setDynMinAppeal').value = dq.minAppealQuorum ?? 4;
     if ($('setDynMaxAppeal')) $('setDynMaxAppeal').value = dq.maxAppealQuorum ?? 35;
     if ($('setAutoPermRecidivism')) $('setAutoPermRecidivism').checked = g.autoPermanentOnRecidivism !== false;
+    if ($('setAutoTier3Partial')) $('setAutoTier3Partial').checked = g.autoTier3OnPartialQuorum !== false;
+    if ($('setPartialMinScore')) $('setPartialMinScore').value = g.partialQuorumMinScore ?? 2;
+    if ($('setPartialMinRatio')) $('setPartialMinRatio').value = Math.round((g.partialQuorumMinRatio ?? 0.7) * 100);
+    if ($('setRevoteEnabled')) $('setRevoteEnabled').checked = g.revoteEnabled !== false;
+    if ($('setRevoteDelayHours')) $('setRevoteDelayHours').value = g.revoteDelayHours ?? 72;
+    if ($('setMaxRevoteRounds')) $('setMaxRevoteRounds').value = g.maxRevoteRounds ?? 2;
+    if ($('setRevoteOnNewEvidence')) $('setRevoteOnNewEvidence').checked = g.revoteOnNewEvidence !== false;
+    if ($('setTier3TtlDays')) $('setTier3TtlDays').value = g.tier3TtlDays ?? 90;
     if ($('setBotLookupEnabled')) $('setBotLookupEnabled').checked = state.config?.botLookupEnabled !== false;
     updateDynamicQuorumPreview();
     renderWebhooksManager();
@@ -9556,6 +9655,9 @@ ${desc}`;
         if (found.status === 'BANNED') {
           const extra = [found.expiresAt ? `до ${formatShortDateOnly(found.expiresAt)}` : '', (found.isRecidivist || Number(found.banCount) > 1) ? `Рецидив ×${Math.max(2, Number(found.banCount) || 2)}` : ''].filter(Boolean).join(', ');
           return { query: tok, id: String(found.telegramId), bucket: 'tier1', label: '🔴 Tier 1 · ЧС', badge: 'badge-red', details: `${found.summary || 'Подтверждён с пруфами'}${extra ? ` (${extra})` : ''}`, link: `#/case/${found.telegramId}` };
+        }
+        if (found.status === 'TIER3') {
+          return { query: tok, id: String(found.telegramId), bucket: 'tier3', label: '🟠 Tier 3 · Форум (мало пруфов)', badge: 'badge-tier-unverified', details: found.summary || 'В Tier 3 (только blacklist-max.txt)', link: `#/case/${found.telegramId}` };
         }
         if (found.status === 'PENDING' || found.status === 'APPEALED') {
           return { query: tok, id: String(found.telegramId), bucket: 'tier4', label: found.status === 'APPEALED' ? '🟣 Tier 4 · Апелляция' : '🟣 Tier 4 · Проверка', badge: 'badge-purple', details: found.summary || 'На голосовании сообщества', link: `#/case/${found.telegramId}` };
@@ -12272,6 +12374,14 @@ ${desc}`;
       if (state.tgInitData && getTelegramBackendUrl()) loginWithTelegramMiniApp(false);
       else startTelegramOidcLogin();
     });
+    $('rulesQuickApplyRoleBtn')?.addEventListener('click', () => {
+      if (!state.token || !state.user) { openModal('authModal'); return; }
+      autofillTelegramContactFields();
+      $('roleRequestForm')?.classList.remove('hidden');
+      $('roleReqMsg')?.classList.add('hidden');
+      syncRoleApplyCardVisibility(state.myRoleRequestsCache);
+      $('roleApplyCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
 
     // Role Application Form
     $('reqRoleTelegram')?.addEventListener('input', () => {
@@ -12625,6 +12735,14 @@ ${desc}`;
             maxAppealQuorum: Math.max(1, parseInt($('setDynMaxAppeal')?.value, 10) || 35),
           },
           autoPermanentOnRecidivism: Boolean($('setAutoPermRecidivism')?.checked),
+          autoTier3OnPartialQuorum: Boolean($('setAutoTier3Partial')?.checked),
+          partialQuorumMinScore: Math.max(1, Math.min(100, parseInt($('setPartialMinScore')?.value, 10) || 2)),
+          partialQuorumMinRatio: Math.min(1, Math.max(0.5, (parseInt($('setPartialMinRatio')?.value, 10) || 70) / 100)),
+          revoteEnabled: Boolean($('setRevoteEnabled')?.checked),
+          revoteDelayHours: Math.max(1, Math.min(720, parseInt($('setRevoteDelayHours')?.value, 10) || 72)),
+          maxRevoteRounds: Math.max(0, Math.min(10, parseInt($('setMaxRevoteRounds')?.value, 10) ?? 2)),
+          revoteOnNewEvidence: Boolean($('setRevoteOnNewEvidence')?.checked),
+          tier3TtlDays: Math.max(0, Math.min(3650, Number.isNaN(parseInt($('setTier3TtlDays')?.value, 10)) ? 90 : parseInt($('setTier3TtlDays')?.value, 10))),
         };
         const botLookupEnabled = Boolean($('setBotLookupEnabled')?.checked);
         const serviceName = ($('setServiceName')?.value || '').trim() || undefined;
