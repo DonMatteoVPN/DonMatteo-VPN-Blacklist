@@ -1,10 +1,13 @@
 {
-  "version": "6.7.70",
-  "releasedAt": "2026-12-18T13:45:00.000Z",
+  "version": "7.0.0",
+  "releasedAt": "2026-12-20T18:00:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
-    "Исправлено перекрытие левого сайдбара и правого блока на планшетных/Mini App экранах (<=1279px) и выровнена сетка .sidebar-right"
+    "5 уровней подсветки (DonMatteo / Внешние с пруфами / Без пруфов + консенсус / На проверке / Ранее был в ЧС)",
+    "Настройка минимального порога независимых баз для Tier 3 и мгновенная перерисовка вкладок без F5",
+    "Системный Whitelist (777000 и др.) и раздельные области разбана (all vs verified_only)",
+    "Единый центр уведомлений форума с синхронизацией прочитанного и быстрая жалоба из hover-карточки"
   ]
 }

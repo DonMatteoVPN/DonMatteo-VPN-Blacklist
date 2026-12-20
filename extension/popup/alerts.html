@@ -11,7 +11,7 @@
       <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo VPN Blacklist" class="dm-logo" />
       <div class="dm-brand">
         <span class="dm-tag">ВХОДЯЩИЕ УВЕДОМЛЕНИЯ</span>
-        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.7.70</span></h1>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v7.0.0</span></h1>
       </div>
       <div class="dm-head-actions">
         <button id="syncBtn" class="dm-icon-btn" type="button" title="Проверить новые уведомления">
@@ -25,6 +25,12 @@
         <button id="fltAllBtn" class="dm-fpill active" type="button">Все <span id="cntAlertsAll" class="dm-fpill-cnt">0</span></button>
         <button id="fltUnreadBtn" class="dm-fpill" type="button">Новые <span id="cntAlertsUnread" class="dm-fpill-cnt">0</span></button>
         <button id="fltReadBtn" class="dm-fpill" type="button">Прочитанные <span id="cntAlertsRead" class="dm-fpill-cnt">0</span></button>
+      </div>
+      <div class="dm-filter-pills" id="alertsCatPills" style="margin-top:4px;">
+        <button type="button" class="dm-fpill active" data-acat="all">Все типы</button>
+        <button type="button" class="dm-fpill" data-acat="forum">Форум</button>
+        <button type="button" class="dm-fpill" data-acat="blacklist">ЧС</button>
+        <button type="button" class="dm-fpill" data-acat="requests">Заявки</button>
       </div>
       <div class="dm-alerts-bar-btns">
         <button id="markReadBtn" class="dm-xs-btn" type="button" title="Отметить все как прочитанные">

@@ -11,6 +11,7 @@ COPY evidence ./repo-seed/evidence
 COPY feeds ./repo-seed/feeds
 COPY blacklist.txt ./repo-seed/blacklist.txt
 COPY vps-docker/package.json vps-docker/server.mjs ./
+COPY vps-docker/lib ./lib
 
 RUN mkdir -p /app/storage/evidence /app/storage/feeds && \
     addgroup -S app && adduser -S app -G app && \

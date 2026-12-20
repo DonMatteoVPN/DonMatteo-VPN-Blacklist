@@ -12,7 +12,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <link rel="stylesheet" href="styles.css?v=6.7.70" />
+  <link rel="stylesheet" href="styles.css?v=7.0.0" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -106,7 +106,7 @@
           <img src="assets/dm-blacklist-128.png" alt="DonMatteo Eco System — VPN Blacklist" class="brand-logo" />
           <div class="brand-meta">
             <span class="brand-eco">DONMATTEO ECO SYSTEM</span>
-            <span class="brand-name">VPN Blacklist <span class="forum-pill">v6.7.70</span></span>
+            <span class="brand-name">VPN Blacklist <span class="forum-pill">v7.0.0</span></span>
           </div>
         </a>
       </div>
@@ -145,7 +145,7 @@
 
         <div id="userChip" class="user-chip hidden" title="Профиль и привязка аккаунтов">
           <button id="accountProfileBtn" class="user-chip-main" type="button">
-            <img id="userAvatar" class="user-avatar" alt="Avatar" />
+            <img id="userAvatar" class="user-avatar hidden" alt="Avatar" />
             <div class="user-info">
               <span id="userLogin" class="user-login"></span>
               <span id="userRoleBadge" class="user-role"></span>
@@ -175,6 +175,12 @@
         <a href="#/feed?status=APPEALED" data-nav="feed-APPEALED" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M3 14l2-7 2 7a2 2 0 0 1-4 0z"/><path d="M17 14l2-7 2 7a2 2 0 0 1-4 0z"/></svg></span><span class="nav-txt">Апелляции</span></span><span id="cntAppealed" class="nav-count">0</span></a>
         <a href="#/feed?status=ARCHIVE" data-nav="feed-ARCHIVE" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg></span><span class="nav-txt">Архив и разбаны</span></span><span id="cntArchive" class="nav-count">0</span></a>
         <a href="#/bedolaga" data-nav="bedolaga" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span><span class="nav-txt">Внешние базы</span></span><span id="cntBedolaga" class="nav-count nav-count-blue">0</span></a>
+        <a href="#/bulk" data-nav="bulk" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span><span class="nav-txt">Массовый пробив</span></span></a>
+        <a href="#/forum" data-nav="forum" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span class="nav-txt">Форум</span></span><span id="cntForumTopics" class="nav-count nav-count-purple">0</span></a>
+      </div>
+      <div id="sidebarOnlinePill" class="sidebar-online-pill hidden" title="Живая аудитория портала сейчас">
+        <span class="live-dot"></span>
+        <span id="sidebarOnlineText">Онлайн: 0</span>
       </div>
 
       <div class="nav-group">
@@ -185,7 +191,7 @@
       <div class="nav-group">
         <div class="nav-group-title">Инструменты</div>
         <a href="#/integrate" data-nav="integrate" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg></span><span class="nav-txt">Подключение к боту</span></span></a>
-        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v6.7.70</span></a>
+        <a href="#/extension" data-nav="extension" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span><span class="nav-txt">Расширение Chrome</span></span><span id="extVerSidebar" class="nav-count nav-count-green">v7.0.0</span></a>
         <a href="#/rules" data-nav="rules" class="nav-item"><span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="nav-txt">Правила и роли</span></span></a>
         <a id="navRolesItem" href="#/roles" data-nav="roles" class="nav-item nav-item-admin hidden">
           <span class="nav-main"><span class="nav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span><span id="navRolesLabel" class="nav-txt">Управление</span></span>
@@ -265,6 +271,32 @@
         <div id="threadContainer"></div>
       </section>
 
+      <!-- VIEW 3B: BULK CHECK (up to 1000 IDs / @usernames / emails) -->
+      <section id="view-bulk" class="view hidden">
+        <div class="panel-card">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+            <span class="badge badge-blue">Массовая проверка</span>
+            <span class="badge badge-gray">До 1 000 записей мгновенно в браузере</span>
+          </div>
+          <h1 class="view-title">Массовый пробив</h1>
+          <p class="view-sub" style="margin-bottom:14px;">Вставьте список Telegram ID, <code>@username</code> или email (через перенос строки, запятую или пробел). Проверка выполняется мгновенно по всем уровням Tier 1–5, оправданным, помилованным и системному белому списку.</p>
+          <div class="form-stack">
+            <textarea id="bulkCheckInput" class="input textarea" rows="6" placeholder="123456789&#10;@scammer_example&#10;bad@example.com&#10;777000"></textarea>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button id="bulkCheckRunBtn" class="btn btn-primary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>Пробить список</span></button>
+              <button id="bulkCheckClearBtn" class="btn btn-secondary btn-sm" type="button">Очистить</button>
+              <button id="bulkCheckCsvBtn" class="btn btn-secondary btn-sm hidden" type="button">Скачать CSV</button>
+              <button id="bulkCheckCopyBadBtn" class="btn btn-danger btn-sm hidden" type="button">Копировать только ЧС ID</button>
+            </div>
+          </div>
+        </div>
+        <div id="bulkCheckSummaryWrap" class="hidden" style="margin-top:14px;">
+          <div id="bulkCheckSummaryGrid" class="bulk-summary-grid"></div>
+          <div id="bulkCheckFilterRow" class="sort-tabs" style="margin:12px 0;"></div>
+          <div id="bulkCheckResults" class="panel-card bulk-table-wrap"></div>
+        </div>
+      </section>
+
       <!-- VIEW 3: MULTI-SOURCE EXTERNAL BLACKLISTS (COLLAPSED ACCORDIONS BY DEFAULT) -->
       <section id="view-bedolaga" class="view hidden">
         <div class="panel-card bedolaga-hero">
@@ -323,21 +355,33 @@
                 <span class="field-label">Контакт автора (Telegram)</span>
                 <input id="reqSrcContact" class="input input-modern" type="text" placeholder="@admin_username" />
               </label>
+              <label class="field-modern">
+                <span class="field-label">Уровень доверия базы <b class="req-star">*</b></span>
+                <select id="reqSrcTrustTier" class="input input-modern">
+                  <option value="unverified">🟠 Без строгих пруфов (Tier 3 · попадает в blacklist-max.txt)</option>
+                  <option value="verified">🟢 Проверенная с пруфами (Tier 2 · попадает в чистые фиды)</option>
+                </select>
+              </label>
             </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <button id="inspectSrcUrlBtn" class="btn btn-secondary btn-xs" type="button">🔍 Проверить файл сейчас</button>
+              <span class="muted" style="font-size:11.5px;">Автоматически проверит формат, количество ID, % причин и % ссылок на доказательства</span>
+            </div>
+            <div id="reqSrcAuditBox" class="panel-card hidden" style="padding:10px 12px;"></div>
             <label class="field-modern">
               <span class="field-label">Описание базы и формат записей <b class="req-star">*</b></span>
               <textarea id="reqSrcDesc" class="input input-modern textarea" rows="2" placeholder="Кто ведёт список, как проверяются нарушения, примерно сколько записей..." required></textarea>
             </label>
-            <div class="src-rules-callout" role="note">
-              <div class="src-rules-title">Обязательные правила для подключения внешней базы</div>
-              <ul class="src-rules-list">
-                <li><strong>Причина бана обязательна:</strong> у каждой записи должна быть указана конкретная причина нарушения (пустые строки и общие отписки без сути не принимаются).</li>
-                <li><strong>Ссылка на доказательство обязательна:</strong> к каждой записи должна быть приложена прямая ссылка (<code>https://...</code>) на подтверждение бана (сообщение, тред, скриншот или карточку кейса).</li>
-                <li><strong>Открытый RAW-файл:</strong> ссылка должна вести напрямую на актуальный файл <code>.txt</code>, <code>.csv</code> или <code>.json</code> и открываться без авторизации.</li>
+            <div id="reqSrcRulesCallout" class="src-rules-callout" role="note">
+              <div id="reqSrcRulesTitle" class="src-rules-title">Правила подключения внешней базы</div>
+              <ul id="reqSrcRulesList" class="src-rules-list">
+                <li><strong>Tier 2 (проверенная):</strong> у каждой записи обязательны причина бана и публичная ссылка (<code>https://...</code>) на доказательство.</li>
+                <li><strong>Tier 3 (без строгих пруфов):</strong> попадёт в агрессивный фид <code>feeds/blacklist-max.txt</code> с явной оранжевой меткой «Без строгих пруфов». Системный Whitelist (<code>777000</code> и др.) всегда исключается.</li>
+                <li><strong>Открытый RAW-файл:</strong> прямая ссылка на <code>.txt</code>, <code>.csv</code> или <code>.json</code> без авторизации.</li>
               </ul>
               <label class="src-rules-agree">
                 <input id="reqSrcRulesAgree" type="checkbox" required />
-                <span>Подтверждаю, что в моей базе указаны <strong>причина бана</strong> и <strong>ссылка на доказательство</strong> для каждой записи</span>
+                <span id="reqSrcRulesAgreeText">Понимаю, что база будет подключена как <strong>Tier 3 («без строгих пруфов»)</strong> в фид <code>blacklist-max.txt</code> с отдельной маркировкой</span>
               </label>
             </div>
             <div id="sourceReqMsg" class="alert hidden"></div>
@@ -571,14 +615,14 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
             <div class="code-card-top">
               <div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-                  <span class="badge badge-blue">Для бота и веб-кабинета</span>
-                  <span class="badge badge-orange">Максимальный охват</span>
+                  <span class="badge badge-blue">Tier 1 + Tier 2 · Для бота</span>
+                  <span class="badge badge-green">С доказательствами</span>
                 </div>
-                <h3 class="card-h3">Объединённый список (DonMatteo + все внешние базы)</h3>
+                <h3 class="card-h3">Проверенный объединённый список (DonMatteo + Tier 2 внешние)</h3>
               </div>
               <button class="btn btn-primary btn-sm copy-btn" data-copy="urlMergedOnly" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать ссылку</span></button>
             </div>
-            <p id="mergedFeedDynamicDesc" class="card-desc">Объединяет проверенную базу DonMatteo и все активные сторонние списки, подключённые в админ-панели (разбаненные автоматически исключаются).</p>
+            <p id="mergedFeedDynamicDesc" class="card-desc">Объединяет проверенную базу DonMatteo и внешние базы, прошедшие аудит пруфов (<code>trustTier: "verified"</code>). Доступен также по зеркальному пути <code>feeds/blacklist-verified.txt</code>.</p>
             <pre id="urlMergedOnly" class="code-block">https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist-merged.txt</pre>
             <details class="env-details">
               <summary>Пример для файла <code>.env</code> бота</summary>
@@ -594,6 +638,36 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
             <div class="code-card-top">
               <div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+                  <span class="badge badge-purple">Консенсус · ≥ N баз</span>
+                  <span class="badge badge-green">Минимум ложных срабатываний</span>
+                </div>
+                <h3 class="card-h3">Консенсусный фид <code>feeds/blacklist-consensus.txt</code></h3>
+              </div>
+              <button class="btn btn-secondary btn-sm copy-btn" data-copy="urlConsensusOnly" type="button"><span>Копировать ссылку</span></button>
+            </div>
+            <p class="card-desc">Включает Tier 1 + Tier 2, а также ID из внешних Tier 3 баз, если они совпали минимум в <strong>N независимых источниках</strong> (настраивается админом). Whitelist и подтверждённые апелляции исключаются.</p>
+            <pre id="urlConsensusOnly" class="code-block">https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist-consensus.txt</pre>
+          </div>
+
+          <div class="panel-card feed-card-accent-orange">
+            <div class="code-card-top">
+              <div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+                  <span class="badge badge-orange">Tier 3 · Максимальный охват</span>
+                  <span class="badge badge-amber">Под вашу ответственность</span>
+                </div>
+                <h3 class="card-h3">Агрессивный фид <code>feeds/blacklist-max.txt</code> (вкл. без строгих пруфов)</h3>
+              </div>
+              <button class="btn btn-secondary btn-sm copy-btn" data-copy="urlMaxOnly" type="button"><span>Копировать ссылку</span></button>
+            </div>
+            <p class="card-desc">DonMatteo + все подключённые внешние базы (включая Tier 3 уровня «поверь мне брат» и записи, снятые только из чистых фидов за нехваткой пруфов). Служебные ID из системного Whitelist (<code>777000</code> и др.) и подтверждённые апелляции строго исключены.</p>
+            <pre id="urlMaxOnly" class="code-block">https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist-max.txt</pre>
+          </div>
+
+          <div class="panel-card feed-card-accent-purple">
+            <div class="code-card-top">
+              <div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
                   <span class="badge badge-purple">JSON API с источниками</span>
                   <span class="badge badge-amber">Не для .env бота · Для панелей и интеграций</span>
                 </div>
@@ -601,7 +675,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
               </div>
               <button class="btn btn-secondary btn-sm copy-btn" data-copy="jsonFeedCode" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать URL</span></button>
             </div>
-            <p class="card-desc">Полноценный API-фид для веб-панелей, CRM и аналитики: статистика, перечень всех источников, количество заявителей, причины и ссылки на досье.</p>
+            <p class="card-desc">Полноценный API-фид для веб-панелей, CRM и аналитики: уровни доверия, статистика, каталог всех <code>.txt</code> фидов, источники и ссылки на досье.</p>
             <pre id="jsonFeedCode" class="code-block">https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist.json</pre>
           </div>
         </div>
@@ -613,7 +687,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
           <div class="ext-hero-info">
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
               <span class="badge badge-orange">Chrome · Edge · Brave · Vivaldi · Яндекс</span>
-              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v6.7.70</span>
+              <span id="extLatestBadge" class="badge badge-green">Актуальная версия v7.0.0</span>
             </div>
             <h1 class="view-title">Расширение DonMatteo Eco System — VPN Blacklist</h1>
             <p class="view-sub" style="margin-bottom:16px;">
@@ -782,6 +856,94 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
       </section>
 
       <!-- VIEW 8: 5-TAB MANAGEMENT HUB (ENTERPRISE LAYOUT) -->
+      <!-- VIEW: COMMUNITY FORUM (v7.0.0) -->
+      <section id="view-forum" class="view hidden">
+        <div class="panel-card bedolaga-hero">
+          <div class="code-card-top" style="gap:12px;flex-wrap:wrap;">
+            <div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px;">
+                <span class="badge badge-purple">Live-форум сообщества</span>
+                <span class="badge badge-green">● В реальном времени</span>
+              </div>
+              <h1 class="view-title">Форум сообщества DonMatteo</h1>
+              <p class="view-sub">Обсуждение схем абуза, настройка ботов и панелей, разбор блоклистов, опросы и закрытый клуб проверенных админов VPN.</p>
+            </div>
+            <button id="forumNewTopicBtn" class="btn btn-primary btn-sm" type="button">＋ Создать тему</button>
+          </div>
+          <div id="forumCategoriesStrip" class="forum-cats-strip" style="margin-top:14px;"></div>
+        </div>
+        <div class="panel-card" style="padding:12px;margin-top:12px;">
+          <div class="ext-audit-row" style="gap:8px;flex-wrap:wrap;">
+            <div class="ext-filter-group" role="tablist">
+              <button type="button" class="sort-tab active" data-fsort="active">Активные</button>
+              <button type="button" class="sort-tab" data-fsort="new">Новые</button>
+              <button type="button" class="sort-tab" data-fsort="popular">Популярные</button>
+              <button type="button" class="sort-tab" data-fsort="unanswered">Без ответа</button>
+              <button type="button" class="sort-tab" data-fsort="solved">Решённые</button>
+              <button type="button" class="sort-tab" data-fsort="bookmarks">Закладки</button>
+            </div>
+            <input id="forumSearchInput" class="input input-sm" type="search" placeholder="Поиск по темам, тегам, авторам..." style="min-width:200px;flex:1;" />
+          </div>
+          <div id="forumListMeta" class="muted" style="font-size:12px;margin-top:8px;">Загрузка...</div>
+          <div id="forumActiveTagBar" class="hidden" style="margin-top:6px;display:flex;gap:8px;align-items:center;"></div>
+        </div>
+        <div id="forumTopicsList" class="stack-cards" style="margin-top:12px;"></div>
+      </section>
+
+      <!-- VIEW: FORUM TOPIC DETAIL -->
+      <section id="view-forum-topic" class="view hidden">
+        <div id="forumTopicContainer"></div>
+      </section>
+
+      <!-- VIEW: FORUM CREATE TOPIC -->
+      <section id="view-forum-create" class="view hidden">
+        <div class="panel-card">
+          <div class="code-card-top" style="margin-bottom:12px;">
+            <div>
+              <span class="badge badge-purple" style="margin-bottom:6px;">Новая тема</span>
+              <h1 class="view-title" style="margin:0;">Создать обсуждение на форуме</h1>
+            </div>
+            <a class="btn btn-secondary btn-xs" href="#/forum">← Назад</a>
+          </div>
+          <form id="forumCreateForm" class="form-stack">
+            <div class="form-grid-2">
+              <label class="field"><span>Раздел форума <b class="req-star">*</b></span><select id="forumCreateCategory" class="input" required></select></label>
+              <label class="field"><span>Теги (через запятую)</span><input id="forumCreateTags" class="input" type="text" placeholder="антифрод, remnawave, xhttp" /></label>
+            </div>
+            <label class="field"><span>Заголовок темы <b class="req-star">*</b></span><input id="forumCreateTitle" class="input" type="text" maxlength="140" placeholder="Кратко и по делу" required /></label>
+            <div class="field">
+              <span>Текст сообщения <b class="req-star">*</b></span>
+              <div id="forumCreateEditorBox"></div>
+            </div>
+            <div class="panel-card" style="padding:12px;">
+              <label class="check-item"><input id="forumPollToggleCb" type="checkbox" /><span><strong>Прикрепить опрос к теме</strong></span></label>
+              <div id="forumPollFields" class="form-stack hidden" style="margin-top:10px;">
+                <input id="forumPollQuestion" class="input input-sm" type="text" placeholder="Вопрос опроса..." />
+                <div id="forumPollOptionsList" class="form-stack" style="gap:6px;">
+                  <input type="text" class="input input-sm forum-poll-opt-inp" placeholder="Вариант 1" />
+                  <input type="text" class="input input-sm forum-poll-opt-inp" placeholder="Вариант 2" />
+                </div>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                  <button type="button" id="forumPollAddOptBtn" class="btn btn-secondary btn-xs">＋ Добавить вариант</button>
+                  <label class="check-item"><input id="forumPollMultiCb" type="checkbox" /><span>Множественный выбор</span></label>
+                  <label class="field" style="flex-direction:row;align-items:center;gap:6px;margin:0;"><span class="muted" style="font-size:12px;">Срок (ч, 0 = бессрочно):</span><input id="forumPollDuration" class="input input-sm" type="number" min="0" max="720" value="0" style="width:80px;" /></label>
+                </div>
+              </div>
+            </div>
+            <div id="forumCreateMsg" class="alert hidden"></div>
+            <div class="form-footer">
+              <a class="btn btn-secondary btn-sm" href="#/forum">Отмена</a>
+              <button id="forumCreateSubmitBtn" class="btn btn-primary btn-sm" type="submit">Опубликовать тему</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- VIEW: USER PROFILE -->
+      <section id="view-profile" class="view hidden">
+        <div id="profileContainer"></div>
+      </section>
+
       <section id="view-roles" class="view hidden">
         <div class="feed-header">
           <div>
@@ -803,7 +965,9 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
             <button id="rolesTabBuilder" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg><span>Конструктор ролей</span></button>
             <button id="rolesTabCategories" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Категории</span></button>
             <button id="rolesTabSources" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>Внешние списки</span><span id="rolesTabSourcesCount" class="tab-count-badge hidden" title="Активных заявок на подключение баз">0</span></button>
+            <button id="rolesTabForum" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Форум</span></button>
             <button id="rolesTabUsers" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" y1="8" x2="23" y2="14"/><line x1="23" y1="8" x2="17" y2="14"/></svg><span>Пользователи</span></button>
+            <button id="rolesTabAudit" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>Журнал</span></button>
             <button id="rolesTabSettings" class="mode-pill hidden" type="button"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a6 6 0 0 1-12 0V8z"/></svg><span>Настройки</span></button>
           </div>
 
@@ -884,6 +1048,10 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
                       <label class="check-item"><input id="newRoleCanManageSettings" type="checkbox" /><span>Настройки форума и обязательных уведомлений</span></label>
                       <label class="check-item"><input id="newRoleCanManageUsers" type="checkbox" /><span>Просмотр списка пользователей и счётчика гостей онлайн</span></label>
                       <label class="check-item"><input id="newRoleCanBanUsers" type="checkbox" /><span>Блокировка и разблокировка доступа пользователей к форуму</span></label>
+                      <label class="check-item"><input id="newRoleCanModerateForum" type="checkbox" /><span>Модерация форума (закрытие, удаление постов, жалобы)</span></label>
+                      <label class="check-item"><input id="newRoleCanPinTopics" type="checkbox" /><span>Закрепление тем на форуме</span></label>
+                      <label class="check-item"><input id="newRoleCanManageForumCategories" type="checkbox" /><span>Управление разделами и лимитами форума</span></label>
+                      <label class="check-item"><input id="newRoleCanAccessPrivateForum" type="checkbox" /><span>Доступ к закрытым шифрованным разделам форума</span></label>
                       <label class="check-item"><input id="newRoleCanManage" type="checkbox" /><span>Полное управление ролями и конструктором (Admin)</span></label>
                     </div>
                   </div>
@@ -956,6 +1124,12 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
                   <label class="field"><span>Автор списка (GitHub логин, для обязательных уведомлений об апелляциях)</span><input id="srcAuthorInput" class="input" type="text" placeholder="Например: author_login (можно через запятую)" /></label>
                   <label class="field"><span>Telegram Chat ID / контакт автора (необязательно)</span><input id="srcAuthorContactInput" class="input" type="text" placeholder="Числовой Chat ID или @username" /></label>
                 </div>
+                <label class="field"><span>Уровень доверия базы (Trust Tier)</span>
+                  <select id="srcTrustTierSelect" class="input">
+                    <option value="unverified">🟠 Tier 3 — Без строгих пруфов (только в blacklist-max.txt и консенсус)</option>
+                    <option value="verified">🟢 Tier 2 — Проверенная с пруфами (входит в blacklist-merged.txt)</option>
+                  </select>
+                </label>
                 <div class="form-actions-left">
                   <button id="saveSourceBtn" class="btn btn-primary btn-sm" type="submit"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg><span>Добавить источник</span></button>
                   <button id="cancelEditSourceBtn" class="btn btn-secondary btn-sm hidden" type="button">Отмена</button>
@@ -981,9 +1155,91 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
               <h3 class="card-h3" style="margin-bottom:12px;">Подключённые внешние базы</h3>
               <div id="externalSourcesManageList" class="members-list"></div>
             </div>
+
+            <div class="panel-card">
+              <h3 class="card-h3" style="margin-bottom:8px;">Политика внешних баз и консенсуса</h3>
+              <form id="adminExtPolicyForm" class="form-stack">
+                <label class="check-item"><input id="admPolAllowUnverified" type="checkbox" checked /><span>Разрешить подачу заявок на базы уровня Tier 3 («без строгих пруфов»)</span></label>
+                <div class="form-grid-3">
+                  <label class="field"><span>Порог консенсуса (N баз)</span><input id="admPolConsensusMin" class="input input-sm" type="number" min="2" max="10" value="2" /></label>
+                  <label class="field"><span>Мин. % ссылок для Tier 2</span><input id="admPolMinProofPct" class="input input-sm" type="number" min="0" max="100" value="80" /></label>
+                  <label class="field"><span>Мин. % причин для Tier 2</span><input id="admPolMinReasonPct" class="input input-sm" type="number" min="0" max="100" value="90" /></label>
+                </div>
+                <div style="margin-top:8px;padding-top:10px;border-top:1px solid var(--border);">
+                  <label class="check-item" style="margin-bottom:8px;"><input id="admPolAntiPoison" type="checkbox" checked /><span>🚧 Анти-отравление (авто-карантин при резком скачке записей во внешней базе)</span></label>
+                  <div class="form-grid-2">
+                    <label class="field"><span>Макс. прирост записей (шт)</span><input id="admPolMaxDeltaAbs" class="input input-sm" type="number" min="10" max="100000" value="500" /></label>
+                    <label class="field"><span>Макс. прирост базы (%)</span><input id="admPolMaxDeltaPct" class="input input-sm" type="number" min="5" max="1000" value="50" /></label>
+                  </div>
+                </div>
+                <div class="form-actions-left"><button type="submit" class="btn btn-primary btn-xs">Сохранить политику</button></div>
+              </form>
+            </div>
+
+            <div class="panel-card">
+              <h3 class="card-h3" style="margin-bottom:8px;">Системный Whitelist (исключены из ВСЕХ фидов, вкл. Max)</h3>
+              <div id="adminWhitelistList" class="wl-chips-wrap" style="margin-bottom:10px;"></div>
+              <form id="adminAddWhitelistForm" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <input id="admWlIdInput" class="input input-sm" type="text" placeholder="Telegram ID (напр. 777000)" style="width:200px;" required />
+                <input id="admWlLabelInput" class="input input-sm" type="text" placeholder="Описание (напр. Telegram Service)" style="flex:1;min-width:180px;" />
+                <button type="submit" class="btn btn-primary btn-xs">＋ Добавить</button>
+              </form>
+            </div>
           </div>
 
-          <!-- TAB 5: Enterprise Structured Settings (v6.7.70) -->
+          <!-- TAB: Forum Categories, Limits & Moderation Reports -->
+          <div id="rolesForumPanel" class="hidden stack-cards">
+            <div class="panel-card">
+              <h2 class="card-h2">Добавить раздел форума</h2>
+              <form id="adminAddForumCatForm" class="form-stack" style="margin-top:10px;">
+                <div class="form-grid-3">
+                  <label class="field"><span>Название <b class="req-star">*</b></span><input id="admFCatName" class="input input-sm" type="text" placeholder="Новый раздел" required /></label>
+                  <label class="field"><span>Slug (латиница)</span><input id="admFCatSlug" class="input input-sm" type="text" placeholder="my_section" /></label>
+                  <label class="field"><span>Иконка / Цвет</span><div style="display:flex;gap:6px;"><input id="admFCatIcon" class="input input-sm" type="text" value="💬" style="width:60px;" /><input id="admFCatColor" type="color" value="#38bdf8" class="color-swatch" /></div></label>
+                </div>
+                <label class="field"><span>Описание</span><input id="admFCatDesc" class="input input-sm" type="text" placeholder="О чём этот раздел..." /></label>
+                <div class="form-grid-3">
+                  <label class="field"><span>Кто читает</span><select id="admFCatRead" class="input input-sm"><option value="guest">Все (гости)</option><option value="member">Участники</option><option value="trusted">Проверенные (trusted+)</option><option value="moderator">Модераторы+</option><option value="admin">Только админ</option></select></label>
+                  <label class="field"><span>Кто создаёт темы</span><select id="admFCatPost" class="input input-sm"><option value="member">Участники</option><option value="trusted">Проверенные (trusted+)</option><option value="moderator">Модераторы+</option><option value="admin">Только админ</option></select></label>
+                  <label class="check-item" style="align-self:end;"><input id="admFCatEnc" type="checkbox" /><span>🔒 Приватный (AES-256)</span></label>
+                </div>
+                <div class="form-actions-left"><button type="submit" class="btn btn-primary btn-xs">＋ Создать раздел</button></div>
+              </form>
+            </div>
+            <div class="panel-card">
+              <h3 class="card-h3" style="margin-bottom:10px;">Разделы форума</h3>
+              <div id="adminForumCatsList" class="stack-cards"></div>
+            </div>
+            <div class="panel-card">
+              <h3 class="card-h3" style="margin-bottom:10px;">Лимиты, реакции и Live-пульс</h3>
+              <form id="adminForumLimitsForm" class="form-stack">
+                <div class="form-grid-3">
+                  <label class="field"><span>Макс. длина заголовка</span><input id="admForumMaxTitle" class="input input-sm" type="number" min="20" max="300" /></label>
+                  <label class="field"><span>Макс. длина текста</span><input id="admForumMaxBody" class="input input-sm" type="number" min="200" max="50000" /></label>
+                  <label class="field"><span>Кулдаун постов (сек)</span><input id="admForumCooldown" class="input input-sm" type="number" min="0" max="300" /></label>
+                </div>
+                <div class="form-grid-2">
+                  <label class="field"><span>Макс. постов/тем в час (0 = без лимита)</span><input id="admForumMaxPostsHour" class="input input-sm" type="number" min="0" max="500" value="20" /></label>
+                  <label class="field"><span>Кто загружает картинки</span><select id="admForumUploadRole" class="input input-sm"><option value="member">Все участники</option><option value="trusted">Проверенные (trusted+)</option><option value="moderator">Модераторы+</option><option value="admin">Только админ</option></select></label>
+                </div>
+                <div class="form-grid-2">
+                  <label class="field"><span>Кулдаун загрузок (сек)</span><input id="admForumUploadCooldown" class="input input-sm" type="number" min="0" max="600" value="15" /></label>
+                  <label class="field"><span>Макс. загрузок в час (0 = без лимита)</span><input id="admForumMaxUploadsHour" class="input input-sm" type="number" min="0" max="200" value="15" /></label>
+                </div>
+                <div class="form-grid-2">
+                  <label class="field"><span>Интервал Live-пульса (мс)</span><input id="admForumPulseMs" class="input input-sm" type="number" min="1500" max="30000" /></label>
+                  <label class="field"><span>Реакции (через пробел)</span><input id="admForumReactions" class="input input-sm" type="text" /></label>
+                </div>
+                <div class="form-actions-left"><button type="submit" class="btn btn-primary btn-xs">Сохранить лимиты</button></div>
+              </form>
+            </div>
+            <div class="panel-card">
+              <h3 class="card-h3" style="margin-bottom:10px;">Очередь жалоб на сообщения форума</h3>
+              <div id="adminForumReportsList" class="stack-cards"><div class="muted">Загрузка жалоб...</div></div>
+            </div>
+          </div>
+
+          <!-- TAB 5: Enterprise Structured Settings (v7.0.0) -->
           <!-- TAB: Platform Users, Online Guests & Access Bans -->
           <div id="rolesUsersPanel" class="hidden stack-cards">
             <div class="panel-card">
@@ -994,12 +1250,15 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
                 </div>
                 <button id="refreshUsersBtn" class="btn btn-secondary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>Обновить</span></button>
               </div>
-              <div class="users-stats-strip">
-                <div class="users-stat-box users-stat-guest"><span class="k">Гостей на форуме сейчас</span><strong id="usersOnlineGuestsVal">0</strong></div>
+              <div class="audience-stat-grid">
+                <div class="users-stat-box users-stat-guest"><span class="k">Гостей онлайн</span><strong id="usersOnlineGuestsVal">0</strong></div>
                 <div class="users-stat-box users-stat-online"><span class="k">Авторизовано онлайн</span><strong id="usersOnlineAuthedVal">0</strong></div>
+                <div class="users-stat-box"><span class="k">Гостей 24ч / 7д</span><strong id="usersGuestsHistoryVal">0 / 0</strong></div>
+                <div class="users-stat-box users-stat-active"><span class="k" id="usersActiveBaseLabel">Живых за 7д (база)</span><strong id="usersActiveBaseVal">0</strong></div>
                 <div class="users-stat-box"><span class="k">Всего пользователей</span><strong id="usersTotalVal">0</strong></div>
-                <div class="users-stat-box users-stat-banned"><span class="k">В бане (заблокировано)</span><strong id="usersBannedVal">0</strong></div>
+                <div class="users-stat-box users-stat-banned"><span class="k">В бане (платформа)</span><strong id="usersBannedVal">0</strong></div>
               </div>
+              <div id="usersDynamicQuorumBanner" class="dyn-quorum-banner hidden"></div>
               <div class="users-toolbar">
                 <input id="usersSearchInput" class="input input-sm" type="search" placeholder="Поиск по логину, Telegram ID, @username или имени..." autocomplete="off" />
                 <select id="usersRegFilter" class="input input-sm">
@@ -1015,12 +1274,39 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
                 </select>
                 <select id="usersSortSelect" class="input input-sm">
                   <option value="lastSeen">Сортировка: Последний вход</option>
+                  <option value="visits">По частоте визитов</option>
                   <option value="firstSeen">По дате регистрации</option>
                   <option value="name">По имени (А–Я)</option>
                   <option value="banned">Сначала заблокированные</option>
                 </select>
               </div>
               <div id="usersListContainer" class="members-list" style="margin-top:12px;"><div class="muted">Загрузка списка пользователей...</div></div>
+            </div>
+          </div>
+
+          <!-- TAB: Admin Audit Log -->
+          <div id="rolesAuditPanel" class="hidden stack-cards">
+            <div class="panel-card">
+              <div class="code-card-top" style="margin-bottom:12px;">
+                <div>
+                  <h2 class="card-h2">Журнал действий администраторов</h2>
+                  <p class="card-desc" style="margin-bottom:0;">Решения по банам/разбанам, карантину баз, ролям, настройкам и блокировкам пользователей.</p>
+                </div>
+                <button id="refreshAuditBtn" class="btn btn-secondary btn-sm" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><span>Обновить</span></button>
+              </div>
+              <div class="users-toolbar" style="margin-bottom:12px;">
+                <input id="auditSearchInput" class="input input-sm" type="search" placeholder="Поиск по актору, цели или тексту..." autocomplete="off" />
+                <select id="auditActionFilter" class="input input-sm">
+                  <option value="all">Все события</option>
+                  <option value="case_">Кейсы и вердикты</option>
+                  <option value="staff.unban">Прямой разбан (внешние)</option>
+                  <option value="bulk_unban">Массовый разбан</option>
+                  <option value="source_">Источники / карантин</option>
+                  <option value="user_">Блокировки пользователей</option>
+                  <option value="update_">Роли и настройки</option>
+                </select>
+              </div>
+              <div id="auditLogList" class="audit-list"><div class="muted">Загрузка журнала...</div></div>
             </div>
           </div>
 
@@ -1197,6 +1483,82 @@ JWT_SECRET=&lt;Случайная строка 32+ символов, напри�
                     <label class="field"><span>Порог апелляции (% от ЗА и ПРОТИВ)</span><input id="setAppealRatio" class="input" type="number" min="50" max="100" required /></label>
                     <label class="field"><span>Окно апелляции (ч)</span><input id="setAppealHours" class="input" type="number" min="1" max="720" required /></label>
                   </div>
+                  <div class="form-grid-3">
+                    <label class="field"><span>Кулдаун повторной апелляции (дней)</span><input id="setAppealCooldown" class="input" type="number" min="0" max="365" value="14" /></label>
+                    <label class="field"><span>Название сервиса</span><input id="setServiceName" class="input" type="text" placeholder="DonMatteo Eco System — VPN Blacklist" /></label>
+                    <label class="field"><span>Краткое название</span><input id="setShortName" class="input" type="text" placeholder="VPN Blacklist" /></label>
+                  </div>
+                  <label class="field"><span>Публичный URL портала (pagesUrl)</span><input id="setPagesUrl" class="input" type="url" placeholder="https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist" /></label>
+
+                  <div class="dyn-quorum-settings-box">
+                    <div style="font-weight:700;font-size:13px;margin-bottom:8px;">Авто-кворум по живой аудитории</div>
+                    <div class="form-grid-3">
+                      <label class="field">
+                        <span>Режим кворума</span>
+                        <select id="setQuorumMode" class="input input-sm">
+                          <option value="dynamic">Авто (от живых пользователей)</option>
+                          <option value="fixed">Фиксированный (из полей выше)</option>
+                        </select>
+                      </label>
+                      <label class="field">
+                        <span>Окно активности (дней)</span>
+                        <input id="setDynWindowDays" class="input input-sm" type="number" min="1" max="90" value="7" />
+                      </label>
+                      <label class="field">
+                        <span>База расчёта</span>
+                        <select id="setDynBasis" class="input input-sm">
+                          <option value="active_users">Активные пользователи (кол-во)</option>
+                          <option value="active_weight">Суммарный вес ролей активных</option>
+                          <option value="online_plus_active">Онлайн + активные</option>
+                        </select>
+                      </label>
+                    </div>
+                    <div class="form-grid-3" style="margin-top:8px;">
+                      <label class="field"><span>Бан: % от базы</span><input id="setDynBanPct" class="input input-sm" type="number" min="5" max="200" value="35" /></label>
+                      <label class="field"><span>Бан: минимум</span><input id="setDynMinBan" class="input input-sm" type="number" min="1" max="100" value="3" /></label>
+                      <label class="field"><span>Бан: максимум</span><input id="setDynMaxBan" class="input input-sm" type="number" min="1" max="500" value="25" /></label>
+                    </div>
+                    <div class="form-grid-3" style="margin-top:8px;">
+                      <label class="field"><span>Апелляция: % от базы</span><input id="setDynAppealPct" class="input input-sm" type="number" min="5" max="200" value="45" /></label>
+                      <label class="field"><span>Апелляция: минимум</span><input id="setDynMinAppeal" class="input input-sm" type="number" min="1" max="100" value="4" /></label>
+                      <label class="field"><span>Апелляция: максимум</span><input id="setDynMaxAppeal" class="input input-sm" type="number" min="1" max="500" value="35" /></label>
+                    </div>
+                    <div id="dynQuorumPreview" class="dyn-quorum-preview">Расчёт кворума загружается...</div>
+                  </div>
+
+                  <div class="form-grid-2" style="margin-top:6px;">
+                    <label class="check-item"><input id="setAutoPermRecidivism" type="checkbox" checked /><span>🔥 Автоматический вечный бан при рецидиве (2-й и последующий бан)</span></label>
+                    <label class="check-item"><input id="setBotLookupEnabled" type="checkbox" checked /><span>🤖 Мгновенный пробив в Telegram-боте (ID / @username / пересланное сообщение)</span></label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 05: Outbound Webhooks -->
+              <div class="panel-card">
+                <div class="form-section-head">
+                  <span class="form-step-badge">05</span>
+                  <div>
+                    <div class="form-section-title">Исходящие Webhooks (интеграции)</div>
+                    <div class="form-section-sub">HTTP POST уведомления с подписью HMAC-SHA256 (<code>X-DM-Signature-256</code>) при банах, разбанах и карантине баз</div>
+                  </div>
+                </div>
+                <div id="webhooksListContainer" class="stack-cards" style="margin-bottom:12px;"></div>
+                <div class="webhook-add-box">
+                  <div class="form-grid-3">
+                    <label class="field"><span>Название</span><input id="newWhName" class="input input-sm" type="text" placeholder="Discord / Бот / CRM" /></label>
+                    <label class="field"><span>URL (https://...)</span><input id="newWhUrl" class="input input-sm" type="url" placeholder="https://example.com/webhook" /></label>
+                    <label class="field"><span>Секрет HMAC (опц.)</span><input id="newWhSecret" class="input input-sm" type="text" placeholder="whsec_..." /></label>
+                  </div>
+                  <div style="display:flex;gap:12px;flex-wrap:wrap;margin:8px 0;font-size:12px;">
+                    <label class="check-item"><input type="checkbox" class="new-wh-ev" value="banDecided" checked /><span>Баны</span></label>
+                    <label class="check-item"><input type="checkbox" class="new-wh-ev" value="unbanDecided" checked /><span>Разбаны</span></label>
+                    <label class="check-item"><input type="checkbox" class="new-wh-ev" value="sourceQuarantined" checked /><span>Карантин баз</span></label>
+                    <label class="check-item"><input type="checkbox" class="new-wh-ev" value="*" /><span>Все события (*)</span></label>
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button id="addWebhookBtn" class="btn btn-secondary btn-xs" type="button">＋ Добавить webhook</button>
+                    <button id="testWebhookBtn" class="btn btn-secondary btn-xs" type="button">Тест Webhook</button>
+                  </div>
                 </div>
               </div>
 
@@ -1306,6 +1668,7 @@ JWT_SECRET=&lt;Случайная строка 32+ символов, напри�
   <nav class="mobile-bottom-nav" aria-label="Мобильная навигация">
     <a href="#/feed" data-mnav="feed" class="mnav-item active"><span class="mnav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span><span>Лента</span></a>
     <a href="#/bedolaga" data-mnav="bedolaga" class="mnav-item"><span class="mnav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span><span>Базы</span></a>
+    <a href="#/forum" data-mnav="forum" class="mnav-item"><span class="mnav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><span>Форум</span></a>
     <a href="#/create" data-mnav="create" class="mnav-item mnav-create"><span class="mnav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span><span>Жалоба</span></a>
     <a href="#/rules" data-mnav="rules" class="mnav-item"><span class="mnav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span>Правила</span></a>
     <button id="bottomMenuBtn" class="mnav-item" type="button"><span id="bottomMenuReqBadge" class="mnav-badge hidden" title="Активных заявок">0</span><span class="mnav-ico"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></span><span>Меню</span></button>
@@ -1324,7 +1687,7 @@ JWT_SECRET=&lt;Случайная строка 32+ символов, напри�
         <button class="icon-btn icon-btn-sm lightbox-close-btn" data-close-modal="lightboxModal" type="button" title="Закрыть (Esc)" aria-label="Закрыть">✕</button>
       </div>
       <div id="lightboxStage" class="lightbox-stage">
-        <img id="lightboxImg" class="lightbox-img" alt="Доказательство" draggable="false" decoding="sync" />
+        <img id="lightboxImg" class="lightbox-img hidden" alt="Доказательство" draggable="false" decoding="sync" />
       </div>
       <div class="lightbox-bar">
         <span id="lightboxCaption" class="muted"></span>
@@ -1400,6 +1763,9 @@ JWT_SECRET=&lt;Случайная строка 32+ символов, напри�
             <button id="pInboxFltAll" class="sort-tab active" data-pinbox-filter="all" type="button">Все <span id="pInboxCntAll" class="pill-mini-cnt">0</span></button>
             <button id="pInboxFltUnread" class="sort-tab" data-pinbox-filter="unread" type="button">Новые <span id="pInboxCntUnread" class="pill-mini-cnt">0</span></button>
             <button id="pInboxFltRead" class="sort-tab" data-pinbox-filter="read" type="button">Прочитанные <span id="pInboxCntRead" class="pill-mini-cnt">0</span></button>
+            <button class="sort-tab" data-pinbox-filter="forum" type="button">Форум</button>
+            <button class="sort-tab" data-pinbox-filter="case" type="button">ЧС</button>
+            <button class="sort-tab" data-pinbox-filter="request" type="button">Заявки</button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button id="pInboxMarkAllReadBtn" class="btn btn-secondary btn-xs" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span>Прочитать все</span></button>
@@ -1500,6 +1866,37 @@ JWT_SECRET=&lt;Случайная строка 32+ символов, напри�
                 <label class="notif-col-ch"><input id="extEvIncomingRequest" type="checkbox" checked /></label>
               </div>
 
+              <div class="notif-dual-row">
+                <span class="notif-ev-name">Форум: ответы в ваших темах <span class="mand-pill hidden" data-mand-pill="forumReply">Обязательно</span></span>
+                <label class="notif-col-ch"><input id="evForumReply" type="checkbox" checked /></label>
+                <label class="notif-col-ch"><input id="extEvForumReply" type="checkbox" checked /></label>
+              </div>
+              <div class="notif-dual-row">
+                <span class="notif-ev-name">Форум: @упоминания и цитаты <span class="mand-pill hidden" data-mand-pill="forumMention">Обязательно</span></span>
+                <label class="notif-col-ch"><input id="evForumMention" type="checkbox" checked /></label>
+                <label class="notif-col-ch"><input id="extEvForumMention" type="checkbox" checked /></label>
+              </div>
+              <div class="notif-dual-row">
+                <span class="notif-ev-name">Форум: ваш ответ отмечен решением <span class="mand-pill hidden" data-mand-pill="forumSolution">Обязательно</span></span>
+                <label class="notif-col-ch"><input id="evForumSolution" type="checkbox" checked /></label>
+                <label class="notif-col-ch"><input id="extEvForumSolution" type="checkbox" checked /></label>
+              </div>
+              <div class="notif-dual-row">
+                <span class="notif-ev-name">Форум: новые темы в разделах <span class="mand-pill hidden" data-mand-pill="forumCategoryTopic">Обязательно</span></span>
+                <label class="notif-col-ch"><input id="evForumCategoryTopic" type="checkbox" /></label>
+                <label class="notif-col-ch"><input id="extEvForumCategoryTopic" type="checkbox" /></label>
+              </div>
+              <div class="notif-dual-row">
+                <span class="notif-ev-name">Форум: жалобы на посты (модерация) <span class="mand-pill hidden" data-mand-pill="forumModerationReport">Обязательно</span></span>
+                <label class="notif-col-ch"><input id="evForumModerationReport" type="checkbox" checked /></label>
+                <label class="notif-col-ch"><input id="extEvForumModerationReport" type="checkbox" checked /></label>
+              </div>
+              <div class="notif-dual-row">
+                <span class="notif-ev-name">Комментарии в отслеживаемых кейсах ЧС <span class="mand-pill hidden" data-mand-pill="caseComment">Обязательно</span></span>
+                <label class="notif-col-ch"><input id="evCaseComment" type="checkbox" checked /></label>
+                <label class="notif-col-ch"><input id="extEvCaseComment" type="checkbox" checked /></label>
+              </div>
+
               <div class="notif-dual-row notif-dual-row-always">
                 <span class="notif-ev-name">Чат по заявкам и личные сообщения <span class="badge badge-green" style="font-size:10px;padding:1px 6px;">Всегда в оба канала</span></span>
                 <label class="notif-col-ch"><input type="checkbox" checked disabled /></label>
@@ -1556,7 +1953,7 @@ JWT_SECRET=&lt;Случайная строка 32+ символов, напри�
       </div>
       <div class="modal-body modal-body-scroll">
         <div class="acc-summary-card">
-          <img id="accAvatar" class="acc-avatar" alt="" />
+          <img id="accAvatar" class="acc-avatar hidden" alt="" />
           <div class="acc-meta">
             <div id="accPrimaryName" class="acc-name">—</div>
             <div id="accRoleStatus" class="muted">Роль: Участник</div>
@@ -1650,6 +2047,14 @@ JWT_SECRET=&lt;Случайная строка 32+ символов, напри�
           Все выбранные Telegram ID будут записаны в <code>data/unbans.json</code> за <strong>одно атомарное обновление</strong> и автоматически исключены из <code>blacklist.txt</code>, <code>feeds/blacklist-merged.txt</code>, <code>feeds/external-merged.txt</code>, <code>feeds/blacklist.json</code> и активной подсветки расширения. Существующие кейсы и пруфы останутся в архиве.
         </div>
         <label class="field" style="margin-bottom:12px;">
+          <span>Тип и область снятия бана</span>
+          <select id="bulkUnbanScopeSelect" class="input input-sm">
+            <option value="acquitted">✓ Оправдан — невиновность доказана, снять ВЕЗДЕ</option>
+            <option value="pardoned">📜 Помилован — снять ВЕЗДЕ, пометка «Ранее в ЧС · Помилован»</option>
+            <option value="verified_only">Только базы с пруфами — оставить в базах без пруфов (blacklist-max.txt)</option>
+          </select>
+        </label>
+        <label class="field" style="margin-bottom:12px;">
           <span>Общая причина массового разбана (сохранится в реестре и хронологии)</span>
           <input id="bulkUnbanReasonInput" class="input input-sm" type="text" placeholder="Например: Чистка сторонней базы — баны без обоснования" />
         </label>
@@ -1717,6 +2122,9 @@ JWT_SECRET=&lt;Случайная строка 32+ символов, напри�
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="app.js?v=6.7.70"></script>
+  <script src="markdown.js?v=7.0.0"></script>
+  <script src="live-engine.js?v=7.0.0"></script>
+  <script src="forum.js?v=7.0.0"></script>
+  <script src="app.js?v=7.0.0"></script>
 </body>
 </html>

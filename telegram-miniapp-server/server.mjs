@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v6.7.70
+ *  DonMatteo Eco System — VPN Blacklist — Telegram OIDC & Mini App Auth Server v7.0.0
  *  Zero external npm dependencies! Pure Node.js 20/24 built-ins.
  *
  *  Implements official Telegram OpenID Connect (core.telegram.org/bots/telegram-login):
@@ -17,6 +17,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createForumHandler } from './lib/forum-handler.mjs';
 
 const envPath = path.join(process.cwd(), '.env');
 if (fs.existsSync(envPath)) {
@@ -50,8 +51,20 @@ const OIDC_TOKEN_URL = 'https://oauth.telegram.org/token';
 const OIDC_JWKS_URL = 'https://oauth.telegram.org/.well-known/jwks.json';
 
 const BOT_TOKEN = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
+const TELEGRAM_WEBHOOK_SECRET = String(process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
+let configuredWebhookSecret = '';
+const TELEGRAM_API_BASE = String(process.env.TELEGRAM_API_BASE || 'https://api.telegram.org').trim().replace(/\/+$/, '');
+
+function verifyWebhookSecretHeader(req, expected) {
+  if (!expected) return true;
+  const got = String(req?.headers?.['x-telegram-bot-api-secret-token'] || '');
+  const a = Buffer.from(got, 'utf8');
+  const b = Buffer.from(String(expected), 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 const GITHUB_REPO_TOKEN = String(process.env.GITHUB_REPO_TOKEN || '').trim();
 const GITHUB_REPO = String(process.env.GITHUB_REPO || 'DonMatteoVPN/DonMatteo-VPN-Blacklist').trim();
+const GITHUB_API_BASE = String(process.env.GITHUB_API_BASE || 'https://api.github.com').trim().replace(/\/+$/, '');
 const PORTAL_URL = String(process.env.PORTAL_URL || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist').replace(/\/+$/, '');
 const JWT_SECRET = String(process.env.JWT_SECRET || '').trim() || crypto.createHash('sha256').update(OIDC_CLIENT_SECRET || BOT_TOKEN || 'dev-secret').digest('hex');
 const STATE_AES_KEY = crypto.createHash('sha256').update(`dm-oidc-state:${JWT_SECRET}`).digest();
@@ -304,12 +317,12 @@ function verifySessionJwt(token) {
 // GitHub API, Verified Identity, Account Links (`data/links.json`) & Roles
 // ----------------------------------------------------------------------------
 async function ghApiWithToken(endpoint, token, options = {}) {
-  const res = await fetch(`https://api.github.com${endpoint}`, {
+  const res = await fetch(`${GITHUB_API_BASE}${endpoint}`, {
     ...options,
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-TG-OIDC-Server/6.7.70',
+      'User-Agent': 'DonMatteo-TG-OIDC-Server/7.0.0',
       ...(options.headers || {}),
     },
   });
@@ -474,8 +487,143 @@ async function unlinkAccount({ githubLogin, telegramId }) {
 
 // Live Presence (Online Guests & Users) + Persistent User Registry & Platform Bans
 const livePresenceMap = new Map();
+const guestVisitsMap = new Map();
 const PRESENCE_TTL_MS = 130_000;
 const recentUserRecordWrites = new Map();
+let botLookupCache = { at: 0, cfg: null, idx: null, ext: null, unbans: null };
+
+function computeEffectiveQuorums(cfg, audienceMetrics = {}) {
+  const g = cfg?.governance || {};
+  if (g.quorumMode !== 'dynamic') {
+    return {
+      mode: 'fixed',
+      banQuorum: Number(g.banQuorumScore ?? 12),
+      appealQuorum: Number(g.appealQuorumScore ?? 12),
+      basis: 'fixed',
+      basisValue: Number(audienceMetrics.activeUsersWindow || 0),
+      windowDays: Number(g.dynamicQuorum?.windowDays ?? 7),
+    };
+  }
+  const dq = g.dynamicQuorum || {};
+  const windowDays = Math.max(1, Math.min(90, Number(dq.windowDays ?? 7)));
+  const basis = String(dq.basis || 'active_users');
+  const banPct = Math.max(1, Math.min(200, Number(dq.banPercent ?? 35)));
+  const appPct = Math.max(1, Math.min(200, Number(dq.appealPercent ?? 45)));
+  const minBan = Math.max(1, Number(dq.minBanQuorum ?? 3));
+  const maxBan = Math.max(minBan, Number(dq.maxBanQuorum ?? 60));
+  const minApp = Math.max(1, Number(dq.minAppealQuorum ?? 4));
+  const maxApp = Math.max(minApp, Number(dq.maxAppealQuorum ?? 80));
+  const metric = basis === 'active_weight'
+    ? Number(audienceMetrics.activeWeightWindow || 0)
+    : (basis === 'online_plus_active'
+      ? Math.max(Number(audienceMetrics.onlineAuthed || 0), Number(audienceMetrics.activeUsersWindow || 0))
+      : Number(audienceMetrics.activeUsersWindow || 0));
+  return {
+    mode: 'dynamic',
+    banQuorum: Math.max(minBan, Math.min(maxBan, Math.ceil((metric * banPct) / 100) || minBan)),
+    appealQuorum: Math.max(minApp, Math.min(maxApp, Math.ceil((metric * appPct) / 100) || minApp)),
+    basis, basisValue: metric, windowDays, banPercent: banPct, appealPercent: appPct,
+    minBanQuorum: minBan, maxBanQuorum: maxBan, minAppealQuorum: minApp, maxAppealQuorum: maxApp,
+  };
+}
+
+function classifyFrequency(activeDays7d, activeDays30d) {
+  if (activeDays7d >= 5 || activeDays30d >= 15) return 'daily';
+  if (activeDays7d >= 2 || activeDays30d >= 5) return 'active';
+  if (activeDays30d >= 1) return 'rare';
+  return 'inactive';
+}
+
+function getGuestVisitCounts() {
+  const now = Date.now();
+  const d1 = now - 86400_000;
+  const d7 = now - 7 * 86400_000;
+  let guestsToday = 0;
+  let guests7d = 0;
+  for (const [sid, ts] of guestVisitsMap.entries()) {
+    if (ts < d7) { guestVisitsMap.delete(sid); continue; }
+    guests7d += 1;
+    if (ts >= d1) guestsToday += 1;
+  }
+  return { guestsToday, guests7d };
+}
+
+async function computeAudienceSummary() {
+  const snap = getLivePresenceSnapshot();
+  const gv = getGuestVisitCounts();
+  const [cfgRes, usersStore, rolesRes] = await Promise.all([
+    readRepoJsonFile('data/config.json', {}).catch(() => ({ data: {} })),
+    readUsersStore().catch(() => ({ users: {}, bans: {} })),
+    readRepoJsonFile('data/roles.json', {}).catch(() => ({ data: {} })),
+  ]);
+  const cfg = cfgRes.data || {};
+  const rolesJson = rolesRes.data || {};
+  const defs = Array.isArray(rolesJson?.roleDefinitions) ? rolesJson.roleDefinitions : [];
+  const defMap = new Map(defs.map((d) => [String(d.id).toLowerCase(), d]));
+  const ownerLow = String(rolesJson?.owner || 'DonMatteoVPN').toLowerCase();
+  const memberW = Number(cfg?.governance?.memberVoteWeight ?? 1);
+  const winDays = Math.max(1, Math.min(90, Number(cfg?.governance?.dynamicQuorum?.windowDays ?? 7)));
+  const nowMs = Date.now();
+  const d24 = nowMs - 86400_000;
+  const d7 = nowMs - 7 * 86400_000;
+  const d30 = nowMs - 30 * 86400_000;
+  const dWin = nowMs - winDays * 86400_000;
+  const cut7 = new Date(d7).toISOString().slice(0, 10);
+  const cut30 = new Date(d30).toISOString().slice(0, 10);
+  const cutWin = new Date(dWin).toISOString().slice(0, 10);
+  let activeUsers24h = 0, activeUsers7d = 0, activeUsers30d = 0, activeUsersWindow = 0, activeWeightWindow = 0, bannedUsers = 0;
+  const usersArr = Object.entries(usersStore.users || {});
+  for (const [key, u] of usersArr) {
+    if (!u) continue;
+    const isBan = Boolean(findPlatformBanRecord(usersStore.bans, [key, u.githubLogin, u.telegramId, u.telegramId ? `tg:${u.telegramId}` : '']));
+    if (isBan) { bannedUsers += 1; continue; }
+    const seenMs = Date.parse(u.lastSeenAt || '') || 0;
+    const days = Array.isArray(u.activeDays30) ? u.activeDays30 : [];
+    if (seenMs >= d24) activeUsers24h += 1;
+    if (seenMs >= d7 || days.some((d) => String(d) >= cut7)) activeUsers7d += 1;
+    if (seenMs >= d30 || days.some((d) => String(d) >= cut30)) activeUsers30d += 1;
+    if (seenMs >= dWin || days.some((d) => String(d) >= cutWin)) {
+      activeUsersWindow += 1;
+      const isOw = String(u.githubLogin || key).toLowerCase() === ownerLow;
+      let rId = isOw ? 'admin' : null;
+      if (!rId) {
+        for (const [rk, rv] of Object.entries(rolesJson?.assignments || {})) {
+          if (rk.toLowerCase() === key.toLowerCase() || (u.githubLogin && rk.toLowerCase() === u.githubLogin.toLowerCase())) { rId = String(rv).toLowerCase(); break; }
+        }
+      }
+      const def = rId ? defMap.get(rId) : null;
+      activeWeightWindow += Number(def?.voteWeight ?? memberW);
+    }
+  }
+  const metrics = {
+    onlineGuests: snap.onlineGuests, onlineAuthed: snap.onlineAuthed,
+    guestsToday: Math.max(snap.onlineGuests, gv.guestsToday),
+    guests7d: Math.max(snap.onlineGuests, gv.guests7d),
+    activeUsers24h: Math.max(snap.onlineAuthed, activeUsers24h),
+    activeUsers7d: Math.max(snap.onlineAuthed, activeUsers7d),
+    activeUsers30d: Math.max(snap.onlineAuthed, activeUsers30d),
+    activeUsersWindow: Math.max(snap.onlineAuthed, activeUsersWindow),
+    activeWeightWindow, totalUsers: usersArr.length, bannedUsers,
+  };
+  return { ...metrics, quorums: computeEffectiveQuorums(cfg, metrics) };
+}
+
+async function dispatchWebhooks(cfg, eventName, data) {
+  const list = Array.isArray(cfg?.webhooks) ? cfg.webhooks : [];
+  for (const wh of list) {
+    if (!wh || wh.enabled === false || !/^https?:\/\//i.test(String(wh.url || ''))) continue;
+    if (Array.isArray(wh.events) && wh.events.length && !wh.events.includes(eventName) && !wh.events.includes('*')) continue;
+    try {
+      const bodyStr = JSON.stringify({ event: eventName, at: new Date().toISOString(), data });
+      const headers = { 'Content-Type': 'application/json', 'X-DM-Event': eventName };
+      if (wh.secret) headers['X-DM-Signature-256'] = `sha256=${crypto.createHmac('sha256', String(wh.secret)).update(bodyStr).digest('hex')}`;
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 5000);
+      await fetch(String(wh.url), { method: 'POST', headers, body: bodyStr, signal: ctrl.signal });
+      clearTimeout(t);
+    } catch {}
+  }
+}
 
 function pruneLivePresence() {
   const cutoff = Date.now() - PRESENCE_TTL_MS;
@@ -547,11 +695,17 @@ async function recordKnownPlatformUser({ githubLogin = '', telegramId = '', user
           users: raw?.users && typeof raw.users === 'object' ? { ...raw.users } : {},
           bans: raw?.bans && typeof raw.bans === 'object' ? { ...raw.bans } : {},
         };
-        const nowIso = new Date().toISOString();
+        const nowMs = Date.now();
+        const nowIso = new Date(nowMs).toISOString();
+        const today = nowIso.slice(0, 10);
         const prev = store.users[key] || {};
         const methodSet = new Set(Array.isArray(prev.methods) ? prev.methods : []);
         if (cleanGh || authMethod === 'github') methodSet.add('github');
         if (cleanTg || authMethod === 'telegram') methodSet.add('telegram');
+        const cut30 = new Date(nowMs - 30 * 86400_000).toISOString().slice(0, 10);
+        const days = Array.from(new Set([...(Array.isArray(prev.activeDays30) ? prev.activeDays30 : []), today].filter((d) => String(d) >= cut30))).sort().slice(-30);
+        const lastBump = Date.parse(prev.lastVisitBumpAt || '') || 0;
+        const bump = nowMs - lastBump >= 30 * 60_000 || !prev.visitCount;
         store.users[key] = {
           key,
           githubLogin: cleanGh || prev.githubLogin || '',
@@ -560,6 +714,9 @@ async function recordKnownPlatformUser({ githubLogin = '', telegramId = '', user
           displayName: String(displayName || prev.displayName || cleanGh || (cleanTg ? `TG ${cleanTg}` : key)),
           avatarUrl: String(avatarUrl || prev.avatarUrl || ''),
           methods: Array.from(methodSet),
+          visitCount: Number(prev.visitCount || 0) + (bump ? 1 : 0),
+          activeDays30: days,
+          lastVisitBumpAt: bump ? nowIso : (prev.lastVisitBumpAt || nowIso),
           firstSeenAt: prev.firstSeenAt || nowIso,
           lastSeenAt: nowIso,
         };
@@ -576,7 +733,7 @@ async function resolveLinkedGithubForTelegram(tgId) {
 }
 
 async function resolveAccountPermissions(tgUserOrLogin) {
-  const empty = { roleId: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, canDirectUnban: false, canBulkUnban: false, canEditVerdictComment: false, canManageUsers: false, canBanUsers: false, assignableRoles: [] };
+  const empty = { roleId: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, canDirectUnban: false, canBulkUnban: false, canEditVerdictComment: false, canManageUsers: false, canBanUsers: false, canModerateForum: false, canPinTopics: false, canManageForumCategories: false, canAccessPrivateForum: false, assignableRoles: [] };
   if (!tgUserOrLogin) return empty;
   const candidates = new Set();
   const addC = (v) => {
@@ -602,7 +759,7 @@ async function resolveAccountPermissions(tgUserOrLogin) {
   const defMap = new Map(defs.map((d) => [String(d.id).toLowerCase(), d]));
 
   if (candidates.has(owner)) {
-    return { roleId: 'admin', canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, canDirectUnban: true, canBulkUnban: true, canEditVerdictComment: true, canManageUsers: true, canBanUsers: true, assignableRoles: defs.map((d) => d.id) };
+    return { roleId: 'admin', canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, canDirectUnban: true, canBulkUnban: true, canEditVerdictComment: true, canManageUsers: true, canBanUsers: true, canModerateForum: true, canPinTopics: true, canManageForumCategories: true, canAccessPrivateForum: true, assignableRoles: defs.map((d) => d.id) };
   }
 
   let bestDef = null;
@@ -636,6 +793,10 @@ async function resolveAccountPermissions(tgUserOrLogin) {
     canEditVerdictComment: Boolean(bestDef.canEditVerdictComment || bestDef.canManageRoles),
     canManageUsers: Boolean(bestDef.canManageUsers || bestDef.canBanUsers || bestDef.canManageRoles),
     canBanUsers: Boolean(bestDef.canBanUsers || bestDef.canManageRoles),
+    canModerateForum: Boolean(bestDef.canModerateForum || bestDef.canManageRoles),
+    canPinTopics: Boolean(bestDef.canPinTopics || bestDef.canModerateForum || bestDef.canManageRoles),
+    canManageForumCategories: Boolean(bestDef.canManageForumCategories || bestDef.canManageRoles),
+    canAccessPrivateForum: Boolean(bestDef.canAccessPrivateForum || bestDef.canModerateForum || bestDef.canManageRoles),
     assignableRoles: Array.isArray(bestDef.assignableRoles) ? bestDef.assignableRoles.map((x) => String(x).toLowerCase()) : [],
   };
 }
@@ -646,7 +807,7 @@ async function resolveGithubPermissions(githubLogin) {
 
 async function tgBotApi(method, body) {
   if (!BOT_TOKEN) throw new Error('TELEGRAM_BOT_TOKEN not configured');
-  const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
+  const res = await fetch(`${TELEGRAM_API_BASE}/bot${BOT_TOKEN}/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -654,6 +815,84 @@ async function tgBotApi(method, body) {
   const json = await res.json().catch(() => ({}));
   if (!res.ok || !json.ok) throw new Error(json.description || `Telegram HTTP ${res.status}`);
   return json.result;
+}
+
+async function getBotLookupData() {
+  if (Date.now() - botLookupCache.at < 60_000 && botLookupCache.cfg) return botLookupCache;
+  const [cfgR, idxR, extR, unbR] = await Promise.all([
+    readRepoJsonFile('data/config.json', {}).catch(() => ({ data: {} })),
+    readRepoJsonFile('data/index.json', { cases: [] }).catch(() => ({ data: { cases: [] } })),
+    readRepoJsonFile('feeds/external-sources.json', { entries: {} }).catch(() => ({ data: { entries: {} } })),
+    readRepoJsonFile('data/unbans.json', { entries: {} }).catch(() => ({ data: { entries: {} } })),
+  ]);
+  botLookupCache = { at: Date.now(), cfg: cfgR.data || {}, idx: idxR.data || { cases: [] }, ext: extR.data || { entries: {} }, unbans: unbR.data || { entries: {} } };
+  return botLookupCache;
+}
+
+async function handleBotLookupMessage(msg) {
+  if (!msg?.chat) return false;
+  const cid = String(msg.chat.id);
+  const fwdUser = msg.forward_from || (msg.forward_origin?.type === 'user' ? msg.forward_origin.sender_user : null);
+  const txt = String(msg.text || msg.caption || '').trim();
+  const data = await getBotLookupData();
+  if (data.cfg.botLookupEnabled === false) return false;
+  const raw = fwdUser?.id ? String(fwdUser.id) : txt.replace(/^\/check\s+/i, '').trim();
+  const looksLikeLookup = Boolean(fwdUser?.id) || /^\/check\b/i.test(txt) || /^\d{4,15}$/.test(raw) || /^@[A-Za-z0-9_]{3,64}$/.test(raw) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw);
+  if (!looksLikeLookup) return false;
+  const clean = raw.replace(/^@/, '');
+  const cleanId = clean.replace(/\D/g, '');
+  const isId = /^\d{4,15}$/.test(cleanId) && cleanId === clean;
+  const low = clean.toLowerCase();
+  const wlList = Array.isArray(data.cfg?.systemWhitelist) ? data.cfg.systemWhitelist : [];
+  let replyText = '';
+  let btnUrl = `${PORTAL_URL}/#/feed`;
+  let btnText = 'Открыть портал ↗';
+  if (isId && wlList.some((w) => String(typeof w === 'object' ? w?.id : w || '').replace(/\D/g, '') === cleanId)) {
+    replyText = `🛡 <b>Системный аккаунт (Белый список)</b>\nID: <code>${cleanId}</code>\nЗащищён от попадания во все фиды.`;
+    btnUrl = `${PORTAL_URL}/#/bedolaga`;
+  } else {
+    const found = (data.idx?.cases || []).find((c) =>
+      (isId && (String(c.telegramId) === cleanId || (c.telegramIds || []).includes(cleanId))) ||
+      (c.usernames || []).some((u) => String(u).toLowerCase() === low) ||
+      (c.emails || []).some((e) => String(e).toLowerCase() === low)
+    );
+    if (found) {
+      let badge = '⚪ В архиве';
+      if (found.status === 'BANNED') badge = `🔴 Tier 1 — В ЧС (DonMatteo, с пруфами)${found.isRecidivist ? ` · 🔥 Рецидив ×${found.banCount || 2}` : ''}`;
+      else if (found.status === 'APPEALED') badge = '🟣 Tier 4 — На апелляции';
+      else if (found.status === 'PENDING') badge = '🟣 Tier 4 — На проверке';
+      else if (found.status === 'UNBANNED') badge = found.unbanReasonType === 'acquitted' ? '✅ Оправдан (невиновность доказана)' : '📜 Ранее в ЧС · Помилован';
+      replyText = `<b>${badge}</b>\nID: <code>${escapeHtmlServer(found.telegramId)}</code>\nПричина: ${escapeHtmlServer(String(found.summary || '').slice(0, 200))}`;
+      btnUrl = `${PORTAL_URL}/#/case/${found.telegramId}`;
+      btnText = 'Открыть карточку ↗';
+    } else {
+      const unbRec = isId ? data.unbans?.entries?.[cleanId] : null;
+      if (unbRec && unbRec.scope === 'all') {
+        const lbl = unbRec.unbanType === 'acquitted' ? '✅ Оправдан (невиновность доказана)' : '📜 Помилован (снят из всех баз)';
+        replyText = `<b>${lbl}</b>\nID: <code>${cleanId}</code>\nПричина: ${escapeHtmlServer(String(unbRec.reason || '').slice(0, 180))}`;
+        btnUrl = `${PORTAL_URL}/#/bedolaga/${cleanId}`;
+      } else {
+        const extHit = isId ? data.ext?.entries?.[cleanId] : null;
+        if (extHit) {
+          const isVer = String(extHit.trustTier || '').toLowerCase() === 'verified' && !(unbRec && unbRec.scope === 'verified_only');
+          const srcs = (extHit.sources || []).map((s) => s.name || s.id).join(', ') || 'внешняя база';
+          const cnt = Number(extHit.sourceCount || (extHit.sources || []).length || 1);
+          const badge = isVer ? '🔵 Tier 2 — Внешний ЧС (с пруфами)' : `🟠 Tier 3 — Без строгих пруфов${cnt >= 2 ? ` (🔥 ×${cnt} баз)` : ''}`;
+          replyText = `<b>${badge}</b>\nID: <code>${cleanId}</code>\nИсточники: ${escapeHtmlServer(srcs)}\nПричина: ${escapeHtmlServer(String(extHit.reason || '').slice(0, 180))}`;
+          btnUrl = `${PORTAL_URL}/#/bedolaga/${cleanId}`;
+        } else {
+          replyText = `🟢 <b>Не найден в ЧС</b>\nЗапрос: <code>${escapeHtmlServer(clean)}</code>\nСовпадений в DonMatteo и внешних базах нет.`;
+          btnUrl = `${PORTAL_URL}/#/create?${isId ? `id=${cleanId}` : `user=${encodeURIComponent(clean)}`}`;
+          btnText = '⚠ Подать жалобу';
+        }
+      }
+    }
+  }
+  await tgBotApi('sendMessage', {
+    chat_id: cid, parse_mode: 'HTML', disable_web_page_preview: true, text: replyText,
+    reply_markup: { inline_keyboard: [[{ text: btnText, url: btnUrl }]] },
+  }).catch(() => {});
+  return true;
 }
 
 function sanitizeSlug(raw, fallback = 'other') {
@@ -727,7 +966,7 @@ async function sendBotStartWelcome(chatId) {
     reply_markup: {
       inline_keyboard: [
         isPrivate
-          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=6.7.70` } }]
+          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=7.0.0` } }]
           : [{ text: '🌐 Открыть VPN Blacklist ↗', url: `${PORTAL_URL}/#/feed` }],
       ],
     },
@@ -739,7 +978,7 @@ async function configureBotMenuButton() {
   try {
     await tgBotApi('setChatMenuButton', {
       menu_button: AUTO_SET_MENU_BUTTON
-        ? { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=6.7.70` } }
+        ? { type: 'web_app', text: 'Blacklist', web_app: { url: `${PORTAL_URL}/?v=7.0.0` } }
         : { type: 'default' },
     });
     await tgBotApi('setMyCommands', {
@@ -758,15 +997,18 @@ async function ensureServerlessBotWebhook(req, force = false) {
   if (!force && configuredWebhookUrl === targetWebhook) {
     return { ok: true, webhookUrl: targetWebhook, cached: true };
   }
+  const secret = TELEGRAM_WEBHOOK_SECRET || crypto.createHmac('sha256', JWT_SECRET).update('dm-tg-webhook-secret-v1').digest('hex').slice(0, 48);
   try {
     await tgBotApi('setWebhook', {
       url: targetWebhook,
+      secret_token: secret,
       allowed_updates: ['message'],
       drop_pending_updates: false,
     });
     await configureBotMenuButton();
     configuredWebhookUrl = targetWebhook;
-    return { ok: true, webhookUrl: targetWebhook };
+    configuredWebhookSecret = secret;
+    return { ok: true, webhookUrl: targetWebhook, secretProtected: true };
   } catch (err) {
     return { ok: false, webhookUrl: targetWebhook, error: err?.message || 'setWebhook failed' };
   }
@@ -782,9 +1024,11 @@ async function startBotPollingLoop() {
       for (const upd of (Array.isArray(updates) ? updates : [])) {
         offset = upd.update_id + 1;
         const msg = upd.message;
-        if (!msg || !msg.chat || !msg.text) continue;
-        if (/^\/(start|id|app)\b/i.test(String(msg.text).trim())) {
+        if (!msg || !msg.chat) continue;
+        if (msg.text && /^\/(start|id|app)\b/i.test(String(msg.text).trim())) {
           await sendBotStartWelcome(msg.chat.id).catch(() => {});
+        } else {
+          await handleBotLookupMessage(msg).catch(() => {});
         }
       }
     } catch (err) {
@@ -1012,7 +1256,7 @@ async function sendPrivateReqTelegramDm(chatId, { text, routeHash = '#/feed', bu
   if (!/^-?\d{5,20}$/.test(cid)) return { ok: false, error: 'Telegram Chat ID не найден' };
   const isPrivate = /^\d+$/.test(cid);
   const fullUrl = `${PORTAL_URL}/${routeHash.replace(/^\/+/, '')}`;
-  const miniUrl = `${PORTAL_URL}/?v=6.7.70${routeHash.startsWith('#') ? routeHash : `#${routeHash}`}`;
+  const miniUrl = `${PORTAL_URL}/?v=7.0.0${routeHash.startsWith('#') ? routeHash : `#${routeHash}`}`;
   try {
     const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
       method: 'POST',
@@ -1095,8 +1339,9 @@ export async function handleRequest(req, res) {
   const corsOrigin = isAllowedOrigin ? reqOrigin : ALLOWED_CORS_ORIGIN;
   const headers = {
     'Access-Control-Allow-Origin': corsOrigin,
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, If-None-Match',
+    'Access-Control-Expose-Headers': 'ETag',
     'Vary': 'Origin',
     'X-Content-Type-Options': 'nosniff',
     'Content-Type': 'application/json; charset=utf-8',
@@ -1160,12 +1405,13 @@ export async function handleRequest(req, res) {
       return send(200, {
         ok: true,
         service: 'DonMatteo VPN Blacklist Telegram OIDC & Mini App Auth',
-        version: '6.7.70',
+        version: '7.0.0',
         runtime: IS_SERVERLESS ? 'serverless' : 'server',
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
         githubConfigured: Boolean(GITHUB_REPO_TOKEN),
         botWebhookConfigured: IS_SERVERLESS ? Boolean(configuredWebhookUrl || webhookRes?.ok) : Boolean(BOT_TOKEN),
+        webhookSecretProtected: Boolean(TELEGRAM_WEBHOOK_SECRET || configuredWebhookSecret),
         webhookUrl: IS_SERVERLESS ? (configuredWebhookUrl || `${resolvePublicBaseUrl(req)}/bot/webhook`) : null,
         redirectUri: resolveRedirectUri(req),
         allowedOrigin: ALLOWED_CORS_ORIGIN,
@@ -1197,7 +1443,7 @@ export async function handleRequest(req, res) {
           'User-Agent': 'DonMatteo-VPN-Blacklist-Auth',
           ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
         };
-        const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues?${qs.toString()}`, { headers: ghHeaders });
+        const r = await fetch(`${GITHUB_API_BASE}/repos/${GITHUB_REPO}/issues?${qs.toString()}`, { headers: ghHeaders });
         if (!r.ok) return send(502, { ok: false, error: 'GitHub upstream unavailable' });
         const list = await r.json().catch(() => []);
         const filtered = (Array.isArray(list) ? list : []).filter((iss) => {
@@ -1220,7 +1466,7 @@ export async function handleRequest(req, res) {
           'User-Agent': 'DonMatteo-VPN-Blacklist-Auth',
           ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
         };
-        const issCheck = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues/${num}`, { headers: ghHeaders }).catch(() => null);
+        const issCheck = await fetch(`${GITHUB_API_BASE}/repos/${GITHUB_REPO}/issues/${num}`, { headers: ghHeaders }).catch(() => null);
         if (issCheck && issCheck.ok) {
           const issMeta = await issCheck.json().catch(() => null);
           const lbls = (issMeta?.labels || []).map((l) => String(l?.name || '').toLowerCase());
@@ -1228,7 +1474,7 @@ export async function handleRequest(req, res) {
             return send(200, { ok: true, items: [] });
           }
         }
-        const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues/${num}/comments?per_page=${perPage}`, { headers: ghHeaders });
+        const r = await fetch(`${GITHUB_API_BASE}/repos/${GITHUB_REPO}/issues/${num}/comments?per_page=${perPage}`, { headers: ghHeaders });
         if (!r.ok) return send(502, { ok: false, error: 'GitHub upstream unavailable' });
         const list = await r.json().catch(() => []);
         return send(200, { ok: true, items: Array.isArray(list) ? list : [] });
@@ -1247,7 +1493,7 @@ export async function handleRequest(req, res) {
           'User-Agent': 'DonMatteo-VPN-Blacklist-Auth',
           ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
         };
-        const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues/${num}/reactions?per_page=${perPage}`, { headers: ghHeaders });
+        const r = await fetch(`${GITHUB_API_BASE}/repos/${GITHUB_REPO}/issues/${num}/reactions?per_page=${perPage}`, { headers: ghHeaders });
         if (!r.ok) return send(200, { ok: true, items: [] });
         const list = await r.json().catch(() => []);
         return send(200, { ok: true, items: Array.isArray(list) ? list : [] });
@@ -1259,6 +1505,10 @@ export async function handleRequest(req, res) {
     // ------------------------------------------------------------------------
     // Serverless Telegram Webhook (/start -> concise info + Chat ID + Mini App button)
     if (url.pathname === '/bot/webhook' && req.method === 'POST') {
+      const expectedSecret = TELEGRAM_WEBHOOK_SECRET || configuredWebhookSecret;
+      if (expectedSecret && !verifyWebhookSecretHeader(req, expectedSecret)) {
+        return send(401, { ok: false, error: 'Invalid webhook secret token' });
+      }
       const upd = await readJsonBody(req, 128 * 1024);
       const msg = upd?.message;
       const fromId = String(msg?.from?.id || msg?.chat?.id || '').trim();
@@ -1275,8 +1525,12 @@ export async function handleRequest(req, res) {
           return send(200, { ok: true, blocked: true });
         }
       }
-      if (msg && msg.chat && msg.text && /^\/(start|id|app)\b/i.test(String(msg.text).trim()) && BOT_TOKEN) {
-        await sendBotStartWelcome(msg.chat.id).catch(() => {});
+      if (msg && msg.chat && BOT_TOKEN) {
+        if (msg.text && /^\/(start|id|app)\b/i.test(String(msg.text).trim())) {
+          await sendBotStartWelcome(msg.chat.id).catch(() => {});
+        } else {
+          await handleBotLookupMessage(msg).catch(() => {});
+        }
       }
       return send(200, { ok: true });
     }
@@ -1439,10 +1693,16 @@ export async function handleRequest(req, res) {
         }
       } else if (sid) {
         livePresenceMap.set(`g:${sid}`, { kind: 'guest', userKey: '', lastSeen: now });
+        guestVisitsMap.set(sid, now);
       }
 
       const snap = getLivePresenceSnapshot();
       return send(200, { ok: true, onlineGuests: snap.onlineGuests, onlineAuthed: snap.onlineAuthed, banned: callerBanned, banReason: callerBanReason });
+    }
+
+    if (url.pathname === '/api/audience/summary' && req.method === 'GET') {
+      const aud = await computeAudienceSummary();
+      return send(200, { ok: true, ...aud });
     }
 
     if ((url.pathname === '/api/admin/users' && req.method === 'GET') || (url.pathname === '/api/admin/users/ban' && req.method === 'POST')) {
@@ -1518,6 +1778,11 @@ export async function handleRequest(req, res) {
 
         const defs = Array.isArray(rolesJson?.roleDefinitions) ? rolesJson.roleDefinitions : [];
         const defMap = new Map(defs.map((d) => [String(d.id).toLowerCase(), d]));
+        const cut7D = new Date(Date.now() - 7 * 86400_000).toISOString().slice(0, 10);
+        const cut30D = new Date(Date.now() - 30 * 86400_000).toISOString().slice(0, 10);
+        const aud = await computeAudienceSummary();
+        const cfgQ = (await readRepoJsonFile('data/config.json', {}).catch(() => ({ data: {} }))).data || {};
+        const memberW = Number(cfgQ?.governance?.memberVoteWeight ?? 1);
         const list = Array.from(mergedMap.values()).map((u) => {
           const cands = [u.key, u.githubLogin, u.telegramId, u.telegramId ? `tg:${u.telegramId}` : ''].filter(Boolean);
           const banRec = findPlatformBanRecord(usersStore.bans, cands);
@@ -1533,12 +1798,19 @@ export async function handleRequest(req, res) {
           const hasTg = u.methods.includes('telegram') || Boolean(u.telegramId);
           const regType = (hasGh && hasTg) ? 'both' : (hasTg ? 'telegram' : 'github');
           const isOnline = cands.some((c) => snap.onlineUserKeys.has(c.toLowerCase()));
+          const days = Array.isArray(u.activeDays30) ? u.activeDays30 : [];
+          const activeDays7d = days.filter((d) => String(d) >= cut7D).length;
+          const activeDays30d = days.filter((d) => String(d) >= cut30D).length;
           return {
             ...u, regType, isOnline,
             isOwner: Boolean(u.githubLogin && u.githubLogin.toLowerCase() === ownerLower),
             roleId: roleDef?.id || roleId || null,
             roleName: roleDef?.name || (roleId === 'admin' ? 'Главный управляющий' : null),
             roleIcon: roleDef?.icon || (roleId === 'admin' ? '👑' : ''),
+            voteWeight: Number(roleDef?.voteWeight ?? memberW),
+            visitCount: Number(u.visitCount || 1),
+            activeDays7d, activeDays30d,
+            frequency: classifyFrequency(activeDays7d, activeDays30d),
             banned: Boolean(banRec),
             banReason: banRec?.reason || '',
             bannedBy: banRec?.bannedBy || '',
@@ -1546,7 +1818,7 @@ export async function handleRequest(req, res) {
           };
         });
 
-        return send(200, { ok: true, onlineGuests: snap.onlineGuests, onlineAuthed: snap.onlineAuthed, users: list });
+        return send(200, { ok: true, onlineGuests: aud.onlineGuests, onlineAuthed: aud.onlineAuthed, audience: aud, users: list });
       }
 
       if (url.pathname === '/api/admin/users/ban' && req.method === 'POST') {
@@ -1598,8 +1870,38 @@ export async function handleRequest(req, res) {
           },
           `chore(users): ${action === 'unban' ? 'unban' : 'ban'} ${banKey} by @${callerLabel}`
         );
+        await globalThis.__dmForumHandler?.recordAuditEntry?.({
+          actor: callerLabel,
+          action: action === 'unban' ? 'user_unban' : 'user_ban',
+          target: banKey,
+          summary: action === 'unban' ? `Разблокирован пользователь ${banKey}` : `Заблокирован пользователь ${banKey}${reason ? `: ${reason}` : ''}`,
+        });
         return send(200, { ok: true, action, key: banKey, bans: nextStore.bans });
       }
+    }
+
+    // ---- Forum, Smart Live Pulse, Unified Inbox & Encrypted Audit Log (v7.0.0) ----
+    if (!globalThis.__dmForumHandler) {
+      globalThis.__dmForumHandler = createForumHandler({
+        readRepoJsonFile,
+        writeRepoJsonFile,
+        readUsersStore,
+        readLinksStore,
+        resolveAnyAuthenticatedCaller,
+        resolveAccountPermissions,
+        findPlatformBanRecord,
+        sendPrivateReqTelegramDm,
+        privateKeyBuf: PRIVATE_REQ_KEY,
+        getPortalUrl: () => PORTAL_URL,
+        getOnlineUsers: () => Array.from(getLivePresenceSnapshot().onlineUserKeys),
+        readJsonBody,
+        ghRepoApi,
+        githubRepo: GITHUB_REPO,
+      });
+    }
+    if (url.pathname.startsWith('/api/forum/') || url.pathname.startsWith('/api/live/') || url.pathname.startsWith('/api/notifications/inbox') || url.pathname === '/api/admin/audit-log') {
+      const handled = await globalThis.__dmForumHandler.handle(req, res, url, send, headers);
+      if (handled) return;
     }
 
     // ---- Private Encrypted Requests & Private Chat (TG JWT OR GitHub Token!) ----
@@ -2289,6 +2591,10 @@ export async function handleRequest(req, res) {
         const extInfo = body?.externalInfo || null;
         const nowExt = new Date().toISOString();
         const finalExtNote = note || 'Бан из сторонних баз снят напрямую администратором (без апелляции)';
+        const scope = body?.scope === 'verified_only' ? 'verified_only' : 'all';
+        const unbanType = ['acquitted', 'pardoned', 'verified_only'].includes(body?.unbanType)
+          ? body.unbanType
+          : (scope === 'verified_only' ? 'verified_only' : 'pardoned');
         const { data: unbansStore, sha: uSha } = await readRepoJsonFile('data/unbans.json', { version: 1, updatedAt: null, entries: {} });
         unbansStore.entries = unbansStore.entries && typeof unbansStore.entries === 'object' ? unbansStore.entries : {};
         unbansStore.entries[tgId] = {
@@ -2296,15 +2602,20 @@ export async function handleRequest(req, res) {
           at: nowExt,
           actor: actorId,
           reason: finalExtNote,
+          scope,
+          unbanReasonType: unbanType,
           originalReason: String(extInfo?.reason || '').slice(0, 260),
           sources: Array.isArray(extInfo?.sources) ? extInfo.sources.map((s) => s.name || s.id) : [],
         };
         unbansStore.updatedAt = nowExt;
         await writeRepoJsonFile('data/unbans.json', unbansStore, uSha, `chore(judge): direct external /unban ${tgId} by @${actorId} (via Telegram)`);
+        const { data: cfgExt } = await readRepoJsonFile('data/config.json', {});
+        await globalThis.__dmForumHandler?.recordAuditEntry?.({ actor: actorId, action: 'staff.unban_external', target: tgId, summary: `Прямой разбан из внешних баз (${unbanType}/${scope}) · ID ${tgId}${note ? ` — ${note}` : ''}`, meta: { scope, unbanType, reason: finalExtNote } });
+        dispatchWebhooks(cfgExt, 'unbanDecided', { telegramId: tgId, actor: actorId, scope, unbanReasonType: unbanType, external: true, reason: finalExtNote }).catch(() => {});
         await ghRepoApi(`/repos/${GITHUB_REPO}/actions/workflows/judge.yml/dispatches`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }),
         }).catch(() => {});
-        return send(200, { ok: true, status: 'UNBANNED', createdFromExternal: true, unbans: unbansStore });
+        return send(200, { ok: true, status: 'UNBANNED', createdFromExternal: true, scope, unbanReasonType: unbanType, unbans: unbansStore });
       }
 
       if (!latestCase || !sha) return send(404, { ok: false, error: 'Кейс не найден' });
@@ -2344,9 +2655,30 @@ export async function handleRequest(req, res) {
         ? `${prefix}_UNBANNED`
         : ((cmd === '/deny' && wasAppeal) ? `${prefix}_APPEAL_DENIED` : (nextStatus === 'BANNED' ? `${prefix}_BANNED` : `${prefix}_REJECTED`));
 
+      const { data: cfgDec } = await readRepoJsonFile('data/config.json', {});
+      const govCfg = cfgDec?.governance || {};
+      const parsedNoteDays = (note.match(/\b(\d{1,4})d\b/i) || [])[1];
+      const durDays = Math.max(0, Math.min(3650, Number(body?.durationDays || parsedNoteDays || 0)));
+      const resolvedUnbanType = ['acquitted', 'pardoned'].includes(body?.unbanType)
+        ? body.unbanType
+        : (wasAppeal ? 'acquitted' : 'pardoned');
+
       latestCase.status = nextStatus;
       latestCase.activeIssue = null;
-      latestCase.hadPastBan = Boolean(latestCase.hadPastBan || nextStatus === 'BANNED');
+      if (nextStatus === 'BANNED' && cmd !== '/deny') {
+        latestCase.banCount = (Number(latestCase.banCount) || 0) + 1;
+        latestCase.hadPastBan = true;
+        latestCase.isRecidivist = latestCase.banCount >= 2;
+        latestCase.unbanReasonType = null;
+        latestCase.expiresAt = (latestCase.isRecidivist && govCfg.autoPermanentOnRecidivism !== false)
+          ? null
+          : (durDays > 0 ? new Date(Date.now() + durDays * 86400_000).toISOString() : null);
+      } else if (nextStatus === 'UNBANNED') {
+        latestCase.unbanReasonType = resolvedUnbanType;
+        latestCase.expiresAt = null;
+      } else {
+        latestCase.hadPastBan = Boolean(latestCase.hadPastBan || nextStatus === 'BANNED');
+      }
       latestCase.updatedAt = new Date().toISOString();
       const verdictEv = {
         eventKey: `tg-staff-${Date.now()}`,
@@ -2354,12 +2686,28 @@ export async function handleRequest(req, res) {
         at: latestCase.updatedAt,
         actor: actorId,
         note: note || (nextStatus === 'UNBANNED' ? 'Бан снят через Telegram-сессию' : 'Решение вынесено через Telegram-сессию'),
+        unbanReasonType: latestCase.unbanReasonType || null,
+        expiresAt: latestCase.expiresAt || null,
       };
       latestCase.lastVerdict = { ...verdictEv };
       latestCase.timeline = Array.isArray(latestCase.timeline) ? latestCase.timeline : [];
       latestCase.timeline.push(verdictEv);
 
       await writeRepoJsonFile(casePath, latestCase, sha, `chore(judge): ${cmd} ${tgId} by @${actorId} (via Telegram)`);
+      await globalThis.__dmForumHandler?.recordAuditEntry?.({
+        actor: actorId,
+        action: nextStatus === 'UNBANNED' ? (resolvedUnbanType === 'acquitted' ? 'case_acquit' : 'case_pardon') : 'case_decision',
+        target: tgId,
+        summary: `${evType} · ID ${tgId}${latestCase.expiresAt ? ` до ${latestCase.expiresAt.slice(0, 10)}` : ''}${note ? ` — ${note}` : ''}`,
+      });
+      dispatchWebhooks(cfgDec, nextStatus === 'BANNED' ? 'banDecided' : 'unbanDecided', {
+        telegramId: tgId,
+        status: nextStatus,
+        unbanReasonType: latestCase.unbanReasonType || null,
+        expiresAt: latestCase.expiresAt || null,
+        isRecidivist: Boolean(latestCase.isRecidivist),
+        actor: actorId,
+      }).catch(() => {});
       if (issueNumber > 0) {
         const labelMap = { BANNED: 'status:banned', REJECTED: 'status:rejected', UNBANNED: 'status:unbanned' };
         await ghRepoApi(`/repos/${GITHUB_REPO}/issues/${issueNumber}/comments`, {
@@ -2380,7 +2728,16 @@ export async function handleRequest(req, res) {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }),
       }).catch(() => {});
 
-      return send(200, { ok: true, status: nextStatus, lastVerdict: verdictEv, updatedAt: latestCase.updatedAt });
+      return send(200, {
+        ok: true,
+        status: nextStatus,
+        lastVerdict: verdictEv,
+        unbanReasonType: latestCase.unbanReasonType || null,
+        expiresAt: latestCase.expiresAt || null,
+        banCount: latestCase.banCount || 0,
+        isRecidivist: Boolean(latestCase.isRecidivist),
+        updatedAt: latestCase.updatedAt,
+      });
     }
 
 
@@ -2449,19 +2806,25 @@ export async function handleRequest(req, res) {
       const body = await readJsonBody(req, 2 * 1024 * 1024);
       const items = Array.isArray(body?.items) ? body.items : (Array.isArray(body?.telegramIds) ? body.telegramIds.map((id) => ({ telegramId: id })) : []);
       const reason = String(body?.reason || '').trim() || 'Массовый разбан администратором';
+      const defaultScope = (body?.scope === 'verified_only' || body?.unbanType === 'verified_only') ? 'verified_only' : 'all';
+      const defaultUnbanType = body?.unbanType === 'acquitted' ? 'acquitted' : (defaultScope === 'verified_only' ? 'verified_only' : 'pardoned');
       const nowBulk = new Date().toISOString();
 
-      const { data: unbansStore, sha } = await readRepoJsonFile('data/unbans.json', { version: 1, updatedAt: null, entries: {} });
+      const { data: unbansStore, sha } = await readRepoJsonFile('data/unbans.json', { version: 2, updatedAt: null, entries: {} });
+      unbansStore.version = 2;
       unbansStore.entries = unbansStore.entries && typeof unbansStore.entries === 'object' ? unbansStore.entries : {};
       let count = 0;
       for (const it of items) {
         const cid = String(typeof it === 'object' ? it?.telegramId : it).replace(/\D/g, '');
         if (!/^\d{5,15}$/.test(cid)) continue;
+        const itemScope = (typeof it === 'object' && (it?.scope === 'all' || it?.scope === 'verified_only')) ? it.scope : defaultScope;
         unbansStore.entries[cid] = {
           telegramId: cid,
           at: nowBulk,
           actor: actorId,
           reason,
+          scope: itemScope,
+          unbanType: itemScope === 'verified_only' ? 'verified_only' : defaultUnbanType,
           originalReason: String(it?.originalReason || '').slice(0, 260),
           sources: Array.isArray(it?.sources) ? it.sources.slice(0, 8) : [],
         };
@@ -2469,6 +2832,9 @@ export async function handleRequest(req, res) {
       }
       unbansStore.updatedAt = nowBulk;
       await writeRepoJsonFile('data/unbans.json', unbansStore, sha, `chore(judge): bulk /unban ${count} IDs by @${actorId}`);
+      await globalThis.__dmForumHandler?.recordAuditEntry?.({ actor: actorId, action: 'bulk_unban', target: `${count} ID`, summary: `Массовый разбан (${defaultUnbanType}): ${count} ID — ${reason}` });
+      const { data: cfgB } = await readRepoJsonFile('data/config.json', {}).catch(() => ({ data: {} }));
+      dispatchWebhooks(cfgB, 'unbanDecided', { bulk: true, count, scope: defaultScope, unbanType: defaultUnbanType }).catch(() => {});
       await ghRepoApi(`/repos/${GITHUB_REPO}/actions/workflows/judge.yml/dispatches`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }),
       }).catch(() => {});
@@ -2636,27 +3002,70 @@ export async function handleRequest(req, res) {
         if (!perms.canManageSources && !(body?.fromSourceRequest && perms.canApproveSourceRequests)) return send(403, { ok: false, error: 'Нет прав на внешние списки' });
         nextCfg.externalSources = body.externalSources;
       }
-      if (body.governance !== undefined || body.notificationBotUrl !== undefined || body.mandatoryNotifications !== undefined || body.telegramAuthUrl !== undefined || body.githubClientId !== undefined) {
+      const SETTINGS_KEYS = ['governance', 'notificationBotUrl', 'mandatoryNotifications', 'githubClientId', 'oauthWorkerUrl', 'telegramAuthUrl', 'telegramBotUsername', 'telegramMiniAppEnabled', 'serviceName', 'shortName', 'pagesUrl', 'systemWhitelist', 'externalPolicy', 'webhooks', 'botLookupEnabled'];
+      if (SETTINGS_KEYS.some((k) => body[k] !== undefined)) {
         if (!perms.canManageSettings) return send(403, { ok: false, error: 'Нет прав на настройки' });
-        for (const k of ['governance', 'notificationBotUrl', 'mandatoryNotifications', 'githubClientId', 'oauthWorkerUrl', 'telegramAuthUrl', 'telegramBotUsername', 'telegramMiniAppEnabled']) {
-          if (body[k] !== undefined) nextCfg[k] = k === 'governance' ? { ...(currentCfg.governance || {}), ...body.governance } : body[k];
+        for (const k of SETTINGS_KEYS) {
+          if (body[k] !== undefined) {
+            if (k === 'governance') nextCfg[k] = { ...(currentCfg.governance || {}), ...body.governance };
+            else if (k === 'externalPolicy') nextCfg[k] = { ...(currentCfg.externalPolicy || {}), ...body.externalPolicy };
+            else nextCfg[k] = body[k];
+          }
         }
+      }
+      if (body.forumConfig !== undefined) {
+        if (!perms.canManageForumCategories && !perms.canManageSettings && !perms.canManageRoles) {
+          return send(403, { ok: false, error: 'Нет прав на настройки форума' });
+        }
+        nextCfg.forumConfig = { ...(currentCfg.forumConfig || {}), ...body.forumConfig };
       }
 
       await writeRepoJsonFile('data/config.json', nextCfg, sha, String(body?.commitMessage || `chore(config): update by @${actorId} via Telegram`));
+      await globalThis.__dmForumHandler?.recordAuditEntry?.({ actor: actorId, action: 'update_config', target: Object.keys(body || {}).join(','), summary: `Обновлены настройки: ${Object.keys(body || {}).join(', ')}` });
       return send(200, { ok: true, config: nextCfg });
+    }
+
+    if (url.pathname === '/api/admin/webhooks/test' && req.method === 'POST') {
+      const perms = await resolveAccountPermissions(tgUser);
+      if (!perms.canManageSettings && !perms.canManageRoles) return send(403, { ok: false, error: 'Нет прав на проверку webhook' });
+      const body = await readJsonBody(req, 16 * 1024);
+      const targetUrl = String(body?.url || '').trim();
+      if (!/^https?:\/\//i.test(targetUrl)) return send(400, { ok: false, error: 'Некорректный URL webhook' });
+      const payload = JSON.stringify({ event: 'webhook.test', at: new Date().toISOString(), data: { message: 'DonMatteo VPN Blacklist test event' } });
+      const headers = { 'Content-Type': 'application/json', 'X-DM-Event': 'webhook.test' };
+      if (body?.secret) headers['X-DM-Signature-256'] = `sha256=${crypto.createHmac('sha256', String(body.secret)).update(payload).digest('hex')}`;
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 5000);
+        const wr = await fetch(targetUrl, { method: 'POST', headers, body: payload, signal: ctrl.signal });
+        clearTimeout(t);
+        return send(200, { ok: wr.ok, status: wr.status });
+      } catch (err) {
+        return send(200, { ok: false, status: 0, error: err.message });
+      }
     }
 
     // 11b. Trigger Manual External Blacklist Sync (all sources or single sourceId)
     if (url.pathname === '/api/admin/sync-sources' && req.method === 'POST') {
       const actorId = tgUser.linkedGithub || tgUser.login;
       const perms = await resolveAccountPermissions(tgUser);
-      if (!perms.canApproveSourceRequests && !perms.canManageRoles) {
-        return send(403, { ok: false, error: 'Синхронизация доступна только проверяющим заявки на базы и главному администратору' });
+      if (!perms.canManageSources && !perms.canApproveSourceRequests && !perms.canManageRoles) {
+        return send(403, { ok: false, error: 'Синхронизация доступна только управляющим базами, проверяющим заявки и главному администратору' });
       }
       const body = await readJsonBody(req, 32 * 1024);
       const sourceId = String(body?.sourceId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
       const forceFlag = body?.force === false ? 'false' : 'true';
+      const bypassQuarantine = Boolean(body?.bypassQuarantine);
+      const bypassSource = bypassQuarantine ? (sourceId || 'all') : '';
+
+      if (bypassQuarantine) {
+        await globalThis.__dmForumHandler?.recordAuditEntry?.({
+          actor: actorId,
+          action: 'source_quarantine_approve',
+          target: bypassSource,
+          summary: `Одобрено обновление базы из карантина: ${bypassSource}`,
+        });
+      }
 
       // Primary path: dispatch GitHub Actions sync-upstream.yml workflow (rebuilds all feeds & index)
       try {
@@ -2665,13 +3074,18 @@ export async function handleRequest(req, res) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             ref: 'main',
-            inputs: { source_id: sourceId, force: forceFlag },
+            inputs: {
+              source_id: sourceId,
+              force: forceFlag,
+              ...(bypassSource ? { bypass_quarantine: bypassSource } : {}),
+            },
           }),
         });
         return send(200, {
           ok: true,
           mode: 'workflow',
           sourceId: sourceId || 'all',
+          bypassQuarantine,
           triggeredBy: actorId,
         });
       } catch (dispatchErr) {
@@ -2753,10 +3167,22 @@ export async function handleRequest(req, res) {
             try {
               const ctrl = new AbortController();
               const tmr = setTimeout(() => ctrl.abort(), 7000);
-              const r = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-TG-Sync/6.7.70', 'Cache-Control': 'no-cache' } });
+              const r = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-TG-Sync/7.0.0', 'Cache-Control': 'no-cache' } });
               clearTimeout(tmr);
               if (!r.ok) throw new Error(`HTTP ${r.status}`);
               const map = parseRaw(await r.text(), sname);
+              const pol = cfg?.externalPolicy || {};
+              const antiPoisonOn = pol.antiPoisonEnabled !== false;
+              const prevCnt = Number(prevRep?.count || 0);
+              const maxAbs = Math.max(10, Number(pol.maxDeltaAbs ?? 500));
+              const maxPct = Math.max(5, Number(pol.maxDeltaPct ?? 50));
+              const delta = map.size - prevCnt;
+              const deltaPct = prevCnt > 0 ? Math.round((delta / prevCnt) * 100) : 0;
+              if (antiPoisonOn && !bypassQuarantine && prevCnt >= 20 && delta > maxAbs && deltaPct > maxPct) {
+                const c = restorePrev(sid, sname);
+                reports.push({ id: sid, name: sname, url: src.url, repoUrl: src.repoUrl || '', author: String(src.author || ''), contact: String(src.contact || ''), enabled: true, status: 'quarantined', quarantine: { prevCount: prevCnt, newCount: map.size, deltaAbs: delta, deltaPct }, count: c, syncedAt: prevRep?.syncedAt || null });
+                continue;
+              }
               for (const [id, reason] of map.entries()) {
                 if (!combined.has(id)) combined.set(id, { reason, sources: [{ id: sid, name: sname, reason }] });
                 else {
@@ -2903,6 +3329,12 @@ export async function handleRequest(req, res) {
           unbanDecided: body?.events?.unbanDecided !== false,
           externalSync: Boolean(body?.events?.externalSync),
           incomingRequest: body?.events?.incomingRequest !== false,
+          forumReply: body?.events?.forumReply !== false,
+          forumMention: body?.events?.forumMention !== false,
+          forumSolution: body?.events?.forumSolution !== false,
+          forumCategoryTopic: Boolean(body?.events?.forumCategoryTopic),
+          forumModerationReport: body?.events?.forumModerationReport !== false,
+          caseComment: body?.events?.caseComment !== false,
         },
         categories: Array.isArray(body?.categories) ? body.categories.map((c) => sanitizeSlug(c)) : [],
         watchedIds: Array.isArray(body?.watchedIds) ? body.watchedIds.map((x) => String(x).replace(/\D/g, '')).filter((x) => /^\d{5,15}$/.test(x)) : [],
@@ -2925,7 +3357,7 @@ export async function handleRequest(req, res) {
         reply_markup: {
           inline_keyboard: [
             isPrivate
-              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=6.7.70#/feed` } }]
+              ? [{ text: 'Открыть в Mini App', web_app: { url: `${PORTAL_URL}/?v=7.0.0#/feed` } }]
               : [{ text: 'Открыть портал ↗', url: `${PORTAL_URL}/#/feed` }],
           ],
         },
@@ -2945,7 +3377,7 @@ export default handleRequest;
 if (!IS_SERVERLESS) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[DonMatteo TG OIDC + Mini App v6.7.70] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
+    console.log(`[DonMatteo TG OIDC + Mini App v7.0.0] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
     configureBotMenuButton();
     startBotPollingLoop();
   });

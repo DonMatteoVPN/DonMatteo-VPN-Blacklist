@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v6.7.70
+ * DonMatteo Eco System — VPN Blacklist — Hover-Only Real-Time Radar & Device Autofill v7.0.0
  * - Exact Obsidian/Zinc Enterprise Security Console design matching the main portal
  * - Zero intrusive popups: structured dossier card appears ONLY on hover over highlighted hits
  * - Accurate GitHub Device Flow autofill (filters hidden/readonly/hyphen separator inputs + self-verifies)
@@ -312,6 +312,7 @@
   let userMap = new Map();
   let idCaseMap = new Map();
   let unbannedIdSet = new Set();
+  let unbannedVerifiedOnlySet = new Set();
   let extIdMap = new Map();
   let extUserMap = new Map();
   let extEmailMap = new Map();
@@ -376,14 +377,36 @@
     'IFRAME', 'SVG', 'CANVAS', 'HEAD', 'TITLE', 'META', 'LINK', 'MARK',
   ]);
 
+  let systemWhitelistSet = new Set();
+
+  function getHighlightPrefs() {
+    const hl = currentPrefs?.highlightLevels && typeof currentPrefs.highlightLevels === 'object'
+      ? currentPrefs.highlightLevels
+      : {};
+    return {
+      tier1: hl.tier1 !== false,
+      tier2: hl.tier2 !== false,
+      tier3: hl.tier3 !== false,
+      tier4: hl.tier4 !== false,
+      tier5: hl.tier5 !== false,
+      minUnverifiedSources: Math.max(1, Math.min(5, Number(currentPrefs?.minUnverifiedSources) || 1)),
+    };
+  }
+
   function rebuildIndexes(db) {
     emailMap = new Map();
     userMap = new Map();
     idCaseMap = new Map();
     unbannedIdSet = new Set();
+    unbannedVerifiedOnlySet = new Set();
     extIdMap = new Map();
     extUserMap = new Map();
     extEmailMap = new Map();
+    systemWhitelistSet = new Set();
+    for (const wl of (Array.isArray(db?.systemWhitelist) ? db.systemWhitelist : [])) {
+      const cleanW = String(typeof wl === 'object' ? wl?.id : wl || '').replace(/\D/g, '');
+      if (/^\d{4,15}$/.test(cleanW)) systemWhitelistSet.add(cleanW);
+    }
 
     const cases = Array.isArray(db?.cases) ? db.cases : [];
     for (const c of cases) {
@@ -391,8 +414,9 @@
       const allIds = Array.from(new Set([
         String(c.telegramId),
         ...(Array.isArray(c.telegramIds) ? c.telegramIds.map((x) => String(x || '').replace(/\D/g, '')) : []),
-      ].filter((x) => /^\d{5,15}$/.test(x))));
+      ].filter((x) => /^\d{5,15}$/.test(x) && !systemWhitelistSet.has(x))));
 
+      if (!allIds.length) continue;
       if (c.status === 'UNBANNED') {
         for (const oneId of allIds) unbannedIdSet.add(oneId);
         if (!c.hadPastBan) continue;
@@ -410,17 +434,24 @@
       }
     }
 
-    // Include mass-unbanned IDs from data/unbans.json so they never trigger active external badges!
+    // Include scope:"all" unbans from data/unbans.json (always suppressed)
+    // and track scope:"verified_only" separately (suppresses Tier 2 only, keeps Tier 3!)
     for (const rawUid of (Array.isArray(db?.unbannedIds) ? db.unbannedIds : [])) {
       const cleanUid = String(rawUid || '').replace(/\D/g, '');
       if (/^\d{5,15}$/.test(cleanUid)) unbannedIdSet.add(cleanUid);
     }
+    for (const rawUid of (Array.isArray(db?.unbannedVerifiedOnlyIds) ? db.unbannedVerifiedOnlyIds : [])) {
+      const cleanUid = String(rawUid || '').replace(/\D/g, '');
+      if (/^\d{5,15}$/.test(cleanUid) && !unbannedIdSet.has(cleanUid)) unbannedVerifiedOnlySet.add(cleanUid);
+    }
 
-    // Index ALL connected external blacklist sources (externalMap + bedolagaMap fallback)
+    // Index ALL connected external blacklist sources honoring systemWhitelist & split unbans (v7.0.0)
     const addExtEntry = (rawId, entryObj) => {
       const cleanId = String(rawId || '').replace(/\D/g, '');
       if (!/^\d{5,15}$/.test(cleanId)) return;
-      if (unbannedIdSet.has(cleanId)) return; // Respect appeal unbans!
+      if (systemWhitelistSet.has(cleanId)) return;
+      if (unbannedIdSet.has(cleanId)) return;
+      if (unbannedVerifiedOnlySet.has(cleanId) && String(entryObj?.trustTier || '').toLowerCase() === 'verified') return;
       if (!extIdMap.has(cleanId)) {
         extIdMap.set(cleanId, entryObj);
       }
@@ -442,8 +473,14 @@
     for (const [k, info] of Object.entries(db?.externalMap || {})) {
       if (!info) continue;
       const entry = typeof info === 'string'
-        ? { reason: info, sources: [{ name: 'Внешняя база' }] }
-        : { reason: String(info.reason || 'Внешний чёрный список'), sources: Array.isArray(info.sources) && info.sources.length ? info.sources : [{ name: 'Внешняя база' }] };
+        ? { reason: info, trustTier: 'unverified', sourceCount: 1, consensus: false, sources: [{ name: 'Внешняя база' }] }
+        : {
+            reason: String(info.reason || 'Внешний чёрный список'),
+            trustTier: String(info.trustTier || '').toLowerCase() === 'verified' ? 'verified' : 'unverified',
+            sourceCount: Math.max(1, Number(info.sourceCount || (Array.isArray(info.sources) ? info.sources.length : 1))),
+            consensus: Boolean(info.consensus),
+            sources: Array.isArray(info.sources) && info.sources.length ? info.sources : [{ name: 'Внешняя база' }],
+          };
       addExtEntry(k, entry);
     }
     for (const [k, reason] of Object.entries(db?.bedolagaMap || {})) {
@@ -466,20 +503,37 @@
   }
 
   function buildPayloadFromCase(c, matchedToken) {
+    const hl = getHighlightPrefs();
     const repCnt = c.reporterCount || (c.reporters || []).length || 1;
     const isBanned = c.status === 'BANNED';
     const isAppealed = c.status === 'APPEALED';
     const isVoting = c.status === 'PENDING' || isAppealed;
-    const theme = isBanned ? 'red' : (isAppealed ? 'purple' : (isVoting ? 'amber' : 'green'));
-    const markClass = isBanned ? 'dm-bl-hit' : (isAppealed ? 'dm-bl-hit dm-bl-purple' : (isVoting ? 'dm-bl-hit dm-bl-warn' : 'dm-bl-hit dm-bl-past'));
-    const badgePrefix = isBanned ? 'ЧС:' : (isAppealed ? 'Апелляция:' : (isVoting ? 'Жалоба:' : 'Ранее в ЧС:'));
-    const shortTag = isBanned ? 'ЧС' : (isAppealed ? 'АПЕЛЛ.' : (isVoting ? 'ЖАЛОБА' : 'РАНЕЕ ЧС'));
-    const headerTag = isBanned ? 'В ЧС' : (isAppealed ? 'Апелляция' : (isVoting ? 'На голосовании' : 'Ранее в ЧС'));
+    const isAcquitted = !isBanned && !isVoting && String(c.unbanReasonType || c.lastVerdict?.unbanReasonType || '').toLowerCase() === 'acquitted';
+    const isRecidivist = Boolean(c.isRecidivist || Number(c.banCount) > 1);
+    const recidivistCount = Math.max(2, Number(c.banCount) || 2);
+    const expiresLabel = (isBanned && c.expiresAt) ? formatDateShort(c.expiresAt) : '';
+    if (isBanned && !hl.tier1) return null;
+    if (isVoting && !hl.tier4) return null;
+    if (!isBanned && !isVoting && !hl.tier5) return null;
+    const theme = isBanned ? 'red' : (isAppealed ? 'purple' : (isVoting ? 'purple' : 'green'));
+    const markClass = isBanned
+      ? 'dm-bl-hit dm-bl-t1'
+      : (isVoting ? 'dm-bl-hit dm-bl-t4 dm-bl-purple' : (isAcquitted ? 'dm-bl-hit dm-bl-t5 dm-bl-t5-ok' : 'dm-bl-hit dm-bl-t5 dm-bl-past'));
+    const badgePrefix = isBanned ? 'ЧС (пруфы):' : (isAppealed ? 'Апелляция:' : (isVoting ? 'На проверке:' : (isAcquitted ? '✓ Оправдан:' : '📜 Помилован:')));
+    const shortTag = isBanned ? 'ЧС' : (isAppealed ? 'АПЕЛЛ.' : (isVoting ? 'ПРОВЕРКА' : (isAcquitted ? 'ОПРАВДАН' : 'ПОМИЛОВАН')));
+    const headerTag = isBanned
+      ? `Tier 1 · В ЧС${isRecidivist ? ` · Рецидив ×${recidivistCount}` : ''}`
+      : (isAppealed ? 'Tier 4 · Апелляция' : (isVoting ? 'Tier 4 · На проверке' : (isAcquitted ? '✓ Оправдан (апелляция)' : 'Tier 5 · Помилован')));
     const statusLabel = isBanned
-      ? 'В чёрном списке'
-      : (isAppealed ? 'На апелляции' : (c.status === 'PENDING' ? 'На голосовании' : 'Разбанен · ранее в ЧС'));
+      ? `Подтверждённый ЧС DonMatteo (с пруфами)${expiresLabel ? ` · до ${expiresLabel}` : ''}${isRecidivist ? ` · Рецидив ×${recidivistCount}` : ''}`
+      : (isAppealed ? 'На апелляции' : (c.status === 'PENDING' ? 'На голосовании' : (isAcquitted ? 'Оправдан — невиновность доказана' : 'Помилован (ранее был в ЧС)')));
 
     return {
+      tier: isBanned ? 'tier1' : (isVoting ? 'tier4' : 'tier5'),
+      unbanReasonType: !isBanned && !isVoting ? (isAcquitted ? 'acquitted' : 'pardoned') : null,
+      isRecidivist,
+      banCount: Number(c.banCount) || 0,
+      expiresAt: c.expiresAt || null,
       theme,
       markClass,
       badgePrefix,
@@ -505,14 +559,23 @@
   }
 
   function buildPayloadFromExternal(tgId, extEntry) {
+    if (systemWhitelistSet.has(String(tgId))) return null;
+    const hl = getHighlightPrefs();
+    const isVerified = String(extEntry?.trustTier || '').toLowerCase() === 'verified';
+    const srcCount = Math.max(1, Number(extEntry?.sourceCount || (extEntry?.sources || []).length || 1));
+    if (isVerified && !hl.tier2) return null;
+    if (!isVerified && (!hl.tier3 || srcCount < hl.minUnverifiedSources)) return null;
+
     const srcNames = (extEntry.sources || []).map((s) => s.name).join(' + ') || 'Внешняя база';
+    const consTag = !isVerified && srcCount >= 2 ? ` · 🔥 В ${srcCount} базах` : '';
     return {
-      theme: 'blue',
-      markClass: 'dm-bl-hit dm-bl-ext',
-      badgePrefix: 'Внешний ЧС:',
-      shortTag: 'ВНЕШН. ЧС',
-      headerTag: 'Внешний ЧС',
-      statusLabel: 'Внешний чёрный список',
+      tier: isVerified ? 'tier2' : 'tier3',
+      theme: isVerified ? 'blue' : 'amber',
+      markClass: isVerified ? 'dm-bl-hit dm-bl-t2 dm-bl-ext' : 'dm-bl-hit dm-bl-t3 dm-bl-warn',
+      badgePrefix: isVerified ? 'Внешн. ЧС (пруфы):' : `⚠ Без пруфов${srcCount >= 2 ? ` ×${srcCount}` : ''}:`,
+      shortTag: isVerified ? 'TIER 2' : (srcCount >= 2 ? `×${srcCount} БАЗ` : 'БЕЗ ПРУФОВ'),
+      headerTag: isVerified ? 'Tier 2 · Внешний ЧС (пруфы)' : `Tier 3 · Без строгих пруфов${consTag}`,
+      statusLabel: isVerified ? 'Проверенная внешняя база (с пруфами)' : `Внешняя база без строгих пруфов${consTag}`,
       telegramId: String(tgId),
       telegramIds: [String(tgId)],
       usernames: [],
@@ -587,12 +650,22 @@
         border-color: rgba(56, 189, 248, 0.36);
         border-left-color: #38bdf8;
       }
-      mark.dm-bl-hit.dm-bl-past, span.dm-bl-hit.dm-bl-past {
+      mark.dm-bl-hit.dm-bl-past, span.dm-bl-hit.dm-bl-past, mark.dm-bl-hit.dm-bl-t5, span.dm-bl-hit.dm-bl-t5 {
+        background: rgba(148, 163, 184, 0.14);
+        color: #cbd5e1 !important;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        border-left: 2.5px solid #94a3b8;
+      }
+      mark.dm-bl-hit.dm-bl-t5-ok, span.dm-bl-hit.dm-bl-t5-ok {
         background: rgba(16, 185, 129, 0.13);
         color: #6ee7b7 !important;
-        border-color: rgba(16, 185, 129, 0.36);
-        border-left-color: #10b981;
+        border: 1px solid rgba(16, 185, 129, 0.38);
+        border-left: 2.5px solid #10b981;
       }
+      mark.dm-bl-hit.dm-bl-t1, span.dm-bl-hit.dm-bl-t1 { background: rgba(239, 68, 68, 0.14); color: #fca5a5 !important; border-color: rgba(239, 68, 68, 0.42); border-left-color: #ef4444; }
+      mark.dm-bl-hit.dm-bl-t2, span.dm-bl-hit.dm-bl-t2 { background: rgba(56, 189, 248, 0.14); color: #7dd3fc !important; border-color: rgba(56, 189, 248, 0.42); border-left-color: #38bdf8; }
+      mark.dm-bl-hit.dm-bl-t3, span.dm-bl-hit.dm-bl-t3 { background: rgba(245, 158, 11, 0.16); color: #fcd34d !important; border-color: rgba(245, 158, 11, 0.46); border-left-color: #f59e0b; }
+      mark.dm-bl-hit.dm-bl-t4, span.dm-bl-hit.dm-bl-t4 { background: rgba(167, 139, 250, 0.15); color: #ddd6fe !important; border-color: rgba(167, 139, 250, 0.44); border-left-color: #a78bfa; }
       /* Sleek Native-Look Telegram Web Badges (Chat List, Group Members, Messages & Header) */
       span.dm-tg-badge {
         display: inline-flex !important;
@@ -1667,6 +1740,23 @@
     descBox.appendChild(descHead);
     descBox.appendChild(desc);
 
+    if (payload.isRecidivist || payload.expiresAt) {
+      const extraMeta = document.createElement('div');
+      extraMeta.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:11px;font-weight:700;';
+      if (payload.isRecidivist) {
+        const rb = document.createElement('span');
+        rb.style.cssText = 'padding:2px 6px;border-radius:5px;background:rgba(239,68,68,0.2);color:#fca5a5;border:1px solid rgba(239,68,68,0.45);';
+        rb.textContent = `🔥 Рецидив ×${Math.max(2, Number(payload.banCount) || 2)}`;
+        extraMeta.appendChild(rb);
+      }
+      if (payload.expiresAt && payload.tier === 'tier1') {
+        const eb = document.createElement('span');
+        eb.style.cssText = 'padding:2px 6px;border-radius:5px;background:rgba(245,158,11,0.18);color:#fcd34d;border:1px solid rgba(245,158,11,0.45);';
+        eb.textContent = `⏳ До ${formatDateShort(payload.expiresAt)}`;
+        extraMeta.appendChild(eb);
+      }
+      descBox.appendChild(extraMeta);
+    }
     if (payload.verdictNote) {
       const vn = document.createElement('div');
       vn.className = 'dm-pop-verdict';
@@ -1789,7 +1879,20 @@
       });
       actions.appendChild(tgBtn);
     }
+    const reportQuickLink = document.createElement('a');
+    reportQuickLink.className = 'dm-pop-copy';
+    reportQuickLink.href = `${PORTAL_URL}/#/create?mode=report&id=${encodeURIComponent(primaryId)}`;
+    reportQuickLink.target = '_blank';
+    reportQuickLink.rel = 'noopener noreferrer';
+    reportQuickLink.title = 'Пожаловаться или дополнить доказательства';
+    reportQuickLink.textContent = '⚠ Жалоба';
+    reportQuickLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openUrlSafely(reportQuickLink.href);
+    });
     actions.appendChild(copyBtn);
+    actions.appendChild(reportQuickLink);
     inner.appendChild(actions);
     popoverEl.appendChild(inner);
 
@@ -2293,7 +2396,18 @@
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'local') return;
       if (changes[STORAGE_KEY]?.newValue || changes[PREFS_KEY]?.newValue) {
+        unwrapInlineMarks();
         hydrate(changes[STORAGE_KEY]?.newValue || cachedDb, changes[PREFS_KEY]?.newValue);
+      }
+    });
+    chrome.runtime.onMessage.addListener((msg) => {
+      if (msg && (msg.type === 'BL_DB_UPDATED' || msg.type === 'BL_PREFS_UPDATED')) {
+        chrome.storage.local.get([STORAGE_KEY, PREFS_KEY], (r) => {
+          if (!chrome.runtime.lastError && r) {
+            unwrapInlineMarks();
+            hydrate(r[STORAGE_KEY], r[PREFS_KEY]);
+          }
+        });
       }
     });
   } catch (_) {}

@@ -86,7 +86,10 @@ function defaultPrefs() {
     desktopEnabled: true,
     pageRadar: true,
     disabledHosts: [],
-    events: { newReport: true, newProof: true, newAppeal: true, banDecided: true, unbanDecided: false, incomingRequest: true, externalSync: true },
+    highlightLevels: { tier1: true, tier2: true, tier3: true, tier4: true, tier5: true },
+    minUnverifiedSources: 1,
+    forumAlerts: { forumReply: true, forumMention: true, forumSolution: true, forumModerationReport: true },
+    events: { newReport: true, newProof: true, newAppeal: true, banDecided: true, unbanDecided: false, incomingRequest: true, externalSync: true, forumReply: true, forumMention: true, forumSolution: true, forumModerationReport: true },
   };
 }
 
@@ -98,8 +101,23 @@ async function getPrefs() {
     ...base,
     ...saved,
     disabledHosts: normalizeDisabledHosts(saved.disabledHosts),
+    highlightLevels: { ...base.highlightLevels, ...(saved.highlightLevels || {}) },
+    minUnverifiedSources: Math.max(1, Math.min(5, Number(saved.minUnverifiedSources) || 1)),
+    forumAlerts: { ...base.forumAlerts, ...(saved.forumAlerts || {}) },
     events: { ...base.events, ...(saved.events || {}) },
   };
+}
+
+function broadcastToTabs(payload) {
+  try {
+    chrome.tabs.query({}, (tabs) => {
+      if (chrome.runtime.lastError || !Array.isArray(tabs)) return;
+      for (const t of tabs) {
+        if (!t?.id || !/^https?:\/\//i.test(String(t.url || ''))) continue;
+        chrome.tabs.sendMessage(t.id, payload, () => { void chrome.runtime.lastError; });
+      }
+    });
+  } catch (_) {}
 }
 
 async function getStoredAuth() {
@@ -594,6 +612,11 @@ function normalizeExternalData(extJson, bedRaw) {
       if (!/^\d{5,15}$/.test(clean)) continue;
       map[clean] = {
         reason: String(info.reason || 'Внешний чёрный список'),
+        trustTier: String(info.trustTier || '').toLowerCase() === 'verified' ? 'verified' : 'unverified',
+        sourceCount: Math.max(1, Number(info.sourceCount || (Array.isArray(info.sources) ? info.sources.length : 1))),
+        consensus: Boolean(info.consensus),
+        verifiedSources: Array.isArray(info.verifiedSources) ? info.verifiedSources : [],
+        unverifiedSources: Array.isArray(info.unverifiedSources) ? info.unverifiedSources : [],
         sources: Array.isArray(info.sources) ? info.sources : [{ id: 'external', name: 'Внешняя база', reason: info.reason || '' }],
       };
     }
@@ -997,13 +1020,48 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
 
   const existingKeys = new Set(alerts.map((a) => normalizeUnifiedAlertKey(a.eventKey || a.id) || String(a.eventKey || '')));
 
+  // Unified Server Inbox merge (forum replies, @mentions, solutions, moderation reports)
+  const tgBaseInbox = String(tgAuth?.authServerUrl || config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
+  const inboxBearer = tgAuth?.sessionToken || authRec?.token || '';
+  if (tgBaseInbox && inboxBearer) {
+    try {
+      const ir = await fetch(`${tgBaseInbox}/api/notifications/inbox`, {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${inboxBearer}` },
+      });
+      if (ir.ok) {
+        const idata = await ir.json().catch(() => null);
+        for (const ev of (Array.isArray(idata?.items) ? idata.items : [])) {
+          if (!ev || !ev.key) continue;
+          const evKey = String(ev.key);
+          const evKind = String(ev.kind || 'forumReply');
+          const relRoute = String(ev.route || '/forum').replace(/^#?\/?/, '');
+          const fullUrl = /^https?:\/\//i.test(String(ev.route || '')) ? String(ev.route) : `${BL_SYNC.portalUrl}/#/${relRoute}`;
+          if (ev.read) readSet.add(evKey);
+          triggered.push({
+            eventKey: evKey,
+            kind: evKind,
+            alwaysDeliver: evKind === 'forumModerationReport' || mandatoryEvents.includes(evKind),
+            icon: '',
+            title: String(ev.title || 'Уведомление форума'),
+            body: String(ev.body || ''),
+            url: fullUrl,
+            at: ev.at ? Date.parse(ev.at) || Date.now() : Date.now(),
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
   for (const ev of triggered) {
     const evKey = String(ev.eventKey || `${ev.kind}|${ev.title}`);
     const nk = normalizeUnifiedAlertKey(evKey);
     if (dismissedSet.has(evKey) || (nk && normDismissedSet.has(nk)) || existingKeys.has(nk || evKey)) continue;
 
     const isMandatory = Boolean(ev.alwaysDeliver || ev.kind === 'requestChat' || mandatoryEvents.includes(ev.kind));
-    const wants = isMandatory || (prefs.desktopEnabled !== false && prefs.events?.[ev.kind] !== false);
+    const isForumEv = ev.kind.startsWith('forum');
+    const forumPrefOk = !isForumEv || (prefs.forumAlerts?.[ev.kind] !== false && prefs.events?.[ev.kind] !== false);
+    const wants = isMandatory || (prefs.desktopEnabled !== false && forumPrefOk && prefs.events?.[ev.kind] !== false);
     if (!wants) continue;
 
     const alreadyRead = Boolean(readSet.has(evKey) || (nk && normReadSet.has(nk)));
@@ -1020,7 +1078,7 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
       mandatory: isMandatory,
       specialType: ev.specialType || '',
       specialBadge: ev.specialBadge || '',
-      at: Date.now(),
+      at: ev.at || Date.now(),
       read: alreadyRead,
     };
     alerts.unshift(record);
@@ -1217,7 +1275,25 @@ async function fetchDatabaseAndCheckUpdateInner() {
     const hasActiveSub = Boolean(userSubEntry && userSubEntry.enabled !== false && /^-?\d{5,20}$/.test(String(userSubEntry.chatId || '')));
     const explicitlyDisabled = Boolean(userSubEntry && userSubEntry.enabled === false);
     const telegramConfigured = !explicitlyDisabled && (hasActiveSub || isLinkedAccount || Boolean(tgAuthId));
-    const unbannedIds = Object.keys(unbansData?.entries || {}).map((x) => String(x).replace(/\D/g, '')).filter((x) => /^\d{5,15}$/.test(x));
+    const whitelistSet = new Set();
+    for (const wl of (Array.isArray(config?.systemWhitelist) ? config.systemWhitelist : [])) {
+      const cleanW = String(typeof wl === 'object' ? wl?.id : wl || '').replace(/\D/g, '');
+      if (/^\d{4,15}$/.test(cleanW)) whitelistSet.add(cleanW);
+    }
+    const unbannedAllSet = new Set(whitelistSet);
+    const unbannedVerifiedOnlySet = new Set();
+    for (const [rawId, rec] of Object.entries(unbansData?.entries || {})) {
+      const clean = String(rawId || '').replace(/\D/g, '');
+      if (!/^\d{5,15}$/.test(clean)) continue;
+      if (String(rec?.scope || '').toLowerCase() === 'verified_only') {
+        unbannedVerifiedOnlySet.add(clean);
+      } else {
+        unbannedAllSet.add(clean);
+      }
+    }
+    for (const id of unbannedAllSet) unbannedVerifiedOnlySet.delete(id);
+    const unbannedIds = Array.from(unbannedAllSet);
+    const unbannedVerifiedOnlyIds = Array.from(unbannedVerifiedOnlySet);
     let extJson = extRes || null;
     const bedRaw = bedRes || {};
     if (!extJson || !extJson.entries || !Object.keys(extJson.entries).length) {
@@ -1251,11 +1327,11 @@ async function fetchDatabaseAndCheckUpdateInner() {
     const nativeUpdaterReady = Boolean(pingRes && pingRes.ok && pingRes.ready);
     const cases = mergeLiveIssuesIntoExtCases(Array.isArray(index.cases) ? index.cases : [], liveIssues);
 
-    // Exact deduplicated active bans & unbanned counts (matching portal & feeds/blacklist-merged.txt!)
+    // Exact deduplicated active bans & unbanned counts honoring split unban scopes & system whitelist
     const dmActiveSet = new Set();
-    const allUnbannedSet = new Set(unbannedIds);
+    const allUnbannedSet = new Set(unbannedAllSet);
     for (const c of cases) {
-      const cIds = [String(c.telegramId), ...(Array.isArray(c.telegramIds) ? c.telegramIds.map(String) : [])].filter((x) => /^\d{5,15}$/.test(x));
+      const cIds = [String(c.telegramId), ...(Array.isArray(c.telegramIds) ? c.telegramIds.map(String) : [])].filter((x) => /^\d{5,15}$/.test(x) && !whitelistSet.has(x));
       if (c.status === 'BANNED' || c.status === 'APPEALED') {
         for (const id of cIds) { dmActiveSet.add(id); allUnbannedSet.delete(id); }
       } else if (c.status === 'UNBANNED') {
@@ -1264,11 +1340,11 @@ async function fetchDatabaseAndCheckUpdateInner() {
     }
     let activeExternalCount = 0;
     const totalActiveSet = new Set(dmActiveSet);
-    for (const extId of Object.keys(externalMap)) {
-      if (!allUnbannedSet.has(extId)) {
-        activeExternalCount += 1;
-        totalActiveSet.add(extId);
-      }
+    for (const [extId, info] of Object.entries(externalMap)) {
+      if (whitelistSet.has(extId) || allUnbannedSet.has(extId)) continue;
+      if (unbannedVerifiedOnlySet.has(extId) && String(info?.trustTier || '').toLowerCase() === 'verified') continue;
+      activeExternalCount += 1;
+      totalActiveSet.add(extId);
     }
 
     index.stats = {
@@ -1311,7 +1387,8 @@ async function fetchDatabaseAndCheckUpdateInner() {
       githubClientId: String(config?.githubClientId ?? '').trim(),
       telegramAuthUrl: String(config?.telegramAuthUrl ?? '').trim().replace(/\/+$/, ''),
       categories: Array.isArray(config?.categories) ? config.categories : [],
-      stats: index.stats || {}, cases, unbannedIds, externalMap, externalSources,
+      systemWhitelist: Array.isArray(config?.systemWhitelist) ? config.systemWhitelist : [],
+      stats: index.stats || {}, cases, unbannedIds, unbannedVerifiedOnlyIds, externalMap, externalSources,
       externalCount: activeExternalCount, rawExternalCount: Object.keys(externalMap).length, bedolagaMap, bedolagaCount: activeExternalCount,
       verifiedUser,
       tgAuth,
@@ -1325,6 +1402,7 @@ async function fetchDatabaseAndCheckUpdateInner() {
     };
 
     await chrome.storage.local.set({ [BL_SYNC.storageKey]: db });
+    broadcastToTabs({ type: 'BL_DB_UPDATED', syncedAt: ts });
 
     if (verInfo.hasUpdate && nativeUpdaterReady && prefs.autoInstall) {
       await runSelfUpdate(verInfo.downloadUrl);
@@ -1343,6 +1421,20 @@ async function scheduleSync() {
   } catch (_) {}
 }
 
+async function syncExtInboxToServer(endpoint, payload) {
+  try {
+    const [tgAuth, authRec] = await Promise.all([getStoredTgAuth(), getStoredAuth()]);
+    const baseUrl = String(tgAuth?.authServerUrl || await resolveTelegramAuthServerUrl() || '').trim().replace(/\/+$/, '');
+    const bearer = tgAuth?.sessionToken || authRec?.token || '';
+    if (!baseUrl || !bearer) return;
+    await fetch(`${baseUrl}/api/notifications/inbox/${endpoint}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}` },
+      body: JSON.stringify(payload || {}),
+    });
+  } catch (_) {}
+}
+
 chrome.notifications.onClicked.addListener(async (notifId) => {
   const store = await chrome.storage.local.get(BL_SYNC.alertsKey);
   const alerts = Array.isArray(store[BL_SYNC.alertsKey]) ? store[BL_SYNC.alertsKey] : [];
@@ -1350,6 +1442,7 @@ chrome.notifications.onClicked.addListener(async (notifId) => {
   if (hit) {
     hit.read = true;
     await chrome.storage.local.set({ [BL_SYNC.alertsKey]: alerts });
+    if (hit.eventKey) syncExtInboxToServer('read', { keys: [String(hit.eventKey)] });
     chrome.tabs.create({ url: hit.url || `${BL_SYNC.portalUrl}/#/feed` });
     const db = (await chrome.storage.local.get(BL_SYNC.storageKey))[BL_SYNC.storageKey];
     await updateBadge(Boolean(db?.hasUpdate), alerts.filter((a) => !a.read).length);
@@ -1610,9 +1703,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         ...prev,
         ...(msg.prefs || {}),
         disabledHosts: nextHosts,
+        highlightLevels: { ...(prev.highlightLevels || {}), ...(msg.prefs?.highlightLevels || {}) },
+        minUnverifiedSources: Math.max(1, Math.min(5, Number(msg.prefs?.minUnverifiedSources ?? prev.minUnverifiedSources ?? 1))),
+        forumAlerts: { ...(prev.forumAlerts || {}), ...(msg.prefs?.forumAlerts || {}) },
         events: { ...prev.events, ...(msg.prefs?.events || {}) },
       };
       await chrome.storage.local.set({ [BL_SYNC.prefsKey]: next });
+      broadcastToTabs({ type: 'BL_PREFS_UPDATED', prefs: next });
       const db = await fetchDatabaseAndCheckUpdate();
       sendResponse({ ok: true, prefs: next, db });
     });
@@ -1673,14 +1770,16 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
                 chrome.storage.local.get([BL_SYNC.alertsKey, BL_SYNC.storageKey, 'dm_ext_read_keys_v6756'], (r) => {
                   const cur = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
                   const readSet = new Set((Array.isArray(r['dm_ext_read_keys_v6756']) ? r['dm_ext_read_keys_v6756'] : []).map(String));
+                  const srvKeys = [];
                   const alerts = cur.map((a) => {
-                    if (a?.eventKey) readSet.add(String(a.eventKey));
+                    if (a?.eventKey) { readSet.add(String(a.eventKey)); srvKeys.push(String(a.eventKey)); }
                     if (a?.id) readSet.add(String(a.id));
                     return { ...a, read: true };
                   });
                   const trimmedRead = Array.from(readSet).slice(-600);
                   chrome.storage.local.set({ [BL_SYNC.alertsKey]: alerts, dm_ext_read_keys_v6756: trimmedRead }, () => {
                     broadcastInboxStateToTabs({ readKeys: trimmedRead, dismissedKeys: [], markAllRead: true });
+                    syncExtInboxToServer('read', { markAll: true, keys: srvKeys });
                     updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), 0).then(() => sendResponse({ ok: true, alerts }));
                   });
                 });
@@ -1691,9 +1790,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
                   const cur = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
                   const readSet = new Set((Array.isArray(r['dm_ext_read_keys_v6756']) ? r['dm_ext_read_keys_v6756'] : []).map(String));
                   const added = [];
+                  const srvKeys = [];
                   const alerts = cur.map((a) => {
                     if (a.id === msg.id) {
-                      if (a.eventKey) { readSet.add(String(a.eventKey)); added.push(String(a.eventKey)); }
+                      if (a.eventKey) { readSet.add(String(a.eventKey)); added.push(String(a.eventKey)); srvKeys.push(String(a.eventKey)); }
                       if (a.id) { readSet.add(String(a.id)); added.push(String(a.id)); }
                       return { ...a, read: true };
                     }
@@ -1703,6 +1803,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
                   const unreadCount = alerts.filter((a) => !a.read).length;
                   chrome.storage.local.set({ [BL_SYNC.alertsKey]: alerts, dm_ext_read_keys_v6756: trimmedRead }, () => {
                     broadcastInboxStateToTabs({ readKeys: added.length ? added : trimmedRead, dismissedKeys: [] });
+                    if (srvKeys.length) syncExtInboxToServer('read', { keys: srvKeys });
                     updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), unreadCount).then(() => sendResponse({ ok: true, alerts, unreadCount }));
                   });
                 });
@@ -1718,6 +1819,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
                     chrome.storage.local.set({ [BL_SYNC.alertsKey]: alerts }, () => {
                       const unreadCount = alerts.filter((a) => !a.read).length;
                       broadcastInboxStateToTabs({ readKeys: [], dismissedKeys: keys });
+                      if (target?.eventKey) syncExtInboxToServer('dismiss', { keys: [String(target.eventKey)] });
                       updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), unreadCount).then(() => sendResponse({ ok: true, alerts, unreadCount }));
                     });
                   });
@@ -1727,12 +1829,17 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
               if (msg.type === 'BL_CLEAR_READ_ALERTS') {
                 chrome.storage.local.get([BL_SYNC.alertsKey, BL_SYNC.storageKey], (r) => {
                   const cur = Array.isArray(r[BL_SYNC.alertsKey]) ? r[BL_SYNC.alertsKey] : [];
-                  const removedKeys = cur.filter((a) => a.read).flatMap((a) => [a.id, a.eventKey]).filter(Boolean);
+                  const removedItems = cur.filter((a) => a.read);
+                  const removedKeys = removedItems.flatMap((a) => [a.id, a.eventKey]).filter(Boolean);
+                  const srvKeys = removedItems.map((a) => a.eventKey).filter(Boolean).map(String);
                   const alerts = cur.filter((a) => !a.read);
                   addDismissedAlertKeys(removedKeys).then(() => {
-                    const unreadCount = alerts.filter((a) => !a.read).length;
-                    broadcastInboxStateToTabs({ readKeys: [], dismissedKeys: removedKeys });
-                    updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), unreadCount).then(() => sendResponse({ ok: true, alerts, unreadCount }));
+                    chrome.storage.local.set({ [BL_SYNC.alertsKey]: alerts }, () => {
+                      const unreadCount = alerts.filter((a) => !a.read).length;
+                      broadcastInboxStateToTabs({ readKeys: [], dismissedKeys: removedKeys });
+                      if (srvKeys.length) syncExtInboxToServer('dismiss', { keys: srvKeys });
+                      updateBadge(Boolean(r[BL_SYNC.storageKey]?.hasUpdate), unreadCount).then(() => sendResponse({ ok: true, alerts, unreadCount }));
+                    });
                   });
                 });
                 return true;

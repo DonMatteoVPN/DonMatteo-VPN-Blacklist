@@ -592,3 +592,19 @@ body.dm-standalone .dm-alerts-scroll {
 .dm-muted-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 5px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); color: #fecaca; font-size: 10.2px; font-family: 'JetBrains Mono', ui-monospace, monospace; }
 .dm-muted-rm { background: none; border: none; color: #fca5a5; cursor: pointer; font-size: 10px; line-height: 1; padding: 0 1px; }
 .dm-muted-rm:hover { color: #fff; }
+
+/* Phase B: Mini Bulk Check in Extension Popup */
+.dm-bulk-toggle { height: 34px; padding: 0 8px; border-radius: 7px; border: 1px solid #323747; background: #171a22; color: #cbd5e1; font-size: 10.5px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
+.dm-bulk-toggle:hover, .dm-bulk-toggle.active { border-color: #e86c1c; color: #fff; }
+.dm-bulk-box { margin: 6px 0 8px; padding: 8px; border-radius: 8px; background: #101218; border: 1px solid #2b3040; display: flex; flex-direction: column; gap: 6px; }
+.dm-bulk-box textarea { width: 100%; box-sizing: border-box; background: #0c0e13; color: #f8fafc; border: 1px solid #2f3547; border-radius: 6px; padding: 6px; font-size: 11px; font-family: 'JetBrains Mono', ui-monospace, monospace; resize: vertical; }
+.dm-bulk-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+.dm-bulk-summary { font-size: 10.5px; color: #cbd5e1; display: flex; gap: 6px; flex-wrap: wrap; }
+.dm-bulk-list { max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+.dm-bulk-row { display: flex; justify-content: space-between; gap: 6px; padding: 3px 6px; border-radius: 5px; background: rgba(255,255,255,0.03); font-size: 10.5px; align-items: center; }
+.dm-bulk-row code { color: #e2e8f0; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+.dm-bulk-t1 { color: #fca5a5; font-weight: 700; }
+.dm-bulk-t2 { color: #7dd3fc; font-weight: 700; }
+.dm-bulk-t3 { color: #fcd34d; font-weight: 700; }
+.dm-bulk-ok { color: #6ee7b7; font-weight: 700; }
+.dm-bulk-pardon { color: #cbd5e1; font-weight: 700; }

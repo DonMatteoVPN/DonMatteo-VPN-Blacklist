@@ -11,7 +11,7 @@
       <img src="../assets/icons/dm-blacklist-128.png" alt="DonMatteo VPN Blacklist" class="dm-logo" />
       <div class="dm-brand">
         <span class="dm-tag">DONMATTEO ECO SYSTEM</span>
-        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v6.7.70</span></h1>
+        <h1>VPN Blacklist <span id="verPill" class="dm-ver">v7.0.0</span></h1>
       </div>
       <div class="dm-head-actions">
         <button id="openAlertsWinHeadBtn" class="dm-icon-btn" type="button" title="Открыть входящие уведомления в отдельном окне">
@@ -80,7 +80,18 @@
           <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <span>Пробить</span>
         </button>
+        <button id="bulkToggleBtn" class="dm-bulk-toggle" type="button" title="Массовая проверка списком">Списком</button>
       </section>
+      <div id="extBulkBox" class="dm-bulk-box dm-hidden">
+        <textarea id="extBulkInput" rows="3" placeholder="Вставьте ID, @username или email (по строке / через запятую)..."></textarea>
+        <div class="dm-bulk-actions">
+          <button id="extBulkRunBtn" type="button" class="dm-xs-btn dm-xs-btn-accent">Пробить список</button>
+          <button id="extBulkCopyBtn" type="button" class="dm-xs-btn dm-hidden">Копировать ЧС</button>
+          <button id="extBulkCsvBtn" type="button" class="dm-xs-btn dm-hidden">CSV</button>
+        </div>
+        <div id="extBulkSummary" class="dm-bulk-summary dm-hidden"></div>
+        <div id="extBulkList" class="dm-bulk-list"></div>
+      </div>
       <div id="resultBox" class="dm-result dm-hidden"></div>
       <section class="dm-stats dm-stats-4">
         <div id="chipTotalBanned" class="dm-chip dm-chip-red" title="Всего реально в бане (форум + активные внешние базы)"><span class="k">Всего в ЧС</span><strong id="stBanned">0</strong></div>
@@ -112,6 +123,15 @@
           <svg class="dm-ico dm-ico-xs" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
           <span>В окне</span>
         </button>
+      </div>
+
+      <div class="dm-alerts-toolbar" style="margin-bottom:5px;">
+        <div class="dm-filter-pills" id="popupCatPills" style="width:100%;">
+          <button type="button" class="dm-fpill active" data-pcat="all">Все типы</button>
+          <button type="button" class="dm-fpill" data-pcat="forum">Форум</button>
+          <button type="button" class="dm-fpill" data-pcat="blacklist">ЧС</button>
+          <button type="button" class="dm-fpill" data-pcat="requests">Заявки</button>
+        </div>
       </div>
 
       <div class="dm-alerts-toolbar" style="margin-bottom:7px;">
@@ -238,6 +258,9 @@
               <label class="dm-toggle-row"><input id="extEvAppeal" type="checkbox" checked /><span>Новые апелляции</span><span class="dm-lock-tag dm-hidden" data-lock="newAppeal">Обязат.</span></label>
               <label class="dm-toggle-row"><input id="extEvBan" type="checkbox" checked /><span>Вынесенные баны</span><span class="dm-lock-tag dm-hidden" data-lock="banDecided">Обязат.</span></label>
               <label class="dm-toggle-row"><input id="extEvUnban" type="checkbox" /><span>Снятие бана</span><span class="dm-lock-tag dm-hidden" data-lock="unbanDecided">Обязат.</span></label>
+              <label class="dm-toggle-row"><input id="extEvForumReply" type="checkbox" checked /><span>Ответы на форуме</span><span class="dm-lock-tag dm-hidden" data-lock="forumReply">Обязат.</span></label>
+              <label class="dm-toggle-row"><input id="extEvForumMention" type="checkbox" checked /><span>Упоминания (@логин)</span><span class="dm-lock-tag dm-hidden" data-lock="forumMention">Обязат.</span></label>
+              <label class="dm-toggle-row"><input id="extEvForumSolution" type="checkbox" checked /><span>Отмеченные решения</span><span class="dm-lock-tag dm-hidden" data-lock="forumSolution">Обязат.</span></label>
               <label id="extEvIncomingWrap" class="dm-toggle-row dm-hidden"><input id="extEvIncoming" type="checkbox" checked /><span>Входящие заявки (роли/списки)</span><span class="dm-lock-tag dm-hidden" data-lock="incomingRequest">Обязат.</span></label>
               <label class="dm-toggle-row"><input type="checkbox" checked disabled /><span>Чат по заявкам и ЛС</span><span class="dm-lock-tag">Всегда</span></label>
               <label class="dm-toggle-row"><input type="checkbox" checked disabled /><span>Апелляции по вашим жалобам/базам</span><span class="dm-lock-tag" style="background:rgba(168,85,247,0.2);color:#e9d5ff;border-color:rgba(192,132,252,0.5);">Всегда</span></label>
@@ -269,6 +292,22 @@
               <input id="extPageRadar" type="checkbox" checked />
               <span><strong>Подсветка ID, @username и Email на сайтах</strong></span>
             </label>
+            <div class="dm-ev-list" style="margin-top:6px;">
+              <div style="font-size:10.5px;color:#a1a1aa;margin:2px 0 4px;">Уровни подсветки (v7.0.0):</div>
+              <label class="dm-toggle-row"><input id="hlTier1" type="checkbox" checked /><span style="color:#fca5a5;">🔴 Tier 1 — ЧС DonMatteo (пруфы)</span></label>
+              <label class="dm-toggle-row"><input id="hlTier2" type="checkbox" checked /><span style="color:#7dd3fc;">🔵 Tier 2 — Внешние базы (пруфы)</span></label>
+              <label class="dm-toggle-row"><input id="hlTier3" type="checkbox" checked /><span style="color:#fcd34d;">🟠 Tier 3 — Без пруфов (агресс.)</span></label>
+              <label class="dm-toggle-row"><input id="hlTier4" type="checkbox" checked /><span style="color:#ddd6fe;">🟣 Tier 4 — На проверке / Апелляция</span></label>
+              <label class="dm-toggle-row"><input id="hlTier5" type="checkbox" checked /><span style="color:#cbd5e1;">⚪ Tier 5 — Ранее был в ЧС</span></label>
+              <label class="dm-toggle-row" style="justify-content:space-between;">
+                <span style="font-size:11px;">Порог для Tier 3:</span>
+                <select id="hlMinUnverified" style="background:#141418;color:#f4f4f5;border:1px solid #3f3f46;border-radius:5px;padding:2px 6px;font-size:11px;">
+                  <option value="1">≥ 1 базы (все)</option>
+                  <option value="2">≥ 2 баз (консенсус)</option>
+                  <option value="3">≥ 3 баз (строгий)</option>
+                </select>
+              </label>
+            </div>
             <div class="dm-radar-hint">Закрыть окно: <code>Esc</code> · пауза на странице: <code>Alt+H</code></div>
             <div id="extMutedHostsWrap" class="dm-muted-hosts dm-hidden">
               <div class="dm-muted-head">

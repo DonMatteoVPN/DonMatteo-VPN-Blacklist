@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v6.7.70
+ *  DonMatteo Eco System — VPN Blacklist — Serverless Telegram Alert Dispatcher v7.0.0
  *  - 3-Layer Deduplication: NEVER re-sends old alerts after updates!
  *    1) State inside `data/cases/.tg-notified-state.json` (preserved across updates)
  *    2) Per-case `notifiedKeys[]` stored directly inside `data/cases/<id>.json`
@@ -57,7 +57,7 @@ async function ghApi(endpoint, options = {}) {
     ...options,
     headers: {
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/6.7.70',
+      'User-Agent': 'DonMatteo-VPN-Blacklist-Notifier/7.0.0',
       ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
       ...(options.headers || {}),
     },
@@ -203,6 +203,12 @@ async function processServerlessSubscriptionIssues(notifStore, rolesJson, config
             unbanDecided: parsed?.events?.unbanDecided !== false,
             externalSync: Boolean(parsed?.events?.externalSync || parsed?.events?.bedolagaSync),
             incomingRequest: parsed?.events?.incomingRequest !== false,
+            forumReply: parsed?.events?.forumReply !== false,
+            forumMention: parsed?.events?.forumMention !== false,
+            forumSolution: parsed?.events?.forumSolution !== false,
+            forumCategoryTopic: Boolean(parsed?.events?.forumCategoryTopic),
+            forumModerationReport: parsed?.events?.forumModerationReport !== false,
+            caseComment: parsed?.events?.caseComment !== false,
           };
           for (const mk of mandatory) events[mk] = true;
 
@@ -394,6 +400,7 @@ function checkDeliveryForSubscriber(login, sub, ev, rolesJson, config) {
   if (ev.kind === 'banDecided' && events.banDecided === false) return { send: false, mandatory: false };
   if (ev.kind === 'unbanDecided' && events.unbanDecided === false) return { send: false, mandatory: false };
   if (ev.kind === 'externalSync' && !events.externalSync && !events.bedolagaSync) return { send: false, mandatory: false };
+  if (ev.kind === 'sourceQuarantined' && events.sourceQuarantined === false) return { send: false, mandatory: false };
 
   const cats = Array.isArray(sub.categories) ? sub.categories : [];
   if (cats.length > 0 && ev.category && !cats.includes(ev.category) && ev.kind !== 'externalSync') return { send: false, mandatory: false };
@@ -428,7 +435,7 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
   if (!subs.length) return false;
 
   const mandatoryMap = config?.mandatoryNotifications || {};
-  const cacheVer = String(config?.version || '6.7.70');
+  const cacheVer = String(config?.version || '7.0.0');
   const useMiniApp = Boolean(config?.telegramMiniAppEnabled);
 
   for (const label of ['role-request', 'source-request']) {
@@ -615,7 +622,7 @@ async function run() {
       text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n${TEST_LOGIN ? `👤 Аккаунт: <code>@${escapeHtml(TEST_LOGIN)}</code>\n` : ''}🔔 Telegram-бот работает корректно!`,
       eventUrl: `${pagesUrl}/#/feed`,
       buttonText: 'Открыть форум ↗',
-    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.70'));
+    }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '7.0.0'));
     console.log(`Sent direct workflow_dispatch test alert to ${TEST_CHAT_ID}`);
   }
 
@@ -709,7 +716,7 @@ async function run() {
           const cid = String(sub.chatId).trim();
           if (sentChatIds.has(cid)) continue;
           const rich = formatRichMessage(ev, config, pagesUrl, decision.mandatory, decision.stakeholderCtx || null);
-          await sendTelegramRich(cid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.70'));
+          await sendTelegramRich(cid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '7.0.0'));
           sentChatIds.add(cid);
           sentCount += 1;
         }
@@ -728,7 +735,7 @@ async function run() {
             const rich = formatRichMessage(ev, config, pagesUrl, true, {
               type: 'source_author', isComplaintAuthor: false, isSourceAuthor: true, sourceNames: [String(cfgSrc.name || cfgSrc.id)],
             });
-            await sendTelegramRich(directCid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '6.7.70'));
+            await sendTelegramRich(directCid, rich, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '7.0.0'));
             sentChatIds.add(directCid);
             sentCount += 1;
           }

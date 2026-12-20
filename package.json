@@ -1,0 +1,10 @@
+{
+  "name": "donmatteo-vpn-blacklist",
+  "version": "7.0.0",
+  "private": true,
+  "description": "DonMatteo Eco System — VPN Blacklist portal, live forum, Trust Tiers feeds & Chrome Extension",
+  "scripts": {
+    "test": "node --test tests/feeds-and-tiers.test.mjs tests/server-vps-api.test.mjs tests/server-tg-api.test.mjs tests/extension-logic.test.mjs tests/migration-vercel-to-vps.test.mjs",
+    "test:e2e": "NODE_PATH=/root/node_modules node tests/e2e-visual.playwright.mjs"
+  }
+}

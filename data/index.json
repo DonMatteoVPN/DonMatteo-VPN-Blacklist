@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T01:33:05.266Z",
+  "generatedAt": "2026-12-20T21:03:17.362Z",
   "stats": {
     "totalCases": 3,
     "banned": 3,
@@ -7,8 +7,20 @@
     "appealed": 0,
     "unbanned": 0,
     "rejected": 0,
-    "bedolagaCount": 1215,
-    "externalTotal": 1215,
+    "bedolagaCount": 1214,
+    "externalTotal": 1214,
+    "tier1Count": 65,
+    "tier2Count": 0,
+    "tier3ActiveCount": 1214,
+    "verifiedMergedCount": 65,
+    "consensusCount": 65,
+    "maxCount": 1278,
+    "systemWhitelistCount": 4,
+    "quorumMode": "dynamic",
+    "effectiveBanQuorum": 5,
+    "effectiveAppealQuorum": 6,
+    "activeUsersWindow": 12,
+    "quorumWindowDays": 7,
     "externalSources": [
       {
         "id": "bedolaga",
@@ -17,13 +29,31 @@
         "repoUrl": "https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST",
         "author": "",
         "contact": "",
+        "trustTier": "unverified",
         "enabled": true,
         "status": "ok",
-        "count": 1215,
-        "syncedAt": "2026-12-18T13:46:42.822Z"
+        "count": 1214,
+        "quality": {
+          "total": 1214,
+          "justifiedCount": 1211,
+          "justifiedPct": 100,
+          "withProofUrlCount": 1121,
+          "proofUrlPct": 92
+        },
+        "syncedAt": "2026-12-18T13:46:42.822Z",
+        "health": {
+          "score": 82,
+          "grade": "B",
+          "confirmedByDonMatteo": 1,
+          "acquittedCount": 0,
+          "pardonedCount": 0,
+          "overlapCount": 0,
+          "overlapPct": 0,
+          "acquittedPct": 0
+        }
       }
     ],
-    "bedolagaSyncedAt": "2026-12-18T13:46:42.822Z"
+    "bedolagaSyncedAt": "2026-12-20T21:03:17.086Z"
   },
   "cases": [
     {
@@ -39,6 +69,10 @@
       "emails": [],
       "status": "BANNED",
       "hadPastBan": true,
+      "unbanReasonType": null,
+      "expiresAt": null,
+      "banCount": 1,
+      "isRecidivist": false,
       "inBedolagaUpstream": false,
       "externalSources": [],
       "bedolagaReason": "",
@@ -145,6 +179,10 @@
       "emails": [],
       "status": "BANNED",
       "hadPastBan": true,
+      "unbanReasonType": null,
+      "expiresAt": null,
+      "banCount": 1,
+      "isRecidivist": false,
       "inBedolagaUpstream": false,
       "externalSources": [],
       "bedolagaReason": "",
@@ -193,6 +231,10 @@
       "emails": [],
       "status": "BANNED",
       "hadPastBan": true,
+      "unbanReasonType": null,
+      "expiresAt": null,
+      "banCount": 1,
+      "isRecidivist": false,
       "inBedolagaUpstream": false,
       "externalSources": [],
       "bedolagaReason": "",

@@ -1,7 +1,7 @@
 {
   "serviceName": "DonMatteo Eco System — VPN Blacklist",
   "shortName": "VPN Blacklist",
-  "version": "6.7.70",
+  "version": "7.0.0",
   "repoOwner": "DonMatteoVPN",
   "repoName": "DonMatteo-VPN-Blacklist",
   "pagesUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
@@ -14,13 +14,47 @@
     "admin": [
       "newReport",
       "newAppeal",
-      "incomingRequest"
+      "incomingRequest",
+      "forumModerationReport",
+      "sourceQuarantined"
     ],
     "moderator": [
       "newReport",
       "newAppeal",
-      "incomingRequest"
+      "incomingRequest",
+      "forumModerationReport",
+      "sourceQuarantined"
     ]
+  },
+  "systemWhitelist": [
+    {
+      "id": "777000",
+      "label": "Telegram Service Notifications"
+    },
+    {
+      "id": "1087968824",
+      "label": "GroupAnonymousBot"
+    },
+    {
+      "id": "136817688",
+      "label": "Channel_Bot"
+    },
+    {
+      "id": "42777",
+      "label": "Telegram Support"
+    }
+  ],
+  "externalPolicy": {
+    "allowUnverifiedRequests": true,
+    "defaultRequestTier": "unverified",
+    "consensusMinSources": 2,
+    "minProofPctForVerified": 80,
+    "minReasonPctForVerified": 90,
+    "autoSuggestTier": true,
+    "antiPoisonEnabled": true,
+    "maxDeltaAbs": 250,
+    "maxDeltaPct": 50,
+    "quarantineOnSpike": true
   },
   "externalSources": [
     {
@@ -29,6 +63,7 @@
       "url": "https://raw.githubusercontent.com/BEDOLAGA-DEV/VPN-BLACKLIST/main/blacklist.txt",
       "repoUrl": "https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST",
       "format": "auto",
+      "trustTier": "unverified",
       "enabled": true,
       "system": true,
       "author": "",
@@ -44,8 +79,28 @@
     "appealQuorumScore": 12,
     "appealMinApprovalRatio": 0.75,
     "appealVotingWindowHours": 48,
-    "appealCooldownDays": 14
+    "appealCooldownDays": 14,
+    "quorumMode": "dynamic",
+    "dynamicQuorum": {
+      "windowDays": 7,
+      "basis": "active_users",
+      "banPercent": 35,
+      "appealPercent": 45,
+      "minBanQuorum": 3,
+      "maxBanQuorum": 60,
+      "minAppealQuorum": 4,
+      "maxAppealQuorum": 80
+    },
+    "autoPermanentOnRecidivism": true,
+    "tempBanPresetDays": [
+      7,
+      30,
+      90,
+      180
+    ]
   },
+  "botLookupEnabled": true,
+  "webhooks": [],
   "categories": [
     {
       "id": "sharing",
@@ -101,5 +156,131 @@
   "githubClientId": "Ov23lif06ltZDxe1pZPP",
   "telegramAuthUrl": "https://donmatteo-blacklist-tg-auth.vercel.app",
   "telegramBotUsername": "DonMatteoVPNBlacklist_bot",
-  "telegramMiniAppEnabled": true
+  "telegramMiniAppEnabled": true,
+  "forumConfig": {
+    "enabled": true,
+    "categories": [
+      {
+        "id": "announcements",
+        "slug": "announcements",
+        "name": "Новости и релизы",
+        "description": "Официальные обновления платформы, фидов и расширения",
+        "icon": "📢",
+        "color": "#ef4444",
+        "order": 1,
+        "minReadRole": "guest",
+        "minPostRole": "moderator",
+        "encrypted": false,
+        "allowPolls": true,
+        "locked": false
+      },
+      {
+        "id": "antifraud",
+        "slug": "antifraud",
+        "name": "Антифрод и схемы абуза",
+        "description": "Разбор новых схем шаринга, абуза триалок, фродов и способов защиты",
+        "icon": "🛡",
+        "color": "#f97316",
+        "order": 2,
+        "minReadRole": "guest",
+        "minPostRole": "member",
+        "encrypted": false,
+        "allowPolls": true,
+        "locked": false
+      },
+      {
+        "id": "setup",
+        "slug": "setup",
+        "name": "Помощь и настройка",
+        "description": "Подключение фидов к VPN-ботам, панелям, веб-кабинетам и расширению",
+        "icon": "⚙️",
+        "color": "#38bdf8",
+        "order": 3,
+        "minReadRole": "guest",
+        "minPostRole": "member",
+        "encrypted": false,
+        "allowPolls": false,
+        "locked": false
+      },
+      {
+        "id": "blacklists",
+        "slug": "blacklists",
+        "name": "Блоклисты и источники",
+        "description": "Обсуждение внешних баз, спорных записей и качества источников",
+        "icon": "🌐",
+        "color": "#10b981",
+        "order": 4,
+        "minReadRole": "guest",
+        "minPostRole": "member",
+        "encrypted": false,
+        "allowPolls": true,
+        "locked": false
+      },
+      {
+        "id": "ideas",
+        "slug": "ideas",
+        "name": "Идеи и баг-репорты",
+        "description": "Предложения по развитию портала, форума и Chrome-расширения",
+        "icon": "💡",
+        "color": "#eab308",
+        "order": 5,
+        "minReadRole": "guest",
+        "minPostRole": "member",
+        "encrypted": false,
+        "allowPolls": true,
+        "locked": false
+      },
+      {
+        "id": "lounge",
+        "slug": "lounge",
+        "name": "Курилка админов VPN",
+        "description": "Свободное общение владельцев и администраторов VPN-проектов",
+        "icon": "💬",
+        "color": "#a855f7",
+        "order": 6,
+        "minReadRole": "guest",
+        "minPostRole": "member",
+        "encrypted": false,
+        "allowPolls": true,
+        "locked": false
+      },
+      {
+        "id": "verified-club",
+        "slug": "verified-club",
+        "name": "Закрытый клуб админов VPN",
+        "description": "Приватный зашифрованный раздел только для верифицированных админов и команды",
+        "icon": "🔒",
+        "color": "#ec4899",
+        "order": 7,
+        "minReadRole": "trusted",
+        "minPostRole": "trusted",
+        "encrypted": true,
+        "allowPolls": true,
+        "locked": false
+      }
+    ],
+    "limits": {
+      "maxTitleLength": 140,
+      "maxBodyLength": 15000,
+      "maxTagsPerTopic": 5,
+      "maxAttachmentsPerPost": 6,
+      "maxAttachmentBytes": 5242880,
+      "editWindowMinutes": 60,
+      "postCooldownSeconds": 10,
+      "maxPostsPerHour": 20,
+      "uploadMinRole": "member",
+      "uploadCooldownSeconds": 15,
+      "maxUploadsPerHour": 15,
+      "maxPollOptions": 8
+    },
+    "reactions": [
+      "👍",
+      "🔥",
+      "👀",
+      "❤️",
+      "🎯"
+    ],
+    "livePulseIntervalMs": 3000,
+    "typingTtlMs": 6000
+  }
 }

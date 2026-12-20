@@ -1,5 +1,5 @@
 /**
- * DonMatteo Eco System — VPN Blacklist — Bulletproof Portal Auth Bridge v6.7.70
+ * DonMatteo Eco System — VPN Blacklist — Bulletproof Portal Auth Bridge v7.0.0
  * - Case-insensitive path match (works for /DonMatteo-VPN-Blacklist AND /donmatteo-vpn-blacklist)
  * - Injects BOTH token AND cached user profile so portal never gets stuck in guest mode on reboot/offline
  * - Retries handshake on DOMContentLoaded / load / focus so extension auto-auth ALWAYS triggers
@@ -121,6 +121,15 @@
           delete document.documentElement.dataset.dmExtAuthed;
           delete document.documentElement.dataset.dmPortalAuthed;
         }
+      } catch (_) {}
+    } else if (ev.data.type === 'BL_INBOX_READ_SYNC') {
+      try {
+        chrome.runtime.sendMessage({
+          type: 'BL_SYNC_INBOX_STATE',
+          readKeys: Array.isArray(ev.data.readKeys) ? ev.data.readKeys : [],
+          dismissedKeys: [],
+          markAllRead: false,
+        }, () => { void chrome.runtime.lastError; });
       } catch (_) {}
     }
   });

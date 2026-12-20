@@ -1,6 +1,6 @@
-# DonMatteo Eco System — VPN Blacklist — Объединённый чёрный список (DonMatteo + все подключённые внешние списки)
+# DonMatteo Eco System — VPN Blacklist — Tier 1+2: Проверенный объединённый список (DonMatteo + проверенные внешние базы)
 # Портал и доказательства: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
-# Всего записей: 65 (DonMatteo: 65, Внешние базы: 0) | Обновлено (UTC): 2026-12-19T01:33:05.266Z
+# Всего записей: 65 (DonMatteo: 65, Tier 2: 0) | Обновлено (UTC): 2026-12-20T17:58:51.100Z
 # Формат: <telegram_id> # <причина бана>
 919623746 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/919623746 (доп. аккаунт ID ЧС: 9047932141)
 1203314109 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/1203314109 (доп. аккаунт ID ЧС: 9047932141)

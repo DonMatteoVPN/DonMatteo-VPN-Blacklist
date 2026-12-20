@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Automated Judge, Multi-Reporter Merger & Feed Builder v5.0.0
+ *  DonMatteo Eco System — VPN Blacklist — Automated Judge, Multi-Reporter Merger & Feed Builder v7.0.0
  *  - Tracks ALL unique complainants in `reporters[]` & `reporterCount`
  *  - Merges duplicate complaints & inline proof comments into ONE canonical folder & branch
  *  - Deduplicates proof files automatically
- *  - Builds blacklist.txt, feeds/blacklist-merged.txt & rich feeds/blacklist.json
+ *  - Builds Tier 1..3 bot-compatible feeds: blacklist.txt, blacklist-verified.txt, blacklist-merged.txt,
+ *    blacklist-consensus.txt, blacklist-max.txt, external-merged.txt, external-unverified.txt & rich blacklist.json
+ *  - Enforces System Whitelist & split unban scopes (`all` vs `verified_only`)
  * ============================================================================
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 const ROOT = process.cwd();
 const CONFIG_PATH = path.join(ROOT, 'data', 'config.json');
@@ -22,11 +25,16 @@ const BLACKLIST_TXT_PATH = path.join(ROOT, 'blacklist.txt');
 const FEEDS_DIR = path.join(ROOT, 'feeds');
 const FEEDS_JSON_PATH = path.join(FEEDS_DIR, 'blacklist.json');
 const FEEDS_MERGED_PATH = path.join(FEEDS_DIR, 'blacklist-merged.txt');
+const FEEDS_VERIFIED_PATH = path.join(FEEDS_DIR, 'blacklist-verified.txt');
+const FEEDS_CONSENSUS_PATH = path.join(FEEDS_DIR, 'blacklist-consensus.txt');
+const FEEDS_MAX_PATH = path.join(FEEDS_DIR, 'blacklist-max.txt');
 const FEEDS_EMAILS_PATH = path.join(FEEDS_DIR, 'emails-blacklist.txt');
 const BEDOLAGA_JSON_PATH = path.join(FEEDS_DIR, 'bedolaga-upstream.json');
 const BEDOLAGA_TXT_PATH = path.join(FEEDS_DIR, 'bedolaga-upstream.txt');
 const EXTERNAL_JSON_PATH = path.join(FEEDS_DIR, 'external-sources.json');
 const EXTERNAL_MERGED_TXT_PATH = path.join(FEEDS_DIR, 'external-merged.txt');
+const EXTERNAL_UNVERIFIED_TXT_PATH = path.join(FEEDS_DIR, 'external-unverified.txt');
+const REBUILD_ONLY = process.argv.includes('--rebuild-only');
 
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
 const EVENT_ISSUE_NUMBER = Number(process.env.EVENT_ISSUE_NUMBER || 0);
@@ -238,12 +246,98 @@ function getStaffRole(login) {
 
 const MIN_AGE_DAYS = Number(gov.minAccountAgeDays ?? 30);
 const MEMBER_WEIGHT = Number(gov.memberVoteWeight ?? 1);
-const BAN_QUORUM = Number(gov.banQuorumScore ?? 6);
 const BAN_RATIO = Number(gov.banMinApprovalRatio ?? 0.75);
 const BAN_WINDOW_MS = Number(gov.banVotingWindowHours ?? 24) * 3600 * 1000;
-const APPEAL_QUORUM = Number(gov.appealQuorumScore ?? 8);
 const APPEAL_RATIO = Number(gov.appealMinApprovalRatio ?? 0.75);
 const APPEAL_WINDOW_MS = Number(gov.appealVotingWindowHours ?? 48) * 3600 * 1000;
+
+const USERS_PATH = path.join(ROOT, 'data', 'users.json');
+
+function computeEffectiveQuorums(cfg, audienceMetrics = {}) {
+  const g = cfg?.governance || {};
+  if (g.quorumMode !== 'dynamic') {
+    return {
+      mode: 'fixed',
+      banQuorum: Number(g.banQuorumScore ?? 12),
+      appealQuorum: Number(g.appealQuorumScore ?? 12),
+      basis: 'fixed',
+      basisValue: Number(audienceMetrics.activeUsersWindow || 0),
+      windowDays: Number(g.dynamicQuorum?.windowDays ?? 7),
+    };
+  }
+  const dq = g.dynamicQuorum || {};
+  const windowDays = Math.max(1, Math.min(90, Number(dq.windowDays ?? 7)));
+  const basis = String(dq.basis || 'active_users');
+  const banPct = Math.max(1, Math.min(200, Number(dq.banPercent ?? 35)));
+  const appPct = Math.max(1, Math.min(200, Number(dq.appealPercent ?? 45)));
+  const minBan = Math.max(1, Number(dq.minBanQuorum ?? 3));
+  const maxBan = Math.max(minBan, Number(dq.maxBanQuorum ?? 60));
+  const minApp = Math.max(1, Number(dq.minAppealQuorum ?? 4));
+  const maxApp = Math.max(minApp, Number(dq.maxAppealQuorum ?? 80));
+  const metric = basis === 'active_weight'
+    ? Number(audienceMetrics.activeWeightWindow || 0)
+    : (basis === 'online_plus_active'
+      ? Math.max(Number(audienceMetrics.onlineAuthed || 0), Number(audienceMetrics.activeUsersWindow || 0))
+      : Number(audienceMetrics.activeUsersWindow || 0));
+  return {
+    mode: 'dynamic',
+    banQuorum: Math.max(minBan, Math.min(maxBan, Math.ceil((metric * banPct) / 100) || minBan)),
+    appealQuorum: Math.max(minApp, Math.min(maxApp, Math.ceil((metric * appPct) / 100) || minApp)),
+    basis,
+    basisValue: metric,
+    windowDays,
+    banPercent: banPct,
+    appealPercent: appPct,
+    minBanQuorum: minBan,
+    maxBanQuorum: maxBan,
+    minAppealQuorum: minApp,
+    maxAppealQuorum: maxApp,
+  };
+}
+
+function loadAudienceFromUsersJson(cfg) {
+  const usersStore = readJson(USERS_PATH, { users: {}, bans: {} });
+  const winDays = Math.max(1, Math.min(90, Number(cfg?.governance?.dynamicQuorum?.windowDays ?? 7)));
+  const cutoff = Date.now() - winDays * 86400_000;
+  let activeUsersWindow = 0;
+  let activeWeightWindow = 0;
+  const bansObj = usersStore?.bans || {};
+  for (const [key, u] of Object.entries(usersStore?.users || {})) {
+    if (!u || bansObj[key]?.active) continue;
+    const seenMs = Date.parse(u.lastSeenAt || '') || 0;
+    const recentDay = Array.isArray(u.activeDays30) && u.activeDays30.some((d) => (Date.parse(d) || 0) >= cutoff);
+    if (seenMs >= cutoff || recentDay) {
+      activeUsersWindow += 1;
+      const rDef = getStaffRole(u.githubLogin || key);
+      activeWeightWindow += Number(rDef?.voteWeight ?? MEMBER_WEIGHT);
+    }
+  }
+  return { activeUsersWindow, activeWeightWindow, onlineAuthed: 0 };
+}
+
+async function dispatchWebhooks(cfg, eventName, data) {
+  const list = Array.isArray(cfg?.webhooks) ? cfg.webhooks : [];
+  for (const wh of list) {
+    if (!wh || wh.enabled === false || !/^https?:\/\//i.test(String(wh.url || ''))) continue;
+    if (Array.isArray(wh.events) && wh.events.length && !wh.events.includes(eventName) && !wh.events.includes('*')) continue;
+    try {
+      const bodyStr = JSON.stringify({ event: eventName, at: new Date().toISOString(), data });
+      const headers = { 'Content-Type': 'application/json', 'X-DM-Event': eventName };
+      if (wh.secret) {
+        headers['X-DM-Signature-256'] = `sha256=${crypto.createHmac('sha256', String(wh.secret)).update(bodyStr).digest('hex')}`;
+      }
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 5000);
+      await fetch(String(wh.url), { method: 'POST', headers, body: bodyStr, signal: ctrl.signal });
+      clearTimeout(t);
+    } catch {}
+  }
+}
+
+const AUDIENCE_METRICS = loadAudienceFromUsersJson(config);
+const EFFECTIVE_QUORUMS = computeEffectiveQuorums(config, AUDIENCE_METRICS);
+const BAN_QUORUM = EFFECTIVE_QUORUMS.banQuorum;
+const APPEAL_QUORUM = EFFECTIVE_QUORUMS.appealQuorum;
 
 const ALLOWED_CATEGORIES = new Set([
   'sharing', 'trial_abuse', 'multiacc', 'reselling', 'fraud', 'scanning', 'torrents', 'bugabuse', 'spam', 'other', 'appeals',
@@ -256,16 +350,56 @@ function loadExternalRegistry() {
   let sourcesList = [];
   let generatedAt = null;
 
+  const getCfgWhitelistSet = () => {
+    const out = new Set();
+    for (const it of (Array.isArray(config?.systemWhitelist) ? config.systemWhitelist : [])) {
+      const clean = String(typeof it === 'object' ? it?.id : it || '').replace(/\D/g, '');
+      if (/^\d{4,15}$/.test(clean)) out.add(clean);
+    }
+    return out;
+  };
+  const whitelistSet = getCfgWhitelistSet();
+  const consensusMin = Math.max(2, Number(config?.externalPolicy?.consensusMinSources) || 2);
+  const cfgSrcTierById = new Map();
+  for (const cs of (Array.isArray(config?.externalSources) ? config.externalSources : [])) {
+    const cid = String(cs?.id || '').toLowerCase();
+    if (cid) cfgSrcTierById.set(cid, String(cs?.trustTier || '').toLowerCase() === 'verified' ? 'verified' : 'unverified');
+  }
+
   if (extData && extData.entries && typeof extData.entries === 'object' && Object.keys(extData.entries).length > 0) {
     generatedAt = extData.generatedAt || null;
-    sourcesList = Array.isArray(extData.sources) ? extData.sources : [];
+    sourcesList = (Array.isArray(extData.sources) ? extData.sources : []).map((s) => {
+      const sid = String(s?.id || '').toLowerCase();
+      const trustTier = cfgSrcTierById.has(sid) ? cfgSrcTierById.get(sid) : (String(s?.trustTier || '').toLowerCase() === 'verified' ? 'verified' : 'unverified');
+      return { ...s, trustTier };
+    });
+    const enabledIds = new Set(sourcesList.filter((s) => s.enabled !== false).map((s) => String(s.id || '').toLowerCase()));
     for (const [id, info] of Object.entries(extData.entries)) {
       const clean = String(id).replace(/\D/g, '');
-      if (!/^\d{5,15}$/.test(clean)) continue;
-      const srcs = Array.isArray(info.sources) ? info.sources : [{ id: 'external', name: 'External', reason: info.reason || '' }];
+      if (!/^\d{5,15}$/.test(clean) || whitelistSet.has(clean)) continue;
+      const rawSrcs = Array.isArray(info.sources) ? info.sources : [{ id: 'external', name: 'External', reason: info.reason || '' }];
+      const srcs = rawSrcs
+        .filter((s) => !enabledIds.size || enabledIds.has(String(s?.id || '').toLowerCase()))
+        .map((s) => {
+          const sid = String(s?.id || '').toLowerCase();
+          const tier = cfgSrcTierById.has(sid) ? cfgSrcTierById.get(sid) : (String(s?.trustTier || '').toLowerCase() === 'verified' ? 'verified' : 'unverified');
+          return { ...s, trustTier: tier };
+        });
+      if (!srcs.length) continue;
+      const verifiedSources = srcs.filter((s) => s.trustTier === 'verified').map((s) => s.name);
+      const unverifiedSources = srcs.filter((s) => s.trustTier !== 'verified').map((s) => s.name);
+      const sourceCount = new Set(srcs.map((s) => String(s.id || s.name).toLowerCase())).size;
+      const trustTier = verifiedSources.length > 0 ? 'verified' : 'unverified';
+      const consensus = sourceCount >= consensusMin;
       entriesMap.set(clean, {
         reason: cleanSingleLine(info.reason || '') || `Бан из ${srcs[0]?.name || 'внешнего списка'}`,
         sources: srcs,
+        verifiedSources,
+        unverifiedSources,
+        allSources: srcs.map((s) => s.name),
+        sourceCount,
+        trustTier,
+        consensus,
       });
     }
     return { entriesMap, sourcesList, generatedAt };
@@ -1016,20 +1150,23 @@ async function processOpenIssues() {
       const prefix = override.actorRole === 'admin' ? 'ADMIN' : 'MOD';
       const who = `${override.actorRoleName} (@${override.actor})`;
       if (override.command === 'unban') {
-        decision = { nextStatus: 'UNBANNED', label: 'status:unbanned', eventType: `${prefix}_UNBANNED`, actor: override.actor,
-          message: `✅ **Решение — ${who}:** бан с \`${tgId}\` **СНЯТ** (ID исключён из активных списков, история сохранена).${override.note ? `\n\nКомментарий: ${override.note}` : ''}` };
+        const isAcq = /--acquitted|невиновн|оправдан/i.test(String(override.note || ''));
+        decision = { nextStatus: 'UNBANNED', label: 'status:unbanned', eventType: `${prefix}_UNBANNED`, actor: override.actor, unbanReasonType: isAcq ? 'acquitted' : 'pardoned',
+          message: `✅ **Решение — ${who}:** бан с \`${tgId}\` **СНЯТ** (${isAcq ? 'Оправдан — невиновность доказана' : 'Помилован'}).${override.note ? `\n\nКомментарий: ${override.note}` : ''}` };
       } else if (parsed.type === 'report') {
         if (override.command === 'ban' || override.command === 'approve') {
-          decision = { nextStatus: 'BANNED', label: 'status:banned', eventType: `${prefix}_BANNED`, actor: override.actor,
-            message: `🔨 **Решение — ${who}:** пользователь \`${tgId}\` **ЗАБЛОКИРОВАН** и добавлен в \`blacklist.txt\`.${override.note ? `\n\nКомментарий: ${override.note}` : ''}` };
+          const dmMatch = String(override.note || '').match(/^\s*(\d+)\s*d\b/i);
+          const durationDays = dmMatch ? Math.max(0, Number(dmMatch[1])) : 0;
+          decision = { nextStatus: 'BANNED', label: 'status:banned', eventType: `${prefix}_BANNED`, actor: override.actor, durationDays,
+            message: `🔨 **Решение — ${who}:** пользователь \`${tgId}\` **ЗАБЛОКИРОВАН**${durationDays > 0 ? ` (на ${durationDays} дн.)` : ''} и добавлен в \`blacklist.txt\`.${override.note ? `\n\nКомментарий: ${override.note}` : ''}` };
         } else if (override.command === 'reject' || override.command === 'deny') {
           decision = { nextStatus: 'REJECTED', label: 'status:rejected', eventType: `${prefix}_REJECTED`, actor: override.actor,
             message: `⚪ **Решение — ${who}:** заявка по \`${tgId}\` **ОТКЛОНЕНА** и сохранена в архиве.${override.note ? `\n\nКомментарий: ${override.note}` : ''}` };
         }
       } else {
         if (override.command === 'approve') {
-          decision = { nextStatus: 'UNBANNED', label: 'status:unbanned', eventType: `${prefix}_UNBANNED`, actor: override.actor,
-            message: `✅ **Решение — ${who}:** апелляция одобрена, \`${tgId}\` **РАЗБАНЕН** и исключён из активных списков.${override.note ? `\n\nКомментарий: ${override.note}` : ''}` };
+          decision = { nextStatus: 'UNBANNED', label: 'status:unbanned', eventType: `${prefix}_UNBANNED`, actor: override.actor, unbanReasonType: 'acquitted',
+            message: `✅ **Решение — ${who}:** апелляция одобрена, \`${tgId}\` **ОПРАВДАН (невиновность доказана)** и исключён из всех активных списков.${override.note ? `\n\nКомментарий: ${override.note}` : ''}` };
         } else if (override.command === 'reject' || override.command === 'deny' || override.command === 'ban') {
           decision = { nextStatus: 'BANNED', label: 'status:appeal-denied', eventType: `${prefix}_APPEAL_DENIED`, actor: override.actor,
             message: `🔴 **Решение — ${who}:** апелляция по \`${tgId}\` **ОТКЛОНЕНА**, блокировка остаётся в силе.${override.note ? `\n\nКомментарий: ${override.note}` : ''}` };
@@ -1049,8 +1186,8 @@ async function processOpenIssues() {
       const pctFor = Math.round(ratioFor * 100);
       const pctAgainst = Math.round(ratioAgainst * 100);
       if (totalScore >= APPEAL_QUORUM && ratioFor >= APPEAL_RATIO) {
-        decision = { nextStatus: 'UNBANNED', label: 'status:unbanned', eventType: 'AUTO_UNBANNED', actor: 'DonMatteo Blacklist Judge',
-          message: `✅ **Автоматическое решение по апелляции:** кворум набран (${totalScore} / ${APPEAL_QUORUM}), ЗА: ${tally.scoreFor} (${pctFor}%), ПРОТИВ: ${tally.scoreAgainst} (${pctAgainst}%). Пользователь \`${tgId}\` исключён из активных списков.` };
+        decision = { nextStatus: 'UNBANNED', label: 'status:unbanned', eventType: 'AUTO_UNBANNED', actor: 'DonMatteo Blacklist Judge', unbanReasonType: 'acquitted',
+          message: `✅ **Автоматическое решение по апелляции:** кворум набран (${totalScore} / ${APPEAL_QUORUM}), ЗА: ${tally.scoreFor} (${pctFor}%), ПРОТИВ: ${tally.scoreAgainst} (${pctAgainst}%). Пользователь \`${tgId}\` **оправдан (невиновность доказана)** и исключён из активных списков.` };
       } else if ((totalScore >= APPEAL_QUORUM && ratioAgainst >= APPEAL_RATIO) || expired) {
         decision = { nextStatus: 'BANNED', label: 'status:appeal-denied', eventType: 'AUTO_APPEAL_DENIED', actor: 'DonMatteo Blacklist Judge',
           message: `🔴 **Автоматическое решение по апелляции:** апелляция по \`${tgId}\` **отклонена** (голосов: ${totalScore} / ${APPEAL_QUORUM} · ЗА: ${tally.scoreFor} [${pctFor}%], ПРОТИВ: ${tally.scoreAgainst} [${pctAgainst}%]).` };
@@ -1060,12 +1197,28 @@ async function processOpenIssues() {
     if (decision) {
       caseObj.status = decision.nextStatus;
       caseObj.activeIssue = null;
+      if (decision.nextStatus === 'BANNED' && !/_APPEAL_DENIED$/.test(decision.eventType)) {
+        caseObj.banCount = (Number(caseObj.banCount) || 0) + 1;
+        caseObj.hadPastBan = true;
+        caseObj.unbanReasonType = null;
+        const isRecid = caseObj.banCount >= 2 || (Boolean(caseObj.hadPastBan) && caseObj.banCount > 1);
+        caseObj.isRecidivist = isRecid;
+        if (isRecid && gov.autoPermanentOnRecidivism !== false) {
+          caseObj.expiresAt = null;
+        } else if (Number(decision.durationDays || 0) > 0) {
+          caseObj.expiresAt = new Date(Date.now() + Number(decision.durationDays) * 86400_000).toISOString();
+        }
+      } else if (decision.nextStatus === 'UNBANNED') {
+        caseObj.unbanReasonType = decision.unbanReasonType || (parsed.type === 'appeal' ? 'acquitted' : 'pardoned');
+        caseObj.expiresAt = null;
+      }
       appendTimeline(caseObj, {
         eventKey: `verdict-${issue.number}-${decision.eventType}`, type: decision.eventType,
         at: new Date().toISOString(), actor: decision.actor, issueNumber: issue.number,
         issueUrl: issue.html_url, scoreFor: tally.scoreFor, scoreAgainst: tally.scoreAgainst, note: override?.note || '',
       });
       await finalizeIssue(issue.number, decision.label, decision.message);
+      await dispatchWebhooks(config, decision.nextStatus === 'BANNED' ? 'banDecided' : 'unbanDecided', { telegramId: tgId, status: decision.nextStatus, unbanReasonType: caseObj.unbanReasonType || null, isRecidivist: Boolean(caseObj.isRecidivist), expiresAt: caseObj.expiresAt || null });
     }
 
     const afterCaseSnapshot = JSON.stringify({ ...caseObj, updatedAt: '' });
@@ -1227,14 +1380,63 @@ function rebuildFeedsAndIndex() {
 
   allCases.sort((a, b) => Date.parse(b.updatedAt || 0) - Date.parse(a.updatedAt || 0));
 
-  // Load atomic mass-unban registry (`data/unbans.json`) & apply to local BANNED/APPEALED cases if newer!
-  const unbansStore = readJson(UNBANS_PATH, { version: 1, entries: {} });
+  // Auto-expire temporary bans & infer unbanReasonType/banCount/isRecidivist
+  const expireNowMs = Date.now();
+  const autoPermRecid = config?.governance?.autoPermanentOnRecidivism !== false;
+  for (const c of allCases) {
+    const tl = Array.isArray(c.timeline) ? c.timeline : [];
+    const banEvents = tl.filter((ev) => /_BANNED$/.test(ev?.type || '')).length;
+    if (!c.banCount && (banEvents > 0 || c.status === 'BANNED')) c.banCount = Math.max(banEvents, c.status === 'BANNED' ? 1 : 0);
+    if (c.isRecidivist === undefined) c.isRecidivist = (Number(c.banCount) || 0) >= 2;
+    if (c.isRecidivist && autoPermRecid && c.status === 'BANNED') c.expiresAt = null;
+    if (c.status === 'BANNED' && c.expiresAt && (Date.parse(c.expiresAt) || Infinity) <= expireNowMs) {
+      c.status = 'UNBANNED';
+      c.hadPastBan = true;
+      c.unbanReasonType = 'pardoned';
+      const oldExp = c.expiresAt;
+      c.expiresAt = null;
+      appendTimeline(c, {
+        eventKey: `temp-ban-expired-${oldExp}`,
+        type: 'TEMP_BAN_EXPIRED',
+        at: new Date(expireNowMs).toISOString(),
+        actor: 'DonMatteo Blacklist Judge',
+        note: 'Срок временного бана истёк — автоматическое снятие (помилован)',
+      });
+      c.updatedAt = new Date(expireNowMs).toISOString();
+      saveCase(c);
+      writeFolderDossier(c);
+      dispatchWebhooks(config, 'unbanDecided', { telegramId: c.telegramId, status: 'UNBANNED', unbanReasonType: 'pardoned', reason: 'TEMP_BAN_EXPIRED' }).catch(() => {});
+    }
+    if (c.status === 'UNBANNED' && !c.unbanReasonType) {
+      const hasAutoUnban = tl.some((ev) => ev?.type === 'AUTO_UNBANNED' || ev?.type === 'APPEAL_OPENED');
+      c.unbanReasonType = hasAutoUnban ? 'acquitted' : 'pardoned';
+    }
+  }
+
+  const whitelistSet = new Set();
+  for (const it of (Array.isArray(config?.systemWhitelist) ? config.systemWhitelist : [])) {
+    const clean = String(typeof it === 'object' ? it?.id : it || '').replace(/\D/g, '');
+    if (/^\d{4,15}$/.test(clean)) whitelistSet.add(clean);
+  }
+  const consensusMin = Math.max(2, Number(config?.externalPolicy?.consensusMinSources) || 2);
+  const classifyUnbanScope = (rec, id) => {
+    if (whitelistSet.has(String(id))) return 'all';
+    if (rec?.scope === 'verified_only' || rec?.scope === 'all') return rec.scope;
+    const r = String(rec?.reason || '');
+    if (/без доказательств|доказательств нет|ссылка не выдает доказательств|необоснован/i.test(r)) return 'verified_only';
+    return 'all';
+  };
+
+  // Load atomic mass-unban registry (`data/unbans.json`) & apply to local BANNED/APPEALED cases only if scope === 'all' and newer!
+  const unbansStore = readJson(UNBANS_PATH, { version: 2, entries: {} });
   const unbanEntriesMap = unbansStore && typeof unbansStore.entries === 'object' ? unbansStore.entries : {};
   for (const c of allCases) {
     if (c.status !== 'BANNED' && c.status !== 'APPEALED') continue;
     const caseIds = getCaseAllTelegramIds(c);
-    const hitEntry = caseIds.map((id) => unbanEntriesMap[id]).find(Boolean);
-    if (!hitEntry) continue;
+    const hitPair = caseIds.map((id) => [id, unbanEntriesMap[id]]).find(([, rec]) => Boolean(rec));
+    if (!hitPair) continue;
+    const [hitId, hitEntry] = hitPair;
+    if (classifyUnbanScope(hitEntry, hitId) !== 'all') continue;
     const unbanMs = Date.parse(hitEntry.at || '') || 0;
     const caseUpdatedMs = Date.parse(c.updatedAt || '') || 0;
     if (unbanMs >= caseUpdatedMs - 5000) {
@@ -1258,37 +1460,40 @@ function rebuildFeedsAndIndex() {
   const activeBannedMap = new Map();
   for (const c of activeBanned) {
     for (const oneId of getCaseAllTelegramIds(c)) {
+      if (whitelistSet.has(oneId)) continue;
       if (!activeBannedMap.has(oneId)) activeBannedMap.set(oneId, c);
     }
   }
-  const unbannedIds = new Set();
+  const allUnbannedIds = new Set();
+  const verifiedOnlyUnbannedIds = new Set();
   for (const c of allCases.filter((x) => x.status === 'UNBANNED')) {
-    for (const oneId of getCaseAllTelegramIds(c)) unbannedIds.add(oneId);
+    for (const oneId of getCaseAllTelegramIds(c)) allUnbannedIds.add(oneId);
   }
   for (const [rawId, rec] of Object.entries(unbanEntriesMap)) {
     const clean = String(rawId || '').replace(/\D/g, '');
-    if (/^\d{5,15}$/.test(clean) && !activeBannedMap.has(clean)) {
-      unbannedIds.add(clean);
-    }
+    if (!/^\d{5,15}$/.test(clean) || activeBannedMap.has(clean)) continue;
+    if (classifyUnbanScope(rec, clean) === 'all') allUnbannedIds.add(clean);
+    else verifiedOnlyUnbannedIds.add(clean);
   }
   const nowIso = new Date().toISOString();
   const pagesUrl = config.pagesUrl || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist';
+  const cleanPagesUrl = pagesUrl.replace(/\/+$/, '');
 
+  // Tier 1: Strict verified DonMatteo cases only (NO "ЧС: " prefix!)
   const verifiedSorted = Array.from(activeBannedMap.keys()).sort((a, b) => Number(a) - Number(b));
   writeTextIfChanged(BLACKLIST_TXT_PATH, [
-    '# DonMatteo Eco System — VPN Blacklist — Проверенный чёрный список (с доказательствами)',
+    '# DonMatteo Eco System — VPN Blacklist — Tier 1: Проверенный чёрный список (с доказательствами)',
     `# Портал и доказательства: ${pagesUrl}`,
-    `# Активных банов: ${verifiedSorted.length} | Обновлено (UTC): ${nowIso}`,
+    `# Активных банов: ${verifiedSorted.length} | Whitelist исключено: ${whitelistSet.size} | Обновлено (UTC): ${nowIso}`,
     '# Формат: <telegram_id> # <причина бана>',
     ...verifiedSorted.map((id) => {
       const c = activeBannedMap.get(id);
-      const caseUrl = `${pagesUrl.replace(/\/+$/, '')}/#/case/${id}`;
+      const caseUrl = `${cleanPagesUrl}/#/case/${id}`;
       const altNote = String(c.telegramId) !== String(id) ? ` (доп. аккаунт ID ЧС: ${c.telegramId})` : '';
-      return `ЧС: ${id} # [DonMatteo] ${c.category || 'нарушение'} — ${caseUrl}${altNote}`;
+      return `${id} # [DonMatteo] ${c.category || 'нарушение'} — ${caseUrl}${altNote}`;
     }),
     '',
-  ].join('\n'), 'utf8');
-
+  ].join('\n'));
 
   const bannedEmailLines = [];
   const seenBannedEmails = new Set();
@@ -1309,57 +1514,131 @@ function rebuildFeedsAndIndex() {
     '# Формат: <email> # ID <telegram_id> — <причина бана>',
     ...bannedEmailLines,
     '',
-  ].join('\n'), 'utf8');
+  ].join('\n'));
 
-  const mergedMap = new Map();
+  // Build Tier 1+2 (Verified Merged), Consensus, and Tier 3 (Max) maps
+  const verifiedMergedMap = new Map();
+  const consensusMap = new Map();
+  const maxMap = new Map();
   for (const id of verifiedSorted) {
     const c = activeBannedMap.get(id);
-    const caseUrl = `${pagesUrl.replace(/\/+$/, '')}/#/case/${id}`;
+    const caseUrl = `${cleanPagesUrl}/#/case/${id}`;
     const altNote = String(c.telegramId) !== String(id) ? ` (доп. аккаунт ID ЧС: ${c.telegramId})` : '';
-    mergedMap.set(id, `[DonMatteo] ${c.category || 'нарушение'} — ${caseUrl}${altNote}`);
+    const lineReason = `[DonMatteo] ${c.category || 'нарушение'} — ${caseUrl}${altNote}`;
+    verifiedMergedMap.set(id, lineReason);
+    consensusMap.set(id, lineReason);
+    maxMap.set(id, lineReason);
   }
 
-  const externalOnlyIds = [];
+  const tier2OnlyIds = [];
+  const tier3ActiveIds = [];
+  const consensusExtOnlyIds = [];
+
   for (const id of externalIds) {
-    if (unbannedIds.has(id)) continue;
-    if (!mergedMap.has(id)) {
-      const extInfo = externalMap.get(id);
-      const srcTag = (extInfo.sources || []).map((s) => s.name).join(' + ');
-      const r = extInfo.reason || `Бан из ${srcTag}`;
-      mergedMap.set(id, extInfo.sources.length === 1 && extInfo.sources[0].id === 'bedolaga' ? r : `[${srcTag}] ${r}`);
-      externalOnlyIds.push(id);
+    if (whitelistSet.has(id) || allUnbannedIds.has(id)) continue;
+    const extInfo = externalMap.get(id);
+    if (!extInfo) continue;
+    const srcTag = (extInfo.sources || []).map((s) => s.name).join(' + ') || 'External';
+    const r = extInfo.reason || `Бан из ${srcTag}`;
+
+    if (extInfo.trustTier === 'verified') {
+      if (!verifiedOnlyUnbannedIds.has(id)) {
+        if (!verifiedMergedMap.has(id)) {
+          verifiedMergedMap.set(id, `[${srcTag}] ${r}`);
+          tier2OnlyIds.push(id);
+        }
+        if (!consensusMap.has(id)) {
+          consensusMap.set(id, `[${srcTag}] ${r}`);
+          consensusExtOnlyIds.push(id);
+        }
+        if (!maxMap.has(id)) maxMap.set(id, `[${srcTag}] ${r}`);
+      }
+    } else {
+      // Tier 3 (unverified): stays in maxMap (even if verified_only unbanned!), enters consensusMap if >= consensusMin
+      tier3ActiveIds.push(id);
+      const cTag = extInfo.consensus ? ` x${extInfo.sourceCount}` : '';
+      const unvLine = `[Unverified${cTag}: ${srcTag}] ${r}`;
+      if (extInfo.consensus && !consensusMap.has(id)) {
+        consensusMap.set(id, unvLine);
+        consensusExtOnlyIds.push(id);
+      }
+      if (!maxMap.has(id)) {
+        maxMap.set(id, unvLine);
+      }
     }
   }
 
+  const activeExternalVerifiedIds = externalIds.filter((id) => {
+    const e = externalMap.get(id);
+    return e && e.trustTier === 'verified' && !whitelistSet.has(id) && !allUnbannedIds.has(id) && !verifiedOnlyUnbannedIds.has(id);
+  });
+  const activeExternalUnverifiedIds = externalIds.filter((id) => {
+    const e = externalMap.get(id);
+    return e && e.trustTier !== 'verified' && !whitelistSet.has(id) && !allUnbannedIds.has(id);
+  });
 
-  const activeExternalIds = externalIds.filter((id) => !unbannedIds.has(id));
-  const excludedExternalCount = externalIds.length - activeExternalIds.length;
   writeTextIfChanged(EXTERNAL_MERGED_TXT_PATH, [
-    '# DonMatteo Eco System — VPN Blacklist — Объединённый реестр всех внешних источников (за вычетом разбаненных)',
-    `# Подключено источников: ${sourcesList.filter((s) => s.enabled !== false).length} | Активных ID: ${activeExternalIds.length}${excludedExternalCount > 0 ? ` (исключено разбанами: ${excludedExternalCount})` : ''} | Обновлено (UTC): ${nowIso}`,
+    '# DonMatteo Eco System — VPN Blacklist — Tier 2: Проверенные внешние источники (за вычетом разбанов и Whitelist)',
+    `# Подключено Tier 2 источников: ${sourcesList.filter((s) => s.enabled !== false && s.trustTier === 'verified').length} | Активных ID: ${activeExternalVerifiedIds.length} | Обновлено (UTC): ${nowIso}`,
     '# Формат: <telegram_id> # [Источник] <причина бана>',
-    ...activeExternalIds.map((id) => {
+    ...activeExternalVerifiedIds.map((id) => {
       const extInfo = externalMap.get(id);
-      const srcTag = (extInfo?.sources || []).map((s) => s.name).join(' + ') || 'External';
+      const srcTag = (extInfo?.verifiedSources || extInfo?.allSources || []).join(' + ') || 'External';
       return `${id} # [${srcTag}] ${extInfo?.reason || 'Внешний чёрный список'}`;
     }),
     '',
   ].join('\n'));
 
-  const mergedSorted = Array.from(mergedMap.keys()).sort((a, b) => Number(a) - Number(b));
-  writeTextIfChanged(FEEDS_MERGED_PATH, [
-    '# DonMatteo Eco System — VPN Blacklist — Объединённый чёрный список (DonMatteo + все подключённые внешние списки)',
-    `# Портал и доказательства: ${pagesUrl}`,
-    `# Всего записей: ${mergedSorted.length} (DonMatteo: ${verifiedSorted.length}, Внешние базы: ${externalOnlyIds.length}) | Обновлено (UTC): ${nowIso}`,
-    '# Формат: <telegram_id> # <причина бана>',
-    ...mergedSorted.map((id) => `${id} # ${mergedMap.get(id)}`),
+  writeTextIfChanged(EXTERNAL_UNVERIFIED_TXT_PATH, [
+    '# DonMatteo Eco System — VPN Blacklist — Tier 3: Внешние источники без строгих пруфов (за вычетом подтверждённых апелляций и Whitelist)',
+    `# Подключено Tier 3 источников: ${sourcesList.filter((s) => s.enabled !== false && s.trustTier !== 'verified').length} | Активных ID: ${activeExternalUnverifiedIds.length} | Обновлено (UTC): ${nowIso}`,
+    '# Формат: <telegram_id> # [Unverified: Источник] <причина бана>',
+    ...activeExternalUnverifiedIds.map((id) => {
+      const extInfo = externalMap.get(id);
+      const srcTag = (extInfo?.unverifiedSources || extInfo?.allSources || []).join(' + ') || 'External';
+      const cTag = extInfo?.consensus ? ` x${extInfo.sourceCount}` : '';
+      return `${id} # [Unverified${cTag}: ${srcTag}] ${extInfo?.reason || 'Внешний чёрный список'}`;
+    }),
     '',
-  ].join('\n'), 'utf8');
+  ].join('\n'));
+
+  const verifiedMergedSorted = Array.from(verifiedMergedMap.keys()).sort((a, b) => Number(a) - Number(b));
+  const verifiedMergedContent = [
+    '# DonMatteo Eco System — VPN Blacklist — Tier 1+2: Проверенный объединённый список (DonMatteo + проверенные внешние базы)',
+    `# Портал и доказательства: ${pagesUrl}`,
+    `# Всего записей: ${verifiedMergedSorted.length} (DonMatteo: ${verifiedSorted.length}, Tier 2: ${tier2OnlyIds.length}) | Обновлено (UTC): ${nowIso}`,
+    '# Формат: <telegram_id> # <причина бана>',
+    ...verifiedMergedSorted.map((id) => `${id} # ${verifiedMergedMap.get(id)}`),
+    '',
+  ].join('\n');
+  writeTextIfChanged(FEEDS_MERGED_PATH, verifiedMergedContent);
+  writeTextIfChanged(FEEDS_VERIFIED_PATH, verifiedMergedContent);
+
+  const consensusSorted = Array.from(consensusMap.keys()).sort((a, b) => Number(a) - Number(b));
+  writeTextIfChanged(FEEDS_CONSENSUS_PATH, [
+    `# DonMatteo Eco System — VPN Blacklist — Консенсусный фид (DonMatteo + Tier 2 + совпадения в >= ${consensusMin} независимых базах)`,
+    `# Портал и доказательства: ${pagesUrl}`,
+    `# Всего записей: ${consensusSorted.length} (DonMatteo: ${verifiedSorted.length}, Внешних: ${consensusExtOnlyIds.length}) | Обновлено (UTC): ${nowIso}`,
+    '# Формат: <telegram_id> # <причина бана>',
+    ...consensusSorted.map((id) => `${id} # ${consensusMap.get(id)}`),
+    '',
+  ].join('\n'));
+
+  const maxSorted = Array.from(maxMap.keys()).sort((a, b) => Number(a) - Number(b));
+  const maxExtOnly = maxSorted.length - verifiedSorted.length;
+  writeTextIfChanged(FEEDS_MAX_PATH, [
+    '# DonMatteo Eco System — VPN Blacklist — Tier 3 Max (DonMatteo + все подключённые внешние базы вкл. без строгих пруфов; без Whitelist и подтверждённых апелляций)',
+    `# Портал и доказательства: ${pagesUrl}`,
+    `# Всего записей: ${maxSorted.length} (DonMatteo: ${verifiedSorted.length}, Внешние всего: ${maxExtOnly}) | Обновлено (UTC): ${nowIso}`,
+    '# Формат: <telegram_id> # <причина бана>',
+    ...maxSorted.map((id) => `${id} # ${maxMap.get(id)}`),
+    '',
+  ].join('\n'));
 
   const richEntries = [];
   let bothSourcesCount = 0;
 
-  for (const id of mergedSorted) {
+  for (const id of maxSorted) {
     const dmCase = activeBannedMap.get(id);
     const extInfo = externalMap.get(id) || null;
     const extSourceNames = extInfo ? extInfo.sources.map((s) => s.name) : [];
@@ -1373,6 +1652,9 @@ function rebuildFeedsAndIndex() {
         usernames: dmCase.usernames || [],
         emails: normalizeEmailList(dmCase.emails || []),
         status: dmCase.status,
+        trustTier: 'verified',
+        sourceCount: 1 + (extInfo?.sourceCount || 0),
+        consensus: Boolean((extInfo?.sourceCount || 0) >= 1),
         reporters: dmCase.reporters || [dmCase.author || 'DonMatteoVPN'],
         reporterCount: (dmCase.reporters || [dmCase.author || 'DonMatteoVPN']).length,
         source: srcIds.join('+'),
@@ -1385,15 +1667,22 @@ function rebuildFeedsAndIndex() {
         externalReason: extInfo ? extInfo.reason : null,
         evidenceCount: (dmCase.evidence || []).length,
         evidenceFolder: dmCase.evidenceFolder || null,
-        caseUrl: `${pagesUrl}/#/case/${dmCase.telegramId}`,
+        caseUrl: `${cleanPagesUrl}/#/case/${dmCase.telegramId}`,
         updatedAt: dmCase.updatedAt || nowIso,
       });
     } else {
+      const isTier2 = extInfo?.trustTier === 'verified' && !verifiedOnlyUnbannedIds.has(id);
       richEntries.push({
         telegramId: id,
         usernames: [],
         emails: [],
         status: 'EXTERNAL_UPSTREAM',
+        trustTier: isTier2 ? 'verified' : 'unverified',
+        sourceCount: extInfo?.sourceCount || extSourceNames.length || 1,
+        consensus: Boolean(extInfo?.consensus),
+        verifiedSources: extInfo?.verifiedSources || [],
+        unverifiedSources: extInfo?.unverifiedSources || [],
+        verifiedOnlyUnbanned: verifiedOnlyUnbannedIds.has(id),
         source: (extInfo?.sources || []).map((s) => s.id).join('+') || 'external',
         sources: extSourceNames,
         inDonMatteo: false,
@@ -1404,30 +1693,50 @@ function rebuildFeedsAndIndex() {
         externalReason: extInfo?.reason || null,
         evidenceCount: 0,
         evidenceFolder: null,
-        caseUrl: `${pagesUrl}/#/bedolaga/${id}`,
+        caseUrl: `${cleanPagesUrl}/#/bedolaga/${id}`,
         updatedAt: externalSyncedAt || nowIso,
       });
     }
   }
 
+  const rawBase = `https://raw.githubusercontent.com/${REPOSITORY}/refs/heads/main`;
   writeJsonIfChanged(FEEDS_JSON_PATH, {
-    schemaVersion: '5.0',
-    service: 'DonMatteo Eco System — VPN Blacklist',
+    schemaVersion: '7.0',
+    service: config.serviceName || 'DonMatteo Eco System — VPN Blacklist',
     portalUrl: pagesUrl,
     repository: `https://github.com/${REPOSITORY}`,
     generatedAt: nowIso,
-    note: 'Структурированный JSON API со всеми источниками и доказательствами. Для VPN-ботов используйте blacklist.txt или feeds/blacklist-merged.txt.',
+    note: 'Структурированный JSON API с уровнями доверия (Tier 1..3, консенсус, Whitelist). Для VPN-ботов выберите подходящий .txt фид в поле feeds.',
+    feeds: {
+      tier1Strict: `${rawBase}/blacklist.txt`,
+      tier2VerifiedMerged: `${rawBase}/feeds/blacklist-verified.txt`,
+      mergedCompat: `${rawBase}/feeds/blacklist-merged.txt`,
+      consensus: `${rawBase}/feeds/blacklist-consensus.txt`,
+      tier3Max: `${rawBase}/feeds/blacklist-max.txt`,
+      externalVerified: `${rawBase}/feeds/external-merged.txt`,
+      externalUnverified: `${rawBase}/feeds/external-unverified.txt`,
+      emails: `${rawBase}/feeds/emails-blacklist.txt`,
+    },
     stats: {
       totalActive: richEntries.length,
       donmatteoVerified: verifiedSorted.length,
-      externalUpstreamOnly: externalOnlyIds.length,
+      verifiedMerged: verifiedMergedSorted.length,
+      tier2ExternalVerified: activeExternalVerifiedIds.length,
+      tier3ExternalUnverified: activeExternalUnverifiedIds.length,
+      consensusCount: consensusSorted.length,
+      consensusMinSources: consensusMin,
+      maxCount: maxSorted.length,
+      externalUpstreamOnly: maxExtOnly,
       bothSources: bothSourcesCount,
+      systemWhitelistCount: whitelistSet.size,
+      unbannedAllCount: allUnbannedIds.size,
+      unbannedVerifiedOnlyCount: verifiedOnlyUnbannedIds.size,
       connectedSources: sourcesList.filter((s) => s.enabled !== false).length,
     },
     sources: {
       donmatteo: {
         name: 'DonMatteo Eco System (с доказательствами)',
-        feedUrl: `https://raw.githubusercontent.com/${REPOSITORY}/refs/heads/main/blacklist.txt`,
+        feedUrl: `${rawBase}/blacklist.txt`,
         portalUrl: pagesUrl,
       },
       external: sourcesList,
@@ -1445,6 +1754,18 @@ function rebuildFeedsAndIndex() {
     rejected: allCases.filter((c) => c.status === 'REJECTED').length,
     bedolagaCount: bedSource ? bedSource.count : externalIds.length,
     externalTotal: externalIds.length,
+    tier1Count: verifiedSorted.length,
+    tier2Count: activeExternalVerifiedIds.length,
+    tier3ActiveCount: activeExternalUnverifiedIds.length,
+    verifiedMergedCount: verifiedMergedSorted.length,
+    consensusCount: consensusSorted.length,
+    maxCount: maxSorted.length,
+    systemWhitelistCount: whitelistSet.size,
+    quorumMode: EFFECTIVE_QUORUMS.mode,
+    effectiveBanQuorum: EFFECTIVE_QUORUMS.banQuorum,
+    effectiveAppealQuorum: EFFECTIVE_QUORUMS.appealQuorum,
+    activeUsersWindow: AUDIENCE_METRICS.activeUsersWindow,
+    quorumWindowDays: EFFECTIVE_QUORUMS.windowDays,
     externalSources: sourcesList,
     bedolagaSyncedAt: externalSyncedAt,
   };
@@ -1472,6 +1793,10 @@ function rebuildFeedsAndIndex() {
         emails: normalizeEmailList(c.emails || []),
         status: c.status,
         hadPastBan,
+        unbanReasonType: c.status === 'UNBANNED' ? (c.unbanReasonType || 'pardoned') : null,
+        expiresAt: c.status === 'BANNED' ? (c.expiresAt || null) : null,
+        banCount: Number(c.banCount || 0),
+        isRecidivist: Boolean(c.isRecidivist),
         inBedolagaUpstream: Boolean(c.inBedolagaUpstream),
         externalSources: c.externalSources || [],
         bedolagaReason: c.bedolagaReason || '',
@@ -1505,11 +1830,11 @@ function rebuildFeedsAndIndex() {
     }),
   }, FORCE_SYNC);
 
-  console.log(`Rebuilt feeds: ${verifiedSorted.length} DonMatteo verified, ${externalIds.length} external, ${mergedSorted.length} merged total.`);
+  console.log(`Rebuilt feeds: tier1=${verifiedSorted.length}, tier2=${activeExternalVerifiedIds.length}, verifiedMerged=${verifiedMergedSorted.length}, consensus=${consensusSorted.length}, tier3Active=${activeExternalUnverifiedIds.length}, max=${maxSorted.length}, whitelist=${whitelistSet.size}.`);
 }
 
 (async () => {
-  await processOpenIssues();
+  if (!REBUILD_ONLY) await processOpenIssues();
   rebuildFeedsAndIndex();
 })().catch((err) => {
   console.error('Judge execution failed:', err);

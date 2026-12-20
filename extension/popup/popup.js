@@ -9,7 +9,15 @@
   let prefs = { autoInstall: true, desktopEnabled: true, pageRadar: true, disabledHosts: [], events: {} };
   let nativeReady = false;
   let alertFilter = 'all'; // 'all' | 'unread' | 'read'
+  let categoryFilter = 'all'; // 'all' | 'forum' | 'blacklist' | 'requests'
   const $ = (id) => document.getElementById(id);
+
+  function alertCategory(a) {
+    const k = String(a?.kind || '');
+    if (k.startsWith('forum')) return 'forum';
+    if (k === 'incomingRequest' || k === 'requestChat') return 'requests';
+    return 'blacklist';
+  }
 
   function openTab(url) {
     if (!url) return;
@@ -160,22 +168,28 @@
   }
 
   function renderAlertsInbox() {
-    const unread = alerts.filter((a) => !a.read);
-    const read = alerts.filter((a) => a.read);
+    const byCat = categoryFilter === 'all' ? alerts : alerts.filter((a) => alertCategory(a) === categoryFilter);
+    const totalUnread = alerts.filter((a) => !a.read).length;
+    const totalRead = alerts.filter((a) => a.read).length;
+    const unread = byCat.filter((a) => !a.read);
+    const read = byCat.filter((a) => a.read);
 
     const pill = $('unreadBadge');
-    pill.textContent = unread.length > 99 ? '99+' : String(unread.length);
-    pill.classList.toggle('dm-hidden', unread.length === 0);
-    $('headUnreadDot').classList.toggle('dm-hidden', unread.length === 0);
+    pill.textContent = totalUnread > 99 ? '99+' : String(totalUnread);
+    pill.classList.toggle('dm-hidden', totalUnread === 0);
+    $('headUnreadDot').classList.toggle('dm-hidden', totalUnread === 0);
 
-    $('cntAlertsAll').textContent = String(alerts.length);
+    $('cntAlertsAll').textContent = String(byCat.length);
     $('cntAlertsUnread').textContent = String(unread.length);
     $('cntAlertsRead').textContent = String(read.length);
     $('fltAllBtn').classList.toggle('active', alertFilter === 'all');
     $('fltUnreadBtn').classList.toggle('active', alertFilter === 'unread');
     $('fltReadBtn').classList.toggle('active', alertFilter === 'read');
-    $('markReadBtn').disabled = unread.length === 0;
-    $('clearReadBtn').disabled = read.length === 0;
+    document.querySelectorAll('#popupCatPills [data-pcat]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-pcat') === categoryFilter);
+    });
+    $('markReadBtn').disabled = totalUnread === 0;
+    $('clearReadBtn').disabled = totalRead === 0;
 
     const listEl = $('alertsFeedList');
     while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
@@ -200,9 +214,9 @@
       return;
     }
 
-    if (!alerts.length) {
+    if (!byCat.length) {
       const emp = document.createElement('div'); emp.className = 'dm-alerts-empty';
-      emp.textContent = 'Входящих уведомлений пока нет — проверка каждые 2 мин.';
+      emp.textContent = categoryFilter === 'all' ? 'Входящих уведомлений пока нет — проверка каждые 2 мин.' : 'В этой категории уведомлений нет.';
       listEl.appendChild(emp); return;
     }
 
@@ -310,6 +324,13 @@
     $('extDesktopEnabled').checked = pushOn;
     $('extDesktopEnabled').disabled = mandatory.length > 0;
     if ($('extPageRadar')) $('extPageRadar').checked = prefs.pageRadar !== false;
+    const hl = prefs.highlightLevels && typeof prefs.highlightLevels === 'object' ? prefs.highlightLevels : {};
+    if ($('hlTier1')) $('hlTier1').checked = hl.tier1 !== false;
+    if ($('hlTier2')) $('hlTier2').checked = hl.tier2 !== false;
+    if ($('hlTier3')) $('hlTier3').checked = hl.tier3 !== false;
+    if ($('hlTier4')) $('hlTier4').checked = hl.tier4 !== false;
+    if ($('hlTier5')) $('hlTier5').checked = hl.tier5 !== false;
+    if ($('hlMinUnverified')) $('hlMinUnverified').value = String(Math.max(1, Math.min(3, Number(prefs.minUnverifiedSources) || 1)));
     renderMutedHostsUi();
 
     const canSeeExtIncoming = Boolean(db?.canApproveRoleRequests || db?.canApproveSourceRequests);
@@ -321,11 +342,15 @@
       ['newAppeal', 'extEvAppeal'],
       ['banDecided', 'extEvBan'],
       ['unbanDecided', 'extEvUnban'],
+      ['forumReply', 'extEvForumReply'],
+      ['forumMention', 'extEvForumMention'],
+      ['forumSolution', 'extEvForumSolution'],
       ...(canSeeExtIncoming ? [['incomingRequest', 'extEvIncoming']] : []),
     ];
     let enabledCount = 0;
     for (const [evKey, cbId] of evList) {
       const cb = $(cbId);
+      if (!cb) continue;
       const isMand = mandatory.includes(evKey);
       cb.checked = isMand ? true : (prefs.events?.[evKey] !== false && (evKey !== 'unbanDecided' || Boolean(prefs.events?.unbanDecided)));
       cb.disabled = isMand;
@@ -445,10 +470,27 @@
       desktopEnabled: $('extDesktopEnabled').checked,
       pageRadar: $('extPageRadar') ? $('extPageRadar').checked : true,
       disabledHosts: Array.isArray(prefs.disabledHosts) ? prefs.disabledHosts : [],
+      highlightLevels: {
+        tier1: $('hlTier1') ? $('hlTier1').checked : true,
+        tier2: $('hlTier2') ? $('hlTier2').checked : true,
+        tier3: $('hlTier3') ? $('hlTier3').checked : true,
+        tier4: $('hlTier4') ? $('hlTier4').checked : true,
+        tier5: $('hlTier5') ? $('hlTier5').checked : true,
+      },
+      minUnverifiedSources: $('hlMinUnverified') ? Math.max(1, Number($('hlMinUnverified').value) || 1) : 1,
+      forumAlerts: {
+        forumReply: $('extEvForumReply') ? $('extEvForumReply').checked : true,
+        forumMention: $('extEvForumMention') ? $('extEvForumMention').checked : true,
+        forumSolution: $('extEvForumSolution') ? $('extEvForumSolution').checked : true,
+        forumModerationReport: true,
+      },
       events: {
         newReport: $('extEvReport').checked, newProof: $('extEvProof').checked,
         newAppeal: $('extEvAppeal').checked, banDecided: $('extEvBan').checked,
         unbanDecided: $('extEvUnban').checked,
+        forumReply: $('extEvForumReply') ? $('extEvForumReply').checked : true,
+        forumMention: $('extEvForumMention') ? $('extEvForumMention').checked : true,
+        forumSolution: $('extEvForumSolution') ? $('extEvForumSolution').checked : true,
         incomingRequest: $('extEvIncoming') ? $('extEvIncoming').checked : true,
       },
     };
@@ -523,10 +565,30 @@
       return null;
     };
 
+    const wlSet = new Set();
+    for (const wl of (Array.isArray(db.systemWhitelist) ? db.systemWhitelist : [])) {
+      const cw = String(typeof wl === 'object' ? wl?.id : wl || '').replace(/\D/g, '');
+      if (cw) wlSet.add(cw);
+    }
+    const isWhitelisted = wlSet.has(raw.replace(/\D/g, '')) && /^\d{4,15}$/.test(raw.replace(/\D/g, ''));
+
     let tgTarget = null;
-    if (found) {
+    if (isWhitelisted) {
+      title.textContent = `🛡 Системный аккаунт Telegram (в белом списке)`;
+      desc.textContent = `ID ${raw} защищён системным белым списком и не блокируется ни в одном фиде.`;
+      link.textContent = 'Открыть портал ↗';
+      link.addEventListener('click', (e) => { e.preventDefault(); openTab(`${PORTAL_URL}/#/bedolaga`); });
+    } else if (found) {
       const repCnt = found.reporterCount || (found.reporters || []).length || 1;
-      title.textContent = `Статус: ${found.status}${found.status === 'UNBANNED' && found.hadPastBan ? ' (ранее в ЧС)' : ''} · ID ${found.telegramId}${repCnt > 1 ? ` · Жалоб: ${repCnt}` : ''}`;
+      const isAcq = found.status === 'UNBANNED' && String(found.unbanReasonType || found.lastVerdict?.unbanReasonType || '').toLowerCase() === 'acquitted';
+      const isRecid = Boolean(found.isRecidivist || Number(found.banCount) > 1);
+      const expStr = found.status === 'BANNED' && found.expiresAt ? new Date(found.expiresAt).toLocaleDateString('ru-RU') : '';
+      const tierBadge = found.status === 'BANNED'
+        ? `🔴 Tier 1${isRecid ? ` · 🔥 Рецидив ×${Math.max(2, Number(found.banCount) || 2)}` : ''}`
+        : ((found.status === 'PENDING' || found.status === 'APPEALED')
+          ? '🟣 Tier 4'
+          : (isAcq ? '✅ Оправдан (невиновность доказана)' : '⚪ Tier 5 · Помилован (ранее в ЧС)'));
+      title.textContent = `${tierBadge} · ID ${found.telegramId}${expStr ? ` · ⏳ до ${expStr}` : ''}${repCnt > 1 ? ` · Жалоб: ${repCnt}` : ''}`;
       const cleanUsers = (found.usernames || []).map((u) => String(u || '').replace(/^@+/, '').trim()).filter(Boolean);
       if (cleanUsers.length) {
         desc.appendChild(document.createTextNode('Username: '));
@@ -548,16 +610,30 @@
       link.addEventListener('click', (e) => { e.preventDefault(); openTab(`${PORTAL_URL}/#/case/${found.telegramId}`); });
       tgTarget = buildTgUrl(found.telegramId, found.usernames);
     } else if (extEntry) {
+      const srcCount = Math.max(1, Number(extEntry.sourceCount || (extEntry.sources || []).length || 1));
+      const isVer = String(extEntry.trustTier || '').toLowerCase() === 'verified';
+      const tierLbl = isVer ? '🔵 Tier 2 (пруфы)' : `🟠 Tier 3 (без пруфов${srcCount >= 2 ? ` · ×${srcCount} баз` : ''})`;
       const srcLabel = (extEntry.sources || []).map((s) => s.name).join(' + ') || 'Внешняя база';
-      title.textContent = `Внешний ЧС: ${srcLabel} (ID ${raw})`;
+      title.textContent = `${tierLbl}: ${srcLabel} (ID ${raw})`;
       desc.textContent = `Причина: ${extEntry.reason}`;
       link.textContent = 'Открыть карточку ↗';
       link.addEventListener('click', (e) => { e.preventDefault(); openTab(`${PORTAL_URL}/#/bedolaga/${encodeURIComponent(raw)}`); });
+      const repLink = document.createElement('a');
+      repLink.href = '#';
+      repLink.className = 'dm-result-link';
+      repLink.style.color = '#fcd34d';
+      repLink.textContent = '⚠ Жалоба';
+      repLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        openTab(`${PORTAL_URL}/#/create?${/^\d{5,15}$/.test(raw) ? `id=${raw}` : `user=${encodeURIComponent(raw)}`}`);
+      });
+      actionsRow.appendChild(link);
+      actionsRow.appendChild(repLink);
       tgTarget = buildTgUrl(raw, []);
     } else {
       title.textContent = `Не найден в ЧС (${raw})`;
       desc.textContent = 'Совпадений в DonMatteo и подключённых внешних базах нет.';
-      link.textContent = '+ Подать жалобу ↗';
+      link.textContent = '⚠ Подать жалобу ↗';
       link.addEventListener('click', (e) => {
         e.preventDefault();
         openTab(`${PORTAL_URL}/#/create?${/^\d{5,15}$/.test(raw) ? `id=${raw}` : `user=${encodeURIComponent(raw)}`}`);
@@ -566,7 +642,7 @@
       else if (/^[A-Za-z0-9_]{3,64}$/.test(raw) && !raw.includes('@')) tgTarget = buildTgUrl('', [raw]);
     }
 
-    actionsRow.appendChild(link);
+    if (!actionsRow.contains(link)) actionsRow.appendChild(link);
     if (tgTarget) {
       const tgLink = document.createElement('a');
       tgLink.href = tgTarget.url;
@@ -635,6 +711,12 @@
   $('fltAllBtn').addEventListener('click', () => { alertFilter = 'all'; renderAlertsInbox(); });
   $('fltUnreadBtn').addEventListener('click', () => { alertFilter = 'unread'; renderAlertsInbox(); });
   $('fltReadBtn').addEventListener('click', () => { alertFilter = 'read'; renderAlertsInbox(); });
+  document.querySelectorAll('#popupCatPills [data-pcat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      categoryFilter = btn.getAttribute('data-pcat') || 'all';
+      renderAlertsInbox();
+    });
+  });
 
   $('markReadBtn').addEventListener('click', () => {
     chrome.runtime.sendMessage({ type: 'BL_MARK_ALERTS_READ' }, (res) => {
@@ -855,8 +937,8 @@
     }
   });
 
-  for (const id of ['extDesktopEnabled', 'extPageRadar', 'extEvReport', 'extEvProof', 'extEvAppeal', 'extEvBan', 'extEvUnban', 'extEvIncoming']) {
-    $(id).addEventListener('change', saveNotifToggles);
+  for (const id of ['extDesktopEnabled', 'extPageRadar', 'extEvReport', 'extEvProof', 'extEvAppeal', 'extEvBan', 'extEvUnban', 'extEvForumReply', 'extEvForumMention', 'extEvForumSolution', 'extEvIncoming', 'hlTier1', 'hlTier2', 'hlTier3', 'hlTier4', 'hlTier5', 'hlMinUnverified']) {
+    $(id)?.addEventListener('change', saveNotifToggles);
   }
   $('testDesktopBtn').addEventListener('click', () => chrome.runtime.sendMessage({ type: 'BL_TEST_DESKTOP_NOTIF' }));
   $('extStartTgBotBtn')?.addEventListener('click', () => {
@@ -867,6 +949,80 @@
   document.querySelectorAll('[data-url]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); openTab(el.getAttribute('data-url')); }));
   $('checkBtn').addEventListener('click', checkQuery);
   $('checkInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') checkQuery(); });
+
+  let lastExtBulkRows = [];
+  const runExtBulkCheck = () => {
+    const tokens = Array.from(new Set(
+      String($('extBulkInput')?.value || '').split(/[\s,;\t]+/).map((x) => x.trim().replace(/^@+/, '')).filter((x) => x.length >= 2)
+    )).slice(0, 500);
+    const sumEl = $('extBulkSummary');
+    const listEl = $('extBulkList');
+    if (!tokens.length || !db) return;
+    const wlSet = new Set();
+    for (const wl of (Array.isArray(db.systemWhitelist) ? db.systemWhitelist : [])) {
+      const cw = String(typeof wl === 'object' ? wl?.id : wl || '').replace(/\D/g, '');
+      if (cw) wlSet.add(cw);
+    }
+    const cases = Array.isArray(db.cases) ? db.cases : [];
+    const ext = db.externalMap || {};
+    const rows = tokens.map((tok) => {
+      const d = tok.replace(/\D/g, '');
+      const low = tok.toLowerCase();
+      if (/^\d{4,15}$/.test(d) && wlSet.has(d)) return { q: tok, id: d, kind: 'wl', lbl: 'Whitelist', cls: 'dm-bulk-ok' };
+      const c = cases.find((x) => String(x.telegramId) === d || (x.usernames || []).some((u) => String(u).replace(/^@+/, '').toLowerCase() === low) || (x.emails || []).some((em) => String(em).toLowerCase() === low));
+      if (c) {
+        if (c.status === 'BANNED') return { q: tok, id: String(c.telegramId), kind: 't1', lbl: 'Tier 1 ЧС', cls: 'dm-bulk-t1' };
+        if (c.status === 'PENDING' || c.status === 'APPEALED') return { q: tok, id: String(c.telegramId), kind: 't4', lbl: 'Tier 4', cls: 'dm-bulk-t2' };
+        const acq = String(c.unbanReasonType || c.lastVerdict?.unbanReasonType || '').toLowerCase() === 'acquitted';
+        return { q: tok, id: String(c.telegramId), kind: acq ? 'acq' : 'par', lbl: acq ? 'Оправдан' : 'Помилован', cls: acq ? 'dm-bulk-ok' : 'dm-bulk-pardon' };
+      }
+      const eInfo = ext[d] || ext[tok] || null;
+      if (eInfo) {
+        const ver = String(eInfo.trustTier || '').toLowerCase() === 'verified';
+        return { q: tok, id: d || tok, kind: ver ? 't2' : 't3', lbl: ver ? 'Tier 2 Пруфы' : 'Tier 3', cls: ver ? 'dm-bulk-t2' : 'dm-bulk-t3' };
+      }
+      return { q: tok, id: /^\d{5,15}$/.test(d) ? d : '', kind: 'ok', lbl: 'Чистый', cls: 'dm-bulk-ok' };
+    });
+    lastExtBulkRows = rows;
+    const cnt = (k) => rows.filter((r) => r.kind === k).length;
+    if (sumEl) {
+      sumEl.textContent = `ЧС: ${cnt('t1') + cnt('t2') + cnt('t3')} (T1:${cnt('t1')} T2:${cnt('t2')} T3:${cnt('t3')}) · Оправд:${cnt('acq')} · Помил:${cnt('par')} · Чисто:${cnt('ok')}`;
+      sumEl.classList.remove('dm-hidden');
+    }
+    if (listEl) {
+      listEl.innerHTML = '';
+      for (const r of rows) {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'dm-bulk-row';
+        const code = document.createElement('code'); code.textContent = r.q;
+        const st = document.createElement('span'); st.className = r.cls; st.textContent = r.lbl;
+        rowDiv.appendChild(code); rowDiv.appendChild(st);
+        listEl.appendChild(rowDiv);
+      }
+    }
+    $('extBulkCopyBtn')?.classList.remove('dm-hidden');
+    $('extBulkCsvBtn')?.classList.remove('dm-hidden');
+  };
+  $('bulkToggleBtn')?.addEventListener('click', () => {
+    const box = $('extBulkBox');
+    if (!box) return;
+    const open = box.classList.toggle('dm-hidden') === false;
+    $('bulkToggleBtn').classList.toggle('active', open);
+  });
+  $('extBulkRunBtn')?.addEventListener('click', runExtBulkCheck);
+  $('extBulkCopyBtn')?.addEventListener('click', async () => {
+    const ids = Array.from(new Set(lastExtBulkRows.filter((r) => ['t1', 't2', 't3'].includes(r.kind) && r.id).map((r) => r.id)));
+    if (!ids.length) return;
+    try { await navigator.clipboard.writeText(ids.join('\n')); } catch {}
+  });
+  $('extBulkCsvBtn')?.addEventListener('click', () => {
+    if (!lastExtBulkRows.length) return;
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = '\uFEFF' + ['Запрос,ID,Статус', ...lastExtBulkRows.map((r) => [r.q, r.id, r.lbl].map(esc).join(','))].join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'dm-ext-bulk.csv'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
   $('syncBtn').addEventListener('click', () => {
     $('syncLine').textContent = 'Синхронизация...';
     chrome.runtime.sendMessage({ type: 'BL_SYNC_NOW' }, (res) => {

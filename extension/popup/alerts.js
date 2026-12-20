@@ -4,6 +4,14 @@
   const $ = (id) => document.getElementById(id);
   let alerts = [];
   let filterMode = 'all'; // 'all' | 'unread' | 'read'
+  let categoryFilter = 'all'; // 'all' | 'forum' | 'blacklist' | 'requests'
+
+  function alertCategory(a) {
+    const k = String(a?.kind || '');
+    if (k.startsWith('forum')) return 'forum';
+    if (k === 'incomingRequest' || k === 'requestChat') return 'requests';
+    return 'blacklist';
+  }
 
   function openTab(url) {
     if (!url) return;
@@ -117,18 +125,23 @@
   }
 
   function render() {
-    const unread = alerts.filter((a) => !a.read);
-    const read = alerts.filter((a) => a.read);
+    const byCat = categoryFilter === 'all' ? alerts : alerts.filter((a) => alertCategory(a) === categoryFilter);
+    const unread = byCat.filter((a) => !a.read);
+    const read = byCat.filter((a) => a.read);
 
-    $('cntAlertsAll').textContent = String(alerts.length);
+    $('cntAlertsAll').textContent = String(byCat.length);
     $('cntAlertsUnread').textContent = String(unread.length);
     $('cntAlertsRead').textContent = String(read.length);
     $('fltAllBtn').classList.toggle('active', filterMode === 'all');
     $('fltUnreadBtn').classList.toggle('active', filterMode === 'unread');
     $('fltReadBtn').classList.toggle('active', filterMode === 'read');
-    $('markReadBtn').disabled = unread.length === 0;
-    $('clearReadBtn').disabled = read.length === 0;
-    document.title = unread.length ? `(${unread.length}) Уведомления — DonMatteo` : 'Входящие уведомления — DonMatteo';
+    document.querySelectorAll('#alertsCatPills [data-acat]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-acat') === categoryFilter);
+    });
+    $('markReadBtn').disabled = alerts.filter((a) => !a.read).length === 0;
+    $('clearReadBtn').disabled = alerts.filter((a) => a.read).length === 0;
+    const totalUnread = alerts.filter((a) => !a.read).length;
+    document.title = totalUnread ? `(${totalUnread}) Уведомления — DonMatteo` : 'Входящие уведомления — DonMatteo';
 
     const listEl = $('alertsFeedList');
     while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
@@ -153,9 +166,9 @@
       return;
     }
 
-    if (!alerts.length) {
+    if (!byCat.length) {
       const emp = document.createElement('div'); emp.className = 'dm-alerts-empty';
-      emp.textContent = 'Входящих уведомлений пока нет — проверка каждые 2 мин.';
+      emp.textContent = categoryFilter === 'all' ? 'Входящих уведомлений пока нет — проверка каждые 2 мин.' : 'В этой категории уведомлений нет.';
       listEl.appendChild(emp); return;
     }
 
@@ -185,11 +198,11 @@
       }
       if (res.db?.platformBanned) {
         alerts = [];
-        const listEl = $('alertsList');
+        const listEl = $('alertsFeedList');
         if (listEl) {
           listEl.textContent = '';
           const div = document.createElement('div');
-          div.className = 'dm-empty';
+          div.className = 'dm-alerts-empty';
           div.style.color = '#fca5a5';
           div.textContent = `⛔ Доступ к сервису заблокирован: ${res.db.banReason || 'ограничение администрации'}`;
           listEl.appendChild(div);
@@ -204,6 +217,12 @@
   $('fltAllBtn').addEventListener('click', () => { filterMode = 'all'; render(); });
   $('fltUnreadBtn').addEventListener('click', () => { filterMode = 'unread'; render(); });
   $('fltReadBtn').addEventListener('click', () => { filterMode = 'read'; render(); });
+  document.querySelectorAll('#alertsCatPills [data-acat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      categoryFilter = btn.getAttribute('data-acat') || 'all';
+      render();
+    });
+  });
 
   $('markReadBtn').addEventListener('click', () => {
     chrome.runtime.sendMessage({ type: 'BL_MARK_ALERTS_READ' }, (res) => {

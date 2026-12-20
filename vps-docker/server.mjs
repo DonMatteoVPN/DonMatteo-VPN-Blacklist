@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v6.7.70
+ *  DonMatteo Eco System — VPN Blacklist — All-in-One VPS Forum Engine v7.0.0
  *  Zero external npm dependencies! Pure Node.js 24 (`node:sqlite`, `node:http`, `node:crypto`).
  *
  *  Provides:
@@ -24,6 +24,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { initForumVpsTables, createForumVpsHandler, computeEffectiveQuorums, importVercelDataFromSeed } from './lib/forum-vps.mjs';
 
 // Load local .env when running outside Docker
 const envPath = path.join(process.cwd(), '.env');
@@ -40,12 +41,14 @@ if (fs.existsSync(envPath)) {
   }
 }
 
-const APP_VERSION = '6.7.70';
+const APP_VERSION = '7.0.0';
 const APP_ROOT = process.cwd();
 const SITE_DIR = path.join(APP_ROOT, 'site');
 const ASSETS_DIR = path.join(APP_ROOT, 'assets');
 const EXT_VERSION_PATH = path.join(APP_ROOT, 'extension', 'version.json');
-const SEED_DIR = path.join(APP_ROOT, 'repo-seed');
+const SEED_DIR = process.env.SEED_DIR
+  ? path.resolve(process.env.SEED_DIR)
+  : (fs.existsSync(path.join(APP_ROOT, 'repo-seed')) ? path.join(APP_ROOT, 'repo-seed') : APP_ROOT);
 const STORAGE_DIR = path.resolve(process.env.STORAGE_DIR || path.join(APP_ROOT, 'storage'));
 const EVIDENCE_DIR = path.join(STORAGE_DIR, 'evidence');
 const FEEDS_DIR = path.join(STORAGE_DIR, 'feeds');
@@ -62,6 +65,15 @@ const GITHUB_CLIENT_ID = String(process.env.GITHUB_CLIENT_ID || '').trim();
 const GITHUB_CLIENT_SECRET = String(process.env.GITHUB_CLIENT_SECRET || '').trim();
 
 const BOT_TOKEN = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
+const TELEGRAM_API_BASE = String(process.env.TELEGRAM_API_BASE || 'https://api.telegram.org').trim().replace(/\/+$/, '');
+const TELEGRAM_WEBHOOK_SECRET = String(process.env.TELEGRAM_WEBHOOK_SECRET || '').trim();
+function verifyWebhookSecretHeader(req, expected) {
+  if (!expected) return true;
+  const got = String(req?.headers?.['x-telegram-bot-api-secret-token'] || '');
+  const a = Buffer.from(got, 'utf8');
+  const b = Buffer.from(String(expected), 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 const OIDC_CLIENT_ID = String(process.env.TELEGRAM_OIDC_CLIENT_ID || '').trim();
 const OIDC_CLIENT_SECRET = String(process.env.TELEGRAM_OIDC_CLIENT_SECRET || '').trim();
 const OIDC_ISSUER = 'https://oauth.telegram.org';
@@ -154,6 +166,7 @@ db.exec(`
 `);
 
 try { db.exec("ALTER TABLE cases ADD COLUMN telegram_ids_json TEXT NOT NULL DEFAULT '[]'"); } catch {}
+initForumVpsTables(db);
 
 function kvGet(key, fallback = null) {
   const row = db.prepare('SELECT v FROM kv WHERE k = ?').get(key);
@@ -261,7 +274,7 @@ async function verifyGithubTokenCached(rawToken) {
   if (cached && Date.now() < cached.expiresAt) return cached.user;
   try {
     const res = await fetch('https://api.github.com/user', {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/6.7.70' },
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS/7.0.0' },
     });
     if (!res.ok) return null;
     const u = await res.json();
@@ -484,7 +497,7 @@ function getRoles() {
 }
 
 function resolveUserPermissions(caller) {
-  const empty = { roleObj: null, roleId: null, voteWeight: 1, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, assignableRoles: [] };
+  const empty = { roleObj: null, roleId: null, voteWeight: 1, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, canDirectUnban: false, canBulkUnban: false, canEditVerdictComment: false, canManageUsers: false, canBanUsers: false, canModerateForum: false, canPinTopics: false, canManageForumCategories: false, canAccessPrivateForum: false, assignableRoles: [] };
   if (!caller) return empty;
   // Strictly resolve roles ONLY via GitHub login (or linked GitHub login for Telegram users!)
   const ghLogin = caller.authMode === 'telegram' ? caller.linkedGithub : caller.login;
@@ -501,7 +514,9 @@ function resolveUserPermissions(caller) {
     return {
       roleObj: adm, roleId: 'admin', voteWeight: Number(adm?.voteWeight ?? 3),
       canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true,
-      canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, canDirectUnban: true, canBulkUnban: true, canEditVerdictComment: true,
+      canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true,
+      canDirectUnban: true, canBulkUnban: true, canEditVerdictComment: true, canManageUsers: true, canBanUsers: true,
+      canModerateForum: true, canPinTopics: true, canManageForumCategories: true, canAccessPrivateForum: true,
       assignableRoles: defs.map((d) => d.id),
     };
   }
@@ -526,6 +541,15 @@ function resolveUserPermissions(caller) {
     canManageSettings: Boolean(full || def.canManageSettings),
     canApproveRoleRequests: Boolean(full || def.canApproveRoleRequests),
     canApproveSourceRequests: Boolean(full || def.canApproveSourceRequests),
+    canDirectUnban: Boolean(full || def.canDirectUnban),
+    canBulkUnban: Boolean(full || def.canBulkUnban),
+    canEditVerdictComment: Boolean(full || def.canEditVerdictComment),
+    canManageUsers: Boolean(full || def.canManageUsers || def.canBanUsers),
+    canBanUsers: Boolean(full || def.canBanUsers),
+    canModerateForum: Boolean(full || def.canModerateForum),
+    canPinTopics: Boolean(full || def.canPinTopics || def.canModerateForum),
+    canManageForumCategories: Boolean(full || def.canManageForumCategories),
+    canAccessPrivateForum: Boolean(full || def.canAccessPrivateForum || def.canModerateForum),
     assignableRoles: full ? defs.map((d) => d.id) : (Array.isArray(def.assignableRoles) ? def.assignableRoles.map((x) => String(x).toLowerCase()) : []),
   };
 }
@@ -552,6 +576,10 @@ function rowToCase(r) {
     activeIssue: r.active_issue_json ? JSON.parse(r.active_issue_json) : null,
     latestIssueNumber: r.latest_issue_number || null,
     hadPastBan: Boolean(r.had_past_ban),
+    unbanReasonType: r.unban_reason_type || null,
+    expiresAt: r.expires_at || null,
+    banCount: Number(r.ban_count || 0),
+    isRecidivist: Boolean(r.is_recidivist),
     lastVerdict: r.last_verdict_json ? JSON.parse(r.last_verdict_json) : null,
     lastProofAt: r.last_proof_at || null,
     commentCount,
@@ -569,13 +597,19 @@ function upsertCase(c) {
   const lastVerdict = timeline.slice().reverse().find((ev) => ev && /^((ADMIN|MOD|AUTO)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED))$/.test(ev.type || '')) || c.lastVerdict || null;
   const hadPastBan = Boolean(c.hadPastBan || c.status === 'BANNED' || timeline.some((ev) => /_BANNED$/.test(ev?.type || '')));
 
+  const banCount = Number(c.banCount || 0) || (timeline.filter((ev) => /_BANNED$/.test(ev?.type || '')).length || (c.status === 'BANNED' ? 1 : 0));
+  const isRecidivist = Boolean(c.isRecidivist || banCount >= 2);
+  const unbanReasonType = c.status === 'UNBANNED' ? (c.unbanReasonType || (timeline.some((ev) => ev?.type === 'AUTO_UNBANNED' || ev?.type === 'APPEAL_OPENED') ? 'acquitted' : 'pardoned')) : null;
+  const expiresAt = c.status === 'BANNED' ? (c.expiresAt || null) : null;
+
   db.prepare(`
     INSERT INTO cases (
       telegram_id, status, category, author, summary, evidence_folder,
       telegram_ids_json, usernames_json, emails_json, reporters_json, evidence_json, timeline_json,
       votes_json, active_issue_json, latest_issue_number, had_past_ban,
+      unban_reason_type, expires_at, ban_count, is_recidivist,
       last_verdict_json, last_proof_at, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(telegram_id) DO UPDATE SET
       status = excluded.status,
       category = excluded.category,
@@ -592,6 +626,10 @@ function upsertCase(c) {
       active_issue_json = excluded.active_issue_json,
       latest_issue_number = excluded.latest_issue_number,
       had_past_ban = excluded.had_past_ban,
+      unban_reason_type = excluded.unban_reason_type,
+      expires_at = excluded.expires_at,
+      ban_count = excluded.ban_count,
+      is_recidivist = excluded.is_recidivist,
       last_verdict_json = excluded.last_verdict_json,
       last_proof_at = excluded.last_proof_at,
       updated_at = excluded.updated_at
@@ -612,6 +650,10 @@ function upsertCase(c) {
     c.activeIssue ? JSON.stringify(c.activeIssue) : null,
     c.latestIssueNumber || c.activeIssue?.number || null,
     hadPastBan ? 1 : 0,
+    unbanReasonType,
+    expiresAt,
+    banCount,
+    isRecidivist ? 1 : 0,
     lastVerdict ? JSON.stringify(lastVerdict) : null,
     c.lastProofAt || null,
     c.createdAt || new Date().toISOString(),
@@ -650,6 +692,9 @@ function buildIndexJson() {
   const ext = kvGet('external_sources', { generatedAt: null, totalUnique: 0, sources: [], entries: {} });
   const sourcesList = Array.isArray(ext.sources) ? ext.sources : [];
   const bedSrc = sourcesList.find((s) => s.id === 'bedolaga');
+  const cfg = getConfig();
+  const aud = (typeof forumVpsHandler !== 'undefined' && forumVpsHandler?.getAudienceMetrics) ? forumVpsHandler.getAudienceMetrics(cfg) : { activeUsersWindow: 0, activeWeightWindow: 0, onlineAuthed: 0 };
+  const effQ = computeEffectiveQuorums(cfg, aud);
   return {
     generatedAt: new Date().toISOString(),
     stats: {
@@ -661,6 +706,11 @@ function buildIndexJson() {
       rejected: all.filter((c) => c.status === 'REJECTED').length,
       bedolagaCount: bedSrc ? bedSrc.count : (ext.totalUnique || 0),
       externalTotal: ext.totalUnique || Object.keys(ext.entries || {}).length,
+      quorumMode: effQ.mode,
+      effectiveBanQuorum: effQ.banQuorum,
+      effectiveAppealQuorum: effQ.appealQuorum,
+      activeUsersWindow: aud.activeUsersWindow || 0,
+      quorumWindowDays: effQ.windowDays || 7,
       externalSources: sourcesList,
       bedolagaSyncedAt: ext.generatedAt || null,
     },
@@ -671,6 +721,10 @@ function buildIndexJson() {
       emails: c.emails,
       status: c.status,
       hadPastBan: c.hadPastBan,
+      unbanReasonType: c.unbanReasonType || null,
+      expiresAt: c.expiresAt || null,
+      banCount: Number(c.banCount || 0),
+      isRecidivist: Boolean(c.isRecidivist),
       inBedolagaUpstream: c.inBedolagaUpstream,
       externalSources: c.externalSources,
       bedolagaReason: c.bedolagaReason,
@@ -709,21 +763,34 @@ function rebuildAllFeedsFiles() {
   const extIds = Object.keys(extEntries).sort((a, b) => Number(a) - Number(b));
   const nowIso = new Date().toISOString();
 
+  const whitelistSet = new Set();
+  for (const it of (Array.isArray(cfg.systemWhitelist) ? cfg.systemWhitelist : [])) {
+    const clean = String(typeof it === 'object' ? it?.id : it || '').replace(/\D/g, '');
+    if (/^\d{4,15}$/.test(clean)) whitelistSet.add(clean);
+  }
+  const consensusMin = Math.max(2, Number(cfg.externalPolicy?.consensusMinSources) || 2);
+  const cfgTierMap = new Map((Array.isArray(cfg.externalSources) ? cfg.externalSources : []).map((s) => [String(s?.id || '').toLowerCase(), String(s?.trustTier || '').toLowerCase() === 'verified' ? 'verified' : 'unverified']));
+
   const activeBanned = all.filter((c) => c.status === 'BANNED' || c.status === 'APPEALED');
   const activeMap = new Map();
   for (const c of activeBanned) {
     for (const oneId of normalizeTelegramIds([c.telegramId, ...(c.telegramIds || [])])) {
+      if (whitelistSet.has(oneId)) continue;
       if (!activeMap.has(oneId)) activeMap.set(oneId, c);
     }
   }
-  const unbannedSet = new Set();
+  const allUnbannedSet = new Set();
+  const verifiedOnlyUnbannedSet = new Set();
   for (const c of all.filter((x) => x.status === 'UNBANNED')) {
-    for (const oneId of normalizeTelegramIds([c.telegramId, ...(c.telegramIds || [])])) unbannedSet.add(oneId);
+    for (const oneId of normalizeTelegramIds([c.telegramId, ...(c.telegramIds || [])])) allUnbannedSet.add(oneId);
   }
   const unbansKv = kvGet('unbans', { entries: {} });
-  for (const rawId of Object.keys(unbansKv?.entries || {})) {
+  for (const [rawId, rec] of Object.entries(unbansKv?.entries || {})) {
     const clean = String(rawId || '').replace(/\D/g, '');
-    if (/^\d{5,15}$/.test(clean) && !activeMap.has(clean)) unbannedSet.add(clean);
+    if (!/^\d{5,15}$/.test(clean) || activeMap.has(clean)) continue;
+    const sc = whitelistSet.has(clean) ? 'all' : (rec?.scope === 'verified_only' ? 'verified_only' : (/без доказательств|доказательств нет|ссылка не выдает доказательств|необоснован/i.test(String(rec?.reason || '')) ? 'verified_only' : 'all'));
+    if (sc === 'all') allUnbannedSet.add(clean);
+    else verifiedOnlyUnbannedSet.add(clean);
   }
   const verifiedSorted = Array.from(activeMap.keys()).sort((a, b) => Number(a) - Number(b));
 
@@ -734,11 +801,11 @@ function rebuildAllFeedsFiles() {
   };
 
   const blacklistTxt = [
-    '# DonMatteo Eco System — VPN Blacklist — Проверенный чёрный список (с доказательствами)',
+    '# DonMatteo Eco System — VPN Blacklist — Tier 1: Проверенный чёрный список (с доказательствами)',
     `# Портал и доказательства: ${PUBLIC_BASE_URL}`,
-    `# Активных банов: ${verifiedSorted.length} | Обновлено (UTC): ${nowIso}`,
+    `# Активных банов: ${verifiedSorted.length} | Whitelist исключено: ${whitelistSet.size} | Обновлено (UTC): ${nowIso}`,
     '# Формат: <telegram_id> # <причина бана>',
-    ...verifiedSorted.map((id) => `${id} # ${reasonFor(activeMap.get(id))}`),
+    ...verifiedSorted.map((id) => `${id} # [DonMatteo] ${reasonFor(activeMap.get(id))}`),
     '',
   ].join('\n');
 
@@ -762,46 +829,90 @@ function rebuildAllFeedsFiles() {
     '',
   ].join('\n');
 
-  const activeExtIds = extIds.filter((id) => !unbannedSet.has(id));
-  const externalMergedTxt = [
-    '# DonMatteo Eco System — VPN Blacklist — Объединённый реестр всех внешних источников (за вычетом разбаненных)',
-    `# Активных ID: ${activeExtIds.length}${extIds.length > activeExtIds.length ? ` (исключено разбанами: ${extIds.length - activeExtIds.length})` : ''} | Обновлено (UTC): ${nowIso}`,
-    '# Формат: <telegram_id> # [Источник] <причина бана>',
-    ...activeExtIds.map((id) => {
-      const e = extEntries[id];
-      const tag = (e.sources || []).map((s) => s.name).join(' + ') || 'External';
-      return `${id} # [${tag}] ${e.reason || 'Внешний список'}`;
-    }),
-    '',
-  ].join('\n');
-
-  const mergedMap = new Map();
-  for (const id of verifiedSorted) mergedMap.set(id, `[DonMatteo] ${reasonFor(activeMap.get(id))}`);
-  let extOnly = 0;
-  for (const id of extIds) {
-    if (unbannedSet.has(id) || mergedMap.has(id)) continue;
-    const e = extEntries[id];
-    const tag = (e.sources || []).map((s) => s.name).join(' + ') || 'External';
-    mergedMap.set(id, `[${tag}] ${e.reason || 'Внешний список'}`);
-    extOnly += 1;
+  const verifiedMergedMap = new Map();
+  const consensusMap = new Map();
+  const maxMap = new Map();
+  for (const id of verifiedSorted) {
+    const lr = `[DonMatteo] ${reasonFor(activeMap.get(id))}`;
+    verifiedMergedMap.set(id, lr);
+    consensusMap.set(id, lr);
+    maxMap.set(id, lr);
   }
-  const mergedSorted = Array.from(mergedMap.keys()).sort((a, b) => Number(a) - Number(b));
+  const activeExtVerified = [];
+  const activeExtUnverified = [];
+  for (const id of extIds) {
+    if (whitelistSet.has(id) || allUnbannedSet.has(id)) continue;
+    const e = extEntries[id];
+    const srcs = Array.isArray(e?.sources) ? e.sources : [];
+    const verSrcs = srcs.filter((s) => (cfgTierMap.get(String(s.id || '').toLowerCase()) || s.trustTier) === 'verified');
+    const isTier2 = verSrcs.length > 0;
+    const srcCount = new Set(srcs.map((s) => String(s.id || s.name).toLowerCase())).size || 1;
+    const tag = srcs.map((s) => s.name).join(' + ') || 'External';
+    if (isTier2) {
+      if (verifiedOnlyUnbannedSet.has(id)) continue;
+      activeExtVerified.push(id);
+      if (!verifiedMergedMap.has(id)) verifiedMergedMap.set(id, `[${tag}] ${e.reason || 'Внешний список'}`);
+      if (!consensusMap.has(id)) consensusMap.set(id, `[${tag}] ${e.reason || 'Внешний список'}`);
+      if (!maxMap.has(id)) maxMap.set(id, `[${tag}] ${e.reason || 'Внешний список'}`);
+    } else {
+      activeExtUnverified.push(id);
+      const cTag = srcCount >= consensusMin ? ` x${srcCount}` : '';
+      const lineR = `[Unverified${cTag}: ${tag}] ${e.reason || 'Внешний список'}`;
+      if (srcCount >= consensusMin && !consensusMap.has(id)) consensusMap.set(id, lineR);
+      if (!maxMap.has(id)) maxMap.set(id, lineR);
+    }
+  }
+
+  const externalMergedTxt = [
+    '# DonMatteo Eco System — VPN Blacklist — Tier 2: Проверенные внешние источники',
+    `# Активных ID: ${activeExtVerified.length} | Обновлено (UTC): ${nowIso}`,
+    '# Формат: <telegram_id> # [Источник] <причина бана>',
+    ...activeExtVerified.map((id) => `${id} # ${verifiedMergedMap.get(id)}`),
+    '',
+  ].join('\n');
+  const externalUnverifiedTxt = [
+    '# DonMatteo Eco System — VPN Blacklist — Tier 3: Внешние источники без строгих пруфов',
+    `# Активных ID: ${activeExtUnverified.length} | Обновлено (UTC): ${nowIso}`,
+    '# Формат: <telegram_id> # [Unverified: Источник] <причина бана>',
+    ...activeExtUnverified.map((id) => `${id} # ${maxMap.get(id)}`),
+    '',
+  ].join('\n');
+  const verifiedMergedSorted = Array.from(verifiedMergedMap.keys()).sort((a, b) => Number(a) - Number(b));
   const mergedTxt = [
-    '# DonMatteo Eco System — VPN Blacklist — Объединённый чёрный список (DonMatteo + внешние базы)',
+    '# DonMatteo Eco System — VPN Blacklist — Tier 1+2: Проверенный объединённый список',
     `# Портал и доказательства: ${PUBLIC_BASE_URL}`,
-    `# Всего записей: ${mergedSorted.length} (DonMatteo: ${verifiedSorted.length}, Внешние: ${extOnly}) | Обновлено (UTC): ${nowIso}`,
+    `# Всего записей: ${verifiedMergedSorted.length} | Обновлено (UTC): ${nowIso}`,
     '# Формат: <telegram_id> # <причина бана>',
-    ...mergedSorted.map((id) => `${id} # ${mergedMap.get(id)}`),
+    ...verifiedMergedSorted.map((id) => `${id} # ${verifiedMergedMap.get(id)}`),
+    '',
+  ].join('\n');
+  const consensusSorted = Array.from(consensusMap.keys()).sort((a, b) => Number(a) - Number(b));
+  const consensusTxt = [
+    `# DonMatteo Eco System — VPN Blacklist — Консенсусный фид (>= ${consensusMin} независимых баз)`,
+    `# Портал и доказательства: ${PUBLIC_BASE_URL}`,
+    `# Всего записей: ${consensusSorted.length} | Обновлено (UTC): ${nowIso}`,
+    '# Формат: <telegram_id> # <причина бана>',
+    ...consensusSorted.map((id) => `${id} # ${consensusMap.get(id)}`),
+    '',
+  ].join('\n');
+  const maxSorted = Array.from(maxMap.keys()).sort((a, b) => Number(a) - Number(b));
+  const maxTxt = [
+    '# DonMatteo Eco System — VPN Blacklist — Tier 3 Max (все базы без Whitelist и подтверждённых апелляций)',
+    `# Портал и доказательства: ${PUBLIC_BASE_URL}`,
+    `# Всего записей: ${maxSorted.length} | Обновлено (UTC): ${nowIso}`,
+    '# Формат: <telegram_id> # <причина бана>',
+    ...maxSorted.map((id) => `${id} # ${maxMap.get(id)}`),
     '',
   ].join('\n');
 
-  const richEntries = mergedSorted.map((id) => {
+  const richEntries = maxSorted.map((id) => {
     const dm = activeMap.get(id);
     const e = extEntries[id] || null;
     const extNames = e ? (e.sources || []).map((s) => s.name) : [];
     if (dm) {
       return {
         telegramId: id, usernames: dm.usernames, emails: dm.emails, status: dm.status,
+        trustTier: 'verified', sourceCount: 1 + (e?.sources?.length || 0), consensus: Boolean(e?.sources?.length),
         reporters: dm.reporters, reporterCount: dm.reporters.length,
         sources: ['DonMatteo Eco System', ...extNames], inDonMatteo: true,
         category: dm.category, categoryLabel: getCategoryLabel(dm.category),
@@ -809,9 +920,11 @@ function rebuildAllFeedsFiles() {
         caseUrl: `${PUBLIC_BASE_URL}/#/case/${id}`, updatedAt: dm.updatedAt,
       };
     }
+    const isT2 = activeExtVerified.includes(id);
     return {
       telegramId: id, usernames: [], emails: [], status: 'EXTERNAL_UPSTREAM',
-      sources: extNames, inDonMatteo: false, category: 'upstream',
+      trustTier: isT2 ? 'verified' : 'unverified', sourceCount: e?.sourceCount || extNames.length || 1,
+      consensus: Boolean(e?.consensus), sources: extNames, inDonMatteo: false, category: 'upstream',
       categoryLabel: extNames.join(' + ') || 'Внешний список',
       reason: e?.reason || 'Внешний список', evidenceCount: 0,
       caseUrl: `${PUBLIC_BASE_URL}/#/bedolaga/${id}`, updatedAt: ext.generatedAt || nowIso,
@@ -819,18 +932,38 @@ function rebuildAllFeedsFiles() {
   });
 
   const richJson = JSON.stringify({
-    schemaVersion: '6.4',
+    schemaVersion: '7.0',
     service: cfg.serviceName,
     portalUrl: PUBLIC_BASE_URL,
     generatedAt: nowIso,
-    stats: { totalActive: richEntries.length, donmatteoVerified: verifiedSorted.length, externalUpstreamOnly: extOnly },
+    feeds: {
+      tier1Strict: `${PUBLIC_BASE_URL}/blacklist.txt`,
+      tier2VerifiedMerged: `${PUBLIC_BASE_URL}/feeds/blacklist-verified.txt`,
+      mergedCompat: `${PUBLIC_BASE_URL}/feeds/blacklist-merged.txt`,
+      consensus: `${PUBLIC_BASE_URL}/feeds/blacklist-consensus.txt`,
+      tier3Max: `${PUBLIC_BASE_URL}/feeds/blacklist-max.txt`,
+      externalVerified: `${PUBLIC_BASE_URL}/feeds/external-merged.txt`,
+      externalUnverified: `${PUBLIC_BASE_URL}/feeds/external-unverified.txt`,
+      emails: `${PUBLIC_BASE_URL}/feeds/emails-blacklist.txt`,
+    },
+    stats: {
+      totalActive: richEntries.length, donmatteoVerified: verifiedSorted.length,
+      verifiedMerged: verifiedMergedSorted.length, tier2ExternalVerified: activeExtVerified.length,
+      tier3ExternalUnverified: activeExtUnverified.length, consensusCount: consensusSorted.length,
+      maxCount: maxSorted.length, systemWhitelistCount: whitelistSet.size,
+      externalUpstreamOnly: maxSorted.length - verifiedSorted.length,
+    },
     sources: { donmatteo: { name: 'DonMatteo Eco System', portalUrl: PUBLIC_BASE_URL }, external: ext.sources || [] },
     entries: richEntries,
   }, null, 2) + '\n';
 
   fs.writeFileSync(path.join(STORAGE_DIR, 'blacklist.txt'), blacklistTxt, 'utf8');
   fs.writeFileSync(path.join(FEEDS_DIR, 'blacklist-merged.txt'), mergedTxt, 'utf8');
+  fs.writeFileSync(path.join(FEEDS_DIR, 'blacklist-verified.txt'), mergedTxt, 'utf8');
+  fs.writeFileSync(path.join(FEEDS_DIR, 'blacklist-consensus.txt'), consensusTxt, 'utf8');
+  fs.writeFileSync(path.join(FEEDS_DIR, 'blacklist-max.txt'), maxTxt, 'utf8');
   fs.writeFileSync(path.join(FEEDS_DIR, 'external-merged.txt'), externalMergedTxt, 'utf8');
+  fs.writeFileSync(path.join(FEEDS_DIR, 'external-unverified.txt'), externalUnverifiedTxt, 'utf8');
   fs.writeFileSync(path.join(FEEDS_DIR, 'emails-blacklist.txt'), emailsTxt, 'utf8');
   fs.writeFileSync(path.join(FEEDS_DIR, 'blacklist.json'), richJson, 'utf8');
   fs.writeFileSync(path.join(FEEDS_DIR, 'external-sources.json'), JSON.stringify(ext, null, 2) + '\n', 'utf8');
@@ -838,15 +971,124 @@ function rebuildAllFeedsFiles() {
   scheduleGitHubMirrorSync();
 }
 
-// Instant Telegram Notification Dispatcher
+// Instant Telegram Notification Dispatcher & Outbound Webhooks
+async function dispatchWebhooks(cfg, eventName, data) {
+  const list = Array.isArray(cfg?.webhooks) ? cfg.webhooks : [];
+  for (const wh of list) {
+    if (!wh || wh.enabled === false || !/^https?:\/\//i.test(String(wh.url || ''))) continue;
+    if (Array.isArray(wh.events) && wh.events.length && !wh.events.includes(eventName) && !wh.events.includes('*')) continue;
+    try {
+      const bodyStr = JSON.stringify({ event: eventName, at: new Date().toISOString(), data });
+      const headers = { 'Content-Type': 'application/json', 'X-DM-Event': eventName };
+      if (wh.secret) headers['X-DM-Signature-256'] = `sha256=${crypto.createHmac('sha256', String(wh.secret)).update(bodyStr).digest('hex')}`;
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 5000);
+      await fetch(String(wh.url), { method: 'POST', headers, body: bodyStr, signal: ctrl.signal });
+      clearTimeout(t);
+    } catch {}
+  }
+}
+
 async function tgBotApi(method, body) {
   if (!BOT_TOKEN) return null;
-  const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
+  const res = await fetch(`${TELEGRAM_API_BASE}/bot${BOT_TOKEN}/${method}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok || !json.ok) throw new Error(json.description || `Telegram HTTP ${res.status}`);
   return json.result;
+}
+
+function buildBotLookupReply(queryRaw) {
+  const raw = String(queryRaw || '').trim().replace(/^\/check\s+/i, '').replace(/^@/, '');
+  const cleanId = raw.replace(/\D/g, '');
+  const isId = /^\d{4,15}$/.test(cleanId) && cleanId === raw;
+  const low = raw.toLowerCase();
+  const cfg = getConfig();
+  const wlList = Array.isArray(cfg?.systemWhitelist) ? cfg.systemWhitelist : [];
+  if (isId && wlList.some((w) => String(typeof w === 'object' ? w?.id : w || '').replace(/\D/g, '') === cleanId)) {
+    return {
+      text: `🛡 <b>Системный аккаунт (Белый список)</b>\nID: <code>${cleanId}</code>\nЗащищён от попадания во все фиды.`,
+      url: `${PUBLIC_BASE_URL}/#/bedolaga`,
+    };
+  }
+  const cases = getAllCases();
+  const found = cases.find((c) =>
+    (isId && (String(c.telegramId) === cleanId || (c.telegramIds || []).includes(cleanId))) ||
+    (c.usernames || []).some((u) => String(u).toLowerCase() === low) ||
+    (c.emails || []).some((e) => String(e).toLowerCase() === low)
+  );
+  if (found) {
+    let badge = '⚪ В архиве';
+    if (found.status === 'BANNED') badge = `🔴 Tier 1 — В ЧС (DonMatteo, с пруфами)${found.isRecidivist ? ` · 🔥 Рецидив ×${found.banCount}` : ''}`;
+    else if (found.status === 'APPEALED') badge = '🟣 Tier 4 — На апелляции';
+    else if (found.status === 'PENDING') badge = '🟣 Tier 4 — На проверке';
+    else if (found.status === 'UNBANNED') {
+      badge = found.unbanReasonType === 'acquitted'
+        ? '✅ Оправдан (невиновность доказана)'
+        : '📜 Ранее в ЧС · Помилован';
+    }
+    const expTxt = (found.status === 'BANNED' && found.expiresAt) ? `\n⏳ Срок до: ${String(found.expiresAt).slice(0, 10)}` : '';
+    return {
+      text: `<b>${badge}</b>\nID: <code>${escapeHtml(found.telegramId)}</code>\nКатегория: ${escapeHtml(getCategoryLabel(found.category))}${expTxt}\nПричина: ${escapeHtml(String(found.summary || '').slice(0, 200))}`,
+      url: `${PUBLIC_BASE_URL}/#/case/${found.telegramId}`,
+    };
+  }
+  const ext = kvGet('external_sources', { entries: {} });
+  const unbans = kvGet('unbans', { entries: {} });
+  const unbRec = isId ? unbans?.entries?.[cleanId] : null;
+  if (unbRec && unbRec.scope === 'all') {
+    const lbl = unbRec.unbanType === 'acquitted' ? '✅ Оправдан (невиновность доказана)' : '📜 Помилован (снят из всех баз)';
+    return { text: `<b>${lbl}</b>\nID: <code>${cleanId}</code>\nПричина: ${escapeHtml(String(unbRec.reason || '').slice(0, 180))}`, url: `${PUBLIC_BASE_URL}/#/bedolaga/${cleanId}` };
+  }
+  const extHit = isId ? ext?.entries?.[cleanId] : null;
+  if (extHit) {
+    const isVer = String(extHit.trustTier || '').toLowerCase() === 'verified' && !(unbRec && unbRec.scope === 'verified_only');
+    const srcs = (extHit.sources || []).map((s) => s.name || s.id).join(', ') || 'внешняя база';
+    const cnt = Number(extHit.sourceCount || (extHit.sources || []).length || 1);
+    const badge = isVer ? '🔵 Tier 2 — Внешний ЧС (с пруфами)' : `🟠 Tier 3 — Без строгих пруфов${cnt >= 2 ? ` (🔥 ×${cnt} баз)` : ''}`;
+    return { text: `<b>${badge}</b>\nID: <code>${cleanId}</code>\nИсточники: ${escapeHtml(srcs)}\nПричина: ${escapeHtml(String(extHit.reason || '').slice(0, 180))}`, url: `${PUBLIC_BASE_URL}/#/bedolaga/${cleanId}` };
+  }
+  return {
+    text: `🟢 <b>Не найден в ЧС</b>\nЗапрос: <code>${escapeHtml(raw)}</code>\nСовпадений в DonMatteo и внешних базах нет.`,
+    url: `${PUBLIC_BASE_URL}/#/create?${isId ? `id=${cleanId}` : `user=${encodeURIComponent(raw)}`}`,
+    createBtn: true,
+  };
+}
+
+async function handleTelegramBotMessage(msg) {
+  if (!msg?.chat) return;
+  const cid = String(msg.chat.id);
+  const fromIdStr = String(msg?.from?.id || cid).replace(/\D/g, '');
+  if (fromIdStr) {
+    const banRow = db.prepare('SELECT reason FROM platform_bans WHERE active = 1 AND (lower(ban_key) = ? OR lower(ban_key) = ? OR telegram_id = ?)').get(fromIdStr, `tg:${fromIdStr}`, fromIdStr);
+    if (banRow) {
+      await tgBotApi('sendMessage', { chat_id: cid, text: `Доступ к боту ограничен: ${banRow.reason || 'аккаунт заблокирован на платформе'}.` }).catch(() => {});
+      return;
+    }
+  }
+  const fwdUser = msg.forward_from || (msg.forward_origin?.type === 'user' ? msg.forward_origin.sender_user : null);
+  const txt = String(msg.text || msg.caption || '').trim();
+  if (/^\/(start|id|app)\b/i.test(txt)) {
+    await tgBotApi('sendMessage', {
+      chat_id: cid, parse_mode: 'HTML',
+      text: `<b>DonMatteo Eco System — VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Ваш Telegram Chat ID:</b> <code>${cid}</code>\n\nОтправьте ID, @username, email или <b>перешлите сообщение</b> для мгновенной проверки!`,
+      reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}` } }]] },
+    }).catch(() => {});
+    return;
+  }
+  const cfg = getConfig();
+  if (cfg.botLookupEnabled === false) return;
+  const query = fwdUser?.id ? String(fwdUser.id) : txt;
+  if (!query || query.length < 3 || /^\/(?!check\b)/i.test(query)) return;
+  const looksLikeLookup = Boolean(fwdUser?.id) || /^\/check\b/i.test(query) || /^\d{4,15}$/.test(query) || /^@[A-Za-z0-9_]{3,64}$/.test(query) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(query);
+  if (!looksLikeLookup) return;
+  const res = buildBotLookupReply(query);
+  await tgBotApi('sendMessage', {
+    chat_id: cid, parse_mode: 'HTML', disable_web_page_preview: true,
+    text: res.text,
+    reply_markup: { inline_keyboard: [[{ text: res.createBtn ? '⚠ Подать жалобу' : 'Открыть карточку ↗', url: res.url }]] },
+  }).catch(() => {});
 }
 
 function parseVpsAuthorLogins(raw) {
@@ -985,7 +1227,9 @@ function evaluateCaseQuorum(caseObj) {
   const cfg = getConfig();
   const gov = cfg.governance || {};
   const isAppeal = caseObj.activeIssue.type === 'appeal';
-  const quorum = Number(isAppeal ? (gov.appealQuorumScore ?? 8) : (gov.banQuorumScore ?? 6));
+  const aud = (typeof forumVpsHandler !== 'undefined' && forumVpsHandler?.getAudienceMetrics) ? forumVpsHandler.getAudienceMetrics(cfg) : { activeUsersWindow: 0, activeWeightWindow: 0, onlineAuthed: 0 };
+  const effQ = computeEffectiveQuorums(cfg, aud);
+  const quorum = isAppeal ? effQ.appealQuorum : effQ.banQuorum;
   const minRatio = Number(isAppeal ? (gov.appealMinApprovalRatio ?? 0.75) : (gov.banMinApprovalRatio ?? 0.75));
   const winMs = Number(isAppeal ? (gov.appealVotingWindowHours ?? 48) : (gov.banVotingWindowHours ?? 24)) * 3600_000;
 
@@ -1008,6 +1252,16 @@ function evaluateCaseQuorum(caseObj) {
 
   if (nextStatus) {
     caseObj.status = nextStatus;
+    if (nextStatus === 'BANNED' && evType === 'AUTO_BANNED') {
+      caseObj.banCount = (Number(caseObj.banCount) || 0) + 1;
+      caseObj.hadPastBan = true;
+      caseObj.isRecidivist = caseObj.banCount >= 2;
+      caseObj.unbanReasonType = null;
+      if (caseObj.isRecidivist && gov.autoPermanentOnRecidivism !== false) caseObj.expiresAt = null;
+    } else if (nextStatus === 'UNBANNED') {
+      caseObj.unbanReasonType = 'acquitted';
+      caseObj.expiresAt = null;
+    }
     const issNum = caseObj.activeIssue.number;
     caseObj.activeIssue = null;
     caseObj.timeline = Array.isArray(caseObj.timeline) ? caseObj.timeline : [];
@@ -1019,6 +1273,7 @@ function evaluateCaseQuorum(caseObj) {
     upsertCase(caseObj);
     rebuildAllFeedsFiles();
     broadcastSse({ type: 'case_updated', telegramId: caseObj.telegramId, status: nextStatus });
+    dispatchWebhooks(cfg, nextStatus === 'BANNED' ? 'banDecided' : 'unbanDecided', { telegramId: caseObj.telegramId, status: nextStatus, unbanReasonType: caseObj.unbanReasonType || null }).catch(() => {});
 
     if (nextStatus === 'BANNED' || nextStatus === 'UNBANNED') {
       notifyTelegramEvent(nextStatus === 'BANNED' ? 'banDecided' : 'unbanDecided', {
@@ -1035,9 +1290,18 @@ function evaluateCaseQuorum(caseObj) {
 }
 
 // External Blacklist Aggregator
-async function syncExternalSourcesNow(targetSourceId = '') {
+async function syncExternalSourcesNow(targetSourceId = '', { bypassQuarantine = false } = {}) {
   const targetId = String(targetSourceId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
   const cfg = getConfig();
+  const pol = cfg.externalPolicy || {};
+  const antiPoisonOn = pol.antiPoisonEnabled !== false && pol.quarantineOnSpike !== false;
+  const maxDeltaAbs = Math.max(10, Number(pol.maxDeltaAbs ?? 250));
+  const maxDeltaPct = Math.max(5, Number(pol.maxDeltaPct ?? 50));
+  const wlSet = new Set();
+  for (const it of (Array.isArray(cfg.systemWhitelist) ? cfg.systemWhitelist : [])) {
+    const clean = String(typeof it === 'object' ? it?.id : it || '').replace(/\D/g, '');
+    if (/^\d{4,15}$/.test(clean)) wlSet.add(clean);
+  }
   const sources = Array.isArray(cfg.externalSources) ? cfg.externalSources : [];
   const prev = kvGet('external_sources', { entries: {}, sources: [] });
   const prevById = new Map((Array.isArray(prev.sources) ? prev.sources : []).map((s) => [String(s.id || '').toLowerCase(), s]));
@@ -1102,18 +1366,46 @@ async function syncExternalSourcesNow(targetSourceId = '') {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 25000);
-      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/6.7.70' } });
+      const res = await fetch(fetchUrl, { signal: ctrl.signal, headers: { 'User-Agent': 'DonMatteo-VPS-Sync/7.0.0' } });
       clearTimeout(t);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const map = parsePayload(await res.text(), name);
+      const rawMap = parsePayload(await res.text(), name);
+      const map = new Map();
+      for (const [uid, reason] of rawMap.entries()) {
+        if (!wlSet.has(uid)) map.set(uid, reason);
+      }
+      const prevCount = Number(prevRep?.count || 0);
+      const delta = map.size - prevCount;
+      const deltaPct = prevCount > 0 ? Math.round((delta / prevCount) * 100) : 0;
+      const tierVal = String(src.trustTier || '').toLowerCase() === 'verified' ? 'verified' : 'unverified';
+      if (antiPoisonOn && prevCount >= 20 && !bypassQuarantine && delta > maxDeltaAbs && deltaPct > maxDeltaPct) {
+        const quarantine = { reason: `Резкий скачок записей (+${delta} / +${deltaPct}%)`, prevCount, incomingCount: map.size, delta, deltaPct, detectedAt: nowIso };
+        let restored = 0;
+        for (const [uid, entry] of Object.entries(prev.entries || {})) {
+          const hit = (entry.sources || []).find((s) => String(s.id || '').toLowerCase() === id);
+          if (hit) {
+            restored += 1;
+            if (!combined.has(uid)) combined.set(uid, { reason: hit.reason, sources: [hit] });
+            else {
+              const cur = combined.get(uid);
+              if (!cur.sources.some((s) => s.id === id)) cur.sources.push(hit);
+            }
+          }
+        }
+        reports.push({ ...src, id, name, trustTier: tierVal, status: 'quarantined', quarantine, count: restored, syncedAt: prevRep?.syncedAt || nowIso });
+        notifyTelegramEvent('sourceQuarantined', { url: `${PUBLIC_BASE_URL}/#/roles`, text: `🚧 <b>Карантин внешней базы «${escapeHtml(name)}»</b>\nПричина: ${escapeHtml(quarantine.reason)}\nОставлен безопасный кэш: ${restored} ID.` });
+        dispatchWebhooks(cfg, 'sourceQuarantined', { sourceId: id, sourceName: name, quarantine }).catch(() => {});
+        continue;
+      }
       for (const [uid, reason] of map.entries()) {
-        if (!combined.has(uid)) combined.set(uid, { reason, sources: [{ id, name, reason }] });
+        const item = { id, name, reason, trustTier: tierVal };
+        if (!combined.has(uid)) combined.set(uid, { reason, sources: [item] });
         else {
           const cur = combined.get(uid);
-          if (!cur.sources.some((s) => s.id === id)) cur.sources.push({ id, name, reason });
+          if (!cur.sources.some((s) => s.id === id)) cur.sources.push(item);
         }
       }
-      reports.push({ ...src, id, name, status: 'ok', count: map.size, syncedAt: nowIso });
+      reports.push({ ...src, id, name, trustTier: tierVal, status: 'ok', count: map.size, syncedAt: nowIso });
     } catch (err) {
       let restored = 0;
       for (const [uid, entry] of Object.entries(prev.entries || {})) {
@@ -1127,8 +1419,52 @@ async function syncExternalSourcesNow(targetSourceId = '') {
     }
   }
 
+  // Attach trustTier, consensus & health score per source
+  const consensusMin = Math.max(2, Number(pol.consensusMinSources || 2));
   const entriesObj = {};
-  for (const uid of Array.from(combined.keys()).sort((a, b) => Number(a) - Number(b))) entriesObj[uid] = combined.get(uid);
+  for (const uid of Array.from(combined.keys()).sort((a, b) => Number(a) - Number(b))) {
+    const cur = combined.get(uid);
+    const verifiedSources = (cur.sources || []).filter((s) => s.trustTier === 'verified').map((s) => s.name);
+    const unverifiedSources = (cur.sources || []).filter((s) => s.trustTier !== 'verified').map((s) => s.name);
+    const sourceCount = new Set((cur.sources || []).map((s) => String(s.id || s.name).toLowerCase())).size || 1;
+    entriesObj[uid] = { ...cur, verifiedSources, unverifiedSources, sourceCount, trustTier: verifiedSources.length > 0 ? 'verified' : 'unverified', consensus: sourceCount >= consensusMin };
+  }
+  const allCasesH = getAllCases();
+  const unbansH = kvGet('unbans', { entries: {} });
+  const dmBanSet = new Set();
+  const dmAcqSet = new Set();
+  const dmPardSet = new Set();
+  for (const c of allCasesH) {
+    const cIds = normalizeTelegramIds([c.telegramId, ...(c.telegramIds || [])]);
+    if (c.status === 'BANNED' || c.status === 'APPEALED') cIds.forEach((x) => dmBanSet.add(x));
+    else if (c.status === 'UNBANNED') { if (c.unbanReasonType === 'acquitted') cIds.forEach((x) => dmAcqSet.add(x)); else cIds.forEach((x) => dmPardSet.add(x)); }
+  }
+  for (const [uid, rec] of Object.entries(unbansH?.entries || {})) {
+    if (rec?.unbanType === 'acquitted') dmAcqSet.add(uid); else if (rec?.unbanType === 'pardoned') dmPardSet.add(uid);
+  }
+  for (const rep of reports) {
+    const sid = String(rep.id || '').toLowerCase();
+    let total = 0, just = 0, proofs = 0, confirmedByDonMatteo = 0, acquittedCount = 0, pardonedCount = 0, overlapCount = 0;
+    for (const [uid, ent] of Object.entries(entriesObj)) {
+      const hit = (ent.sources || []).find((s) => String(s.id || '').toLowerCase() === sid);
+      if (!hit) continue;
+      total += 1;
+      const rs = String(hit.reason || '');
+      if (rs.length >= 4 && !/^бан из /i.test(rs)) just += 1;
+      if (/https?:\/\//i.test(rs)) proofs += 1;
+      if (dmBanSet.has(uid)) confirmedByDonMatteo += 1;
+      if (dmAcqSet.has(uid)) acquittedCount += 1;
+      if (dmPardSet.has(uid)) pardonedCount += 1;
+      if (ent.sourceCount >= 2) overlapCount += 1;
+    }
+    const justifiedPct = total ? Math.round((just / total) * 100) : 0;
+    const proofUrlPct = total ? Math.round((proofs / total) * 100) : 0;
+    const overlapPct = total ? Math.round((overlapCount / total) * 100) : 0;
+    const acquittedPct = total ? Math.round((acquittedCount / total) * 100) : 0;
+    const score = Math.max(0, Math.min(100, Math.round(justifiedPct * 0.4 + proofUrlPct * 0.4 + Math.min(20, confirmedByDonMatteo * 5 + overlapPct * 0.2)) - Math.min(40, Math.round(acquittedPct * 2))));
+    rep.quality = { total, justifiedCount: just, justifiedPct, withProofUrlCount: proofs, proofUrlPct };
+    rep.health = { score, grade: score >= 85 ? 'A' : (score >= 65 ? 'B' : (score >= 45 ? 'C' : 'D')), confirmedByDonMatteo, acquittedCount, pardonedCount, overlapCount, overlapPct, acquittedPct };
+  }
   const result = { generatedAt: nowIso, totalUnique: combined.size, sources: reports, entries: entriesObj };
   kvSet('external_sources', result);
   rebuildAllFeedsFiles();
@@ -1146,7 +1482,11 @@ function scheduleGitHubMirrorSync() {
       const files = [
         ['blacklist.txt', fs.readFileSync(path.join(STORAGE_DIR, 'blacklist.txt'), 'utf8')],
         ['feeds/blacklist-merged.txt', fs.readFileSync(path.join(FEEDS_DIR, 'blacklist-merged.txt'), 'utf8')],
+        ['feeds/blacklist-verified.txt', fs.readFileSync(path.join(FEEDS_DIR, 'blacklist-verified.txt'), 'utf8')],
+        ['feeds/blacklist-consensus.txt', fs.readFileSync(path.join(FEEDS_DIR, 'blacklist-consensus.txt'), 'utf8')],
+        ['feeds/blacklist-max.txt', fs.readFileSync(path.join(FEEDS_DIR, 'blacklist-max.txt'), 'utf8')],
         ['feeds/external-merged.txt', fs.readFileSync(path.join(FEEDS_DIR, 'external-merged.txt'), 'utf8')],
+        ['feeds/external-unverified.txt', fs.readFileSync(path.join(FEEDS_DIR, 'external-unverified.txt'), 'utf8')],
         ['feeds/emails-blacklist.txt', fs.readFileSync(path.join(FEEDS_DIR, 'emails-blacklist.txt'), 'utf8')],
         ['feeds/blacklist.json', fs.readFileSync(path.join(FEEDS_DIR, 'blacklist.json'), 'utf8')],
         ['data/index.json', JSON.stringify(buildIndexJson(), null, 2) + '\n'],
@@ -1157,7 +1497,7 @@ function scheduleGitHubMirrorSync() {
       for (const [repoPath, content] of files) {
         let sha = null;
         const getRes = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.70' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'DonMatteo-VPS-Mirror/7.0.0' },
         });
         if (getRes.ok) {
           const prev = await getRes.json();
@@ -1167,7 +1507,7 @@ function scheduleGitHubMirrorSync() {
         }
         await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${repoPath}`, {
           method: 'PUT',
-          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/6.7.70' },
+          headers: { Authorization: `Bearer ${GITHUB_REPO_TOKEN}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'DonMatteo-VPS-Mirror/7.0.0' },
           body: JSON.stringify({
             message: `chore(vps-mirror): sync ${repoPath}`,
             content: Buffer.from(content, 'utf8').toString('base64'),
@@ -1230,8 +1570,10 @@ async function importFromSeedAndGitHub(forceGitHub = false) {
         }
       }
     }
+    const mig = importVercelDataFromSeed(db, SEED_DIR, process.env.PRIVATE_DATA_KEY || JWT_SECRET);
     kvSet('bootstrapped_v1', true);
     console.log(`[IMPORT] Imported ${importedCases} case(s), roles, links, notifications & evidence files from repository seed.`);
+    console.log(`[IMPORT] Lossless v7.0.0 migration: pubTopics=${mig.publicTopics}, privTopics=${mig.privateTopics}, posts=${mig.posts}, reports=${mig.reports}, inboxEvents=${mig.inboxEvents}, privateReqs=${mig.privateRequests}, users=${mig.users}, bans=${mig.bans}, auditLogs=${mig.auditLogs}`);
   }
 
   // Optionally pull live open issues, comments, reactions & pending role/source requests from GitHub API!
@@ -1239,7 +1581,7 @@ async function importFromSeedAndGitHub(forceGitHub = false) {
     try {
       const ghHeaders = {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'DonMatteo-VPS-Importer/6.7.70',
+        'User-Agent': 'DonMatteo-VPS-Importer/7.0.0',
         ...(GITHUB_REPO_TOKEN ? { Authorization: `Bearer ${GITHUB_REPO_TOKEN}` } : {}),
       };
       const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/issues?state=open&per_page=100`, { headers: ghHeaders });
@@ -1377,23 +1719,48 @@ function readJsonBody(req, maxBytes = 15 * 1024 * 1024) {
   });
 }
 
+const forumVpsHandler = createForumVpsHandler({
+  db, getConfig, getRoles, getAllCases, resolveCallerAuth, resolveUserPermissions,
+  readJsonBody, broadcastSse, evidenceDir: EVIDENCE_DIR, publicBaseUrl: PUBLIC_BASE_URL, notifyTelegramEvent,
+});
+
 // ============================================================================
 // 7. HTTP Server Router (Static Portal + Real-Time VPS API + Auth)
 // ============================================================================
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', PUBLIC_BASE_URL);
   const p = url.pathname;
+  const reqOrigin = String(req.headers.origin || '').trim();
+  const corsHeaders = {
+    'Access-Control-Allow-Origin': reqOrigin || '*',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, If-None-Match',
+    'Access-Control-Expose-Headers': 'ETag',
+    'Vary': 'Origin',
+  };
 
   const json = (status, obj) => {
     res.writeHead(status, {
+      ...corsHeaders,
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
     });
     res.end(JSON.stringify(obj));
   };
+  if (req.method === 'OPTIONS') { res.writeHead(204, corsHeaders); res.end(); return; }
   const redirect = (loc) => { res.writeHead(302, { Location: loc }); res.end(); };
 
   try {
+    // 0) Forum, Smart Live Pulse, Unified Inbox, Private Requests, Presence, Audience, Audit & Admin Users
+    if (p === '/bot/webhook' && req.method === 'POST') {
+      if (TELEGRAM_WEBHOOK_SECRET && !verifyWebhookSecretHeader(req, TELEGRAM_WEBHOOK_SECRET)) {
+        return json(401, { ok: false, error: 'Invalid webhook secret token' });
+      }
+      const upd = await readJsonBody(req, 128 * 1024).catch(() => ({}));
+      if (upd?.message) await handleTelegramBotMessage(upd.message);
+      return json(200, { ok: true });
+    }
+    if (await forumVpsHandler.handle(req, res, url, json)) return;
     // ------------------------------------------------------------------------
     // A) Health & VPS Mode Auto-Detection
     // ------------------------------------------------------------------------
@@ -1408,6 +1775,7 @@ const server = http.createServer(async (req, res) => {
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
         githubMirrorEnabled: SYNC_TO_GITHUB,
+        quorums: computeEffectiveQuorums(getConfig(), forumVpsHandler.getAudienceMetrics(getConfig())),
         redirectUri: `${PUBLIC_BASE_URL}/auth/telegram/callback`,
         githubRedirectUri: `${PUBLIC_BASE_URL}/auth/github/callback`,
       });
@@ -1892,6 +2260,10 @@ const server = http.createServer(async (req, res) => {
           const extInfo = ext?.entries?.[tgId] || body?.externalInfo || null;
           const nowExt = new Date().toISOString();
           const finalExtNote = note || 'Бан из сторонних баз снят напрямую администратором (без апелляции)';
+          const scope = body?.scope === 'verified_only' ? 'verified_only' : 'all';
+          const unbanType = ['acquitted', 'pardoned', 'verified_only'].includes(body?.unbanType)
+            ? body.unbanType
+            : (scope === 'verified_only' ? 'verified_only' : 'pardoned');
           const unbansStore = kvGet('unbans', { version: 1, updatedAt: null, entries: {} });
           unbansStore.entries = unbansStore.entries && typeof unbansStore.entries === 'object' ? unbansStore.entries : {};
           unbansStore.entries[tgId] = {
@@ -1899,20 +2271,24 @@ const server = http.createServer(async (req, res) => {
             at: nowExt,
             actor: actorName,
             reason: finalExtNote,
+            scope,
+            unbanReasonType: unbanType,
             originalReason: String(extInfo?.reason || '').slice(0, 260),
             sources: Array.isArray(extInfo?.sources) ? extInfo.sources.map((s) => s.name || s.id) : [],
           };
           unbansStore.updatedAt = nowExt;
           kvSet('unbans', unbansStore);
           rebuildAllFeedsFiles();
-          broadcastSse({ type: 'feed_updated', telegramId: tgId, status: 'UNBANNED' });
+          forumVpsHandler.recordAuditLog({ actor: actorName, action: 'staff.unban_external', target: tgId, summary: `Прямой разбан из внешних баз (${unbanType}/${scope}) · ID ${tgId}${note ? ` — ${note}` : ''}`, meta: { scope, unbanType, reason: finalExtNote } });
+          dispatchWebhooks(getConfig(), 'unbanDecided', { telegramId: tgId, actor: actorName, scope, unbanReasonType: unbanType, external: true, reason: finalExtNote }).catch(() => {});
+          broadcastSse({ type: 'feed_updated', telegramId: tgId, status: 'UNBANNED', unbanReasonType: unbanType, scope });
           notifyTelegramEvent('unbanDecided', {
             telegramId: tgId,
             category: 'appeals',
             url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/bedolaga/${tgId}`,
-            text: `<b>Бан из сторонних баз снят напрямую</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Telegram ID:</b> <code>${escapeHtml(tgId)}</code>\n<b>Решение:</b> @${escapeHtml(actorName)}${note ? `\n<i>«${escapeHtml(note)}»</i>` : ''}`,
+            text: `<b>Бан из сторонних баз снят напрямую</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Telegram ID:</b> <code>${escapeHtml(tgId)}</code>\n<b>Тип:</b> ${unbanType === 'acquitted' ? 'Оправдан (невиновность доказана)' : (scope === 'verified_only' ? 'Только базы с пруфами' : 'Помилован')}\n<b>Решение:</b> @${escapeHtml(actorName)}${note ? `\n<i>«${escapeHtml(note)}»</i>` : ''}`,
           });
-          return json(200, { ok: true, status: 'UNBANNED', createdFromExternal: true, unbans: unbansStore });
+          return json(200, { ok: true, status: 'UNBANNED', createdFromExternal: true, scope, unbanReasonType: unbanType, unbans: unbansStore });
         }
 
         if (!caseObj) return json(404, { ok: false, error: 'Кейс не найден' });
@@ -1952,16 +2328,32 @@ const server = http.createServer(async (req, res) => {
           : ((cmd === '/ban' || (cmd === '/approve' && !wasAppeal) || (cmd === '/deny' && wasAppeal)) ? 'BANNED' : 'REJECTED');
         const evType = nextStatus === 'UNBANNED' ? `${prefix}_UNBANNED` : (cmd === '/deny' && wasAppeal ? `${prefix}_APPEAL_DENIED` : (nextStatus === 'BANNED' ? `${prefix}_BANNED` : `${prefix}_REJECTED`));
 
+        const caseObj_unbanType = body?.unbanType === 'acquitted' ? 'acquitted' : (body?.unbanType === 'pardoned' ? 'pardoned' : (wasAppeal ? 'acquitted' : 'pardoned'));
+        const durDays = Math.max(0, Math.min(3650, Number(body?.durationDays || 0)));
+        const govCfg = getConfig().governance || {};
         caseObj.status = nextStatus;
         caseObj.activeIssue = null;
-        caseObj.hadPastBan = Boolean(caseObj.hadPastBan || nextStatus === 'BANNED');
+        if (nextStatus === 'BANNED' && cmd !== '/deny') {
+          caseObj.banCount = (Number(caseObj.banCount) || 0) + 1;
+          caseObj.hadPastBan = true;
+          caseObj.isRecidivist = caseObj.banCount >= 2;
+          caseObj.unbanReasonType = null;
+          caseObj.expiresAt = (caseObj.isRecidivist && govCfg.autoPermanentOnRecidivism !== false)
+            ? null
+            : (durDays > 0 ? new Date(Date.now() + durDays * 86400_000).toISOString() : null);
+        } else if (nextStatus === 'UNBANNED') {
+          caseObj.unbanReasonType = caseObj_unbanType;
+          caseObj.expiresAt = null;
+        }
         caseObj.updatedAt = nowIso;
-        const verdictEv = { eventKey: `staff-${Date.now()}`, type: evType, at: nowIso, actor: actorName, note: note || 'Решение вынесено через панель управления' };
+        const verdictEv = { eventKey: `staff-${Date.now()}`, type: evType, at: nowIso, actor: actorName, note: note || 'Решение вынесено через панель управления', unbanReasonType: caseObj.unbanReasonType || null, expiresAt: caseObj.expiresAt || null };
         caseObj.lastVerdict = { ...verdictEv };
         caseObj.timeline.push(verdictEv);
         upsertCase(caseObj);
         rebuildAllFeedsFiles();
-        broadcastSse({ type: 'case_updated', telegramId: tgId, status: nextStatus, lastVerdict: verdictEv });
+        forumVpsHandler.recordAuditLog({ actor: actorName, action: nextStatus === 'UNBANNED' ? (caseObj_unbanType === 'acquitted' ? 'case_acquit' : 'case_pardon') : 'case_decision', target: tgId, summary: `${evType} · ID ${tgId}${caseObj.expiresAt ? ` до ${caseObj.expiresAt.slice(0, 10)}` : ''}${note ? ` — ${note}` : ''}` });
+        dispatchWebhooks(getConfig(), nextStatus === 'BANNED' ? 'banDecided' : 'unbanDecided', { telegramId: tgId, status: nextStatus, unbanReasonType: caseObj.unbanReasonType || null, expiresAt: caseObj.expiresAt || null, isRecidivist: Boolean(caseObj.isRecidivist), actor: actorName }).catch(() => {});
+        broadcastSse({ type: 'case_updated', telegramId: tgId, status: nextStatus, lastVerdict: verdictEv, unbanReasonType: caseObj.unbanReasonType, expiresAt: caseObj.expiresAt, banCount: caseObj.banCount, isRecidivist: caseObj.isRecidivist });
 
         if (nextStatus === 'BANNED' || nextStatus === 'UNBANNED') {
           const allCaseIds = normalizeTelegramIds([tgId, ...(Array.isArray(caseObj.telegramIds) ? caseObj.telegramIds : [])]);
@@ -1978,7 +2370,16 @@ const server = http.createServer(async (req, res) => {
             text: `<b>${nextStatus === 'BANNED' ? 'Вынесен бан (в ЧС)' : 'Бан снят (Разбанен)'}</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Telegram ID:</b> <code>${idDisplay}</code>${userPart}\n<b>Решение:</b> @${escapeHtml(actorName)}${note ? `\n<i>«${escapeHtml(note)}»</i>` : ''}`,
           });
         }
-        return json(200, { ok: true, status: nextStatus, lastVerdict: verdictEv, updatedAt: nowIso });
+        return json(200, {
+          ok: true,
+          status: nextStatus,
+          lastVerdict: verdictEv,
+          unbanReasonType: caseObj.unbanReasonType || null,
+          expiresAt: caseObj.expiresAt || null,
+          banCount: Number(caseObj.banCount || 0),
+          isRecidivist: Boolean(caseObj.isRecidivist),
+          updatedAt: nowIso,
+        });
       }
 
 
@@ -2014,36 +2415,48 @@ const server = http.createServer(async (req, res) => {
         const body = await readJsonBody(req, 2 * 1024 * 1024);
         const items = Array.isArray(body?.items) ? body.items : (Array.isArray(body?.telegramIds) ? body.telegramIds.map((id) => ({ telegramId: id })) : []);
         const reason = String(body?.reason || '').trim() || 'Массовый разбан администратором';
+        const defaultScope = (body?.scope === 'verified_only' || body?.unbanType === 'verified_only') ? 'verified_only' : 'all';
+        const defaultUnbanType = body?.unbanType === 'acquitted' ? 'acquitted' : (defaultScope === 'verified_only' ? 'verified_only' : 'pardoned');
         const nowBulk = new Date().toISOString();
-        const unbansStore = kvGet('unbans', { version: 1, updatedAt: null, entries: {} });
+        const unbansStore = kvGet('unbans', { version: 2, updatedAt: null, entries: {} });
+        unbansStore.version = 2;
         unbansStore.entries = unbansStore.entries && typeof unbansStore.entries === 'object' ? unbansStore.entries : {};
 
         let count = 0;
         for (const it of items) {
           const cid = String(typeof it === 'object' ? it?.telegramId : it).replace(/\D/g, '');
           if (!/^\d{5,15}$/.test(cid)) continue;
+          const itemScope = (typeof it === 'object' && (it?.scope === 'all' || it?.scope === 'verified_only')) ? it.scope : defaultScope;
           unbansStore.entries[cid] = {
             telegramId: cid,
             at: nowBulk,
             actor: actorName,
             reason,
+            scope: itemScope,
+            unbanType: itemScope === 'verified_only' ? 'verified_only' : defaultUnbanType,
             originalReason: String(it?.originalReason || '').slice(0, 260),
             sources: Array.isArray(it?.sources) ? it.sources.slice(0, 8) : [],
           };
-          const localCase = getCaseById(cid);
-          if (localCase && (localCase.status === 'BANNED' || localCase.status === 'APPEALED')) {
-            localCase.status = 'UNBANNED';
-            localCase.hadPastBan = true;
-            localCase.activeIssue = null;
-            localCase.updatedAt = nowBulk;
-            localCase.timeline.push({ eventKey: `bulk-unban-${Date.now()}-${cid}`, type: 'ADMIN_UNBANNED', at: nowBulk, actor: actorName, note: reason });
-            upsertCase(localCase);
+          if (itemScope === 'all') {
+            const localCase = getCaseById(cid);
+            if (localCase && (localCase.status === 'BANNED' || localCase.status === 'APPEALED')) {
+              localCase.status = 'UNBANNED';
+              localCase.hadPastBan = true;
+              localCase.unbanReasonType = defaultUnbanType === 'acquitted' ? 'acquitted' : 'pardoned';
+              localCase.expiresAt = null;
+              localCase.activeIssue = null;
+              localCase.updatedAt = nowBulk;
+              localCase.timeline.push({ eventKey: `bulk-unban-${Date.now()}-${cid}`, type: 'ADMIN_UNBANNED', at: nowBulk, actor: actorName, note: reason });
+              upsertCase(localCase);
+            }
           }
           count += 1;
         }
         unbansStore.updatedAt = nowBulk;
         kvSet('unbans', unbansStore);
         rebuildAllFeedsFiles();
+        forumVpsHandler.recordAuditLog({ actor: actorName, action: 'bulk_unban', target: `${count} ID`, summary: `Массовый разбан (${defaultUnbanType}): ${count} ID — ${reason}` });
+        dispatchWebhooks(getConfig(), 'unbanDecided', { bulk: true, count, scope: defaultScope, unbanType: defaultUnbanType }).catch(() => {});
         broadcastSse({ type: 'feed_updated', bulkUnbannedCount: count });
         return json(200, { ok: true, count, unbans: unbansStore });
       }
@@ -2327,6 +2740,7 @@ const server = http.createServer(async (req, res) => {
           if (op === 'assign') next.assignments[target] = roleId;
         }
         kvSet('roles', next);
+        forumVpsHandler.recordAuditLog({ actor: actorName, action: 'update_roles', target: body?.targetLogin || 'roles', summary: `Обновление ролей (${op || 'full'})` });
         scheduleGitHubMirrorSync();
         broadcastSse({ type: 'config_updated' });
         return json(200, { ok: true, roles: next });
@@ -2344,24 +2758,57 @@ const server = http.createServer(async (req, res) => {
           if (!perms.canManageSources && !(body?.fromSourceRequest && perms.canApproveSourceRequests)) return json(403, { ok: false, error: 'Нет прав на внешние списки' });
           next.externalSources = body.externalSources;
         }
-        if (body.governance !== undefined || body.notificationBotUrl !== undefined || body.mandatoryNotifications !== undefined || body.githubClientId !== undefined || body.telegramBotUsername !== undefined || body.telegramMiniAppEnabled !== undefined) {
+        const SETTINGS_KEYS = ['governance', 'notificationBotUrl', 'mandatoryNotifications', 'githubClientId', 'oauthWorkerUrl', 'telegramAuthUrl', 'telegramBotUsername', 'telegramMiniAppEnabled', 'serviceName', 'shortName', 'pagesUrl', 'systemWhitelist', 'externalPolicy', 'webhooks', 'botLookupEnabled'];
+        if (SETTINGS_KEYS.some((k) => body[k] !== undefined)) {
           if (!perms.canManageSettings) return json(403, { ok: false, error: 'Нет прав на настройки' });
-          for (const k of ['governance', 'notificationBotUrl', 'mandatoryNotifications', 'githubClientId', 'oauthWorkerUrl', 'telegramBotUsername', 'telegramMiniAppEnabled']) {
-            if (body[k] !== undefined) next[k] = k === 'governance' ? { ...(cur.governance || {}), ...body.governance } : body[k];
+          for (const k of SETTINGS_KEYS) {
+            if (body[k] !== undefined) {
+              if (k === 'governance') next[k] = { ...(cur.governance || {}), ...body.governance };
+              else if (k === 'externalPolicy') next[k] = { ...(cur.externalPolicy || {}), ...body.externalPolicy };
+              else next[k] = body[k];
+            }
           }
         }
+        if (body.forumConfig !== undefined) {
+          if (!perms.canManageForumCategories && !perms.canManageSettings && !perms.canManageRoles) {
+            return json(403, { ok: false, error: 'Нет прав на настройки форума' });
+          }
+          next.forumConfig = { ...(cur.forumConfig || {}), ...body.forumConfig };
+        }
         kvSet('config', next);
+        forumVpsHandler.recordAuditLog({ actor: actorName, action: 'update_config', target: Object.keys(body || {}).join(','), summary: `Обновлены настройки: ${Object.keys(body || {}).join(', ')}` });
         if (body.externalSources !== undefined) syncExternalSourcesNow().catch(() => {});
         else rebuildAllFeedsFiles();
         broadcastSse({ type: 'config_updated' });
         return json(200, { ok: true, config: getConfig() });
       }
 
-      if (p === '/api/vps/sync-sources' && req.method === 'POST') {
-        if (!perms.canApproveSourceRequests && !perms.canManageRoles) return json(403, { ok: false, error: 'Синхронизация доступна только проверяющим заявки на базы и главному администратору' });
+      if ((p === '/api/admin/webhooks/test' || p === '/api/vps/admin/webhooks/test') && req.method === 'POST') {
+        if (!perms.canManageSettings && !perms.canManageRoles) return json(403, { ok: false, error: 'Нет прав на проверку webhook' });
+        const body = await readJsonBody(req, 16 * 1024);
+        const targetUrl = String(body?.url || '').trim();
+        if (!/^https?:\/\//i.test(targetUrl)) return json(400, { ok: false, error: 'Некорректный URL webhook' });
+        const payload = JSON.stringify({ event: 'webhook.test', at: new Date().toISOString(), data: { message: 'DonMatteo VPN Blacklist test event' } });
+        const headers = { 'Content-Type': 'application/json', 'X-DM-Event': 'webhook.test' };
+        if (body?.secret) headers['X-DM-Signature-256'] = `sha256=${crypto.createHmac('sha256', String(body.secret)).update(payload).digest('hex')}`;
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 5000);
+          const wr = await fetch(targetUrl, { method: 'POST', headers, body: payload, signal: ctrl.signal });
+          clearTimeout(t);
+          return json(200, { ok: wr.ok, status: wr.status });
+        } catch (err) {
+          return json(200, { ok: false, status: 0, error: err.message });
+        }
+      }
+
+      if ((p === '/api/vps/sync-sources' || p === '/api/admin/sync-sources') && req.method === 'POST') {
+        if (!perms.canManageSources && !perms.canApproveSourceRequests && !perms.canManageRoles) return json(403, { ok: false, error: 'Синхронизация доступна только управляющим базами, проверяющим заявки и главному администратору' });
         const body = await readJsonBody(req, 16 * 1024).catch(() => ({}));
-        const result = await syncExternalSourcesNow(body?.sourceId || '');
-        return json(200, { ok: true, totalUnique: result.totalUnique, sourceId: body?.sourceId || 'all' });
+        const bypassQuarantine = Boolean(body?.bypassQuarantine);
+        const result = await syncExternalSourcesNow(body?.sourceId || '', { bypassQuarantine });
+        if (bypassQuarantine) forumVpsHandler.recordAuditLog({ actor: actorName, action: 'source_quarantine_approve', target: body?.sourceId || 'all', summary: `Одобрено обновление базы из карантина: ${body?.sourceId || 'all'}` });
+        return json(200, { ok: true, totalUnique: result.totalUnique, sourceId: body?.sourceId || 'all', sources: result.sources });
       }
 
       // 8. Notifications Save / Get / Instant Test
@@ -2388,6 +2835,12 @@ const server = http.createServer(async (req, res) => {
             unbanDecided: body?.events?.unbanDecided !== false,
             externalSync: Boolean(body?.events?.externalSync),
             incomingRequest: body?.events?.incomingRequest !== false,
+            forumReply: body?.events?.forumReply !== false,
+            forumMention: body?.events?.forumMention !== false,
+            forumSolution: body?.events?.forumSolution !== false,
+            forumCategoryTopic: Boolean(body?.events?.forumCategoryTopic),
+            forumModerationReport: body?.events?.forumModerationReport !== false,
+            caseComment: body?.events?.caseComment !== false,
           },
           categories: Array.isArray(body?.categories) ? body.categories.map((c) => sanitizeSlug(c)) : [],
           watchedIds: Array.isArray(body?.watchedIds) ? body.watchedIds.map((x) => String(x).replace(/\D/g, '')).filter((x) => /^\d{5,15}$/.test(x)) : [],
@@ -2452,11 +2905,28 @@ async function bootVps() {
     console.log(`[DonMatteo VPN Blacklist VPS v${APP_VERSION}] Running on :${PORT} | Public: ${PUBLIC_BASE_URL} | Mirror->GH: ${SYNC_TO_GITHUB}`);
   });
 
-  // Periodic Judge every 5 minutes (closes expired voting/appeal windows)
+  // Periodic Judge & Temp-Ban Expiry every 5 minutes
   setInterval(() => {
+    const nowMs = Date.now();
+    let changedExp = false;
     for (const c of getAllCases()) {
+      if (c.status === 'BANNED' && c.expiresAt && (Date.parse(c.expiresAt) || Infinity) <= nowMs) {
+        c.status = 'UNBANNED';
+        c.hadPastBan = true;
+        c.unbanReasonType = 'pardoned';
+        const oldExp = c.expiresAt;
+        c.expiresAt = null;
+        c.timeline = Array.isArray(c.timeline) ? c.timeline : [];
+        c.timeline.push({ eventKey: `temp-ban-exp-${oldExp}`, type: 'TEMP_BAN_EXPIRED', at: new Date(nowMs).toISOString(), actor: 'DonMatteo Blacklist Judge', note: 'Срок временного бана истёк — автоматическое снятие (помилован)' });
+        c.updatedAt = new Date(nowMs).toISOString();
+        upsertCase(c);
+        changedExp = true;
+        broadcastSse({ type: 'case_updated', telegramId: c.telegramId, status: 'UNBANNED', unbanReasonType: 'pardoned' });
+        dispatchWebhooks(getConfig(), 'unbanDecided', { telegramId: c.telegramId, status: 'UNBANNED', unbanReasonType: 'pardoned', reason: 'TEMP_BAN_EXPIRED' }).catch(() => {});
+      }
       if (c.activeIssue) evaluateCaseQuorum(c);
     }
+    if (changedExp) rebuildAllFeedsFiles();
   }, 5 * 60_000).unref();
 
   // Periodic External Blacklist Sync every 4 hours
@@ -2479,39 +2949,8 @@ async function bootVps() {
           for (const upd of (Array.isArray(updates) ? updates : [])) {
             offset = upd.update_id + 1;
             const msg = upd.message;
-            if (!msg?.chat || !msg?.text) continue;
-            const fromIdStr = String(msg?.from?.id || msg?.chat?.id || '').replace(/\D/g, '');
-            if (fromIdStr) {
-              let usersStoreW = kvGet('users', null);
-              if (!usersStoreW) {
-                try { usersStoreW = JSON.parse(fs.readFileSync(path.join(SEED_DIR, 'data', 'users.json'), 'utf8').replace(/^\uFEFF/, '')); }
-                catch { usersStoreW = { bans: {} }; }
-              }
-              const bansMapW = usersStoreW?.bans || {};
-              const unameW = String(msg?.from?.username || '').replace(/^@+/, '').trim().toLowerCase();
-              const hitBanW = Object.entries(bansMapW).find(([k, rec]) => {
-                if (!rec || rec.active === false) return false;
-                const kl = String(k || '').replace(/^@+/, '').trim().toLowerCase();
-                if (kl === fromIdStr || kl === `tg:${fromIdStr}` || (unameW && kl === unameW)) return true;
-                if (rec.telegramId && String(rec.telegramId).replace(/\D/g, '') === fromIdStr) return true;
-                return false;
-              })?.[1] || null;
-              if (hitBanW) {
-                await tgBotApi('sendMessage', {
-                  chat_id: String(msg.chat.id),
-                  text: `Доступ к боту и сервису ограничен: ${hitBanW.reason || 'аккаунт заблокирован на платформе'}.`,
-                }).catch(() => {});
-                continue;
-              }
-            }
-            if (/^\/(start|id|app)\b/i.test(String(msg.text).trim())) {
-              const cid = String(msg.chat.id);
-              await tgBotApi('sendMessage', {
-                chat_id: cid, parse_mode: 'HTML',
-                text: `<b>DonMatteo Eco System — VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Ваш Telegram Chat ID:</b> <code>${cid}</code>`,
-                reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}` } }]] },
-              }).catch(() => {});
-            }
+            if (!msg?.chat) continue;
+            await handleTelegramBotMessage(msg);
           }
         } catch { await new Promise((r) => setTimeout(r, 4000)); }
       }

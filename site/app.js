@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v6.7.70
+ *  DonMatteo Eco System — VPN Blacklist — Community Blacklist Platform Engine v7.0.0
  *  - Same-Folder & Same-Branch Proof Merging + Multi-Reporter Tracking (`reporters[]`)
  *  - Multi-Source External Blacklist Aggregator (BEDOLAGA-DEV + Custom Lists)
  *  - Working Bell Modal, Telegram Bot Link & Admin Mandatory Role Notifications
@@ -56,6 +56,12 @@
     { key: 'unbanDecided', label: 'Снятие бана' },
     { key: 'externalSync', label: 'Обновление внешних баз' },
     { key: 'incomingRequest', label: 'Входящие заявки (роли / списки)' },
+    { key: 'forumReply', label: 'Форум: ответы в темах' },
+    { key: 'forumMention', label: 'Форум: @упоминания' },
+    { key: 'forumSolution', label: 'Форум: лучший ответ' },
+    { key: 'forumCategoryTopic', label: 'Форум: новые темы' },
+    { key: 'forumModerationReport', label: 'Форум: жалобы на посты' },
+    { key: 'caseComment', label: 'Комментарии в кейсах ЧС' },
   ];
 
 
@@ -226,6 +232,10 @@
     pendingSourceReqCount: 0,
     myRoleRequestsCache: [],
     legacyPublicReqCount: 0,
+    audienceSummary: null,
+    adminAuditLogs: [],
+    bulkCheckFilter: 'all',
+    bulkCheckRows: [],
   };
 
   const $ = (id) => document.getElementById(id);
@@ -1489,6 +1499,11 @@
         if (!/^\d{5,15}$/.test(clean)) continue;
         map.set(clean, {
           reason: String(info.reason || 'Внешний чёрный список'),
+          trustTier: String(info.trustTier || '').toLowerCase() === 'verified' ? 'verified' : 'unverified',
+          sourceCount: Math.max(1, Number(info.sourceCount || (Array.isArray(info.sources) ? info.sources.length : 1))),
+          consensus: Boolean(info.consensus),
+          verifiedSources: Array.isArray(info.verifiedSources) ? info.verifiedSources : [],
+          unverifiedSources: Array.isArray(info.unverifiedSources) ? info.unverifiedSources : [],
           sources: Array.isArray(info.sources) ? info.sources : [{ id: 'external', name: 'External', reason: info.reason || '' }],
         });
       }
@@ -1574,6 +1589,14 @@
     const bedItemMatch = pathPart.match(/^\/bedolaga\/(\d{5,15})$/);
     if (bedItemMatch) { activateView('view-thread', 'bedolaga', 'bedolaga'); await renderThreadPage(bedItemMatch[1], true); return; }
 
+    if (pathPart === '/forum') { activateView('view-forum', 'forum', 'forum'); await window.DM_FORUM?.renderForumListView(); return; }
+    if (pathPart === '/forum/new') { activateView('view-forum-create', 'forum', 'forum'); await window.DM_FORUM?.renderForumCreateView(); return; }
+    const forumTopicMatch = pathPart.match(/^\/forum\/topic\/(\d+)$/);
+    if (forumTopicMatch) { activateView('view-forum-topic', 'forum', 'forum'); await window.DM_FORUM?.renderForumTopicView(forumTopicMatch[1]); return; }
+    const profileMatch = pathPart.match(/^\/profile\/([^/]+)$/);
+    if (profileMatch) { activateView('view-profile', 'forum', ''); await window.DM_FORUM?.renderProfileView(decodeURIComponent(profileMatch[1])); return; }
+
+    if (pathPart === '/bulk') { activateView('view-bulk', 'bulk', 'bulk'); renderBulkCheckPage(); return; }
     if (pathPart === '/bedolaga') { state.lastFeedRoute = '#/bedolaga'; activateView('view-bedolaga', 'bedolaga', 'bedolaga'); renderExternalDirectoryPage(); loadMyApplications('source-request'); return; }
 
     if (pathPart === '/create' || pathPart === '/report' || pathPart === '/appeal') {
@@ -1606,7 +1629,7 @@
   // ---------------------------------------------------------------------------
 
   // ---------------------------------------------------------------------------
-  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v6.7.70)
+  // Telegram Mini App (WebApp SDK) & Telegram Auth Integration (v7.0.0)
   // ---------------------------------------------------------------------------
   const TG_AUTH_URL_STORAGE_KEY = 'dm_vpn_blacklist_tg_auth_url_v6725';
 
@@ -1885,7 +1908,13 @@
       : getLinkedTelegramForGithub(state.user.login);
     const hasBackend = Boolean(getTelegramBackendUrl());
 
-    $('accAvatar').src = state.user.avatar_url || 'assets/dm-blacklist-128.png';
+    const accAva = $('accAvatar');
+    if (accAva) {
+      const nextSrc = state.user.avatar_url || 'assets/dm-blacklist-128.png';
+      accAva.onerror = () => accAva.classList.add('hidden');
+      accAva.src = nextSrc;
+      accAva.classList.toggle('hidden', !nextSrc);
+    }
     $('accPrimaryName').textContent = isTgMode ? (state.user.displayName || state.user.rawTelegramLogin) : `@${state.user.login}`;
     $('accRoleStatus').textContent = state.userRoleLabel ? `Роль: ${state.userRoleLabel}` : 'Роль: Участник';
     $('accAuthMethodBadge').textContent = isTgMode ? 'Вход: Telegram' : 'Вход: GitHub';
@@ -2087,6 +2116,10 @@
     state.canEditVerdictComment = Boolean(perm.canEditVerdictComment);
     state.canManageUsers = Boolean(perm.canManageUsers || perm.canBanUsers || perm.canManageRoles);
     state.canBanUsers = Boolean(perm.canBanUsers || perm.canManageRoles);
+    state.canModerateForum = Boolean(perm.canModerateForum || perm.canManageRoles);
+    state.canPinTopics = Boolean(perm.canPinTopics || perm.canModerateForum || perm.canManageRoles);
+    state.canManageForumCategories = Boolean(perm.canManageForumCategories || perm.canManageRoles);
+    state.canAccessPrivateForum = Boolean(perm.canAccessPrivateForum || perm.canModerateForum || perm.canManageRoles);
     state.assignableRoles = Array.isArray(perm.assignableRoles) ? perm.assignableRoles : [];
     state.userRoleLabel = perm.label || '';
   }
@@ -2259,7 +2292,13 @@
     if (state.user) {
       loginBtn.classList.add('hidden');
       chip.classList.remove('hidden');
-      $('userAvatar').src = state.user.avatar_url;
+      const uAva = $('userAvatar');
+      if (uAva) {
+        const nextU = state.user.avatar_url || '';
+        uAva.onerror = () => uAva.classList.add('hidden');
+        if (nextU) { uAva.src = nextU; uAva.classList.remove('hidden'); }
+        else { uAva.removeAttribute('src'); uAva.classList.add('hidden'); }
+      }
       $('userLogin').textContent = state.authMode === 'telegram' ? (state.user.linkedGithub ? `@${state.user.linkedGithub}` : (state.user.displayName || state.user.login)) : `@${state.user.login}`;
       $('userRoleBadge').textContent = state.userRoleLabel || '';
     } else {
@@ -2666,13 +2705,22 @@
       : `${state.externalSourceLabel} (${extActiveCount})`;
     const mergedDescEl = $('mergedFeedDynamicDesc');
     if (mergedDescEl) {
-      const activeExt = (state.externalSources || []).filter((x) => x.enabled !== false);
-      if (activeExt.length) {
-        const listStr = activeExt.map((x) => `${x.name} (${x.count ?? 0})`).join(', ');
-        mergedDescEl.innerHTML = `Объединяет проверенную базу DonMatteo и подключённые внешние базы (<strong>${activeExt.length}</strong>): <code>${escapeHtml(listStr)}</code>. Разбаненные по апелляции автоматически исключаются.`;
+      const activeVerifiedExt = (state.externalSources || []).filter((x) => x.enabled !== false && String(x.trustTier || '').toLowerCase() === 'verified');
+      if (activeVerifiedExt.length) {
+        const listStr = activeVerifiedExt.map((x) => `${x.name} (${x.count ?? 0})`).join(', ');
+        mergedDescEl.innerHTML = `Объединяет проверенную базу DonMatteo и внешние базы с доказательствами (<strong>${activeVerifiedExt.length}</strong>): <code>${escapeHtml(listStr)}</code>. Зеркальный путь: <code>feeds/blacklist-verified.txt</code>. Разбаненные по апелляции автоматически исключаются.`;
       } else {
-        mergedDescEl.textContent = 'Объединяет проверенную базу DonMatteo и все активные сторонние списки, подключённые в админ-панели (внешние базы пока не подключены).';
+        mergedDescEl.innerHTML = 'Объединяет проверенную базу DonMatteo и внешние базы с доказательствами (<code>trustTier: "verified"</code>, пока не подключены). Зеркальный путь: <code>feeds/blacklist-verified.txt</code>.';
       }
+    }
+    if (state.vpsMode && window.location?.origin) {
+      const origin = window.location.origin;
+      const setTxt = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+      setTxt('urlVerifiedOnly', `${origin}/blacklist.txt`);
+      setTxt('urlMergedOnly', `${origin}/feeds/blacklist-merged.txt`);
+      setTxt('urlConsensusOnly', `${origin}/feeds/blacklist-consensus.txt`);
+      setTxt('urlMaxOnly', `${origin}/feeds/blacklist-max.txt`);
+      setTxt('jsonFeedCode', `${origin}/feeds/blacklist.json`);
     }
 
     if ($('heroKickerText')) {
@@ -2727,6 +2775,100 @@
   // ---------------------------------------------------------------------------
   // VIEW 1: Feed (with Multi-Reporter Avatar Stacks & Unban History)
   // ---------------------------------------------------------------------------
+  function formatShortDateOnly(iso) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('ru-RU');
+  }
+
+  function isCaseAcquitted(c) {
+    if (!c) return false;
+    const t = String(c.unbanReasonType || c.lastVerdict?.unbanReasonType || '').toLowerCase();
+    if (t === 'acquitted') return true;
+    if (t === 'pardoned' || t === 'verified_only') return false;
+    const lvType = String(c.lastVerdict?.type || '').toUpperCase();
+    return lvType.includes('APPEAL_APPROVED') || lvType.includes('ACQUITTED');
+  }
+
+  function getUnbanBadgeHtml(c) {
+    if (!c || c.status !== 'UNBANNED') return '';
+    if (isCaseAcquitted(c)) {
+      return '<span class="badge badge-acquitted" title="Невиновность доказана через апелляцию или проверку">✓ Оправдан (невиновность доказана)</span>';
+    }
+    return '<span class="badge badge-pardoned" title="Бан снят администрацией или истёк срок; ранее находился в ЧС">📜 Ранее в ЧС · Помилован</span>';
+  }
+
+  function getTempBanAndRecidivismHtml(c) {
+    if (!c) return '';
+    const bits = [];
+    if (c.status === 'BANNED' && c.expiresAt) {
+      const ds = formatShortDateOnly(c.expiresAt);
+      if (ds) bits.push(`<span class="badge badge-tempban" title="Временный бан с автоматическим снятием">⏳ До ${escapeHtml(ds)}</span>`);
+    }
+    if (c.isRecidivist || Number(c.banCount) > 1) {
+      const cnt = Math.max(2, Number(c.banCount) || 2);
+      bits.push(`<span class="badge badge-recidivist" title="Повторное нарушение — авто-перманент">🔥 Рецидив ×${cnt}</span>`);
+    }
+    return bits.join('');
+  }
+
+  function getEffectiveQuorumsClient() {
+    const g = state.config?.governance || {};
+    const dyn = state.audienceSummary?.quorums || state.audienceSummary?.dynamicQuorum || null;
+    if (dyn && Number(dyn.banQuorum) > 0) {
+      return {
+        mode: dyn.mode || g.quorumMode || 'fixed',
+        banQuorum: Number(dyn.banQuorum) || (g.banQuorumScore ?? 6),
+        appealQuorum: Number(dyn.appealQuorum) || (g.appealQuorumScore ?? 8),
+        activeBase: Number(dyn.basisValue ?? dyn.activeBase ?? state.audienceSummary?.activeUsersWindow ?? 0),
+        windowDays: Number(dyn.windowDays || g.dynamicQuorum?.windowDays || 7),
+      };
+    }
+    const st = state.index?.stats || {};
+    if (Number(st.effectiveBanQuorum) > 0) {
+      return {
+        mode: st.quorumMode || g.quorumMode || 'fixed',
+        banQuorum: Number(st.effectiveBanQuorum) || (g.banQuorumScore ?? 6),
+        appealQuorum: Number(st.effectiveAppealQuorum) || (g.appealQuorumScore ?? 8),
+        activeBase: Number(st.quorumBasisValue ?? 0),
+        windowDays: Number(st.quorumWindowDays || g.dynamicQuorum?.windowDays || 7),
+      };
+    }
+    return {
+      mode: 'fixed',
+      banQuorum: Number(g.banQuorumScore ?? 6),
+      appealQuorum: Number(g.appealQuorumScore ?? 8),
+      activeBase: 0,
+      windowDays: Number(g.dynamicQuorum?.windowDays || 7),
+    };
+  }
+
+  function getSystemWhitelistSetClient() {
+    const set = new Set();
+    for (const item of (Array.isArray(state.config?.systemWhitelist) ? state.config.systemWhitelist : [])) {
+      const clean = String(typeof item === 'object' ? item?.id : item || '').replace(/\D/g, '');
+      if (/^\d{4,15}$/.test(clean)) set.add(clean);
+    }
+    return set;
+  }
+
+  function getSourceHealthBadgeHtml(rt) {
+    const h = rt?.health;
+    if (!h || typeof h.score !== 'number') return '';
+    const g = String(h.grade || 'C').toUpperCase();
+    const cls = g === 'A' ? 'badge-health-a' : (g === 'B' ? 'badge-health-b' : (g === 'C' ? 'badge-health-c' : 'badge-health-d'));
+    const tip = `Причины: ${h.reasonPct ?? 0}% · Пруфы: ${h.proofPct ?? 0}% · Совпад. с DM: ${h.confirmedByDonMatteo ?? 0} · Оправдано: ${h.acquittedCount ?? 0} · Помиловано: ${h.pardonedCount ?? 0} · Пересечений: ${h.overlapCount ?? 0}`;
+    return `<span class="badge ${cls}" title="${escapeHtml(tip)}">Здоровье: ${escapeHtml(g)} · ${h.score}/100</span>`;
+  }
+
+  function getSourceQuarantineHtml(src, rt) {
+    if (!rt || rt.status !== 'quarantined') return '';
+    const qInfo = rt.quarantine || {};
+    const dAbs = qInfo.deltaAbs ?? rt.quarantineDelta ?? '?';
+    const dPct = qInfo.deltaPct ?? rt.quarantineDeltaPct ?? '?';
+    return `<span class="badge badge-quarantine" title="Обновление заблокировано анти-отравлением. Работает безопасный кэш.">🚧 На карантине (+${escapeHtml(String(dAbs))} / +${escapeHtml(String(dPct))}%)</span>`;
+  }
+
   function renderFeed() {
     const listWrap = $('threadsList');
     let list = Array.isArray(state.index.cases) ? state.index.cases.slice() : [];
@@ -2813,8 +2955,10 @@
         </div>
       `;
     } else {
-      const banQuorum = state.config?.governance?.banQuorumScore ?? 6;
-      const appealQuorum = state.config?.governance?.appealQuorumScore ?? 8;
+      const eq = getEffectiveQuorumsClient();
+      const banQuorum = eq.banQuorum;
+      const appealQuorum = eq.appealQuorum;
+      const eqHint = eq.mode === 'dynamic' ? ` (авто · живых: ${eq.activeBase})` : '';
 
       listWrap.innerHTML = list
         .map((c) => {
@@ -2838,7 +2982,7 @@
           return `
             <article class="thread-card${isFeedSel ? ' bulk-selected' : ''}" data-open-thread="${escapeHtml(c.telegramId)}">
               ${(c.status === 'PENDING' || c.status === 'APPEALED') ? `
-              <div class="thread-vote-col" title="ЗА: ${scoreFor} (${pctFor}%) · ПРОТИВ: ${scoreAgainst} (${pctAgainst}%) · Кворум: ${totalScore}/${quorum}">
+              <div class="thread-vote-col" title="ЗА: ${scoreFor} (${pctFor}%) · ПРОТИВ: ${scoreAgainst} (${pctAgainst}%) · Кворум: ${totalScore}/${quorum}${eqHint}">
                 <span class="vote-arrow">ЗА</span>
                 <span class="vote-score ${scoreColor}">${pctFor}%</span>
                 <span class="vote-sub">${totalScore} / ${quorum}</span>
@@ -2849,7 +2993,7 @@
                   : (c.status === 'UNBANNED'
                     ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="8.5 12 11 14.5 15.5 9.5"/></svg>'
                     : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>')}</span>
-                <span class="verdict-svg-label">${c.status === 'BANNED' ? 'В ЧС' : (c.status === 'UNBANNED' ? 'СНЯТ' : 'ОТКЛ.')}</span>
+                <span class="verdict-svg-label">${c.status === 'BANNED' ? 'В ЧС' : (c.status === 'UNBANNED' ? (isCaseAcquitted(c) ? 'ОПРАВД.' : 'ПОМИЛ.') : 'ОТКЛ.')}</span>
               </div>`}
               <div class="thread-body">
                 <div class="thread-meta-top">
@@ -2861,7 +3005,8 @@
                   </div>
                   <div class="thread-badges">
                     <span class="badge ${meta.badge}">${meta.icon} ${meta.label}</span>
-                    ${c.status === 'UNBANNED' && c.hadPastBan ? '<span class="badge badge-amber">Ранее в ЧС</span>' : ''}
+                    ${getUnbanBadgeHtml(c)}
+                    ${getTempBanAndRecidivismHtml(c)}
                     <span class="badge badge-gray">${escapeHtml(cat.label)}</span>
                     ${(c.emails || []).length ? `<span class="badge badge-purple" title="${escapeHtml(c.emails.join(', '))}">Email: ${escapeHtml(c.emails[0])}${c.emails.length > 1 ? ` +${c.emails.length - 1}` : ''}</span>` : ''}
                     ${(() => { const sNames = getCaseExternalSourceNames(c); return sNames.length ? `<span class="badge badge-blue" title="Источник: ${escapeHtml(sNames.join(' + '))}">База: ${escapeHtml(sNames.join(' + '))}</span>` : ''; })()}
@@ -3099,6 +3244,8 @@
     if ($('lightboxCaption')) $('lightboxCaption').textContent = name || '';
     if ($('lightboxOrigLink')) $('lightboxOrigLink').href = url;
     openModal('lightboxModal');
+    img.onerror = () => img.classList.add('hidden');
+    img.classList.remove('hidden');
     img.src = url;
     if (img.complete && img.naturalWidth) {
       requestAnimationFrame(() => resetLightboxZoom(true));
@@ -3325,6 +3472,10 @@
     const avatarHtml = isTgBridge
       ? `<span class="rep-tg-avatar rep-av-sm" title="Участник" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></span>`
       : `<img class="mini-avatar" src="${escapeHtml(c.user?.avatar_url || `https://github.com/${encodeURIComponent(rawLogin)}.png?size=48`)}" alt="" />`;
+    const quotePreview = textOnly.replace(/\s+/g, ' ').slice(0, 180);
+    const quoteBtnHtml = state.token
+      ? `<button type="button" class="btn btn-xs btn-ghost case-quote-btn" data-case-quote-author="${escapeHtml(displayLogin)}" data-case-quote-text="${escapeHtml(quotePreview)}" title="Цитировать комментарий">❝ Цитировать</button>`
+      : '';
     return `
       <div class="comment-item" data-comment-id="${escapeHtml(c.id || '')}">
         <div class="comment-head">
@@ -3333,9 +3484,12 @@
             <span>${escapeHtml(displayLogin)}</span>
             ${roleTag}
           </div>
-          <span class="muted" style="font-size:11.5px;">${formatDate(c.created_at)}</span>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            ${quoteBtnHtml}
+            <span class="muted" style="font-size:11.5px;">${formatDate(c.created_at)}</span>
+          </div>
         </div>
-        ${textOnly ? `<div class="comment-text">${linkifySafeHtml(textOnly)}</div>` : ''}
+        ${textOnly ? `<div class="comment-text">${window.DM_MD ? window.DM_MD.render(textOnly) : linkifySafeHtml(textOnly)}</div>` : ''}
         ${thumbsHtml}
       </div>
     `;
@@ -3350,6 +3504,24 @@
     }
     listEl.innerHTML = comments.map(renderSingleCommentHtml).join('');
     bindLightboxOn(listEl);
+    if (window.DM_MD?.bindInteractive) {
+      window.DM_MD.bindInteractive(listEl, (src, alt) => openLightbox(src, alt));
+    }
+    listEl.querySelectorAll('.case-quote-btn').forEach((btn) => {
+      if (btn.dataset.dmBound === '1') return;
+      btn.dataset.dmBound = '1';
+      btn.addEventListener('click', () => {
+        const ta = $('commentTextarea');
+        if (!ta) return;
+        const author = btn.getAttribute('data-case-quote-author') || 'user';
+        const snippet = String(btn.getAttribute('data-case-quote-text') || '').trim();
+        const quoteBlock = `> **@${author}:** ${snippet}\n\n`;
+        ta.value = `${ta.value ? `${ta.value.replace(/\s+$/, '')}\n\n` : ''}${quoteBlock}`;
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+        ta.focus();
+        ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    });
   }
 
   function applyLiveCommentsAndProofsToThreadDom(tgId, comments) {
@@ -3644,7 +3816,14 @@
               Исключит <code>${escapeHtml(tgId)}</code> напрямую без апелляции из <code>feeds/blacklist-merged.txt</code>, <code>feeds/external-merged.txt</code>, <code>feeds/blacklist.json</code> и активной подсветки расширения Chrome, сохранив отметку «Разбанен» в архиве.
             </p>
             <div class="form-stack">
-              <input id="extUnbanReasonInput" class="input input-sm" type="text" placeholder="Причина снятия бана из сторонних баз (необязательно)..." />
+              <div class="form-grid-2">
+                <input id="extUnbanReasonInput" class="input input-sm" type="text" placeholder="Причина снятия бана из сторонних баз (необязательно)..." />
+                <select id="extUnbanScopeSelect" class="input input-sm">
+                  <option value="acquitted">✓ Оправдан — снять ВЕЗДЕ</option>
+                  <option value="pardoned">📜 Помилован — снять ВЕЗДЕ (пометка «Ранее в ЧС»)</option>
+                  <option value="verified_only">Только базы с пруфами (оставить в Max)</option>
+                </select>
+              </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button class="btn btn-success btn-sm" id="directUnbanExternalBtn" type="button">${UI_ICONS.unlock}<span>Снять бан (исключить из сторонних баз)</span></button>
               </div>
@@ -3665,11 +3844,16 @@
       bindVerdictNoteEditor(tgId, true, true);
       $('directUnbanExternalBtn')?.addEventListener('click', async () => {
         const note = ($('extUnbanReasonInput')?.value || '').trim();
+        const choice = $('extUnbanScopeSelect')?.value || 'pardoned';
+        const scope = choice === 'verified_only' ? 'verified_only' : 'all';
+        const unbanType = choice === 'acquitted' ? 'acquitted' : (choice === 'verified_only' ? 'verified_only' : 'pardoned');
         await executeDirectAdminUnban({
           tgId,
           fullCase: null,
           extInfo,
           note,
+          scope,
+          unbanType,
           isExternalRoute: true,
           triggerBtn: $('directUnbanExternalBtn'),
         });
@@ -3703,7 +3887,9 @@
     const isClosedDecision = ['BANNED', 'REJECTED', 'UNBANNED'].includes(fullCase.status) && !isVoting;
     const finalVerdict = fullCase.lastVerdict || (fullCase.timeline || []).slice().reverse().find((ev) => ev && /^((ADMIN|MOD|AUTO)_(BANNED|REJECTED|UNBANNED|APPEAL_DENIED))$/.test(ev.type || '')) || null;
     const isAppeal = fullCase.status === 'APPEALED';
-    const quorum = isAppeal ? (state.config?.governance?.appealQuorumScore ?? 8) : (state.config?.governance?.banQuorumScore ?? 6);
+    const eqThread = getEffectiveQuorumsClient();
+    const quorum = isAppeal ? eqThread.appealQuorum : eqThread.banQuorum;
+    const eqThreadLabel = eqThread.mode === 'dynamic' ? ` · авто, живых: ${eqThread.activeBase}` : '';
     const scoreFor = fullCase.votes?.scoreFor || 0;
     const scoreAgainst = fullCase.votes?.scoreAgainst || 0;
     const totalScore = scoreFor + scoreAgainst;
@@ -3770,7 +3956,8 @@
             <div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
                 <span class="badge ${meta.badge}">${meta.icon} ${meta.label}</span>
-                ${fullCase.status === 'UNBANNED' ? '<span class="badge badge-green">Исключён из активного ЧС · История сохранена</span>' : ''}
+                ${getUnbanBadgeHtml(fullCase)}
+                ${getTempBanAndRecidivismHtml(fullCase)}
                 <span class="badge badge-gray">${escapeHtml(cat.label)}</span>
                 ${extInfo ? `<span class="badge badge-blue">🌐 ${(extInfo.sources || []).map((s) => escapeHtml(s.name)).join(' + ')}</span>` : ''}
               </div>
@@ -3910,7 +4097,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
             <span style="color:#6ee7b7;">ЗА: <strong id="threadScoreForVal">${scoreFor}</strong> (<span id="threadPctForVal">${pctFor}%</span>)</span>
             <span style="color:#fca5a5;">ПРОТИВ: <strong id="threadScoreAgainstVal">${scoreAgainst}</strong> (<span id="threadPctAgainstVal">${pctAgainst}%</span>)</span>
-            <span>Кворум: <strong id="threadTotalQuorumVal">${totalScore} / ${quorum}</strong> <span class="muted">(порог ${minRatioPct}%)</span> <span id="threadQuorumBadge" class="badge badge-green ${totalScore >= quorum ? '' : 'hidden'}">Набран</span></span>
+            <span>Кворум: <strong id="threadTotalQuorumVal">${totalScore} / ${quorum}</strong> <span class="muted">(порог ${minRatioPct}%${eqThreadLabel})</span> <span id="threadQuorumBadge" class="badge badge-green ${totalScore >= quorum ? '' : 'hidden'}">Набран</span></span>
             ${fullCase.activeIssue.expiresAt ? `<span class="muted">До: ${formatDate(fullCase.activeIssue.expiresAt)}</span>` : ''}
           </div>
           <div class="progress-track progress-split" style="height:8px;margin-bottom:12px;"><div id="threadVoteBarFor" class="progress-fill-for" style="width:${pctFor}%"></div><div id="threadVoteBarAgainst" class="progress-fill-against" style="width:${pctAgainst}%"></div></div>
@@ -3935,7 +4122,14 @@
               : 'По этому обращению уже вынесено решение — голосование завершено, но обсуждение и добавление доказательств/ID для администрации доступны. Вы можете переоткрыть карточку.'}
           </p>
           <div class="form-stack">
-            <input id="reopenReasonInput" class="input input-sm" type="text" placeholder="${fullCase.status === 'BANNED' && state.canDirectUnban ? 'Причина снятия бана или переоткрытия (сохранится в хронологии)...' : 'Причина переоткрытия (сохранится в хронологии, необязательно)...'}" />
+            <div class="form-grid-2">
+              <input id="reopenReasonInput" class="input input-sm" type="text" placeholder="${fullCase.status === 'BANNED' && state.canDirectUnban ? 'Причина снятия бана или переоткрытия (сохранится в хронологии)...' : 'Причина переоткрытия (сохранится в хронологии, необязательно)...'}" />
+              ${fullCase.status === 'BANNED' && state.canDirectUnban ? `
+              <select id="directUnbanTypeSelect" class="input input-sm">
+                <option value="acquitted">✓ Оправдан (невиновность доказана)</option>
+                <option value="pardoned">📜 Помилован (ранее в ЧС)</option>
+              </select>` : ''}
+            </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               ${fullCase.status === 'BANNED' && state.canDirectUnban ? `<button class="btn btn-success btn-sm" id="directUnbanCaseBtn" type="button">${UI_ICONS.unlock}<span>Снять бан напрямую</span></button>` : ''}
               <button class="btn btn-primary btn-sm" id="reopenCaseBtn" type="button">${UI_ICONS.reopen}<span>Переоткрыть обращение</span></button>
@@ -3947,7 +4141,18 @@
         <div class="panel-card admin-role-card">
           <span class="badge badge-orange" style="margin-bottom:6px;">${escapeHtml(staffRoleName)} (@${escapeHtml(state.user.login)}) · Выдача и снятие бана</span>
           <div class="form-stack" style="margin-top:8px;">
-            <input id="adminReasonInput" class="input input-sm" type="text" placeholder="Причина решения (сохранится в истории кейса и поиске)..." />
+            <div class="form-grid-2">
+              <input id="adminReasonInput" class="input input-sm" type="text" placeholder="Причина решения (сохранится в истории кейса и поиске)..." />
+              ${fullCase.status === 'APPEALED' ? `
+              <select id="staffUnbanTypeSelect" class="input input-sm">
+                <option value="acquitted">✓ Оправдан (невиновность доказана)</option>
+                <option value="pardoned">📜 Помилован (ранее в ЧС)</option>
+              </select>` : `
+              <select id="staffBanDurationSelect" class="input input-sm">
+                <option value="0">Срок бана: Навсегда (перманентный)</option>
+                ${(Array.isArray(state.config?.governance?.tempBanPresetDays) ? state.config.governance.tempBanPresetDays : [7, 30, 90, 180]).map((d) => `<option value="${Number(d)}">Временный: ${Number(d)} дн.</option>`).join('')}
+              </select>`}
+            </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               ${fullCase.status === 'APPEALED'
                 ? `<button class="btn btn-success btn-sm" data-admin-cmd="/unban" type="button">${UI_ICONS.unlock}<span>Снять бан</span></button>
@@ -3974,7 +4179,7 @@
                 ? `<div class="alert alert-err" style="font-size:12px;">Ваш аккаунт заблокирован на платформе — отправка комментариев отключена.</div>`
                 : (state.token
                     ? `<form id="commentForm" class="form-stack">
-                        <textarea id="commentTextarea" class="input textarea" rows="3" placeholder="Напишите комментарий..." required></textarea>
+                        <div id="caseCommentEditorMount"><textarea id="commentTextarea" class="input textarea" rows="3" placeholder="Напишите комментарий..." required></textarea></div>
                         <div class="form-footer"><button id="postCommentBtn" class="btn btn-primary btn-sm" type="submit">${UI_ICONS.send}<span>Отправить комментарий</span></button></div>
                       </form>`
                     : `<div class="alert" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
@@ -4127,11 +4332,14 @@
     // Main Admin Direct Unban without appeal & without deleting case!
     $('directUnbanCaseBtn')?.addEventListener('click', async () => {
       const note = ($('reopenReasonInput')?.value || '').trim();
+      const unbanType = $('directUnbanTypeSelect')?.value || 'acquitted';
       await executeDirectAdminUnban({
         tgId: fullCase.telegramId,
         fullCase,
         extInfo,
         note,
+        scope: 'all',
+        unbanType,
         isExternalRoute,
         triggerBtn: $('directUnbanCaseBtn'),
       });
@@ -4345,13 +4553,16 @@
             ? `${prefixLocal}_UNBANNED`
             : (cmd === '/deny' && wasAppealLocal ? `${prefixLocal}_APPEAL_DENIED` : (fallbackNextStatus === 'BANNED' ? `${prefixLocal}_BANNED` : `${prefixLocal}_REJECTED`));
 
+          const durationDays = Number($('staffBanDurationSelect')?.value || 0);
+          const unbanType = $('staffUnbanTypeSelect')?.value || (wasAppealLocal ? 'acquitted' : 'pardoned');
+
           if (state.vpsMode) {
             const resp = await vpsApi('/api/vps/staff/decision', {
               method: 'POST',
-              body: JSON.stringify({ telegramId: fullCase.telegramId, command: cmd, note, issueNumber: targetIssueNum || 0 }),
+              body: JSON.stringify({ telegramId: fullCase.telegramId, command: cmd, note, issueNumber: targetIssueNum || 0, durationDays, unbanType }),
             });
             const nowD = resp?.updatedAt || new Date().toISOString();
-            const lv = resp?.lastVerdict || { eventKey: `opt-${Date.now()}`, type: fallbackEvType, actor: state.user.linkedGithub || state.user.login, at: nowD, note: note || 'Решение вынесено' };
+            const lv = resp?.lastVerdict || { eventKey: `opt-${Date.now()}`, type: fallbackEvType, actor: state.user.linkedGithub || state.user.login, at: nowD, note: note || 'Решение вынесено', unbanReasonType: resp?.unbanReasonType || null };
             saveOptimisticVerdict(fullCase.telegramId, { status: resp?.status || fallbackNextStatus, activeIssue: null, updatedAt: nowD, lastVerdict: lv, timelineEvent: lv });
             recomputeIndexStatsFromCases(applyOptimisticVerdictsToCases(state.index.cases || []));
             renderSidebarAndStats();
@@ -4365,7 +4576,7 @@
           if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
             const resp = await tgBackendApi('/api/staff/decision', {
               method: 'POST',
-              body: JSON.stringify({ telegramId: fullCase.telegramId, command: cmd, note, issueNumber: targetIssueNum || 0 }),
+              body: JSON.stringify({ telegramId: fullCase.telegramId, command: cmd, note, issueNumber: targetIssueNum || 0, durationDays, unbanType }),
             });
             const nowD = resp?.updatedAt || new Date().toISOString();
             const actorDisp = state.user.linkedGithub || state.user.login;
@@ -4515,16 +4726,49 @@
     startThreadLivePolling(fullCase.telegramId, discussionIssueNum, quorum, isAppeal, buildCaseThreadSignature(fullCase));
     if (discussionIssueNum) {
       syncLiveThreadData(fullCase.telegramId, discussionIssueNum, quorum, isAppeal, false);
+      const commentMount = $('caseCommentEditorMount');
+      let commentEditorApi = null;
+      if (commentMount && window.DM_MD?.mountEditor) {
+        const canUpload = Boolean(state.token && (state.vpsMode || getTelegramBackendUrl()));
+        commentEditorApi = window.DM_MD.mountEditor(commentMount, {
+          id: 'commentTextarea',
+          rows: 3,
+          maxLength: 10000,
+          placeholder: 'Напишите комментарий (Markdown, @логин, ||спойлер||, Ctrl+V для скриншота)...',
+          onOpenLightbox: (src, alt) => openLightbox(src, alt),
+          onError: (msg) => showToast(`Ошибка: ${msg}`),
+          ...(canUpload ? {
+            onUploadFile: async (file) => {
+              const dataUrl = await new Promise((resolve, reject) => {
+                const fr = new FileReader();
+                fr.onload = () => resolve(String(fr.result || ''));
+                fr.onerror = () => reject(new Error('Не удалось прочитать файл'));
+                fr.readAsDataURL(file);
+              });
+              const base = state.vpsMode ? '' : getTelegramBackendUrl();
+              const res = await fetch(`${base}/api/forum/upload`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
+                body: JSON.stringify({ name: file.name || 'screenshot.png', dataUrl }),
+              });
+              const d = await res.json().catch(() => ({}));
+              if (!res.ok || !d.ok) throw new Error(d.error || `HTTP ${res.status}`);
+              return { name: d.name || file.name, url: d.url };
+            },
+          } : {}),
+        });
+      }
       $('commentForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!state.token) { openModal('authModal'); return; }
-        const text = $('commentTextarea').value.trim();
+        const text = (commentEditorApi ? commentEditorApi.getValue() : ($('commentTextarea')?.value || '')).trim();
         if (!text) return;
         const btn = $('postCommentBtn');
         btn.disabled = true; btn.textContent = 'Отправка...';
         try {
           const createdComment = await submitCommunityComment(discussionIssueNum, text);
-          $('commentTextarea').value = '';
+          if (commentEditorApi) commentEditorApi.clear();
+          else if ($('commentTextarea')) $('commentTextarea').value = '';
           invalidateEtagFor(`/issues/${discussionIssueNum}/comments`);
 
           // Instant Optimistic Append (visible in 0ms without page reload!)
@@ -4807,7 +5051,11 @@
       const reason = String(info.reason || '').trim();
       const weakReason = isWeakExternalReason(reason);
       const srcs = Array.isArray(info.sources) ? info.sources : [];
-      return { id: String(id), info, reason, weakReason, unbanned, unbanRec, srcs };
+      const trustTier = String(info.trustTier || '').toLowerCase() === 'verified' ? 'verified' : 'unverified';
+      const sourceCount = Math.max(1, Number(info.sourceCount || srcs.length || 1));
+      const consensus = Boolean(info.consensus || sourceCount >= 2);
+      const unbanScope = unbanRec ? (unbanRec.scope || state.unbans?.entries?.[String(id)]?.scope || 'all') : null;
+      return { id: String(id), info, reason, weakReason, unbanned, unbanRec, unbanScope, trustTier, sourceCount, consensus, srcs };
     });
 
     const totalAll = allRecords.length;
@@ -4885,7 +5133,8 @@
             </div>
             <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
               ${rec.weakReason && !rec.unbanned ? '<span class="badge badge-amber" title="Слабое или пустое обоснование">Без обосн.</span>' : ''}
-              ${rec.unbanned ? '<span class="badge badge-green">Разбанен</span>' : `<span class="badge badge-blue">${escapeHtml(srcBadgeText)}</span>`}
+              ${rec.unbanned ? `<span class="badge ${(() => { const ur = rec.unbanRec || state.unbans?.entries?.[String(rec.id)]; return ur?.unbanReasonType === 'acquitted' ? 'badge-acquitted' : (rec.unbanScope === 'verified_only' ? 'badge-amber' : 'badge-pardoned'); })()}">${(() => { const ur = rec.unbanRec || state.unbans?.entries?.[String(rec.id)]; return rec.unbanScope === 'verified_only' ? 'Снят (в Max)' : (ur?.unbanReasonType === 'acquitted' ? '✓ Оправдан' : '📜 Помилован'); })()}</span>` : `<span class="badge ${rec.trustTier === 'verified' ? 'badge-tier-verified' : 'badge-tier-unverified'}">${rec.trustTier === 'verified' ? '🟢 ' : '🟠 '}${escapeHtml(srcBadgeText)}</span>`}
+              ${!rec.unbanned && (rec.srcs?.length || 0) >= 2 ? `<span class="badge badge-consensus">🔥 ×${rec.srcs.length}</span>` : ''}
             </div>
           </div>
           <div class="muted" style="font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;" title="${escapeHtml(reasonText)}">${linkifySafeHtml(reasonText || 'Причина не указана')}</div>
@@ -5063,6 +5312,8 @@
                   <span class="badge badge-blue">Активных: ${activeIdsInSrc.length}</span>
                   ${unbannedInSrc > 0 ? `<span class="badge badge-green">Разбанено: ${unbannedInSrc}</span>` : ''}
                   ${groupCountPill}
+                  ${getSourceHealthBadgeHtml(src)}
+                  ${getSourceQuarantineHtml(src, src)}
                   ${src.status === 'error' ? '<span class="badge badge-amber">Кэш (ошибка сети)</span>' : ''}
                 </div>
                 <span class="ext-acc-meta">${escapeHtml(syncLabel)} · Всего в выборке: ${recs.length}</span>
@@ -5073,6 +5324,9 @@
             </button>
             ${(canSyncExternalSources() || (state.canBulkUnban && activeIdsInSrc.length > 0)) ? `
               <div class="ext-src-actions">
+                ${(src.status === 'quarantined' && canSyncExternalSources()) ? `
+                  <button class="btn btn-danger btn-xs" data-approve-quarantine="${escapeHtml(src.id)}" type="button" title="Принять новое содержимое базы, сняв авто-карантин">Одобрить обновление</button>
+                ` : ''}
                 ${canSyncExternalSources() ? `
                   <button class="btn btn-secondary btn-xs" data-sync-ext-src="${escapeHtml(src.id)}" type="button" title="Синхронизировать эту внешнюю базу сейчас" ${state.syncingSources.has(src.id) ? 'disabled' : ''}>${UI_ICONS.sync}<span>${state.syncingSources.has(src.id) ? 'Синхр...' : 'Синхронизировать'}</span></button>
                 ` : ''}
@@ -5100,6 +5354,14 @@
         if (state.openExternalAccordions.has(sid)) state.openExternalAccordions.delete(sid);
         else state.openExternalAccordions.add(sid);
         renderExternalDirectoryPage();
+      });
+    });
+    container.querySelectorAll('[data-approve-quarantine]').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const sid = btn.getAttribute('data-approve-quarantine');
+        if (!sid) return;
+        await triggerExternalSourcesSync(sid, btn, { bypassQuarantine: true });
       });
     });
     container.querySelectorAll('[data-sync-ext-src]').forEach((btn) => {
@@ -5636,7 +5898,7 @@
       const extAttr = linkedGh ? ' target="_blank" rel="noopener noreferrer"' : '';
       return `<a class="role-member-pill" href="${escapeHtml(href)}"${extAttr} title="${escapeHtml(linkedGh ? `${label} ↔ tg:${tid}` : `Telegram ID ${tid}`)}"><img class="role-member-ava" src="${escapeHtml(ava)}" alt="" /><span>${escapeHtml(label)}</span></a>`;
     }
-    return `<a class="role-member-pill" href="https://github.com/${encodeURIComponent(uStr)}" target="_blank" rel="noopener noreferrer"><img class="role-member-ava" src="https://github.com/${encodeURIComponent(uStr)}.png?size=48" alt="" /><span>@${escapeHtml(uStr)}</span></a>`;
+    return `<a class="role-member-pill" href="https://github.com/${encodeURIComponent(uStr)}" target="_blank" rel="noopener noreferrer"><img class="role-member-ava" src="https://github.com/${encodeURIComponent(uStr)}.png?size=48" alt="" onerror="this.onerror=null;this.src='assets/dm-blacklist-128.png'" /><span>@${escapeHtml(uStr)}</span></a>`;
   }
 
   function renderPublicRulesRoster() {
@@ -5986,9 +6248,12 @@
       return;
     }
 
+    const trustTier = ($('reqSrcTrustTier')?.value === 'verified') ? 'verified' : 'unverified';
     const rulesAgreeCb = $('reqSrcRulesAgree');
     if (rulesAgreeCb && !rulesAgreeCb.checked) {
-      msgBox.textContent = 'Подтвердите, что в вашей базе указаны причина бана и ссылка на доказательство для каждой записи.';
+      msgBox.textContent = trustTier === 'verified'
+        ? 'Подтвердите, что в вашей базе указаны причина бана и ссылка на доказательство для каждой записи.'
+        : 'Подтвердите, что понимаете маркировку базы как Tier 3 («без строгих пруфов») для фида blacklist-max.txt.';
       msgBox.className = 'alert alert-err';
       rulesAgreeCb.focus();
       return;
@@ -6004,6 +6269,16 @@
       const myLoginLow = String(state.user.login || '').toLowerCase();
       const applicantTgId = String(state.user?.telegramId || state.tgWebAppUser?.id || '').replace(/\D/g, '');
 
+      // 1. Always check if this database is ALREADY connected in config.externalSources BEFORE sending!
+      const alreadyAdded = findExistingConfiguredSource(url, name, repoUrl);
+      if (alreadyAdded) {
+        const statusTxt = alreadyAdded.enabled === false ? 'отключена (на паузе)' : 'уже подключена и активна';
+        msgBox.textContent = `ℹ️ База «${alreadyAdded.name}» (${alreadyAdded.id}) ${statusTxt} в системе. Повторная заявка не создана.`;
+        msgBox.className = 'alert';
+        showToast(`Эта база уже есть в списке (${alreadyAdded.name})!`);
+        return;
+      }
+
       if (usePrivateRequestsApi()) {
         const prevRejectedSrc = getLatestRejectedSourceRequest(state.mySourceRequestsCache);
         const prevSrcParsed = prevRejectedSrc ? parseSourceRequestIssuePayload(prevRejectedSrc) : null;
@@ -6015,11 +6290,12 @@
         const srcPayload = {
           applicant: state.user.login,
           applicantTelegramId: state.user.telegramId || '',
-          id: srcId,
+          id: slug,
           name,
           url,
           repoUrl,
           contact,
+          trustTier,
           desc,
           ...(prevRejectedSrc ? {
             previousRejectedRequestNumber: prevRejectedSrc.number,
@@ -6071,21 +6347,11 @@
         return;
       }
 
-      // 1. Check if this database is ALREADY connected in config.externalSources
-      const alreadyAdded = findExistingConfiguredSource(url, name, repoUrl);
-      if (alreadyAdded) {
-        const statusTxt = alreadyAdded.enabled === false ? 'отключена (на паузе)' : 'уже подключена и активна';
-        msgBox.textContent = `ℹ️ База «${alreadyAdded.name}» (${alreadyAdded.id}) ${statusTxt} в системе. Повторная заявка не создана.`;
-        msgBox.className = 'alert';
-        showToast(`Эта база уже есть в списке (${alreadyAdded.name})!`);
-        return;
-      }
-
       // 2. Check existing source-request issues to avoid duplicate branches/threads
       let existingIssues = [];
       try {
         existingIssues = state.vpsMode
-          ? await vpsApi('/api/vps/requests?kind=source-request&state=all')
+          ? await vpsApi(`/api/vps/requests?kind=source-request&${state.canApproveSourceRequests ? 'state=all' : 'mine=1'}`)
           : await ghApi(`/repos/${state.repoFull}/issues?state=all&labels=source-request&per_page=80`);
       } catch {
         existingIssues = [];
@@ -6222,6 +6488,7 @@ ${desc}`;
         url,
         repoUrl,
         contact,
+        trustTier,
         desc,
         createdAt: new Date().toISOString(),
       };
@@ -6230,6 +6497,7 @@ ${desc}`;
         '',
         `- **Название:** ${name}`,
         `- **URL файла:** ${url}`,
+        `- **Уровень доверия:** ${trustTier === 'verified' ? 'Verified (с пруфами)' : 'Unverified (без строгих пруфов)'}`,
         repoUrl ? `- **Репозиторий / сайт:** ${repoUrl}` : null,
         contact ? `- **Контакт автора:** ${contact}` : null,
         `- **Заявитель (GitHub):** @${state.user.login}`,
@@ -6431,7 +6699,7 @@ ${desc}`;
       if (state.vpsMode) {
         result = await vpsApi('/api/vps/sync-sources', {
           method: 'POST',
-          body: JSON.stringify({ sourceId: cleanId || '' }),
+          body: JSON.stringify({ sourceId: cleanId || '', bypassQuarantine: Boolean(opts.bypassQuarantine) }),
         });
         await loadAllData();
         renderExternalSourcesManager();
@@ -6447,7 +6715,7 @@ ${desc}`;
       if (state.authMode === 'telegram') {
         result = await tgBackendApi('/api/admin/sync-sources', {
           method: 'POST',
-          body: JSON.stringify({ sourceId: cleanId || '', force: true }),
+          body: JSON.stringify({ sourceId: cleanId || '', force: true, bypassQuarantine: Boolean(opts.bypassQuarantine) }),
         });
         if (result?.mode === 'direct') {
           await loadAllData();
@@ -6477,7 +6745,14 @@ ${desc}`;
       await ghApi(`/repos/${state.repoFull}/actions/workflows/sync-upstream.yml/dispatches`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ref: 'main', inputs: { source_id: cleanId || '', force: 'true' } }),
+        body: JSON.stringify({
+          ref: 'main',
+          inputs: {
+            source_id: cleanId || '',
+            force: 'true',
+            ...(opts.bypassQuarantine ? { bypass_quarantine: cleanId || 'all' } : {}),
+          },
+        }),
       });
       if (!opts.silent) {
         showToast(cleanId
@@ -6659,7 +6934,9 @@ ${desc}`;
     if (state.vpsMode) {
       if (opts.live) {
         try {
-          const rows = await vpsApi(`/api/vps/requests?kind=${encodeURIComponent(iss?.kind || 'source-request')}&state=all`);
+          const reqKind = iss?.kind || 'source-request';
+          const isApprover = reqKind === 'role-request' ? state.canApproveRoleRequests : state.canApproveSourceRequests;
+          const rows = await vpsApi(`/api/vps/requests?kind=${encodeURIComponent(reqKind)}&${isApprover ? 'state=all' : 'mine=1'}`);
           const hit = (Array.isArray(rows) ? rows : []).find((r) => Number(r?.number) === Number(iss?.number));
           if (hit?.payload) {
             iss.payload = hit.payload;
@@ -7833,7 +8110,7 @@ ${desc}`;
     renderAdminRolesPage();
   }
 
-  async function saveConfigChange({ categories, externalSources, fromSourceRequest = false, governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, ensureFolderSlug, commitMsg }) {
+  async function saveConfigChange({ categories, externalSources, fromSourceRequest = false, governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, serviceName, shortName, pagesUrl, systemWhitelist, externalPolicy, forumConfig, ensureFolderSlug, commitMsg }) {
     const nextCfg = {
       ...state.config,
       ...(categories !== undefined ? { categories } : {}),
@@ -7845,19 +8122,26 @@ ${desc}`;
       ...(telegramBotUsername !== undefined ? { telegramBotUsername } : {}),
       ...(telegramMiniAppEnabled !== undefined ? { telegramMiniAppEnabled } : {}),
       ...(mandatoryNotifications !== undefined ? { mandatoryNotifications } : {}),
+      ...(serviceName !== undefined ? { serviceName } : {}),
+      ...(shortName !== undefined ? { shortName } : {}),
+      ...(pagesUrl !== undefined ? { pagesUrl } : {}),
+      ...(systemWhitelist !== undefined ? { systemWhitelist } : {}),
+      ...(externalPolicy !== undefined ? { externalPolicy: { ...(state.config.externalPolicy || {}), ...externalPolicy } } : {}),
+      ...(forumConfig !== undefined ? { forumConfig: { ...(state.config.forumConfig || {}), ...forumConfig } } : {}),
       ...(governance !== undefined ? { governance: { ...(state.config.governance || {}), ...governance } } : {}),
     };
+    const cfgBodyObj = { categories, externalSources, fromSourceRequest: Boolean(fromSourceRequest), governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, serviceName, shortName, pagesUrl, systemWhitelist, externalPolicy, forumConfig, ensureFolderSlug, commitMessage: commitMsg };
 
     if (state.vpsMode) {
       const data = await vpsApi('/api/vps/admin/update-config', {
         method: 'POST',
-        body: JSON.stringify({ categories, externalSources, fromSourceRequest: Boolean(fromSourceRequest), governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, ensureFolderSlug, commitMessage: commitMsg }),
+        body: JSON.stringify(cfgBodyObj),
       });
       state.config = data.config || nextCfg;
     } else if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
       const data = await tgBackendApi('/api/admin/update-config', {
         method: 'POST',
-        body: JSON.stringify({ categories, externalSources, fromSourceRequest: Boolean(fromSourceRequest), governance, notificationBotUrl, githubClientId, oauthWorkerUrl, telegramAuthUrl, telegramBotUsername, telegramMiniAppEnabled, mandatoryNotifications, ensureFolderSlug, commitMessage: commitMsg }),
+        body: JSON.stringify(cfgBodyObj),
       });
       state.config = data.config || nextCfg;
     } else if (state.canPushDirectly) {
@@ -7902,13 +8186,18 @@ ${desc}`;
       builder: ['rolesTabBuilder', 'rolesBuilderPanel'],
       categories: ['rolesTabCategories', 'rolesCategoriesPanel'],
       sources: ['rolesTabSources', 'rolesSourcesPanel'],
+      forum: ['rolesTabForum', 'rolesForumPanel'],
       users: ['rolesTabUsers', 'rolesUsersPanel'],
+      audit: ['rolesTabAudit', 'rolesAuditPanel'],
       settings: ['rolesTabSettings', 'rolesSettingsPanel'],
     };
     for (const [k, [tabId, panelId]] of Object.entries(map)) {
       $(tabId)?.classList.toggle('active', k === tabKey);
       $(panelId)?.classList.toggle('hidden', k !== tabKey);
     }
+    if (tabKey === 'forum') window.DM_FORUM?.renderAdminForumTab();
+    if (tabKey === 'sources') window.DM_FORUM?.renderAdminWhitelistAndPolicy();
+    if (tabKey === 'audit') loadAdminAuditLog();
   }
 
   function renderAssignableRolesCheckboxes(selectedIds = [], excludeRoleId = '') {
@@ -8003,7 +8292,14 @@ ${desc}`;
       const syncDateTxt = rt?.syncedAt ? `Обновлено: ${formatDate(rt.syncedAt)}` : 'Ещё не синхронизирована';
       const statusBadge = src.enabled === false
         ? '<span class="badge badge-gray">Выключен</span>'
-        : (rt?.status === 'error' ? `<span class="badge badge-red" title="${escapeHtml(rt?.error || '')}">Ошибка · кэш ${countTxt}</span>` : `<span class="badge badge-green">Активен · ${countTxt}</span>`);
+        : (rt?.status === 'quarantined'
+          ? getSourceQuarantineHtml(src, rt)
+          : (rt?.status === 'error' ? `<span class="badge badge-red" title="${escapeHtml(rt?.error || '')}">Ошибка · кэш ${countTxt}</span>` : `<span class="badge badge-green">Активен · ${countTxt}</span>`));
+      const healthBadge = getSourceHealthBadgeHtml(rt);
+      const h = rt?.health;
+      const healthMetaLine = h
+        ? `<div class="src-sync-meta-line">Причины: <strong>${h.reasonPct ?? 0}%</strong> · Пруфы: <strong>${h.proofPct ?? 0}%</strong> · Совпад. с DM: <strong>${h.confirmedByDonMatteo ?? 0}</strong> · Оправдано: <strong>${h.acquittedCount ?? 0}</strong> · Помиловано: <strong>${h.pardonedCount ?? 0}</strong></div>`
+        : '';
       return `
         <div class="member-row">
           <div class="member-left" style="flex-direction:column;align-items:flex-start;gap:4px;">
@@ -8011,6 +8307,8 @@ ${desc}`;
               <strong style="color:#fff;">${escapeHtml(src.name)}</strong>
               <code>${escapeHtml(src.id)}</code>
               ${statusBadge}
+              ${healthBadge}
+              ${src.trustTier === 'verified' ? '<span class="badge badge-tier-verified">🟢 Tier 2 · С пруфами</span>' : '<span class="badge badge-tier-unverified">🟠 Tier 3 · Без строгих пруфов</span>'}
               ${src.system ? '<span class="badge badge-gray">Системная</span>' : ''}
               ${src.author ? `<span class="badge badge-purple" title="Получает обязательные уведомления при апелляциях">Автор: @${escapeHtml(src.author)}</span>` : ''}
             </div>
@@ -8019,8 +8317,10 @@ ${desc}`;
               <span>${escapeHtml(syncDateTxt)}</span>
               ${rt?.error ? `<span style="color:#fca5a5;">· Ошибка: ${escapeHtml(rt.error)}</span>` : ''}
             </div>
+            ${healthMetaLine}
           </div>
           <div class="src-manage-actions">
+            ${(rt?.status === 'quarantined' && canSyncExternalSources()) ? `<button class="btn btn-danger btn-xs" data-approve-quarantine-src="${escapeHtml(src.id)}" type="button" title="Снять карантин и применить новое обновление">Одобрить обновление</button>` : ''}
             ${(src.enabled !== false && canSyncExternalSources()) ? `<button class="btn btn-secondary btn-xs" data-sync-src="${escapeHtml(src.id)}" type="button" title="Синхронизировать эту базу сейчас" ${state.syncingSources.has(src.id) ? 'disabled' : ''}>${UI_ICONS.sync}<span>${state.syncingSources.has(src.id) ? 'Синхр...' : 'Синхронизировать'}</span></button>` : ''}
             <button class="btn btn-secondary btn-xs" data-toggle-src="${escapeHtml(src.id)}" type="button">${src.enabled === false ? 'Включить' : 'Пауза'}</button>
             <button class="btn btn-secondary btn-xs" data-edit-src="${escapeHtml(src.id)}" type="button">${UI_ICONS.edit}<span>Изменить</span></button>
@@ -8029,6 +8329,14 @@ ${desc}`;
         </div>
       `;
     }).join('');
+
+    list.querySelectorAll('[data-approve-quarantine-src]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.getAttribute('data-approve-quarantine-src');
+        if (!id) return;
+        await triggerExternalSourcesSync(id, btn, { bypassQuarantine: true });
+      });
+    });
 
     list.querySelectorAll('[data-sync-src]').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -8063,6 +8371,7 @@ ${desc}`;
         $('srcRepoUrlInput').value = src.repoUrl || '';
         if ($('srcAuthorInput')) $('srcAuthorInput').value = src.author || '';
         if ($('srcAuthorContactInput')) $('srcAuthorContactInput').value = src.contact || '';
+        if ($('srcTrustTierSelect')) $('srcTrustTierSelect').value = src.trustTier === 'verified' ? 'verified' : 'unverified';
         $('saveSourceBtn').textContent = 'Сохранить изменения';
         $('cancelEditSourceBtn').classList.remove('hidden');
         const syncTopSpan = $('triggerSyncSourcesBtn')?.querySelector('span');
@@ -8228,10 +8537,106 @@ ${desc}`;
       $('setAppealQuorum').value = g.appealQuorumScore ?? 8;
       $('setAppealRatio').value = Math.round((g.appealMinApprovalRatio ?? 0.75) * 100);
       $('setAppealHours').value = g.appealVotingWindowHours ?? 48;
+      if ($('setAppealCooldown')) $('setAppealCooldown').value = g.appealCooldownDays ?? 14;
     }
+    if ($('setServiceName')) $('setServiceName').value = state.config?.serviceName || '';
+    if ($('setShortName')) $('setShortName').value = state.config?.shortName || '';
+    if ($('setPagesUrl')) $('setPagesUrl').value = state.config?.pagesUrl || '';
+    const dq = g.dynamicQuorum || {};
+    if ($('setQuorumMode')) $('setQuorumMode').value = g.quorumMode === 'fixed' ? 'fixed' : 'dynamic';
+    if ($('setDynWindowDays')) $('setDynWindowDays').value = dq.windowDays ?? 7;
+    if ($('setDynBasis')) $('setDynBasis').value = dq.basis || 'active_users';
+    if ($('setDynBanPct')) $('setDynBanPct').value = dq.banPercent ?? 35;
+    if ($('setDynMinBan')) $('setDynMinBan').value = dq.minBanQuorum ?? 3;
+    if ($('setDynMaxBan')) $('setDynMaxBan').value = dq.maxBanQuorum ?? 25;
+    if ($('setDynAppealPct')) $('setDynAppealPct').value = dq.appealPercent ?? 45;
+    if ($('setDynMinAppeal')) $('setDynMinAppeal').value = dq.minAppealQuorum ?? 4;
+    if ($('setDynMaxAppeal')) $('setDynMaxAppeal').value = dq.maxAppealQuorum ?? 35;
+    if ($('setAutoPermRecidivism')) $('setAutoPermRecidivism').checked = g.autoPermanentOnRecidivism !== false;
+    if ($('setBotLookupEnabled')) $('setBotLookupEnabled').checked = state.config?.botLookupEnabled !== false;
+    updateDynamicQuorumPreview();
+    renderWebhooksManager();
     renderMandatoryNotifMatrix();
     refreshTelegramAuthSettingsPreview();
     $('tgAuthHealthBox')?.classList.add('hidden');
+  }
+
+  function updateDynamicQuorumPreview() {
+    const box = $('dynQuorumPreview');
+    if (!box) return;
+    const mode = $('setQuorumMode')?.value || 'dynamic';
+    if (mode === 'fixed') {
+      const bq = Number($('setBanQuorum')?.value || 6);
+      const aq = Number($('setAppealQuorum')?.value || 8);
+      box.innerHTML = `Режим <strong>Фиксированный</strong>: кворум бана <strong>${bq}</strong> · апелляции <strong>${aq}</strong> (не зависит от активности).`;
+      return;
+    }
+    const aud = state.audienceSummary || {};
+    const basis = $('setDynBasis')?.value || 'active_users';
+    const winDays = Math.max(1, Number($('setDynWindowDays')?.value || 7));
+    const baseVal = basis === 'active_weight'
+      ? Number(aud.activeWeightWindow ?? aud.activeUsersWindow ?? 0)
+      : (basis === 'online_plus_active'
+        ? Number((aud.onlineAuthed || 0) + (aud.activeUsersWindow || 0))
+        : Number(aud.activeUsersWindow ?? state.adminUsersList?.filter((u) => Number(u.activeDays7d || 0) > 0).length ?? 0));
+    const banPct = Math.max(5, Number($('setDynBanPct')?.value || 35));
+    const appPct = Math.max(5, Number($('setDynAppealPct')?.value || 45));
+    const minB = Math.max(1, Number($('setDynMinBan')?.value || 3));
+    const maxB = Math.max(minB, Number($('setDynMaxBan')?.value || 25));
+    const minA = Math.max(1, Number($('setDynMinAppeal')?.value || 4));
+    const maxA = Math.max(minA, Number($('setDynMaxAppeal')?.value || 35));
+    const effB = Math.min(maxB, Math.max(minB, Math.ceil((baseVal * banPct) / 100)));
+    const effA = Math.min(maxA, Math.max(minA, Math.ceil((baseVal * appPct) / 100)));
+    box.innerHTML = `Предпросмотр (окно ${winDays} дн. · база сейчас: <strong>${baseVal}</strong>): кворум бана <strong>${effB}</strong> (${banPct}%, рамки ${minB}–${maxB}) · апелляции <strong>${effA}</strong> (${appPct}%, рамки ${minA}–${maxA}).`;
+  }
+
+  function renderWebhooksManager() {
+    const wrap = $('webhooksListContainer');
+    if (!wrap) return;
+    const list = Array.isArray(state.config?.webhooks) ? state.config.webhooks : [];
+    if (!list.length) {
+      wrap.innerHTML = '<div class="muted" style="font-size:12.5px;">Webhooks пока не добавлены.</div>';
+      return;
+    }
+    wrap.innerHTML = list.map((wh, idx) => `
+      <div class="member-row">
+        <div class="member-left" style="flex-direction:column;align-items:flex-start;gap:3px;min-width:0;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong style="color:#fff;">${escapeHtml(wh.name || `Webhook #${idx + 1}`)}</strong>
+            <span class="badge ${wh.enabled === false ? 'badge-gray' : 'badge-green'}">${wh.enabled === false ? 'Пауза' : 'Активен'}</span>
+            ${wh.secret ? '<span class="badge badge-purple">HMAC</span>' : ''}
+          </div>
+          <div class="muted" style="font-size:11.5px;word-break:break-all;">${escapeHtml(wh.url || '')}</div>
+          <div class="muted" style="font-size:11px;">События: ${escapeHtml((wh.events || ['*']).join(', '))}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-xs" type="button" data-wh-toggle="${idx}">${wh.enabled === false ? 'Включить' : 'Пауза'}</button>
+          <button class="btn btn-danger btn-xs" type="button" data-wh-del="${idx}">Удалить</button>
+        </div>
+      </div>
+    `).join('');
+    wrap.querySelectorAll('[data-wh-toggle]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const i = Number(b.getAttribute('data-wh-toggle'));
+        const next = list.map((w, idx) => (idx === i ? { ...w, enabled: w.enabled === false } : { ...w }));
+        try {
+          await saveConfigChange({ webhooks: next, commitMsg: `chore(webhooks): toggle #${i}` });
+          renderWebhooksManager();
+          showToast('Статус webhook обновлён');
+        } catch (err) { showToast(`Ошибка: ${err.message}`); }
+      });
+    });
+    wrap.querySelectorAll('[data-wh-del]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const i = Number(b.getAttribute('data-wh-del'));
+        const next = list.filter((_, idx) => idx !== i);
+        try {
+          await saveConfigChange({ webhooks: next, commitMsg: `chore(webhooks): remove #${i}` });
+          renderWebhooksManager();
+          showToast('Webhook удалён');
+        } catch (err) { showToast(`Ошибка: ${err.message}`); }
+      });
+    });
   }
 
 
@@ -8301,9 +8706,41 @@ ${desc}`;
     } catch { return `s_${Date.now().toString(36)}`; }
   }
 
+  function getApiBaseAuto() {
+    return state.vpsMode ? '' : getTelegramBackendUrl();
+  }
+
+  function updateSidebarOnlinePill(aud) {
+    const pill = $('sidebarOnlinePill');
+    const txt = $('sidebarOnlineText');
+    if (!pill || !txt) return;
+    if (!aud) { pill.classList.add('hidden'); return; }
+    const g = Number(aud.onlineGuests || 0);
+    const a = Number(aud.onlineAuthed || 0);
+    txt.textContent = `Онлайн: ${g + a} (г: ${g}, авт: ${a})`;
+    pill.classList.remove('hidden');
+  }
+
+  async function refreshAudienceSummary() {
+    const base = getApiBaseAuto();
+    if (!state.vpsMode && !base) return;
+    try {
+      const res = await fetch(`${base}/api/audience/summary`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (data && data.ok) {
+        state.audienceSummary = data;
+        state.onlineGuests = Number(data.onlineGuests || 0);
+        state.onlineAuthed = Number(data.onlineAuthed || 0);
+        updateSidebarOnlinePill(data);
+        updateDynamicQuorumPreview();
+      }
+    } catch {}
+  }
+
   async function sendPresenceHeartbeat() {
-    const base = getTelegramBackendUrl();
-    if (!base) return;
+    const base = getApiBaseAuto();
+    if (!state.vpsMode && !base) return;
     try {
       const headers = { 'Content-Type': 'application/json' };
       if (state.token) headers.Authorization = `Bearer ${state.token}`;
@@ -8315,6 +8752,7 @@ ${desc}`;
           state.onlineAuthed = Number(data.onlineAuthed || 0);
           if ($('usersOnlineGuestsVal')) $('usersOnlineGuestsVal').textContent = String(state.onlineGuests);
           if ($('usersOnlineAuthedVal')) $('usersOnlineAuthedVal').textContent = String(state.onlineAuthed);
+          updateSidebarOnlinePill(data);
           if (state.user && typeof data.banned === 'boolean') {
             const changedBan = Boolean(state.user.platformBanned) !== data.banned;
             state.user.platformBanned = data.banned;
@@ -8335,10 +8773,32 @@ ${desc}`;
     const sortBy = $('usersSortSelect')?.value || 'lastSeen';
 
     const all = Array.isArray(state.adminUsersList) ? state.adminUsersList : [];
-    if ($('usersOnlineGuestsVal')) $('usersOnlineGuestsVal').textContent = String(state.onlineGuests || 0);
-    if ($('usersOnlineAuthedVal')) $('usersOnlineAuthedVal').textContent = String(state.onlineAuthed || 0);
+    const aud = state.audienceSummary || {};
+    if ($('usersOnlineGuestsVal')) $('usersOnlineGuestsVal').textContent = String(state.onlineGuests || aud.onlineGuests || 0);
+    if ($('usersOnlineAuthedVal')) $('usersOnlineAuthedVal').textContent = String(state.onlineAuthed || aud.onlineAuthed || 0);
+    if ($('usersGuestsHistoryVal')) $('usersGuestsHistoryVal').textContent = `${Number(aud.guestsToday ?? aud.guests24h ?? 0)} / ${Number(aud.guests7d || 0)}`;
+    const dyn = aud.quorums || aud.dynamicQuorum || null;
+    const activeBase = Number(dyn?.basisValue ?? dyn?.activeBase ?? aud.activeUsersWindow ?? 0);
+    if ($('usersActiveBaseLabel')) $('usersActiveBaseLabel').textContent = `Живых за ${Number(dyn?.windowDays || state.config?.governance?.dynamicQuorum?.windowDays || 7)}д (база)`;
+    if ($('usersActiveBaseVal')) $('usersActiveBaseVal').textContent = String(activeBase);
     if ($('usersTotalVal')) $('usersTotalVal').textContent = String(all.length);
     if ($('usersBannedVal')) $('usersBannedVal').textContent = String(all.filter((u) => u.banned).length);
+    const dqBanner = $('usersDynamicQuorumBanner');
+    if (dqBanner) {
+      if (dyn) {
+        dqBanner.innerHTML = dyn.mode === 'dynamic'
+          ? `⚡ <strong>Авто-кворум активен:</strong> база <strong>${activeBase}</strong> (окно ${dyn.windowDays} дн.) → Бан: <strong>${dyn.banQuorum}</strong> · Апелляция: <strong>${dyn.appealQuorum}</strong>`
+          : `📌 <strong>Фиксированный кворум:</strong> Бан: <strong>${dyn.banQuorum}</strong> · Апелляция: <strong>${dyn.appealQuorum}</strong>`;
+        dqBanner.classList.remove('hidden');
+      } else dqBanner.classList.add('hidden');
+    }
+
+    const freqMeta = {
+      daily: { lbl: '🔥 Постоянный', cls: 'badge-green' },
+      active: { lbl: '🟢 Активный', cls: 'badge-blue' },
+      rare: { lbl: '🟡 Редкий', cls: 'badge-amber' },
+      inactive: { lbl: '⚪ Неактивный', cls: 'badge-gray' },
+    };
 
     const list = all.filter((u) => {
       if (regF !== 'all' && u.regType !== regF) return false;
@@ -8351,6 +8811,7 @@ ${desc}`;
       return true;
     }).sort((a, b) => {
       if (sortBy === 'banned' && a.banned !== b.banned) return a.banned ? -1 : 1;
+      if (sortBy === 'visits') return (Number(b.visitCount || 0) - Number(a.visitCount || 0)) || ((Number(b.activeDays7d || 0)) - (Number(a.activeDays7d || 0)));
       if (sortBy === 'name') return String(a.displayName || a.githubLogin || a.key).localeCompare(String(b.displayName || b.githubLogin || b.key), 'ru');
       if (sortBy === 'firstSeen') return (Date.parse(b.firstSeenAt || '') || 0) - (Date.parse(a.firstSeenAt || '') || 0);
       return (Date.parse(b.lastSeenAt || '') || 0) - (Date.parse(a.lastSeenAt || '') || 0);
@@ -8365,17 +8826,20 @@ ${desc}`;
         : (u.regType === 'telegram' ? '<span class="badge badge-blue">Telegram</span>' : '<span class="badge badge-gray">GitHub</span>');
       const roleBadge = u.roleName ? `<span class="badge badge-orange">${escapeHtml(u.roleIcon || '')} ${escapeHtml(u.roleName)}</span>` : '';
       const banBadge = u.banned ? '<span class="badge badge-red">Заблокирован</span>' : '';
+      const fMeta = freqMeta[u.frequency] || freqMeta.inactive;
+      const freqBadge = `<span class="badge ${fMeta.cls}">${fMeta.lbl}</span>`;
       const ava = u.avatarUrl || 'assets/dm-blacklist-128.png';
       const title = u.githubLogin ? `@${u.githubLogin}` : (u.displayName || u.key);
-      const subParts = [u.telegramId ? `TG ID: ${u.telegramId}` : null, u.username ? `@${u.username}` : null, u.lastSeenAt ? `Вход: ${formatDate(u.lastSeenAt)}` : null].filter(Boolean).join(' · ');
+      const visitPart = `Визитов: ${Number(u.visitCount || 0)} · ${Number(u.activeDays7d || 0)}д/7д`;
+      const subParts = [u.telegramId ? `TG ID: ${u.telegramId}` : null, u.username ? `@${u.username}` : null, visitPart, u.lastSeenAt ? `Вход: ${formatDate(u.lastSeenAt)}` : null].filter(Boolean).join(' · ');
       return `
         <div class="user-admin-row ${u.banned ? 'is-banned' : ''}">
           <div class="member-left">
-            <img class="member-ava" src="${escapeHtml(ava)}" alt="" />
+            <img class="member-ava" src="${escapeHtml(ava)}" alt="" onerror="this.onerror=null;this.src='assets/dm-blacklist-128.png'" />
             <div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 ${u.isOnline ? '<span class="user-online-dot" title="Онлайн"></span>' : ''}
-                <strong style="color:#fff;">${escapeHtml(title)}</strong>${regBadge}${roleBadge}${banBadge}
+                <strong style="color:#fff;">${escapeHtml(title)}</strong>${regBadge}${roleBadge}${freqBadge}${banBadge}
               </div>
               <div class="user-admin-meta">
                 <span>${escapeHtml(subParts || 'Зарегистрирован на платформе')}</span>
@@ -8402,8 +8866,8 @@ ${desc}`;
         }
         btn.disabled = true;
         try {
-          const base = getTelegramBackendUrl();
-          if (!base) throw new Error('Не настроен URL сервера Auth');
+          const base = getApiBaseAuto();
+          if (!state.vpsMode && !base) throw new Error('Не настроен URL сервера Auth');
           const res = await fetch(`${base}/api/admin/users/ban`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
@@ -8421,17 +8885,74 @@ ${desc}`;
   async function loadAdminUsersPanel() {
     const wrap = $('usersListContainer');
     if (!wrap || !(state.canManageUsers || state.canBanUsers || state.canManageRoles)) return;
-    const base = getTelegramBackendUrl();
-    if (!base) { wrap.innerHTML = '<div class="muted">Укажите URL сервера Telegram Auth в Настройках.</div>'; return; }
+    const base = getApiBaseAuto();
+    if (!state.vpsMode && !base) { wrap.innerHTML = '<div class="muted">Укажите URL сервера Telegram Auth в Настройках.</div>'; return; }
     try {
-      const res = await fetch(`${base}/api/admin/users`, { cache: 'no-store', headers: { Authorization: `Bearer ${state.token}` } });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      state.onlineGuests = Number(data.onlineGuests || 0);
-      state.onlineAuthed = Number(data.onlineAuthed || 0);
+      const [usersRes, audRes] = await Promise.all([
+        fetch(`${base}/api/admin/users`, { cache: 'no-store', headers: { Authorization: `Bearer ${state.token}` } }),
+        fetch(`${base}/api/audience/summary`, { cache: 'no-store' }).catch(() => null),
+      ]);
+      const data = await usersRes.json().catch(() => ({}));
+      if (!usersRes.ok || !data.ok) throw new Error(data.error || `HTTP ${usersRes.status}`);
+      if (audRes && audRes.ok) {
+        const aud = await audRes.json().catch(() => null);
+        if (aud && aud.ok) { state.audienceSummary = aud; updateSidebarOnlinePill(aud); }
+      } else if (data.audience) {
+        state.audienceSummary = data.audience;
+      }
+      state.onlineGuests = Number(data.onlineGuests ?? state.audienceSummary?.onlineGuests ?? 0);
+      state.onlineAuthed = Number(data.onlineAuthed ?? state.audienceSummary?.onlineAuthed ?? 0);
       state.adminUsersList = Array.isArray(data.users) ? data.users : [];
       renderAdminUsersList();
+      updateDynamicQuorumPreview();
     } catch (err) { wrap.innerHTML = `<div class="muted" style="color:#fca5a5;">Не удалось загрузить пользователей: ${escapeHtml(err.message)}</div>`; }
+  }
+
+  function renderAdminAuditLog() {
+    const wrap = $('auditLogList');
+    if (!wrap) return;
+    const q = ($('auditSearchInput')?.value || '').trim().toLowerCase();
+    const actF = $('auditActionFilter')?.value || 'all';
+    const items = (Array.isArray(state.adminAuditLogs) ? state.adminAuditLogs : []).filter((row) => {
+      const act = String(row.action || '');
+      if (actF !== 'all' && !act.startsWith(actF)) return false;
+      if (q) {
+        const hay = `${act} ${row.actor || ''} ${row.target || ''} ${row.summary || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    if (!items.length) {
+      wrap.innerHTML = '<div class="muted">Записей в журнале по выбранному фильтру пока нет.</div>';
+      return;
+    }
+    wrap.innerHTML = items.map((row) => `
+      <div class="audit-row">
+        <div class="audit-row-top">
+          <span class="badge badge-blue">${escapeHtml(row.action || 'event')}</span>
+          <strong>@${escapeHtml(row.actor || 'system')}</strong>
+          ${row.target ? `<code class="mono-id">${escapeHtml(String(row.target))}</code>` : ''}
+          <span class="muted" style="margin-left:auto;font-size:11.5px;">${formatDate(row.createdAt || row.at || row.created_at)}</span>
+        </div>
+        <div class="audit-row-body">${escapeHtml(row.summary || '')}</div>
+      </div>
+    `).join('');
+  }
+
+  async function loadAdminAuditLog() {
+    const wrap = $('auditLogList');
+    if (!wrap) return;
+    const base = getApiBaseAuto();
+    if (!state.vpsMode && !base) { wrap.innerHTML = '<div class="muted">Журнал доступен при подключённом сервере (VPS или Telegram Auth Backend).</div>'; return; }
+    try {
+      const res = await fetch(`${base}/api/admin/audit-log?limit=200`, { cache: 'no-store', headers: { Authorization: `Bearer ${state.token}` } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      state.adminAuditLogs = Array.isArray(data.items || data.entries || data.logs) ? (data.items || data.entries || data.logs) : [];
+      renderAdminAuditLog();
+    } catch (err) {
+      wrap.innerHTML = `<div class="muted" style="color:#fca5a5;">Не удалось загрузить журнал: ${escapeHtml(err.message)}</div>`;
+    }
   }
 
   function renderAdminRolesPage() {
@@ -8459,7 +8980,9 @@ ${desc}`;
     $('rolesTabCategories').classList.toggle('hidden', !state.canManageCategories);
     const canUsersTab = Boolean(state.canManageUsers || state.canBanUsers || state.canManageRoles);
     $('rolesTabSources').classList.toggle('hidden', !canSeeSourcesTab);
+    $('rolesTabForum')?.classList.toggle('hidden', !(state.canManageForumCategories || state.canModerateForum || state.canManageSettings || state.canManageRoles));
     $('rolesTabUsers')?.classList.toggle('hidden', !canUsersTab);
+    $('rolesTabAudit')?.classList.toggle('hidden', !canUsersTab);
     $('rolesTabSettings').classList.toggle('hidden', !state.canManageSettings);
 
     // Strictly scope sub-cards inside Assign & Sources tabs!
@@ -8475,7 +8998,9 @@ ${desc}`;
       state.canManageRoles ? 'builder' : null,
       state.canManageCategories ? 'categories' : null,
       canSeeSourcesTab ? 'sources' : null,
+      (state.canManageForumCategories || state.canModerateForum || state.canManageSettings || state.canManageRoles) ? 'forum' : null,
       canUsersTab ? 'users' : null,
+      canUsersTab ? 'audit' : null,
       state.canManageSettings ? 'settings' : null,
     ].filter(Boolean);
 
@@ -8520,10 +9045,10 @@ ${desc}`;
                             const tid = tgMatch[1];
                             const linkedGh = getLinkedGithubForTelegramId(tid);
                             const ava = linkedGh ? `https://github.com/${encodeURIComponent(linkedGh)}.png?size=64` : 'assets/dm-blacklist-128.png';
-                            return `<img class="member-ava" src="${ava}" alt="" /><div><span style="color:#fff;font-weight:700;">tg:${escapeHtml(tid)}</span> <span class="badge badge-blue" style="font-size:10px;padding:1px 5px;">TG</span>${linkedGh ? ` <span class="muted" style="font-size:11px;">↔ @${escapeHtml(linkedGh)}</span>` : ''}<div class="muted" style="font-size:11px;">+${def.voteWeight} к голосу</div></div>`;
+                            return `<img class="member-ava" src="${ava}" alt="" onerror="this.onerror=null;this.src='assets/dm-blacklist-128.png'" /><div><span style="color:#fff;font-weight:700;">tg:${escapeHtml(tid)}</span> <span class="badge badge-blue" style="font-size:10px;padding:1px 5px;">TG</span>${linkedGh ? ` <span class="muted" style="font-size:11px;">↔ @${escapeHtml(linkedGh)}</span>` : ''}<div class="muted" style="font-size:11px;">+${def.voteWeight} к голосу</div></div>`;
                           }
                           const linkedTg = getLinkedTelegramForGithub(u);
-                          return `<img class="member-ava" src="https://github.com/${encodeURIComponent(u)}.png?size=64" alt="" /><div><a class="link" style="color:#fff;font-weight:700;" href="https://github.com/${encodeURIComponent(u)}" target="_blank" rel="noopener noreferrer">@${escapeHtml(u)}</a>${linkedTg?.telegramId ? ` <span class="muted" style="font-size:11px;">↔ tg:${escapeHtml(linkedTg.telegramId)}</span>` : ''}<div class="muted" style="font-size:11px;">${isOwner ? 'Владелец экосистемы' : `+${def.voteWeight} к голосу`}</div></div>`;
+                          return `<img class="member-ava" src="https://github.com/${encodeURIComponent(u)}.png?size=64" alt="" onerror="this.onerror=null;this.src='assets/dm-blacklist-128.png'" /><div><a class="link" style="color:#fff;font-weight:700;" href="https://github.com/${encodeURIComponent(u)}" target="_blank" rel="noopener noreferrer">@${escapeHtml(u)}</a>${linkedTg?.telegramId ? ` <span class="muted" style="font-size:11px;">↔ tg:${escapeHtml(linkedTg.telegramId)}</span>` : ''}<div class="muted" style="font-size:11px;">${isOwner ? 'Владелец экосистемы' : `+${def.voteWeight} к голосу`}</div></div>`;
                         })()}
                       </div>
                       ${isOwner ? '<span class="badge badge-red">Владелец</span>' : (canTouch ? `<button class="btn btn-danger btn-xs" data-unassign-user="${escapeHtml(u)}" type="button">Снять роль</button>` : '<span class="badge badge-gray">Только просмотр</span>')}
@@ -8597,6 +9122,10 @@ ${desc}`;
           $('newRoleCanEditVerdict').checked = Boolean(def.canEditVerdictComment);
           $('newRoleCanManageSources').checked = Boolean(def.canManageSources);
           $('newRoleCanManageSettings').checked = Boolean(def.canManageSettings);
+          if ($('newRoleCanModerateForum')) $('newRoleCanModerateForum').checked = Boolean(def.canModerateForum);
+          if ($('newRoleCanPinTopics')) $('newRoleCanPinTopics').checked = Boolean(def.canPinTopics);
+          if ($('newRoleCanManageForumCategories')) $('newRoleCanManageForumCategories').checked = Boolean(def.canManageForumCategories);
+          if ($('newRoleCanAccessPrivateForum')) $('newRoleCanAccessPrivateForum').checked = Boolean(def.canAccessPrivateForum);
           $('newRoleCanManage').checked = Boolean(def.canManageRoles);
           $('newRoleCanManage').disabled = def.id === 'admin';
           renderAssignableRolesCheckboxes(def.assignableRoles || [], def.id);
@@ -8637,6 +9166,10 @@ ${desc}`;
     $('newRoleCanApproveRoleReqs').checked = false; $('newRoleCanApproveSourceReqs').checked = false;
     $('newRoleCanDirectUnban').checked = false; $('newRoleCanBulkUnban').checked = false; $('newRoleCanEditVerdict').checked = false;
     $('newRoleCanManageSources').checked = false; $('newRoleCanManageSettings').checked = false;
+    if ($('newRoleCanModerateForum')) $('newRoleCanModerateForum').checked = false;
+    if ($('newRoleCanPinTopics')) $('newRoleCanPinTopics').checked = false;
+    if ($('newRoleCanManageForumCategories')) $('newRoleCanManageForumCategories').checked = false;
+    if ($('newRoleCanAccessPrivateForum')) $('newRoleCanAccessPrivateForum').checked = false;
     $('newRoleCanManage').checked = false; $('newRoleCanManage').disabled = false;
     renderAssignableRolesCheckboxes([], '');
     $('saveRoleDefBtn').textContent = '+ Сохранить роль';
@@ -8693,23 +9226,150 @@ ${desc}`;
     ].join('');
   }
 
+  function runBulkCheck() {
+    const rawText = $('bulkCheckInput')?.value || '';
+    const tokens = Array.from(new Set(
+      rawText
+        .split(/[\s,;\t]+/)
+        .map((x) => x.trim().replace(/^@+/, ''))
+        .filter((x) => x.length >= 2)
+    )).slice(0, 1000);
+
+    const sumWrap = $('bulkCheckSummaryWrap');
+    if (!tokens.length) {
+      if (sumWrap) sumWrap.classList.add('hidden');
+      state.bulkCheckRows = [];
+      return;
+    }
+
+    const wlSet = getSystemWhitelistSetClient();
+    const cases = Array.isArray(state.index?.cases) ? state.index.cases : [];
+    const caseById = new Map();
+    const caseByUser = new Map();
+    const caseByEmail = new Map();
+    for (const c of cases) {
+      for (const id of getCaseTelegramIds(c)) caseById.set(id, c);
+      for (const u of (c.usernames || [])) caseByUser.set(String(u).replace(/^@+/, '').toLowerCase(), c);
+      for (const e of (c.emails || [])) caseByEmail.set(String(e).toLowerCase(), c);
+    }
+    const unbansMap = state.unbans?.entries || {};
+
+    const rows = tokens.map((tok) => {
+      const cleanDigits = tok.replace(/\D/g, '');
+      const low = tok.toLowerCase();
+      if (/^\d{4,15}$/.test(cleanDigits) && wlSet.has(cleanDigits)) {
+        return { query: tok, id: cleanDigits, bucket: 'whitelist', label: '🛡 Белый список', badge: 'badge-green', details: 'Системный аккаунт Telegram', link: '' };
+      }
+      const found = (/^\d{5,15}$/.test(cleanDigits) ? caseById.get(cleanDigits) : null) || caseByUser.get(low) || caseByEmail.get(low) || null;
+      if (found) {
+        if (found.status === 'BANNED') {
+          const extra = [found.expiresAt ? `до ${formatShortDateOnly(found.expiresAt)}` : '', (found.isRecidivist || Number(found.banCount) > 1) ? `Рецидив ×${Math.max(2, Number(found.banCount) || 2)}` : ''].filter(Boolean).join(', ');
+          return { query: tok, id: String(found.telegramId), bucket: 'tier1', label: '🔴 Tier 1 · ЧС', badge: 'badge-red', details: `${found.summary || 'Подтверждён с пруфами'}${extra ? ` (${extra})` : ''}`, link: `#/case/${found.telegramId}` };
+        }
+        if (found.status === 'PENDING' || found.status === 'APPEALED') {
+          return { query: tok, id: String(found.telegramId), bucket: 'tier4', label: found.status === 'APPEALED' ? '🟣 Tier 4 · Апелляция' : '🟣 Tier 4 · Проверка', badge: 'badge-purple', details: found.summary || 'На голосовании сообщества', link: `#/case/${found.telegramId}` };
+        }
+        if (found.status === 'UNBANNED') {
+          const acq = isCaseAcquitted(found);
+          return { query: tok, id: String(found.telegramId), bucket: acq ? 'acquitted' : 'pardoned', label: acq ? '✓ Оправдан' : '📜 Помилован', badge: acq ? 'badge-acquitted' : 'badge-pardoned', details: found.lastVerdict?.note || (acq ? 'Невиновность доказана' : 'Ранее был в ЧС'), link: `#/case/${found.telegramId}` };
+        }
+      }
+      const extInfo = (/^\d{5,15}$/.test(cleanDigits) ? state.externalMap.get(cleanDigits) : null) || state.externalMap.get(tok) || null;
+      if (extInfo) {
+        const ub = unbansMap[cleanDigits] || unbansMap[tok] || null;
+        if (ub && ub.scope !== 'verified_only') {
+          const acq = ub.unbanReasonType === 'acquitted';
+          return { query: tok, id: cleanDigits || tok, bucket: acq ? 'acquitted' : 'pardoned', label: acq ? '✓ Оправдан' : '📜 Помилован', badge: acq ? 'badge-acquitted' : 'badge-pardoned', details: ub.reason || 'Снят из внешних баз', link: `/#/bedolaga/${encodeURIComponent(cleanDigits || tok)}`.replace(/^\/#/, '#') };
+        }
+        const isVer = String(extInfo.trustTier || '').toLowerCase() === 'verified';
+        if (isVer && ub?.scope === 'verified_only') {
+          return { query: tok, id: cleanDigits || tok, bucket: 'pardoned', label: '📜 Снят (только Tier 2)', badge: 'badge-pardoned', details: ub.reason || '', link: `#/bedolaga/${encodeURIComponent(cleanDigits || tok)}` };
+        }
+        const srcs = (extInfo.sources || []).map((s) => s.name || s.id).join(' + ') || 'Внешняя база';
+        return {
+          query: tok,
+          id: cleanDigits || tok,
+          bucket: isVer ? 'tier2' : 'tier3',
+          label: isVer ? '🔵 Tier 2 · Пруфы' : '🟠 Tier 3 · Без пруфов',
+          badge: isVer ? 'badge-tier-verified' : 'badge-tier-unverified',
+          details: `${srcs}: ${extInfo.reason || 'без описания'}`,
+          link: `#/bedolaga/${encodeURIComponent(cleanDigits || tok)}`,
+        };
+      }
+      return { query: tok, id: /^\d{5,15}$/.test(cleanDigits) ? cleanDigits : '', bucket: 'clean', label: '✅ Чистый', badge: 'badge-green', details: 'Совпадений не найдено', link: '' };
+    });
+
+    state.bulkCheckRows = rows;
+    state.bulkCheckFilter = 'all';
+    if (sumWrap) sumWrap.classList.remove('hidden');
+    $('bulkCheckCsvBtn')?.classList.remove('hidden');
+    $('bulkCheckCopyBadBtn')?.classList.remove('hidden');
+    renderBulkCheckResults();
+  }
+
+  function renderBulkCheckResults() {
+    const rows = Array.isArray(state.bulkCheckRows) ? state.bulkCheckRows : [];
+    const sumGrid = $('bulkCheckSummaryGrid');
+    const fltRow = $('bulkCheckFilterRow');
+    const resWrap = $('bulkCheckResults');
+    if (!sumGrid || !fltRow || !resWrap) return;
+    const cnt = (b) => rows.filter((r) => r.bucket === b).length;
+    const tiles = [
+      ['all', 'Всего', rows.length, ''],
+      ['tier1', 'Tier 1 ЧС', cnt('tier1'), 'is-red'],
+      ['tier2', 'Tier 2 Пруфы', cnt('tier2'), 'is-blue'],
+      ['tier3', 'Tier 3 Без пруфов', cnt('tier3'), 'is-amber'],
+      ['tier4', 'Tier 4 Голосование', cnt('tier4'), 'is-purple'],
+      ['acquitted', 'Оправданы', cnt('acquitted'), 'is-green'],
+      ['pardoned', 'Помилованы', cnt('pardoned'), 'is-slate'],
+      ['whitelist', 'Whitelist', cnt('whitelist'), 'is-green'],
+      ['clean', 'Чистые', cnt('clean'), 'is-green'],
+    ];
+    sumGrid.innerHTML = tiles.slice(1).map(([k, lbl, n, cls]) => `<button type="button" class="bulk-sum-tile ${cls} ${state.bulkCheckFilter === k ? 'active' : ''}" data-bulk-flt="${k}"><strong>${n}</strong><span>${lbl}</span></button>`).join('');
+    fltRow.innerHTML = tiles.filter(([, , n], i) => i === 0 || n > 0).map(([k, lbl, n]) => `<button type="button" class="sort-tab ${state.bulkCheckFilter === k ? 'active' : ''}" data-bulk-flt="${k}">${lbl} (${n})</button>`).join('');
+    const shown = state.bulkCheckFilter === 'all' ? rows : rows.filter((r) => r.bucket === state.bulkCheckFilter);
+    resWrap.innerHTML = shown.length
+      ? `<table class="bulk-table"><thead><tr><th>Запрос</th><th>Статус</th><th>Детали</th><th></th></tr></thead><tbody>${shown.map((r) => `<tr><td><code class="mono-id">${escapeHtml(r.query)}</code></td><td><span class="badge ${r.badge}">${r.label}</span></td><td class="muted">${escapeHtml(String(r.details || '').slice(0, 140))}</td><td>${r.link ? `<a class="link" href="${escapeHtml(r.link)}">Открыть →</a>` : ''}</td></tr>`).join('')}</tbody></table>`
+      : '<div class="muted">Нет записей для выбранного фильтра.</div>';
+    document.querySelectorAll('[data-bulk-flt]').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.bulkCheckFilter = b.getAttribute('data-bulk-flt') || 'all';
+        renderBulkCheckResults();
+      });
+    });
+  }
+
+  function renderBulkCheckPage() {
+    if ((state.bulkCheckRows || []).length) {
+      $('bulkCheckSummaryWrap')?.classList.remove('hidden');
+      renderBulkCheckResults();
+    }
+  }
+
   function runQuickCheck() {
     const raw = $('quickCheckInput').value.trim().replace(/^@/, '');
     const out = $('quickCheckResult');
     if (!raw) { out.classList.add('hidden'); return; }
 
     const lower = raw.toLowerCase();
+    const wlSet = getSystemWhitelistSetClient();
+    const cleanDigits = raw.replace(/\D/g, '');
     const found = (state.index.cases || []).find((c) => getCaseTelegramIds(c).includes(raw) || (c.usernames || []).some((u) => u.toLowerCase() === lower) || (c.emails || []).some((em) => em.toLowerCase() === lower));
     const extInfo = state.externalMap.get(raw) || null;
 
     out.classList.remove('hidden');
-    if (found) {
+    if (/^\d{4,15}$/.test(cleanDigits) && wlSet.has(cleanDigits)) {
+      out.innerHTML = `<span class="badge badge-green" style="margin-bottom:6px;">🛡 Системный Whitelist</span><div class="muted">ID ${escapeHtml(cleanDigits)} защищён системным белым списком и исключён из всех фидов.</div>`;
+    } else if (found) {
       const meta = STATUS_META[found.status] || STATUS_META.PENDING;
       const repCnt = getCaseReporters(found).length;
       out.innerHTML = `
-        <span class="badge ${meta.badge}" style="margin-bottom:6px;">${meta.icon} ${meta.label}</span>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;">
+          <span class="badge ${meta.badge}">${meta.icon} ${meta.label}</span>
+          ${getUnbanBadgeHtml(found)}
+          ${getTempBanAndRecidivismHtml(found)}
+        </div>
         <div style="font-weight:800;margin-bottom:3px;">ID: ${escapeHtml(found.telegramId)} ${repCnt > 1 ? `· 👥 Жалоб: ${repCnt}` : ''}</div>
-        ${found.status === 'UNBANNED' && found.hadPastBan ? '<div class="muted" style="font-size:11.5px;margin-bottom:5px;">Ранее был забанен — откройте историю.</div>' : ''}
         <a href="#/case/${escapeHtml(found.telegramId)}" class="btn btn-primary btn-sm btn-full">Открыть досье →</a>
       `;
     } else if (extInfo) {
@@ -8737,8 +9397,8 @@ ${desc}`;
       enabled: true,
       extEnabled: true,
       chatId: '',
-      events: { newReport: true, newProof: true, banDecided: true, newAppeal: true, unbanDecided: true, externalSync: false, incomingRequest: true },
-      extEvents: { newReport: true, newProof: true, banDecided: true, newAppeal: true, unbanDecided: false, incomingRequest: true },
+      events: { newReport: true, newProof: true, banDecided: true, newAppeal: true, unbanDecided: true, externalSync: false, incomingRequest: true, forumReply: true, forumMention: true, forumSolution: true, forumCategoryTopic: false, forumModerationReport: true, caseComment: true },
+      extEvents: { newReport: true, newProof: true, banDecided: true, newAppeal: true, unbanDecided: false, incomingRequest: true, forumReply: true, forumMention: true, forumSolution: true, forumCategoryTopic: false, forumModerationReport: true, caseComment: true },
       categories: [],
       watchedIds: [],
     };
@@ -8863,6 +9523,16 @@ ${desc}`;
     }
   }
 
+  function syncPortalInboxServer(apiPath, payload) {
+    const base = state.vpsMode ? '' : getTelegramBackendUrl();
+    if (!state.token || (!state.vpsMode && !base)) return;
+    fetch(`${base}${apiPath}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
+      body: JSON.stringify(payload || {}),
+    }).catch(() => {});
+  }
+
   function markPortalAlertRead(alertKey, silent = false) {
     if (!alertKey) return;
     const { readKeys, dismissedKeys } = loadPortalInboxState();
@@ -8870,6 +9540,7 @@ ${desc}`;
     savePortalInboxState(readKeys, dismissedKeys, { readKeys: [String(alertKey)] });
     state.portalAlerts = state.portalAlerts.map((a) => (a.key === alertKey ? { ...a, read: true } : a));
     saveCachedPortalAlerts(state.portalAlerts);
+    syncPortalInboxServer('/api/notifications/inbox/read', { keys: [String(alertKey)] });
     if (!silent) {
       renderPortalPriorityBar();
       if (!$('portalInboxModal')?.classList.contains('hidden')) renderPortalInboxModal();
@@ -8918,6 +9589,7 @@ ${desc}`;
     const { readKeys, dismissedKeys } = loadPortalInboxState();
     dismissedKeys.add(String(alertKey));
     savePortalInboxState(readKeys, dismissedKeys, { dismissedKeys: [String(alertKey)] });
+    syncPortalInboxServer('/api/notifications/inbox/dismiss', { keys: [String(alertKey)] });
     state.portalAlerts = state.portalAlerts.filter((a) => a.key !== alertKey);
     saveCachedPortalAlerts(state.portalAlerts);
     renderPortalPriorityBar();
@@ -8926,8 +9598,10 @@ ${desc}`;
 
   function markAllPortalAlertsRead() {
     const { readKeys, dismissedKeys } = loadPortalInboxState();
-    for (const a of state.portalAlerts) readKeys.add(String(a.key));
-    savePortalInboxState(readKeys, dismissedKeys, { readKeys: state.portalAlerts.map((a) => String(a.key)), markAllRead: true });
+    const allKeys = state.portalAlerts.map((a) => String(a.key));
+    for (const k of allKeys) readKeys.add(k);
+    savePortalInboxState(readKeys, dismissedKeys, { readKeys: allKeys, markAllRead: true });
+    syncPortalInboxServer('/api/notifications/inbox/read', { markAll: true, keys: allKeys });
     state.portalAlerts = state.portalAlerts.map((a) => ({ ...a, read: true }));
     saveCachedPortalAlerts(state.portalAlerts);
     renderPortalPriorityBar();
@@ -8941,20 +9615,8 @@ ${desc}`;
     }
     const cleared = state.portalAlerts.filter((a) => a.read).map((a) => String(a.key));
     savePortalInboxState(readKeys, dismissedKeys, { dismissedKeys: cleared });
+    if (cleared.length) syncPortalInboxServer('/api/notifications/inbox/dismiss', { keys: cleared });
     state.portalAlerts = state.portalAlerts.filter((a) => !a.read);
-    const dedupMap = new Map();
-    for (const item of collected) {
-      if (!item || !item.key) continue;
-      const nk = normalizeInboxKey(item.key) || item.key;
-      const prev = dedupMap.get(nk);
-      if (!prev) { dedupMap.set(nk, item); continue; }
-      const prevT = Date.parse(prev.at || '') || 0;
-      const nextT = Date.parse(item.at || '') || 0;
-      const merged = nextT >= prevT ? { ...prev, ...item } : { ...item, ...prev };
-      merged.read = Boolean(prev.read && item.read);
-      dedupMap.set(nk, merged);
-    }
-    state.portalAlerts = Array.from(dedupMap.values());
     saveCachedPortalAlerts(state.portalAlerts);
     renderPortalPriorityBar();
     renderPortalInboxModal();
@@ -9190,6 +9852,38 @@ ${desc}`;
       return (Date.parse(b.at || '') || 0) - (Date.parse(a.at || '') || 0);
     });
 
+    // 3. Merge unified server inbox events (forum replies, @mentions, solutions, moderation reports)
+    const inboxBase = state.vpsMode ? '' : getTelegramBackendUrl();
+    if (state.token && (state.vpsMode || inboxBase)) {
+      try {
+        const ir = await fetch(`${inboxBase}/api/notifications/inbox`, {
+          headers: { Authorization: `Bearer ${state.token}` },
+          cache: 'no-store',
+        });
+        if (ir.ok) {
+          const idata = await ir.json().catch(() => null);
+          if (idata && Array.isArray(idata.items)) {
+            const seenKeys = new Set(collected.map((x) => x.key));
+            for (const ev of idata.items) {
+              if (!ev || !ev.key || seenKeys.has(ev.key) || dismissedKeys.has(ev.key)) continue;
+              seenKeys.add(ev.key);
+              collected.push({
+                key: ev.key,
+                kind: ev.kind || 'forumReply',
+                badge: ev.badge || 'ФОРУМ',
+                title: ev.title || 'Уведомление',
+                body: ev.body || '',
+                route: ev.route || '/forum',
+                at: ev.at || new Date().toISOString(),
+                read: Boolean(ev.read || readKeys.has(ev.key)),
+              });
+            }
+            collected.sort((a, b) => (Date.parse(b.at || '') || 0) - (Date.parse(a.at || '') || 0));
+          }
+        }
+      } catch {}
+    }
+
     state.portalAlerts = collected;
     saveCachedPortalAlerts(collected);
     renderPortalPriorityBar();
@@ -9301,7 +9995,15 @@ ${desc}`;
 
     const filtered = state.portalInboxFilter === 'unread'
       ? unread
-      : (state.portalInboxFilter === 'read' ? read : all);
+      : (state.portalInboxFilter === 'read'
+        ? read
+        : (state.portalInboxFilter === 'forum'
+          ? all.filter((a) => String(a.kind || '').startsWith('forum'))
+          : (state.portalInboxFilter === 'case'
+            ? all.filter((a) => a.kind === 'appeal' || a.kind === 'case' || a.kind === 'caseComment')
+            : (state.portalInboxFilter === 'request'
+              ? all.filter((a) => a.kind === 'request' || a.kind === 'chat')
+              : all))));
 
     if (!filtered.length) {
       listEl.innerHTML = `<div class="empty-card">${all.length ? 'В выбранном фильтре уведомлений нет.' : 'Личных уведомлений по апелляциям и чату заявок пока нет.'}</div>`;
@@ -9422,6 +10124,12 @@ ${desc}`;
       ['unbanDecided', 'evUnbanDecided', 'extEvUnbanDecided', true, false],
       ['externalSync', 'evExternalSync', null, false, false],
       ['incomingRequest', 'evIncomingRequest', 'extEvIncomingRequest', true, true],
+      ['forumReply', 'evForumReply', 'extEvForumReply', true, true],
+      ['forumMention', 'evForumMention', 'extEvForumMention', true, true],
+      ['forumSolution', 'evForumSolution', 'extEvForumSolution', true, true],
+      ['forumCategoryTopic', 'evForumCategoryTopic', 'extEvForumCategoryTopic', false, false],
+      ['forumModerationReport', 'evForumModerationReport', 'extEvForumModerationReport', true, true],
+      ['caseComment', 'evCaseComment', 'extEvCaseComment', true, true],
     ];
     const canSeeIncomingAlerts = Boolean(state.canApproveRoleRequests || state.canApproveSourceRequests);
     $('evIncomingRequestWrap')?.classList.toggle('hidden', !canSeeIncomingAlerts);
@@ -9475,6 +10183,12 @@ ${desc}`;
       unbanDecided: mandatory.includes('unbanDecided') || $('evUnbanDecided').checked,
       externalSync: mandatory.includes('externalSync') || $('evExternalSync').checked,
       incomingRequest: (state.canApproveRoleRequests || state.canApproveSourceRequests) ? (mandatory.includes('incomingRequest') || $('evIncomingRequest').checked) : false,
+      forumReply: mandatory.includes('forumReply') || Boolean($('evForumReply')?.checked),
+      forumMention: mandatory.includes('forumMention') || Boolean($('evForumMention')?.checked),
+      forumSolution: mandatory.includes('forumSolution') || Boolean($('evForumSolution')?.checked),
+      forumCategoryTopic: mandatory.includes('forumCategoryTopic') || Boolean($('evForumCategoryTopic')?.checked),
+      forumModerationReport: mandatory.includes('forumModerationReport') || Boolean($('evForumModerationReport')?.checked),
+      caseComment: mandatory.includes('caseComment') || Boolean($('evCaseComment')?.checked),
     };
     const extEvents = {
       newReport: mandatory.includes('newReport') || ($('extEvNewReport') ? $('extEvNewReport').checked : true),
@@ -9483,6 +10197,12 @@ ${desc}`;
       newAppeal: mandatory.includes('newAppeal') || ($('extEvNewAppeal') ? $('extEvNewAppeal').checked : true),
       unbanDecided: mandatory.includes('unbanDecided') || ($('extEvUnbanDecided') ? $('extEvUnbanDecided').checked : false),
       incomingRequest: (state.canApproveRoleRequests || state.canApproveSourceRequests) ? (mandatory.includes('incomingRequest') || ($('extEvIncomingRequest') ? $('extEvIncomingRequest').checked : true)) : false,
+      forumReply: mandatory.includes('forumReply') || Boolean($('extEvForumReply')?.checked),
+      forumMention: mandatory.includes('forumMention') || Boolean($('extEvForumMention')?.checked),
+      forumSolution: mandatory.includes('forumSolution') || Boolean($('extEvForumSolution')?.checked),
+      forumCategoryTopic: mandatory.includes('forumCategoryTopic') || Boolean($('extEvForumCategoryTopic')?.checked),
+      forumModerationReport: mandatory.includes('forumModerationReport') || Boolean($('extEvForumModerationReport')?.checked),
+      caseComment: mandatory.includes('caseComment') || Boolean($('extEvCaseComment')?.checked),
     };
 
     const prefs = {
@@ -9817,7 +10537,7 @@ ${desc}`;
   }
 
 
-  async function executeDirectAdminUnban({ tgId, fullCase = null, extInfo = null, note = '', isExternalRoute = false, fromDirectory = false, triggerBtn = null }) {
+  async function executeDirectAdminUnban({ tgId, fullCase = null, extInfo = null, note = '', scope = 'all', unbanType = 'pardoned', isExternalRoute = false, fromDirectory = false, triggerBtn = null }) {
     if (!state.canDirectUnban || !state.token) {
       showToast('Недостаточно прав для прямого снятия бана.');
       return false;
@@ -9860,6 +10580,8 @@ ${desc}`;
             note: finalNote,
             directUnban: true,
             externalUnban: isExternalOnly,
+            scope,
+            unbanType,
             externalInfo: extInfo || null,
             issueNumber: effectiveCase?.activeIssue?.number || effectiveCase?.latestIssueNumber || 0,
           }),
@@ -9885,6 +10607,8 @@ ${desc}`;
             note: finalNote,
             directUnban: true,
             externalUnban: isExternalOnly,
+            scope,
+            unbanType,
             externalInfo: extInfo || null,
             issueNumber: effectiveCase?.activeIssue?.number || effectiveCase?.latestIssueNumber || 0,
           }),
@@ -9922,6 +10646,8 @@ ${desc}`;
               at: nowIso,
               actor: state.user.login,
               reason: finalNote,
+              scope,
+              unbanReasonType: unbanType,
               originalReason: String(extInfo?.reason || '').slice(0, 260),
               sources: Array.isArray(extInfo?.sources) ? extInfo.sources.map((s) => s.name || s.id) : [],
             };
@@ -10096,11 +10822,14 @@ ${desc}`;
     const btn = $('confirmBulkUnbanBtn');
     const prog = $('bulkUnbanProgressMsg');
     const reason = ($('bulkUnbanReasonInput')?.value || '').trim() || 'Массовый разбан администратором';
+    const rawChoice = $('bulkUnbanScopeSelect')?.value || 'pardoned';
+    const scope = rawChoice === 'verified_only' ? 'verified_only' : 'all';
+    const unbanType = rawChoice === 'acquitted' ? 'acquitted' : (rawChoice === 'verified_only' ? 'verified_only' : 'pardoned');
     const origHtml = btn.innerHTML;
     btn.disabled = true;
     btn.textContent = `Разбан (${job.ids.length})...`;
     if (prog) {
-      prog.textContent = `Запись ${job.ids.length} исключений в data/unbans.json...`;
+      prog.textContent = `Запись ${job.ids.length} исключений в data/unbans.json (${unbanType} / ${scope})...`;
       prog.className = 'alert';
     }
 
@@ -10111,6 +10840,8 @@ ${desc}`;
       const localC = caseById.get(id) || null;
       return {
         telegramId: id,
+        scope,
+        unbanType,
         originalReason: String(extInfo?.reason || localC?.summary || '').slice(0, 240),
         sources: extInfo ? (extInfo.sources || []).map((s) => s.name || s.id) : (localC ? ['DonMatteo Eco System'] : []),
       };
@@ -10120,14 +10851,14 @@ ${desc}`;
       if (state.vpsMode) {
         const res = await vpsApi('/api/vps/admin/bulk-unban', {
           method: 'POST',
-          body: JSON.stringify({ items: payloadItems, reason }),
+          body: JSON.stringify({ items: payloadItems, reason, scope, unbanType }),
         });
         if (res.unbans) state.unbans = res.unbans;
         await loadAllData();
       } else if (state.authMode === 'telegram' && getTelegramBackendUrl()) {
         const res = await tgBackendApi('/api/admin/bulk-unban', {
           method: 'POST',
-          body: JSON.stringify({ items: payloadItems, reason }),
+          body: JSON.stringify({ items: payloadItems, reason, scope, unbanType }),
         });
         if (res.unbans) state.unbans = res.unbans;
       } else {
@@ -10148,6 +10879,8 @@ ${desc}`;
                 at: nowIso,
                 actor: state.user.login,
                 reason,
+                scope: it.scope || scope,
+                unbanReasonType: it.unbanType || unbanType,
                 originalReason: it.originalReason,
                 sources: it.sources,
               };
@@ -11279,8 +12012,96 @@ ${desc}`;
     $('rolesTabBuilder')?.addEventListener('click', () => switchManageTab('builder'));
     $('rolesTabCategories')?.addEventListener('click', () => switchManageTab('categories'));
     $('rolesTabSources')?.addEventListener('click', () => switchManageTab('sources'));
+    $('rolesTabForum')?.addEventListener('click', () => switchManageTab('forum'));
     $('rolesTabUsers')?.addEventListener('click', () => { switchManageTab('users'); loadAdminUsersPanel(); });
+    $('rolesTabAudit')?.addEventListener('click', () => { switchManageTab('audit'); loadAdminAuditLog(); });
     $('rolesTabSettings')?.addEventListener('click', () => switchManageTab('settings'));
+    $('refreshAuditBtn')?.addEventListener('click', loadAdminAuditLog);
+    $('auditSearchInput')?.addEventListener('input', renderAdminAuditLog);
+    $('auditActionFilter')?.addEventListener('change', renderAdminAuditLog);
+
+    $('bulkCheckRunBtn')?.addEventListener('click', runBulkCheck);
+    $('bulkCheckClearBtn')?.addEventListener('click', () => {
+      if ($('bulkCheckInput')) $('bulkCheckInput').value = '';
+      state.bulkCheckRows = [];
+      $('bulkCheckSummaryWrap')?.classList.add('hidden');
+      $('bulkCheckCsvBtn')?.classList.add('hidden');
+      $('bulkCheckCopyBadBtn')?.classList.add('hidden');
+    });
+    $('bulkCheckCsvBtn')?.addEventListener('click', () => {
+      const rows = state.bulkCheckRows || [];
+      if (!rows.length) return;
+      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csv = '\uFEFF' + ['Запрос,ID,Статус,Детали', ...rows.map((r) => [r.query, r.id, r.label.replace(/[\u{1F300}-\u{1FAFF}✓]/gu, '').trim(), r.details].map(esc).join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'donmatteo-bulk-check.csv'; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('CSV-отчёт скачан');
+    });
+    $('bulkCheckCopyBadBtn')?.addEventListener('click', async () => {
+      const badIds = Array.from(new Set((state.bulkCheckRows || []).filter((r) => ['tier1', 'tier2', 'tier3'].includes(r.bucket) && r.id).map((r) => r.id)));
+      if (!badIds.length) { showToast('Активных ЧС ID в списке нет'); return; }
+      if (await copyTextReliable(badIds.join('\n'))) showToast(`Скопировано ЧС ID: ${badIds.length}`);
+    });
+
+    ['setQuorumMode', 'setDynWindowDays', 'setDynBasis', 'setDynBanPct', 'setDynMinBan', 'setDynMaxBan', 'setDynAppealPct', 'setDynMinAppeal', 'setDynMaxAppeal', 'setBanQuorum', 'setAppealQuorum'].forEach((id) => {
+      $(id)?.addEventListener('input', updateDynamicQuorumPreview);
+      $(id)?.addEventListener('change', updateDynamicQuorumPreview);
+    });
+
+    $('addWebhookBtn')?.addEventListener('click', async () => {
+      const name = ($('newWhName')?.value || '').trim();
+      const url = ($('newWhUrl')?.value || '').trim();
+      const secret = ($('newWhSecret')?.value || '').trim();
+      const events = Array.from(document.querySelectorAll('.new-wh-ev:checked')).map((c) => c.value);
+      if (!/^https?:\/\//i.test(url)) { showToast('Укажите корректный URL webhook (http:// или https://)'); return; }
+      const cur = Array.isArray(state.config?.webhooks) ? state.config.webhooks : [];
+      const next = [...cur, { name: name || 'Webhook', url, secret, events: events.length ? events : ['*'], enabled: true }];
+      try {
+        await saveConfigChange({ webhooks: next, commitMsg: `chore(webhooks): add ${name || url}` });
+        if ($('newWhName')) $('newWhName').value = '';
+        if ($('newWhUrl')) $('newWhUrl').value = '';
+        if ($('newWhSecret')) $('newWhSecret').value = '';
+        renderWebhooksManager();
+        showToast('Webhook добавлен!');
+      } catch (err) { showToast(`Ошибка: ${err.message}`); }
+    });
+    $('testWebhookBtn')?.addEventListener('click', async () => {
+      const base = getApiBaseAuto();
+      if (!state.vpsMode && !base) { showToast('Для теста нужен подключённый VPS или Telegram Auth сервер'); return; }
+      const url = ($('newWhUrl')?.value || '').trim() || (state.config?.webhooks?.[0]?.url || '');
+      const secret = ($('newWhSecret')?.value || '').trim() || (state.config?.webhooks?.[0]?.secret || '');
+      if (!/^https?:\/\//i.test(url)) { showToast('Введите URL webhook для теста или добавьте его в список'); return; }
+      try {
+        const res = await fetch(`${base}/api/admin/webhooks/test`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.token}` },
+          body: JSON.stringify({ url, secret }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        showToast(`Тест отправлен (HTTP ${data.status || 200})`);
+      } catch (err) { showToast(`Ошибка теста: ${err.message}`); }
+    });
+    $('inspectSrcUrlBtn')?.addEventListener('click', async () => {
+      const urlVal = $('reqSrcUrl')?.value.trim() || '';
+      const box = $('reqSrcAuditBox');
+      if (!box) return;
+      if (!/^https?:\/\//i.test(urlVal)) { box.classList.remove('hidden'); box.innerHTML = '<span style="color:#fca5a5;">Укажите корректный URL файла (https://...).</span>'; return; }
+      box.classList.remove('hidden'); box.innerHTML = '<span class="muted">Проверка файла...</span>';
+      try {
+        const rep = await inspectSubmittedSourceUrl(urlVal);
+        box.innerHTML = renderSourceAuditHtml(rep);
+      } catch (err) { box.innerHTML = `<span style="color:#fca5a5;">Не удалось проверить файл: ${escapeHtml(err.message)}</span>`; }
+    });
+    $('reqSrcTrustTier')?.addEventListener('change', (e) => {
+      const isVer = e.target.value === 'verified';
+      const txt = $('reqSrcRulesAgreeText');
+      if (txt) txt.innerHTML = isVer
+        ? 'Подтверждаю, что в моей базе указаны <strong>причина бана</strong> и <strong>ссылка на доказательство</strong> для каждой записи (Tier 2)'
+        : 'Понимаю, что база будет подключена как <strong>Tier 3 («без строгих пруфов»)</strong> в фид <code>blacklist-max.txt</code> с отдельной маркировкой';
+    });
     $('refreshUsersBtn')?.addEventListener('click', loadAdminUsersPanel);
     $('usersSearchInput')?.addEventListener('input', renderAdminUsersList);
     $('usersRegFilter')?.addEventListener('change', renderAdminUsersList);
@@ -11366,19 +12187,24 @@ ${desc}`;
       const canEditVerdictComment = canManageRoles || $('newRoleCanEditVerdict').checked;
       const canManageSources = canManageRoles || $('newRoleCanManageSources').checked;
       const canManageSettings = canManageRoles || $('newRoleCanManageSettings').checked;
+      const canModerateForum = canManageRoles || Boolean($('newRoleCanModerateForum')?.checked);
+      const canPinTopics = canManageRoles || Boolean($('newRoleCanPinTopics')?.checked);
+      const canManageForumCategories = canManageRoles || Boolean($('newRoleCanManageForumCategories')?.checked);
+      const canAccessPrivateForum = canManageRoles || Boolean($('newRoleCanAccessPrivateForum')?.checked);
       const assignableRoles = Array.from(document.querySelectorAll('.assignable-role-cb:checked')).map((el) => el.value);
       if (!name) return;
 
       const btn = $('saveRoleDefBtn'); btn.disabled = true; btn.textContent = 'Сохранение...';
       try {
         const nextDefs = state.roles.roleDefinitions.map((d) => ({ ...d }));
+        const permFields = { name, icon, voteWeight, color, canDecideBans, canManageRoles, canManageCategories, canManageSources, canManageSettings, canApproveRoleRequests, canApproveSourceRequests, canDirectUnban, canBulkUnban, canEditVerdictComment, canModerateForum, canPinTopics, canManageForumCategories, canAccessPrivateForum, assignableRoles };
         if (editId) {
           const idx = nextDefs.findIndex((d) => d.id === editId);
-          if (idx >= 0) nextDefs[idx] = { ...nextDefs[idx], name, icon, voteWeight, color, canDecideBans, canManageRoles, canManageCategories, canManageSources, canManageSettings, canApproveRoleRequests, canApproveSourceRequests, canDirectUnban, canBulkUnban, canEditVerdictComment, assignableRoles };
+          if (idx >= 0) nextDefs[idx] = { ...nextDefs[idx], ...permFields };
         } else {
           const slugBase = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `role-${Date.now().toString(36)}`;
           const newId = nextDefs.some((d) => d.id === slugBase) ? `${slugBase}-${Date.now().toString(36).slice(-3)}` : slugBase;
-          nextDefs.push({ id: newId, name, icon, color, voteWeight, canDecideBans, canManageRoles, canManageCategories, canManageSources, canManageSettings, canApproveRoleRequests, canApproveSourceRequests, canDirectUnban, canBulkUnban, canEditVerdictComment, assignableRoles, system: false });
+          nextDefs.push({ id: newId, ...permFields, system: false });
         }
         await saveRolesChange({ op: 'replace_full', nextRolesObj: { ...state.roles, roleDefinitions: nextDefs }, commitMsg: `chore(roles): ${editId ? 'update' : 'create'} role "${name}" by @${state.user.login}` });
         resetRoleBuilderForm();
@@ -11418,6 +12244,7 @@ ${desc}`;
       const repoUrl = $('srcRepoUrlInput').value.trim();
       const author = ($('srcAuthorInput')?.value || '').trim().replace(/^@+/, '');
       const contact = ($('srcAuthorContactInput')?.value || '').trim();
+      const trustTier = ($('srcTrustTierSelect')?.value === 'verified') ? 'verified' : 'unverified';
       if (!name || !/^[a-z0-9][a-z0-9_-]{1,31}$/.test(rawId) || !/^https?:\/\//i.test(url)) {
         showToast('Проверьте название, латинский ID и URL источника');
         return;
@@ -11426,13 +12253,13 @@ ${desc}`;
       try {
         const cur = Array.isArray(state.config?.externalSources)
           ? state.config.externalSources.map((s) => ({ ...s }))
-          : [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', url: UPSTREAM_RAW_URL, repoUrl: 'https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST', enabled: true, system: true }];
+          : [{ id: 'bedolaga', name: 'BEDOLAGA-DEV/VPN-BLACKLIST', url: UPSTREAM_RAW_URL, repoUrl: 'https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST', trustTier: 'unverified', enabled: true, system: true }];
         if (editId) {
           const i = cur.findIndex((s) => s.id === editId);
-          if (i >= 0) cur[i] = { ...cur[i], name, url, repoUrl, author, contact };
+          if (i >= 0) cur[i] = { ...cur[i], name, url, repoUrl, author, contact, trustTier };
         } else {
           if (cur.some((s) => s.id === rawId)) throw new Error(`Источник с ID "${rawId}" уже существует`);
-          cur.push({ id: rawId, name, url, repoUrl, author, contact, format: 'auto', enabled: true, system: false });
+          cur.push({ id: rawId, name, url, repoUrl, author, contact, trustTier, format: 'auto', enabled: true, system: false });
         }
         await saveConfigChange({ externalSources: cur, commitMsg: `chore(sources): ${editId ? 'update' : 'add'} ${rawId} by @${state.user.login}` });
         resetSourceForm();
@@ -11482,6 +12309,7 @@ ${desc}`;
           mandatoryNotifications[rId].push(cb.value);
         });
         const governance = {
+          ...(state.config?.governance || {}),
           minAccountAgeDays: Math.max(0, parseInt($('setMinAgeDays').value, 10) || 0),
           memberVoteWeight: Math.max(0, parseInt($('setMemberWeight').value, 10) || 0),
           banQuorumScore: Math.max(1, parseInt($('setBanQuorum').value, 10) || 6),
@@ -11490,9 +12318,27 @@ ${desc}`;
           appealQuorumScore: Math.max(1, parseInt($('setAppealQuorum').value, 10) || 8),
           appealMinApprovalRatio: Math.min(1, Math.max(0.5, (parseInt($('setAppealRatio').value, 10) || 75) / 100)),
           appealVotingWindowHours: Math.max(1, parseInt($('setAppealHours').value, 10) || 48),
+          appealCooldownDays: Math.max(0, parseInt($('setAppealCooldown')?.value, 10) || 14),
+          quorumMode: $('setQuorumMode')?.value === 'fixed' ? 'fixed' : 'dynamic',
+          dynamicQuorum: {
+            windowDays: Math.max(1, Math.min(90, parseInt($('setDynWindowDays')?.value, 10) || 7)),
+            basis: ['active_users', 'active_weight', 'online_plus_active'].includes($('setDynBasis')?.value) ? $('setDynBasis').value : 'active_users',
+            banPercent: Math.max(5, Math.min(200, parseInt($('setDynBanPct')?.value, 10) || 35)),
+            appealPercent: Math.max(5, Math.min(200, parseInt($('setDynAppealPct')?.value, 10) || 45)),
+            minBanQuorum: Math.max(1, parseInt($('setDynMinBan')?.value, 10) || 3),
+            maxBanQuorum: Math.max(1, parseInt($('setDynMaxBan')?.value, 10) || 25),
+            minAppealQuorum: Math.max(1, parseInt($('setDynMinAppeal')?.value, 10) || 4),
+            maxAppealQuorum: Math.max(1, parseInt($('setDynMaxAppeal')?.value, 10) || 35),
+          },
+          autoPermanentOnRecidivism: Boolean($('setAutoPermRecidivism')?.checked),
         };
+        const botLookupEnabled = Boolean($('setBotLookupEnabled')?.checked);
+        const serviceName = ($('setServiceName')?.value || '').trim() || undefined;
+        const shortName = ($('setShortName')?.value || '').trim() || undefined;
+        const pagesUrl = ($('setPagesUrl')?.value || '').trim() || undefined;
         await saveConfigChange({
           governance,
+          botLookupEnabled,
           notificationBotUrl,
           githubClientId,
           oauthWorkerUrl,
@@ -11500,6 +12346,9 @@ ${desc}`;
           telegramBotUsername,
           telegramMiniAppEnabled,
           mandatoryNotifications,
+          serviceName,
+          shortName,
+          pagesUrl,
           commitMsg: `chore(settings): update governance, bot URL & mandatory notifications by @${state.user.login}`,
         });
         showToast('Настройки, ссылка на бота и обязательные уведомления сохранены!');
@@ -11567,9 +12416,39 @@ ${desc}`;
     }
     syncAuthGateAndGuards();
     renderAuthUi();
+    // Expose context bridge for site/forum.js & start Smart Live Engine (v7.0.0)
+    window.DM_FORUM_CTX = {
+      getToken: () => state.token || '',
+      getUserLogin: () => state.user?.linkedGithub || state.user?.login || '',
+      isVps: () => Boolean(state.vpsMode),
+      getTelegramBackendUrl,
+      getConfig: () => state.config,
+      getRoleDefById,
+      renderRoleBadgeHtml,
+      canModerateForum: () => Boolean(state.canModerateForum || state.canManageRoles),
+      canPinTopics: () => Boolean(state.canPinTopics || state.canModerateForum || state.canManageRoles),
+      isAdmin: () => Boolean(state.canManageRoles),
+      saveConfigChange,
+      navigateTo,
+      openAuthModal: () => openModal('authModal'),
+      openLightbox,
+      showToast,
+      formatDate,
+    };
+    window.DM_LIVE?.start(() => ({
+      apiBase: state.vpsMode ? '' : getTelegramBackendUrl(),
+      token: state.token || '',
+      isVps: Boolean(state.vpsMode),
+      intervalMs: Number(state.config?.forumConfig?.livePulseIntervalMs || 3000),
+    }));
+    window.addEventListener('dm:live:inbox', () => { if (state.token && state.user) refreshPortalPriorityAlerts(); });
+    window.addEventListener('dm:live:read_sync', () => { if (state.token && state.user) refreshPortalPriorityAlerts(); });
+    window.DM_FORUM?.loadCategories?.();
     await handleRoute();
     syncAuthGateAndGuards();
     sendPresenceHeartbeat();
+    refreshAudienceSummary();
     setInterval(sendPresenceHeartbeat, 60_000);
+    setInterval(refreshAudienceSummary, 60_000);
   })();
 })();

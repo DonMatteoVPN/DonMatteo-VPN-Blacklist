@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "DonMatteo Eco System — VPN Blacklist",
   "short_name": "DM VPN Blacklist",
-  "version": "6.7.70",
-  "description": "Реалтайм-подсветка нарушителей по Telegram ID, @username и Email в Telegram Web, почте и на любых сайтах + push-уведомления модераторов.",
+  "version": "7.0.0",
+  "description": "Реалтайм-подсветка нарушителей (5 уровней доверия) по Telegram ID, @username и Email + единый центр уведомлений форума.",
   "homepage_url": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
   "permissions": [
     "storage",

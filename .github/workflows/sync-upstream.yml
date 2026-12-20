@@ -18,6 +18,10 @@ on:
         description: 'Force updating syncedAt timestamp even if entries are unchanged'
         required: false
         default: 'true'
+      bypass_quarantine:
+        description: 'Optional source ID (or "all") to bypass anti-poisoning quarantine'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -42,6 +46,7 @@ jobs:
         env:
           SYNC_SOURCE_ID: ${{ inputs.source_id || '' }}
           FORCE_SYNC: ${{ (github.event_name == 'workflow_dispatch' && (inputs.force || 'true')) || (github.event_name == 'push' && 'true') || 'false' }}
+          BYPASS_QUARANTINE_SOURCE: ${{ inputs.bypass_quarantine || '' }}
         run: node scripts/sync-upstream.mjs
 
       - name: Rebuild merged feed & searchable forum index

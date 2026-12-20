@@ -28,6 +28,9 @@ jobs:
 
       - name: Verify JavaScript syntax before deploy
         run: |
+          node --check site/markdown.js
+          node --check site/live-engine.js
+          node --check site/forum.js
           node --check site/app.js
           node --check extension/background/sync.js
           node --check extension/content/portal-auth.js
@@ -43,14 +46,14 @@ jobs:
           mkdir -p _site/data _site/feeds _site/assets _site/evidence _site/extension
           cp -R site/. _site/
           cp -R data/. _site/data/
-          rm -f _site/data/private-requests.enc.json
+          find _site/data -name '*.enc.json' -type f -delete
           cp -R feeds/. _site/feeds/
           cp -R assets/. _site/assets/
           cp -R evidence/. _site/evidence/
           cp extension/version.json _site/extension/version.json
           cp blacklist.txt _site/blacklist.txt
           ASSET_VER="${GITHUB_SHA::8}"
-          sed -i -E "s/styles\.css(\?v=[^\"]*)?/styles.css?v=${ASSET_VER}/g; s/app\.js(\?v=[^\"]*)?/app.js?v=${ASSET_VER}/g" _site/index.html
+          sed -i -E "s/styles\.css(\?v=[^\"]*)?/styles.css?v=${ASSET_VER}/g; s/markdown\.js(\?v=[^\"]*)?/markdown.js?v=${ASSET_VER}/g; s/live-engine\.js(\?v=[^\"]*)?/live-engine.js?v=${ASSET_VER}/g; s/forum\.js(\?v=[^\"]*)?/forum.js?v=${ASSET_VER}/g; s/app\.js(\?v=[^\"]*)?/app.js?v=${ASSET_VER}/g" _site/index.html
           touch _site/.nojekyll
 
       - name: Upload Pages artifact
