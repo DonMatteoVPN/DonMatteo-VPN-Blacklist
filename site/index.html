@@ -582,7 +582,7 @@
           <div>
             <h1 class="view-title">Подключение к VPN-боту или веб-кабинету</h1>
             <p class="view-sub">
-              Вставьте одну из двух ссылок в <code>.env</code> бота (<code>BLACKLIST_GITHUB_URL</code>) или в настройки чёрного списка веб-кабинета. Стандартный формат <code>&lt;telegram_id&gt; # &lt;причина&gt;</code> совместим с популярными VPN-ботами, веб-кабинетами и панелями.
+              Вставьте одну из ссылок ниже (выберите нужный уровень строгости) в <code>.env</code> бота (<code>BLACKLIST_GITHUB_URL</code>) или в настройки чёрного списка веб-кабинета. Стандартный формат <code>&lt;telegram_id&gt; # &lt;причина&gt;</code> совместим с популярными VPN-ботами, веб-кабинетами и панелями.
             </p>
           </div>
         </div>
@@ -592,8 +592,9 @@
             <div class="code-card-top">
               <div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-                  <span class="badge badge-green">Для бота и веб-кабинета</span>
+                  <span class="badge badge-green">Tier 1 · Для бота и кабинета</span>
                   <span class="badge badge-gray">Только проверенные с доказательствами</span>
+                  <span id="intCntTier1" class="badge badge-green">0 ID</span>
                 </div>
                 <h3 class="card-h3">Основной список <code>blacklist.txt</code></h3>
               </div>
@@ -617,6 +618,7 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
                   <span class="badge badge-blue">Tier 1 + Tier 2 · Для бота</span>
                   <span class="badge badge-green">С доказательствами</span>
+                  <span id="intCntVerifiedMerged" class="badge badge-blue">0 ID</span>
                 </div>
                 <h3 class="card-h3">Проверенный объединённый список (DonMatteo + Tier 2 внешние)</h3>
               </div>
@@ -638,15 +640,24 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
             <div class="code-card-top">
               <div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-                  <span class="badge badge-purple">Консенсус · ≥ N баз</span>
+                  <span id="intConsensusBadge" class="badge badge-purple">Консенсус · ≥ 2 баз</span>
                   <span class="badge badge-green">Минимум ложных срабатываний</span>
+                  <span id="intCntConsensus" class="badge badge-purple">0 ID</span>
                 </div>
                 <h3 class="card-h3">Консенсусный фид <code>feeds/blacklist-consensus.txt</code></h3>
               </div>
-              <button class="btn btn-secondary btn-sm copy-btn" data-copy="urlConsensusOnly" type="button"><span>Копировать ссылку</span></button>
+              <button class="btn btn-secondary btn-sm copy-btn" data-copy="urlConsensusOnly" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать ссылку</span></button>
             </div>
             <p class="card-desc">Включает Tier 1 + Tier 2, а также ID из внешних Tier 3 баз, если они совпали минимум в <strong>N независимых источниках</strong> (настраивается админом). Whitelist и подтверждённые апелляции исключаются.</p>
             <pre id="urlConsensusOnly" class="code-block">https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist-consensus.txt</pre>
+            <details class="env-details">
+              <summary>Пример для файла <code>.env</code> бота</summary>
+              <div class="env-details-body">
+                <pre id="envConsensusCode" class="code-block">BLACKLIST_CHECK_ENABLED=true
+BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist-consensus.txt</pre>
+                <button class="btn btn-secondary btn-xs copy-btn" data-copy="envConsensusCode" type="button" style="margin-top:8px;"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать .env</span></button>
+              </div>
+            </details>
           </div>
 
           <div class="panel-card feed-card-accent-orange">
@@ -655,21 +666,46 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
                   <span class="badge badge-orange">Tier 3 · Максимальный охват</span>
                   <span class="badge badge-amber">Под вашу ответственность</span>
+                  <span id="intCntMax" class="badge badge-orange">0 ID</span>
                 </div>
                 <h3 class="card-h3">Агрессивный фид <code>feeds/blacklist-max.txt</code> (вкл. без строгих пруфов)</h3>
               </div>
-              <button class="btn btn-secondary btn-sm copy-btn" data-copy="urlMaxOnly" type="button"><span>Копировать ссылку</span></button>
+              <button class="btn btn-secondary btn-sm copy-btn" data-copy="urlMaxOnly" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать ссылку</span></button>
             </div>
             <p class="card-desc">DonMatteo + все подключённые внешние базы (включая Tier 3 уровня «поверь мне брат» и записи, снятые только из чистых фидов за нехваткой пруфов). Служебные ID из системного Whitelist (<code>777000</code> и др.) и подтверждённые апелляции строго исключены.</p>
             <pre id="urlMaxOnly" class="code-block">https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist-max.txt</pre>
+            <details class="env-details">
+              <summary>Пример для файла <code>.env</code> бота</summary>
+              <div class="env-details-body">
+                <pre id="envMaxCode" class="code-block">BLACKLIST_CHECK_ENABLED=true
+BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist-max.txt</pre>
+                <button class="btn btn-secondary btn-xs copy-btn" data-copy="envMaxCode" type="button" style="margin-top:8px;"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать .env</span></button>
+              </div>
+            </details>
           </div>
 
-          <div class="panel-card feed-card-accent-purple">
+          <div class="panel-card feed-card-accent-slate">
             <div class="code-card-top">
               <div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
-                  <span class="badge badge-purple">JSON API с источниками</span>
+                  <span class="badge badge-gray">Email · Для веб-кабинетов</span>
+                  <span id="intCntEmails" class="badge badge-gray">0 Email</span>
+                </div>
+                <h3 class="card-h3">Заблокированные Email <code>feeds/emails-blacklist.txt</code></h3>
+              </div>
+              <button class="btn btn-secondary btn-sm copy-btn" data-copy="urlEmailsOnly" type="button"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Копировать ссылку</span></button>
+            </div>
+            <p class="card-desc">Список подтверждённых email-адресов нарушителей из активных кейсов DonMatteo (формат <code>&lt;email&gt; # ID &lt;telegram_id&gt; — &lt;причина&gt;</code>).</p>
+            <pre id="urlEmailsOnly" class="code-block">https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/emails-blacklist.txt</pre>
+          </div>
+
+          <div class="panel-card feed-card-accent-cyan">
+            <div class="code-card-top">
+              <div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+                  <span class="badge badge-cyan">JSON API с источниками</span>
                   <span class="badge badge-amber">Не для .env бота · Для панелей и интеграций</span>
+                  <span id="intCntJson" class="badge badge-cyan">0 записей</span>
                 </div>
                 <h3 class="card-h3">Структурированный фид <code>feeds/blacklist.json</code></h3>
               </div>
@@ -1583,14 +1619,24 @@ JWT_SECRET=&lt;Случайная строка 32+ символов, напри�
 
       <div class="widget-card">
         <div class="widget-title"><svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Статистика реестра</span></div>
+        <div class="kpi-section-label">Активный реестр (ID и уровни)</div>
         <div class="kpi-mini-grid">
-          <a id="kpiTotalActiveCard" href="#/feed?status=BANNED" class="kpi-mini kpi-red" title="Реальное общее число активных банов (форум + активные внешние базы за вычетом разбаненных)"><strong id="statTotalActiveBans">0</strong><span>Всего в бане</span></a>
-          <a id="kpiTotalUnbannedCard" href="#/feed?status=ARCHIVE" class="kpi-mini kpi-green" title="Всего снятых банов (на форуме и во внешних базах)"><strong id="statTotalUnbanned">0</strong><span>Снято банов</span></a>
-          <a href="#/feed?status=BANNED" class="kpi-mini kpi-red" title="Подтверждённые баны на форуме DonMatteo"><strong id="statBanned">0</strong><span>В ЧС (форум)</span></a>
-          <a id="kpiExtActiveCard" href="#/bedolaga" class="kpi-mini kpi-blue" title="Активные записи во внешних базах (за вычетом разбаненных)"><strong id="statBedolaga">0</strong><span>Внешние (актив.)</span></a>
-          <a href="#/feed?status=PENDING" class="kpi-mini kpi-amber"><strong id="statPending">0</strong><span>Голосования</span></a>
-          <a href="#/feed?status=APPEALED" class="kpi-mini kpi-purple"><strong id="statAppealed">0</strong><span>Апелляции</span></a>
-          <a id="kpiAcceptedCard" href="#/feed?status=ACCEPTED" class="kpi-mini kpi-green" title="Принятые (подтверждённые) жалобы сообщества"><strong id="statAcceptedComplaints">0</strong><span>Принято</span></a>
+          <a id="kpiTotalActiveCard" href="#/feed?status=BANNED" class="kpi-mini kpi-red" title="Всего уникальных активных ID в максимальном фиде (Tier 1 + Tier 2 + Tier 3 за вычетом полных разбанов и Whitelist)"><strong id="statTotalActiveBans">0</strong><span>Всего в ЧС (Max)</span></a>
+          <a id="kpiForumTier1Card" href="#/feed?status=BANNED" class="kpi-mini kpi-rose" title="Уникальные подтверждённые ID DonMatteo с доказательствами"><strong id="statBanned">0</strong><span id="statBannedLabel">Tier 1 · 0 кейс.</span></a>
+          <a id="kpiExtTier2Card" href="#/bedolaga" class="kpi-mini kpi-blue" title="Активные записи из проверенных внешних баз (Tier 2)"><strong id="statTier2Ext">0</strong><span>Внешние · Tier 2</span></a>
+          <a id="kpiExtActiveCard" href="#/bedolaga" class="kpi-mini kpi-orange" title="Активные записи из внешних баз без строгих пруфов (Tier 3, включены в Max)"><strong id="statBedolaga">0</strong><span>Внешние · Tier 3</span></a>
+          <a id="kpiConsensusCard" href="#/integrate" class="kpi-mini kpi-indigo" title="ID в консенсусном фиде (Tier 1 + Tier 2 + совпадения минимум в N базах)"><strong id="statConsensus">0</strong><span id="statConsensusLabel">Консенсус (≥ 2)</span></a>
+          <a id="kpiWhitelistCard" href="#/bulk" class="kpi-mini kpi-teal" title="Служебные ID из системного белого списка (исключены из ВСЕХ фидов)"><strong id="statWhitelist">0</strong><span>Белый список</span></a>
+        </div>
+        <div class="kpi-section-label">Модерация, разбаны и статусы</div>
+        <div class="kpi-mini-grid">
+          <a id="kpiPendingCard" href="#/feed?status=PENDING" class="kpi-mini kpi-amber"><strong id="statPending">0</strong><span>Голосования</span></a>
+          <a id="kpiAppealedCard" href="#/feed?status=APPEALED" class="kpi-mini kpi-purple"><strong id="statAppealed">0</strong><span>Апелляции</span></a>
+          <a id="kpiAcquittedCard" href="#/feed?status=ACQUITTED" class="kpi-mini kpi-green" title="Полностью снятые баны с доказанной невиновностью"><strong id="statAcquitted">0</strong><span>Оправдано</span></a>
+          <a id="kpiPardonedCard" href="#/feed?status=PARDONED" class="kpi-mini kpi-slate" title="Полностью снятые баны без доказанной невиновности (помилованы / истёк срок)"><strong id="statPardoned">0</strong><span>Помиловано</span></a>
+          <a id="kpiTempBansCard" href="#/feed?status=TEMP" class="kpi-mini kpi-amber" title="Активные временные баны с датой автоматического снятия"><strong id="statTempBans">0</strong><span>Временные</span></a>
+          <a id="kpiRecidivistCard" href="#/feed?status=RECIDIVIST" class="kpi-mini kpi-rose" title="Кейсы с повторными нарушениями (рецидив)"><strong id="statRecidivists">0</strong><span>Рецидивисты</span></a>
+          <a id="kpiAcceptedCard" href="#/feed?status=ACCEPTED" class="kpi-mini kpi-green" title="Принятые (подтверждённые) жалобы сообщества"><strong id="statAcceptedComplaints">0</strong><span>Принято жалоб</span></a>
           <a id="kpiRejectedCard" href="#/feed?status=REJECTED" class="kpi-mini kpi-slate" title="Отклонённые жалобы"><strong id="statRejectedComplaints">0</strong><span>Отклонено</span></a>
         </div>
         <div id="statVerdictBarWrap" class="stat-verdict-wrap hidden">
@@ -1602,6 +1648,11 @@ JWT_SECRET=&lt;Случайная строка 32+ символов, напри�
             <div id="statVerdictFillAcc" class="stat-verdict-fill-acc" style="width:0%"></div>
             <div id="statVerdictFillRej" class="stat-verdict-fill-rej" style="width:0%"></div>
           </div>
+        </div>
+        <div id="statExtraMetaBar" class="stat-extra-meta">
+          <a id="statVerifiedOnlyPill" href="#/bedolaga" class="stat-meta-pill is-amber" title="Записи, снятые только из чистых фидов (Tier 1/2), но оставшиеся в blacklist-max.txt">Из чистых снято (в Max): <strong id="statVerifiedOnlyUnbanned">0</strong></a>
+          <span id="statQuorumPill" class="stat-meta-pill is-blue" title="Текущие пороги кворума голосования">Кворум: <strong id="statQuorumInfo">бан 0 / апел. 0</strong></span>
+          <a id="statQuarantinePill" href="#/bedolaga" class="stat-meta-pill is-red hidden" title="Внешние базы, остановленные авто-карантином">🚧 Карантин баз: <strong id="statQuarantinedSources">0</strong></a>
         </div>
         <div id="statReportersSection" class="stat-reporters-box hidden">
           <div class="stat-reporters-head">
@@ -1626,39 +1677,46 @@ JWT_SECRET=&lt;Случайная строка 32+ символов, напри�
         </div>
         <div class="feeds-export-list">
           <div class="feed-export-row">
-            <button class="feed-export-main" type="button" data-preview-feed="blacklist.txt" data-feed-title="Основной ЧС (проверенные)" data-feed-fmt="TXT">
-              <span class="feed-export-name">Основной ЧС</span>
-              <span class="feed-fmt-tag">TXT</span>
+            <button class="feed-export-main feed-accent-green" type="button" data-preview-feed="blacklist.txt" data-feed-title="Основной ЧС (Tier 1 · только DonMatteo)" data-feed-fmt="TXT">
+              <span class="feed-export-name">Основной ЧС (Tier 1)</span>
+              <span class="feed-export-tags"><span id="expCntTier1" class="feed-cnt-pill">0</span><span class="feed-fmt-tag feed-fmt-green">TXT</span></span>
             </button>
-            <button class="feed-copy-ico" type="button" data-copy-feed-url="https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/blacklist.txt" title="Копировать ссылку для бота"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+            <button class="feed-copy-ico" type="button" data-feed-path="blacklist.txt" data-copy-feed-url="https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/blacklist.txt" title="Копировать ссылку для бота"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
           </div>
           <div class="feed-export-row">
-            <button class="feed-export-main" type="button" data-preview-feed="feeds/blacklist-merged.txt" data-feed-title="Объединённый ЧС (все базы)" data-feed-fmt="TXT">
-              <span class="feed-export-name">Объединённый ЧС</span>
-              <span class="feed-fmt-tag feed-fmt-accent">TXT</span>
+            <button class="feed-export-main feed-accent-blue" type="button" data-preview-feed="feeds/blacklist-merged.txt" data-feed-title="Проверенный ЧС (Tier 1+2 · с пруфами)" data-feed-fmt="TXT">
+              <span class="feed-export-name">Проверенный (Tier 1+2)</span>
+              <span class="feed-export-tags"><span id="expCntVerifiedMerged" class="feed-cnt-pill">0</span><span class="feed-fmt-tag feed-fmt-blue">TXT</span></span>
             </button>
-            <button class="feed-copy-ico" type="button" data-copy-feed-url="https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist-merged.txt" title="Копировать ссылку для бота"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+            <button class="feed-copy-ico" type="button" data-feed-path="feeds/blacklist-merged.txt" data-copy-feed-url="https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist-merged.txt" title="Копировать ссылку для бота"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
           </div>
           <div class="feed-export-row">
-            <button class="feed-export-main" type="button" data-preview-feed="feeds/external-merged.txt" data-feed-title="Только внешние списки" data-feed-fmt="TXT">
-              <span class="feed-export-name">Внешние списки</span>
-              <span class="feed-fmt-tag">TXT</span>
+            <button class="feed-export-main feed-accent-purple" type="button" data-preview-feed="feeds/blacklist-consensus.txt" data-feed-title="Консенсусный фид (≥ N независимых баз)" data-feed-fmt="TXT">
+              <span id="expConsensusLabel" class="feed-export-name">Консенсус (≥ 2)</span>
+              <span class="feed-export-tags"><span id="expCntConsensus" class="feed-cnt-pill">0</span><span class="feed-fmt-tag feed-fmt-purple">TXT</span></span>
             </button>
-            <button class="feed-copy-ico" type="button" data-copy-feed-url="https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/external-merged.txt" title="Копировать ссылку"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+            <button class="feed-copy-ico" type="button" data-feed-path="feeds/blacklist-consensus.txt" data-copy-feed-url="https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist-consensus.txt" title="Копировать ссылку для бота"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
           </div>
           <div class="feed-export-row">
-            <button class="feed-export-main" type="button" data-preview-feed="feeds/emails-blacklist.txt" data-feed-title="Заблокированные Email" data-feed-fmt="TXT">
+            <button class="feed-export-main feed-accent-orange" type="button" data-preview-feed="feeds/blacklist-max.txt" data-feed-title="Максимальный ЧС (Tier 3 Max · все базы)" data-feed-fmt="TXT">
+              <span class="feed-export-name">Max (Tier 3)</span>
+              <span class="feed-export-tags"><span id="expCntMax" class="feed-cnt-pill">0</span><span class="feed-fmt-tag feed-fmt-orange">TXT</span></span>
+            </button>
+            <button class="feed-copy-ico" type="button" data-feed-path="feeds/blacklist-max.txt" data-copy-feed-url="https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist-max.txt" title="Копировать ссылку для бота"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+          </div>
+          <div class="feed-export-row">
+            <button class="feed-export-main feed-accent-slate" type="button" data-preview-feed="feeds/emails-blacklist.txt" data-feed-title="Заблокированные Email" data-feed-fmt="TXT">
               <span class="feed-export-name">Список Email</span>
-              <span class="feed-fmt-tag">TXT</span>
+              <span class="feed-export-tags"><span id="expCntEmails" class="feed-cnt-pill">0</span><span class="feed-fmt-tag feed-fmt-slate">TXT</span></span>
             </button>
-            <button class="feed-copy-ico" type="button" data-copy-feed-url="https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/emails-blacklist.txt" title="Копировать ссылку"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+            <button class="feed-copy-ico" type="button" data-feed-path="feeds/emails-blacklist.txt" data-copy-feed-url="https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/emails-blacklist.txt" title="Копировать ссылку"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
           </div>
           <div class="feed-export-row">
-            <button class="feed-export-main" type="button" data-preview-feed="feeds/blacklist.json" data-feed-title="Структурированный JSON API" data-feed-fmt="JSON">
+            <button class="feed-export-main feed-accent-cyan" type="button" data-preview-feed="feeds/blacklist.json" data-feed-title="Структурированный JSON API" data-feed-fmt="JSON">
               <span class="feed-export-name">JSON API фид</span>
-              <span class="feed-fmt-tag feed-fmt-blue">JSON</span>
+              <span class="feed-export-tags"><span id="expCntJson" class="feed-cnt-pill">0</span><span class="feed-fmt-tag feed-fmt-cyan">JSON</span></span>
             </button>
-            <button class="feed-copy-ico" type="button" data-copy-feed-url="https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist.json" title="Копировать URL JSON API"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+            <button class="feed-copy-ico" type="button" data-feed-path="feeds/blacklist.json" data-copy-feed-url="https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/feeds/blacklist.json" title="Копировать URL JSON API"><svg class="ui-ico ui-ico-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
           </div>
         </div>
       </div>

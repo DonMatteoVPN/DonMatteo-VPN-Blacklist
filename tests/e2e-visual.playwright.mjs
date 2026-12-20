@@ -318,6 +318,51 @@ async function main() {
     const hasCaseComposer = await memberPage.locator('#caseCommentEditorMount').count();
     console.log(`[E2E 4] Case #${sampleCaseId} rendered (upgraded composer count=${hasCaseComposer})`);
 
+    // 4B. Regression test for Case 9047932141 (replicates exact production Issue #8 comments: /ban + DM_PROOF_ADDITION)
+    await adminPage.evaluate(async (tok) => {
+      const hdr = { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` };
+      await fetch('/api/vps/comments', {
+        method: 'POST',
+        headers: hdr,
+        body: JSON.stringify({ issueNumber: 8, body: '/ban Заявитель @guryanov_yar (вынесено @DonMatteoVPN через Telegram)' }),
+      });
+      await fetch('/api/vps/comments', {
+        method: 'POST',
+        headers: hdr,
+        body: JSON.stringify({
+          issueNumber: 8,
+          body: 'Telegram (Дмитрий, `tg:447355632`) · привязан к GitHub **@DonMatteoVPN**\n\n### 📎 Дополнительная жалоба и доказательства от @DonMatteoVPN\n\nДополнил от заявителя @wh3r3ar3you из Чёрный список Bedolaga Social Club 🚷\n\n<!-- DM_PROOF_ADDITION {"actor":"DonMatteoVPN","note":"Дополнил от заявителя @wh3r3ar3you из Чёрный список Bedolaga Social Club 🚷","telegramIds":["7527255928","8698523754"],"usernames":[],"emails":[],"isComplaint":true,"repoFiles":["evidence/sharing/9047932141/20261218130133_photo_5264873591679952793_y.jpg","evidence/sharing/9047932141/20261218130135_photo_5264873591679952791_y.jpg","evidence/sharing/9047932141/20261218130136_photo_5264873591679952792_y.jpg"],"evidence":["https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/evidence/sharing/9047932141/20261218130133_photo_5264873591679952793_y.jpg","https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/evidence/sharing/9047932141/20261218130135_photo_5264873591679952791_y.jpg","https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/evidence/sharing/9047932141/20261218130136_photo_5264873591679952792_y.jpg"]} -->',
+        }),
+      });
+    }, adminTok);
+    await memberPage.goto(`${baseUrl}/#/case/9047932141`, { waitUntil: 'networkidle' });
+    await memberPage.waitForTimeout(800);
+    const c904 = await memberPage.evaluate(() => ({
+      evTitle: document.getElementById('threadEvidenceCountTitle')?.textContent || '',
+      imgCount: document.querySelectorAll('#threadEvidenceContainer img').length,
+      addText: document.getElementById('threadSummaryAdditions')?.innerText || '',
+      commentsText: document.getElementById('threadCommentsList')?.innerText || '',
+      commentItems: document.querySelectorAll('#threadCommentsList .comment-item').length,
+      repsText: document.getElementById('threadReportersChipsList')?.innerText || '',
+    }));
+    assert.equal(c904.evTitle, 'Доказательства (7)', `Expected 7 unique proofs, got ${c904.evTitle}`);
+    assert.equal(c904.imgCount, 3, `Expected 3 unique images (no duplicates!), got ${c904.imgCount}`);
+    assert.ok(c904.addText.includes('Дополнил от заявителя @wh3r3ar3you'), `Proof addition must appear in main description: ${c904.addText}`);
+    assert.equal(c904.commentItems, 0, `System comments (/ban & DM_PROOF_ADDITION) must be hidden from Discussion, got ${c904.commentItems}: ${c904.commentsText}`);
+    assert.ok(!c904.repsText.toLowerCase().includes('donmatteovpn'), `Removed reporter DonMatteoVPN leaked back into strip: ${c904.repsText}`);
+    assert.ok(c904.repsText.includes('guryanov_yar') && c904.repsText.includes('wh3r3ar3you'), `Expected real reporters, got: ${c904.repsText}`);
+    await memberPage.screenshot({ path: path.join(SHOT_DIR, 'desktop-1440-case-9047932141-fixed.png'), fullPage: true });
+    console.log('[E2E 4B] Case 9047932141 verified: 7 unique proofs (3 unique imgs), addition in main description, 0 system comments, removed reporter stayed removed!');
+
+    // 4C. Verify #/rules role-request & #/create form render cleanly without errors
+    await memberPage.goto(`${baseUrl}/#/rules`, { waitUntil: 'networkidle' });
+    await memberPage.waitForTimeout(400);
+    await memberPage.goto(`${baseUrl}/#/create`, { waitUntil: 'networkidle' });
+    await memberPage.waitForTimeout(400);
+    const hasForm = await memberPage.locator('#formTgId').isVisible();
+    assert.ok(hasForm, 'Create complaint form must render cleanly');
+    console.log('[E2E 4C] #/rules and #/create verified cleanly');
+
     // 5. Admin tests ALL #/roles tabs + saves appealCooldownDays + adds/removes whitelist ID + forum category
     await adminPage.goto(`${baseUrl}/#/roles`, { waitUntil: 'networkidle' });
     await adminPage.waitForTimeout(600);
@@ -421,16 +466,72 @@ async function main() {
     await adminPage.screenshot({ path: path.join(SHOT_DIR, 'mobile-390-roles-users.png'), fullPage: false });
     await adminPage.setViewportSize({ width: 1440, height: 900 });
 
-    // 6C. Verify #/integrate shows all 4 feeds & #/profile/DonMatteoVPN works
+    // 6C. Verify #/integrate shows all 6 feeds identical to sidebar «Экспорт и API-фиды», preview modal works, & «Статистика реестра» is accurate
     await adminPage.goto(`${baseUrl}/#/integrate`, { waitUntil: 'networkidle' });
     await adminPage.waitForTimeout(500);
-    const intTxt = await adminPage.locator('#view-integrate').innerText();
-    assert.ok(intTxt.includes('blacklist.txt') && intTxt.includes('blacklist-verified.txt') && intTxt.includes('blacklist-consensus.txt') && intTxt.includes('blacklist-max.txt'), 'Integrate page must display all 4 feeds');
+    const parity = await adminPage.evaluate(() => {
+      const intIds = ['urlVerifiedOnly', 'urlMergedOnly', 'urlConsensusOnly', 'urlMaxOnly', 'urlEmailsOnly', 'jsonFeedCode'];
+      const intUrls = intIds.map((id) => (document.getElementById(id)?.textContent || '').trim());
+      const sideUrls = Array.from(document.querySelectorAll('.feeds-export-list [data-copy-feed-url]')).map((el) => (el.getAttribute('data-copy-feed-url') || '').trim());
+      const sidePaths = Array.from(document.querySelectorAll('.feeds-export-list [data-preview-feed]')).map((el) => (el.getAttribute('data-preview-feed') || '').trim());
+      const num = (id) => parseInt((document.getElementById(id)?.textContent || '0').replace(/\D/g, ''), 10) || 0;
+      return {
+        intUrls,
+        sideUrls,
+        sidePaths,
+        stats: {
+          max: num('statTotalActiveBans'),
+          tier1: num('statBanned'),
+          tier2: num('statTier2Ext'),
+          tier3: num('statBedolaga'),
+          consensus: num('statConsensus'),
+          whitelist: num('statWhitelist'),
+          accepted: num('statAcceptedComplaints'),
+          verifiedOnly: num('statVerifiedOnlyUnbanned'),
+          cntBedolaga: num('cntBedolaga'),
+        },
+        expCounts: {
+          tier1: num('expCntTier1'),
+          merged: num('expCntVerifiedMerged'),
+          consensus: num('expCntConsensus'),
+          max: num('expCntMax'),
+          emails: num('expCntEmails'),
+          json: num('expCntJson'),
+        },
+      };
+    });
+    assert.equal(parity.sidePaths.length, 6, `Expected 6 sidebar export feeds, got ${parity.sidePaths.length}: ${parity.sidePaths.join(',')}`);
+    assert.deepEqual(parity.sideUrls, parity.intUrls, `Sidebar export URLs must match #/integrate 1-to-1.\nSidebar: ${parity.sideUrls.join('\n')}\nIntegrate: ${parity.intUrls.join('\n')}`);
+    assert.ok(parity.intUrls.every((u) => u.startsWith(baseUrl)), `Expected VPS origin URLs in #/integrate and sidebar, got: ${parity.intUrls.join(', ')}`);
+    assert.ok(parity.stats.max >= 1278, `Expected statTotalActiveBans >= 1278, got ${parity.stats.max}`);
+    assert.equal(parity.stats.tier1, 65, `Expected statBanned (Tier 1 unique IDs) === 65, got ${parity.stats.tier1}`);
+    assert.ok(parity.stats.tier3 >= 1214, `Expected statBedolaga (Tier 3 active) >= 1214, got ${parity.stats.tier3}`);
+    assert.ok(parity.stats.whitelist >= 4, `Expected statWhitelist >= 4, got ${parity.stats.whitelist}`);
+    assert.equal(parity.stats.accepted, 3, `Expected statAcceptedComplaints === 3, got ${parity.stats.accepted}`);
+    assert.ok(parity.stats.verifiedOnly >= 1200, `Expected statVerifiedOnlyUnbanned >= 1200, got ${parity.stats.verifiedOnly}`);
+    assert.ok(parity.stats.cntBedolaga >= 1214, `Expected cntBedolaga >= 1214, got ${parity.stats.cntBedolaga}`);
+    assert.equal(parity.expCounts.tier1, parity.stats.tier1);
+    assert.equal(parity.expCounts.max, parity.stats.max);
+    assert.equal(parity.expCounts.consensus, parity.stats.consensus);
+    assert.equal(parity.expCounts.json, parity.stats.max);
+
+    // Click sidebar feed preview button -> modal opens with live content
+    await adminPage.locator('.feeds-export-list [data-preview-feed="feeds/blacklist-max.txt"]').click();
+    await adminPage.waitForSelector('#feedPreviewModal:not(.hidden)', { timeout: 5000 });
+    await adminPage.waitForFunction(() => (document.getElementById('feedPreviewContent')?.textContent || '').length > 50, { timeout: 5000 });
+    await adminPage.keyboard.press('Escape');
+
+    // Click new KPI filter tiles without errors
+    await adminPage.click('#kpiAcquittedCard');
+    await adminPage.waitForTimeout(250);
+    await adminPage.click('#kpiTempBansCard');
+    await adminPage.waitForTimeout(250);
+
     await adminPage.goto(`${baseUrl}/#/profile/DonMatteoVPN`, { waitUntil: 'networkidle' });
     await adminPage.waitForTimeout(500);
     const profTxt = await adminPage.locator('#profileContainer').innerText();
     assert.ok(profTxt.toLowerCase().includes('donmatteovpn'), 'Profile page must render DonMatteoVPN');
-    console.log('[E2E 6] Integrate (4 feeds) & Profile pages verified');
+    console.log(`[E2E 6C] Feed parity (6/6), preview modal & registry stats verified: max=${parity.stats.max}, t1=${parity.stats.tier1}, t2=${parity.stats.tier2}, t3=${parity.stats.tier3}, wl=${parity.stats.whitelist}, verOnly=${parity.stats.verifiedOnly}`);
 
     // 7. 5-Viewport Visual & Responsive Audit + Screenshots
     const viewports = [

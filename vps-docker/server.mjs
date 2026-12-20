@@ -570,6 +570,7 @@ function rowToCase(r) {
     usernames: JSON.parse(r.usernames_json || '[]'),
     emails: JSON.parse(r.emails_json || '[]'),
     reporters: JSON.parse(r.reporters_json || '[]'),
+    reportersRemoved: (() => { try { return JSON.parse(r.reporters_removed_json || '[]'); } catch { return []; } })(),
     evidence: JSON.parse(r.evidence_json || '[]'),
     timeline: JSON.parse(r.timeline_json || '[]'),
     votes: JSON.parse(r.votes_json || '{"scoreFor":0,"scoreAgainst":0,"voters":[]}'),
@@ -591,6 +592,28 @@ function rowToCase(r) {
   };
 }
 
+function canonicalProofKeyVps(rawItem) {
+  let val = String(rawItem || '').trim();
+  if (!val) return '';
+  val = val.replace(/^\/+(?=evidence\/)/i, '');
+  const m = val.match(/^https?:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/(?:refs\/heads\/)?main\/(evidence\/[^?#\s]+)/i);
+  if (m) return m[1];
+  return val.replace(/\/+$/, '');
+}
+
+function dedupeProofRefsVps(list) {
+  const byKey = new Map();
+  for (const raw of (Array.isArray(list) ? list : [])) {
+    const val = String(raw || '').trim();
+    if (!val) continue;
+    const key = canonicalProofKeyVps(val);
+    if (!key) continue;
+    if (!byKey.has(key)) byKey.set(key, key.startsWith('evidence/') ? key : val);
+    else if (!byKey.get(key).startsWith('evidence/') && key.startsWith('evidence/')) byKey.set(key, key);
+  }
+  return Array.from(byKey.values());
+}
+
 function upsertCase(c) {
   const reps = Array.from(new Set((Array.isArray(c.reporters) ? c.reporters : [c.author || 'DonMatteoVPN']).filter(Boolean)));
   const timeline = Array.isArray(c.timeline) ? c.timeline : [];
@@ -607,9 +630,9 @@ function upsertCase(c) {
       telegram_id, status, category, author, summary, evidence_folder,
       telegram_ids_json, usernames_json, emails_json, reporters_json, evidence_json, timeline_json,
       votes_json, active_issue_json, latest_issue_number, had_past_ban,
-      unban_reason_type, expires_at, ban_count, is_recidivist,
+      unban_reason_type, expires_at, ban_count, is_recidivist, reporters_removed_json,
       last_verdict_json, last_proof_at, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(telegram_id) DO UPDATE SET
       status = excluded.status,
       category = excluded.category,
@@ -630,6 +653,7 @@ function upsertCase(c) {
       expires_at = excluded.expires_at,
       ban_count = excluded.ban_count,
       is_recidivist = excluded.is_recidivist,
+      reporters_removed_json = excluded.reporters_removed_json,
       last_verdict_json = excluded.last_verdict_json,
       last_proof_at = excluded.last_proof_at,
       updated_at = excluded.updated_at
@@ -644,7 +668,7 @@ function upsertCase(c) {
     JSON.stringify(normalizeUsernames(c.usernames || [])),
     JSON.stringify(normalizeEmails(c.emails || [])),
     JSON.stringify(reps),
-    JSON.stringify(Array.from(new Set(c.evidence || []))),
+    JSON.stringify(dedupeProofRefsVps(c.evidence || [])),
     JSON.stringify(timeline),
     JSON.stringify(c.votes || { scoreFor: 0, scoreAgainst: 0, voters: [] }),
     c.activeIssue ? JSON.stringify(c.activeIssue) : null,
@@ -654,6 +678,7 @@ function upsertCase(c) {
     expiresAt,
     banCount,
     isRecidivist ? 1 : 0,
+    JSON.stringify(Array.from(new Set((Array.isArray(c.reportersRemoved) ? c.reportersRemoved : []).map((x) => String(x || '').replace(/^@+/, '').trim().toLowerCase()).filter(Boolean)))),
     lastVerdict ? JSON.stringify(lastVerdict) : null,
     c.lastProofAt || null,
     c.createdAt || new Date().toISOString(),
@@ -695,6 +720,62 @@ function buildIndexJson() {
   const cfg = getConfig();
   const aud = (typeof forumVpsHandler !== 'undefined' && forumVpsHandler?.getAudienceMetrics) ? forumVpsHandler.getAudienceMetrics(cfg) : { activeUsersWindow: 0, activeWeightWindow: 0, onlineAuthed: 0 };
   const effQ = computeEffectiveQuorums(cfg, aud);
+
+  const whitelistSet = new Set();
+  for (const it of (Array.isArray(cfg.systemWhitelist) ? cfg.systemWhitelist : [])) {
+    const clean = String(typeof it === 'object' ? it?.id : it || '').replace(/\D/g, '');
+    if (/^\d{4,15}$/.test(clean)) whitelistSet.add(clean);
+  }
+  const consensusMin = Math.max(2, Number(cfg.externalPolicy?.consensusMinSources) || 2);
+  const cfgTierMap = new Map((Array.isArray(cfg.externalSources) ? cfg.externalSources : []).map((s) => [String(s?.id || '').toLowerCase(), String(s?.trustTier || '').toLowerCase() === 'verified' ? 'verified' : 'unverified']));
+
+  const activeIds = new Set();
+  const activeEmailSet = new Set();
+  for (const c of all.filter((x) => x.status === 'BANNED' || x.status === 'APPEALED')) {
+    const ids = normalizeTelegramIds([c.telegramId, ...(c.telegramIds || [])]).filter((id) => !whitelistSet.has(id));
+    ids.forEach((id) => activeIds.add(id));
+    if (ids.length > 0) normalizeEmails(c.emails).forEach((em) => activeEmailSet.add(em));
+  }
+  const allUnbannedSet = new Set();
+  const verifiedOnlyUnbannedSet = new Set();
+  for (const c of all.filter((x) => x.status === 'UNBANNED')) {
+    normalizeTelegramIds([c.telegramId, ...(c.telegramIds || [])]).forEach((id) => allUnbannedSet.add(id));
+  }
+  const unbansKv = kvGet('unbans', { entries: {} });
+  for (const [rawId, rec] of Object.entries(unbansKv?.entries || {})) {
+    const clean = String(rawId || '').replace(/\D/g, '');
+    if (!/^\d{5,15}$/.test(clean) || whitelistSet.has(clean) || activeIds.has(clean)) continue;
+    const sc = rec?.scope === 'verified_only'
+      ? 'verified_only'
+      : (rec?.scope === 'all' ? 'all' : (/без доказательств|доказательств нет|ссылка не выдает доказательств|необоснован/i.test(String(rec?.reason || '')) ? 'verified_only' : 'all'));
+    if (sc === 'all') allUnbannedSet.add(clean);
+    else verifiedOnlyUnbannedSet.add(clean);
+  }
+  const verifiedMergedSet = new Set(activeIds);
+  const consensusSet = new Set(activeIds);
+  const maxSet = new Set(activeIds);
+  let tier2Count = 0;
+  let tier3ActiveCount = 0;
+  for (const [uid, ent] of Object.entries(ext.entries || {})) {
+    const clean = String(uid || '').replace(/\D/g, '');
+    if (!clean || whitelistSet.has(clean) || allUnbannedSet.has(clean)) continue;
+    const srcs = Array.isArray(ent?.sources) ? ent.sources : [];
+    const isTier2 = srcs.some((s) => (cfgTierMap.get(String(s.id || '').toLowerCase()) || s.trustTier) === 'verified');
+    const srcCount = new Set(srcs.map((s) => String(s.id || s.name).toLowerCase())).size || 1;
+    if (isTier2) {
+      if (!verifiedOnlyUnbannedSet.has(clean)) {
+        tier2Count += 1;
+        verifiedMergedSet.add(clean);
+        consensusSet.add(clean);
+        maxSet.add(clean);
+      }
+    } else {
+      tier3ActiveCount += 1;
+      maxSet.add(clean);
+      if (srcCount >= consensusMin) consensusSet.add(clean);
+    }
+  }
+  const nowMs = Date.now();
   return {
     generatedAt: new Date().toISOString(),
     stats: {
@@ -706,6 +787,21 @@ function buildIndexJson() {
       rejected: all.filter((c) => c.status === 'REJECTED').length,
       bedolagaCount: bedSrc ? bedSrc.count : (ext.totalUnique || 0),
       externalTotal: ext.totalUnique || Object.keys(ext.entries || {}).length,
+      tier1Count: activeIds.size,
+      tier2Count,
+      tier3ActiveCount,
+      verifiedMergedCount: verifiedMergedSet.size,
+      consensusCount: consensusSet.size,
+      maxCount: maxSet.size,
+      systemWhitelistCount: whitelistSet.size,
+      unbannedAllCount: allUnbannedSet.size,
+      unbannedVerifiedOnlyCount: verifiedOnlyUnbannedSet.size,
+      acquittedCount: all.filter((c) => c.status === 'UNBANNED' && c.unbanReasonType === 'acquitted').length,
+      pardonedCount: all.filter((c) => c.status === 'UNBANNED' && c.unbanReasonType !== 'acquitted').length,
+      tempBanCount: all.filter((c) => c.status === 'BANNED' && c.expiresAt && Date.parse(c.expiresAt) > nowMs).length,
+      recidivistCount: all.filter((c) => Boolean(c.isRecidivist) || Number(c.banCount || 0) > 1).length,
+      quarantinedSourcesCount: sourcesList.filter((s) => s.status === 'quarantined').length,
+      emailsCount: activeEmailSet.size,
       quorumMode: effQ.mode,
       effectiveBanQuorum: effQ.banQuorum,
       effectiveAppealQuorum: effQ.appealQuorum,
@@ -2097,7 +2193,7 @@ const server = http.createServer(async (req, res) => {
         const allUsernames = normalizeUsernames([parsed.username, ...(Array.isArray(parsed.usernames) ? parsed.usernames : [])]);
         const uname = allUsernames[0] || '';
         const emails = normalizeEmails(parsed.emails || []);
-        const proofs = Array.from(new Set([...(parsed.repoFiles || []), ...(parsed.evidence || [])].filter(Boolean)));
+        const proofs = dedupeProofRefsVps([...(parsed.repoFiles || []), ...(parsed.evidence || [])].filter(Boolean));
         const reason = String(parsed.reason || rawBody).trim();
 
         let existing = allIds.map((id) => getCaseById(id)).find(Boolean) || null;
@@ -2106,8 +2202,9 @@ const server = http.createServer(async (req, res) => {
           existing.telegramIds = normalizeTelegramIds([...(existing.telegramIds || [existing.telegramId]), ...allIds]);
           existing.usernames = normalizeUsernames([...(existing.usernames || []), ...allUsernames]);
           existing.emails = normalizeEmails([...existing.emails, ...emails]);
-          if (!existing.reporters.some((r) => r.toLowerCase() === actorName.toLowerCase())) existing.reporters.push(actorName);
-          existing.evidence = Array.from(new Set([...existing.evidence, ...proofs]));
+          const remSetM = new Set((Array.isArray(existing.reportersRemoved) ? existing.reportersRemoved : []).map((x) => String(x).toLowerCase()));
+          if (!remSetM.has(actorName.toLowerCase()) && !existing.reporters.some((r) => r.toLowerCase() === actorName.toLowerCase())) existing.reporters.push(actorName);
+          existing.evidence = dedupeProofRefsVps([...existing.evidence, ...proofs]);
           existing.timeline.push({ eventKey: `merged-${issueNumber}`, type: 'REPORT_MERGED', at: nowIso, actor: actorName, issueNumber: existing.activeIssue.number, note: reason, evidence: proofs });
           existing.lastProofAt = nowIso;
           existing.updatedAt = nowIso;
@@ -2131,7 +2228,7 @@ const server = http.createServer(async (req, res) => {
         caseObj.usernames = normalizeUsernames([...(caseObj.usernames || []), ...allUsernames]);
         caseObj.emails = normalizeEmails([...caseObj.emails, ...emails]);
         if (!isAppeal && !caseObj.reporters.some((r) => r.toLowerCase() === actorName.toLowerCase())) caseObj.reporters.push(actorName);
-        caseObj.evidence = Array.from(new Set([...caseObj.evidence, ...proofs]));
+        caseObj.evidence = dedupeProofRefsVps([...caseObj.evidence, ...proofs]);
         caseObj.status = isAppeal ? 'APPEALED' : 'PENDING';
         caseObj.latestIssueNumber = issueNumber;
         caseObj.activeIssue = {
@@ -2192,15 +2289,16 @@ const server = http.createServer(async (req, res) => {
         if (pm && caseObj) {
           try {
             const parsed = JSON.parse(pm[1]);
-            const addedProofs = Array.from(new Set([...(parsed.repoFiles || []), ...(parsed.evidence || [])].filter(Boolean)));
+            const addedProofs = dedupeProofRefsVps([...(parsed.repoFiles || []), ...(parsed.evidence || [])].filter(Boolean));
             const addedEmails = normalizeEmails(parsed.emails || []);
-            if (addedProofs.length) caseObj.evidence = Array.from(new Set([...caseObj.evidence, ...addedProofs]));
+            if (addedProofs.length) caseObj.evidence = dedupeProofRefsVps([...caseObj.evidence, ...addedProofs]);
             if (addedEmails.length) caseObj.emails = normalizeEmails([...caseObj.emails, ...addedEmails]);
             const addedIds = normalizeTelegramIds(parsed.telegramIds || []);
             const addedUsers = normalizeUsernames(parsed.usernames || []);
             if (addedIds.length) caseObj.telegramIds = normalizeTelegramIds([...(caseObj.telegramIds || [caseObj.telegramId]), ...addedIds]);
             if (addedUsers.length) caseObj.usernames = normalizeUsernames([...(caseObj.usernames || []), ...addedUsers]);
-            if (parsed.isComplaint !== false && !caseObj.reporters.some((r) => r.toLowerCase() === actorName.toLowerCase())) {
+            const remSetC = new Set((Array.isArray(caseObj.reportersRemoved) ? caseObj.reportersRemoved : []).map((x) => String(x).toLowerCase()));
+            if (parsed.isComplaint !== false && !remSetC.has(actorName.toLowerCase()) && !caseObj.reporters.some((r) => r.toLowerCase() === actorName.toLowerCase())) {
               caseObj.reporters.push(actorName);
             }
             caseObj.timeline.push({

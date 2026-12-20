@@ -342,6 +342,7 @@ export function initForumVpsTables(db) {
   tryAlter("ALTER TABLE cases ADD COLUMN expires_at TEXT");
   tryAlter("ALTER TABLE cases ADD COLUMN ban_count INTEGER NOT NULL DEFAULT 0");
   tryAlter("ALTER TABLE cases ADD COLUMN is_recidivist INTEGER NOT NULL DEFAULT 0");
+  tryAlter("ALTER TABLE cases ADD COLUMN reporters_removed_json TEXT NOT NULL DEFAULT '[]'");
 }
 
 export function computeEffectiveQuorums(cfg, audienceMetrics = {}) {

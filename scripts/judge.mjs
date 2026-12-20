@@ -580,6 +580,11 @@ async function mirrorProofsIntoRepoFolder(caseObj, urls) {
       const relPath = clean.slice(mainRawPrefix.length);
       if (fs.existsSync(path.join(ROOT, relPath))) { normalizedSet.add(relPath); continue; }
     }
+    const refsHeadsPrefix = `https://raw.githubusercontent.com/${REPOSITORY}/refs/heads/main/`;
+    if (clean.startsWith(refsHeadsPrefix)) {
+      const relPath = clean.slice(refsHeadsPrefix.length);
+      if (fs.existsSync(path.join(ROOT, relPath))) { normalizedSet.add(relPath); continue; }
+    }
     if (clean.startsWith('evidence/')) { normalizedSet.add(clean); continue; }
 
     const isGitHubHosted = /^https:\/\/(raw\.githubusercontent\.com|github\.com\/user-attachments\/assets|user-images\.githubusercontent\.com)\//i.test(clean);
@@ -794,7 +799,17 @@ async function inspectIssueComments(issueNumber) {
       }
     }
   }
-  return { override, proofAdditions, commentCount: comments.length };
+  const isSystemComment = (raw) => {
+    const t = String(raw || '').trim();
+    if (!t) return true;
+    if (/<!--\s*(?:DM_PROOF_ADDITION|DM_APP_CHAT)\s*[\s\S]*?-->/i.test(t)) return true;
+    const stripped = t.replace(/^Telegram\s*\([^)]*\)\s*·\s*привязан к GitHub\s*\*\*@?[^*]+\*\*\s*\n*/i, '').replace(/^Telegram:\s*[^\n]*\n*/i, '').trim();
+    if (/^\/(ban|unban|reject|deny|approve|reopen|delete)\b/i.test(stripped)) return true;
+    if (/^(?:📎|🔨|✅|🚫|⚖️)\s*\*\*(?:Жалоба и доказательства|Решение|Апелляция)/i.test(stripped)) return true;
+    return false;
+  };
+  const visibleCommentCount = comments.filter((c) => !isSystemComment(c?.body)).length;
+  return { override, proofAdditions, commentCount: visibleCommentCount };
 }
 
 async function finalizeIssue(issueNumber, verdictLabel, commentText) {
@@ -1761,6 +1776,14 @@ function rebuildFeedsAndIndex() {
     consensusCount: consensusSorted.length,
     maxCount: maxSorted.length,
     systemWhitelistCount: whitelistSet.size,
+    unbannedAllCount: allUnbannedIds.size,
+    unbannedVerifiedOnlyCount: verifiedOnlyUnbannedIds.size,
+    acquittedCount: allCases.filter((c) => c.status === 'UNBANNED' && c.unbanReasonType === 'acquitted').length,
+    pardonedCount: allCases.filter((c) => c.status === 'UNBANNED' && c.unbanReasonType !== 'acquitted').length,
+    tempBanCount: allCases.filter((c) => c.status === 'BANNED' && c.expiresAt && Date.parse(c.expiresAt) > Date.now()).length,
+    recidivistCount: allCases.filter((c) => Boolean(c.isRecidivist) || Number(c.banCount || 0) > 1).length,
+    quarantinedSourcesCount: sourcesList.filter((s) => s.status === 'quarantined').length,
+    emailsCount: bannedEmailLines.length,
     quorumMode: EFFECTIVE_QUORUMS.mode,
     effectiveBanQuorum: EFFECTIVE_QUORUMS.banQuorum,
     effectiveAppealQuorum: EFFECTIVE_QUORUMS.appealQuorum,

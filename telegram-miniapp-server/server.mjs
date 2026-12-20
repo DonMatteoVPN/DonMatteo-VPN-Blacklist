@@ -2565,6 +2565,31 @@ export async function handleRequest(req, res) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ body: `${authorTag}\n\n${rawBody}` }),
       });
+
+      // Notify case author in Unified Inbox for real non-system discussion comments
+      const strippedC = rawBody.trim();
+      const isSysC = /<!--\s*(?:DM_PROOF_ADDITION|DM_APP_CHAT)\s*[\s\S]*?-->/i.test(strippedC) || /^\/(ban|unban|reject|deny|approve|reopen|delete)\b/i.test(strippedC);
+      if (!isSysC) {
+        (async () => {
+          try {
+            const { data: idxData } = await readRepoJsonFile('data/index.json', { cases: [] });
+            const hit = (Array.isArray(idxData?.cases) ? idxData.cases : []).find((c) => Number(c?.activeIssue?.number || c?.latestIssueNumber) === issueNumber);
+            const targetAuthor = String(hit?.author || '').replace(/^@+/, '').trim().toLowerCase();
+            const meLow = String(tgUser.linkedGithub || tgUser.login || '').replace(/^@+/, '').trim().toLowerCase();
+            if (hit && targetAuthor && targetAuthor !== meLow) {
+              await globalThis.__dmForumHandler?.emitInboxEvents?.([{
+                key: `case_comment:${issueNumber}:${created.id}`,
+                kind: 'caseComment',
+                targetKey: targetAuthor,
+                badge: 'Комментарий к кейсу',
+                title: `@${tgUser.linkedGithub || tgUser.login} оставил комментарий к ID ${hit.telegramId}`,
+                body: strippedC.slice(0, 140),
+                route: `/case/${hit.telegramId}`,
+              }]);
+            }
+          } catch {}
+        })();
+      }
       return send(200, { ok: true, id: created.id });
     }
 

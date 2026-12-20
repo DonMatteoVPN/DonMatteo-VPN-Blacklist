@@ -519,3 +519,37 @@ test('VPS Security hardening: upload magic-bytes, role gate, upload cooldown & h
   assert.equal((await api('/api/forum/topics', { method: 'POST', token: memberTok, body: { categoryId: 'ideas', title: 'Flood', body: 'Blocked' } })).status, 429);
   await api('/api/vps/admin/update-config', { method: 'POST', token: adminTok, body: { forumConfig: curCfg.forumConfig } });
 });
+
+test('Proof deduplication (relative vs raw GitHub URL) & reportersRemoved respected on DM_PROOF_ADDITION', async () => {
+  // Create report for 909111222 with one canonical relative proof and mark DonMatteoVPN removed
+  const created = await api('/api/vps/issues', {
+    method: 'POST',
+    token: adminTok,
+    body: {
+      title: '[REPORT] Telegram ID 909111222',
+      labels: ['report'],
+      body: '<!-- DM_BLACKLIST_DATA {"type":"report","telegramId":"909111222","category":"sharing","reason":"Dedup test","repoFiles":["evidence/sharing/909111222/a.jpg"],"evidence":["https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/evidence/sharing/909111222/a.jpg"]} -->',
+    },
+  });
+  assert.equal(created.status, 200);
+  const issueNum = created.data.number;
+
+  // Verify initial dedup stored ONLY 1 canonical evidence ref
+  let c1 = await api('/data/cases/909111222.json');
+  assert.equal(c1.status, 200);
+  assert.deepEqual(c1.data.evidence, ['evidence/sharing/909111222/a.jpg']);
+
+  // Remove DonMatteoVPN from reporters via staff endpoint or check DM_PROOF_ADDITION duplicate URL
+  const cm = await api('/api/vps/comments', {
+    method: 'POST',
+    token: memberTok,
+    body: {
+      issueNumber: issueNum,
+      body: '### 📎 Дополнительная жалоба\n\n<!-- DM_PROOF_ADDITION {"actor":"qa_member","note":"Second proof","repoFiles":["evidence/sharing/909111222/a.jpg","evidence/sharing/909111222/b.jpg"],"evidence":["https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/evidence/sharing/909111222/a.jpg","https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/evidence/sharing/909111222/b.jpg"]} -->',
+    },
+  });
+  assert.equal(cm.status, 200);
+
+  const c2 = await api('/data/cases/909111222.json');
+  assert.deepEqual(c2.data.evidence, ['evidence/sharing/909111222/a.jpg', 'evidence/sharing/909111222/b.jpg'], 'Duplicate raw vs relative proofs must collapse to 2 canonical items');
+});

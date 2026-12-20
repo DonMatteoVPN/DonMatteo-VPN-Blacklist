@@ -628,8 +628,38 @@
     return `evidence/${category || 'other'}/${cleanUser ? `${cleanId}_${cleanUser}` : cleanId}`;
   }
 
+  function canonicalProofKey(rawItem) {
+    let val = String(rawItem || '').trim();
+    if (!val) return '';
+    val = val.replace(/^\/+(?=evidence\/)/i, '');
+    const rawRx = new RegExp(`^https?:\\/\\/raw\\.githubusercontent\\.com\\/${String(state.repoFull || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\/(?:refs\\/heads\\/)?main\\/(evidence\\/[^?#\\s]+)`, 'i');
+    const m = val.match(rawRx);
+    if (m) return m[1];
+    const genericEv = val.match(/^https?:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/(?:refs\/heads\/)?main\/(evidence\/[^?#\s]+)/i);
+    if (genericEv && /^evidence\//i.test(genericEv[1])) return genericEv[1];
+    return val.replace(/\/+$/, '');
+  }
+
+  function dedupeProofRefs(items) {
+    const byKey = new Map();
+    for (const raw of (Array.isArray(items) ? items : [])) {
+      const val = String(raw || '').trim();
+      if (!val) continue;
+      const key = canonicalProofKey(val);
+      if (!key) continue;
+      if (!byKey.has(key)) {
+        byKey.set(key, key.startsWith('evidence/') ? key : val);
+      } else {
+        const cur = byKey.get(key);
+        if (!cur.startsWith('evidence/') && key.startsWith('evidence/')) byKey.set(key, key);
+      }
+    }
+    return Array.from(byKey.values());
+  }
+
   function resolveProofUrl(rawItem) {
-    const val = String(rawItem || '').trim();
+    const key = canonicalProofKey(rawItem);
+    const val = key.startsWith('evidence/') ? key : String(rawItem || '').trim();
     if (val.startsWith('evidence/')) {
       return state.vpsMode ? `/${val}` : `https://raw.githubusercontent.com/${state.repoFull}/main/${val}`;
     }
@@ -1127,14 +1157,15 @@
   function recordLiveOverlay(tgId, patch) {
     const id = String(tgId || '').replace(/\D/g, '');
     if (!id) return;
-    const prev = state.liveOverlays.get(id) || { evidence: [], reporters: [], emails: [], telegramIds: [], usernames: [], comments: [] };
+    const prev = state.liveOverlays.get(id) || { evidence: [], reporters: [], emails: [], telegramIds: [], usernames: [], comments: [], additions: [] };
     const next = {
-      evidence: Array.from(new Set([...prev.evidence, ...(patch.evidence || [])])),
+      evidence: dedupeProofRefs([...prev.evidence, ...(patch.evidence || [])]),
       reporters: Array.from(new Set([...prev.reporters, ...(patch.reporters || [])])),
       emails: Array.from(new Set([...prev.emails, ...(patch.emails || [])])),
       telegramIds: parseTelegramIdsInput([...prev.telegramIds, ...(patch.telegramIds || [])]),
       usernames: parseUsernamesInput([...prev.usernames, ...(patch.usernames || [])]),
       comments: [...prev.comments, ...(patch.comments || [])],
+      additions: [...(prev.additions || []), ...(patch.additions || [])],
     };
     state.liveOverlays.set(id, next);
   }
@@ -1145,6 +1176,7 @@
     const extraEmails = [];
     const extraTelegramIds = [];
     const extraUsernames = [];
+    const extraAdditions = [];
     for (const c of (Array.isArray(comments) ? comments : [])) {
       const login = String(c?.user?.login || '').trim();
       const body = String(c?.body || '');
@@ -1160,8 +1192,23 @@
           for (const em of (parsed.emails || [])) {
             if (em) extraEmails.push(String(em).trim().toLowerCase());
           }
-          for (const aid of parseTelegramIdsInput(parsed.telegramIds || [])) extraTelegramIds.push(aid);
-          for (const au of parseUsernamesInput(parsed.usernames || [])) extraUsernames.push(au);
+          const addIds = parseTelegramIdsInput(parsed.telegramIds || []);
+          const addUsers = parseUsernamesInput(parsed.usernames || []);
+          for (const aid of addIds) extraTelegramIds.push(aid);
+          for (const au of addUsers) extraUsernames.push(au);
+          const noteStr = String(parsed.note || '').trim();
+          const addEmails = (parsed.emails || []).map((x) => String(x || '').trim().toLowerCase()).filter(Boolean);
+          if (noteStr || addIds.length || addUsers.length || addEmails.length) {
+            extraAdditions.push({
+              key: `comment:${c?.id || `${actor}:${c?.created_at || ''}`}`,
+              actor: actor || 'member',
+              at: c?.created_at || '',
+              note: noteStr,
+              telegramIds: addIds,
+              usernames: addUsers,
+              emails: addEmails,
+            });
+          }
         } catch {}
       } else if (/(github\.com\/user-attachments\/assets|user-images\.githubusercontent\.com)/i.test(body)) {
         if (login) extraReporters.push(login);
@@ -1169,12 +1216,64 @@
       }
     }
     return {
-      extraProofs: Array.from(new Set(extraProofs)),
+      extraProofs: dedupeProofRefs(extraProofs),
       extraReporters: Array.from(new Set(extraReporters)),
       extraEmails: Array.from(new Set(extraEmails)),
       extraTelegramIds: parseTelegramIdsInput(extraTelegramIds),
       extraUsernames: parseUsernamesInput(extraUsernames),
+      extraAdditions,
     };
+  }
+
+  function collectCaseAdditions(fullCase, extraAdditions = []) {
+    const out = [];
+    const seen = new Set();
+    const pushItem = (it) => {
+      if (!it) return;
+      const actor = String(it.actor || 'member').replace(/^@+/, '').trim();
+      const note = String(it.note || '').trim();
+      const tgIds = parseTelegramIdsInput(it.telegramIds || []);
+      const uNames = parseUsernamesInput(it.usernames || []);
+      const ems = Array.from(new Set((it.emails || []).map((x) => String(x || '').trim().toLowerCase()).filter(Boolean)));
+      if (!note && !tgIds.length && !uNames.length && !ems.length) return;
+      if (note === 'Добавлены новые доказательства в закрытую ветку' && !tgIds.length && !uNames.length && !ems.length) return;
+      const normKey = `${actor.toLowerCase()}::${note.replace(/\s+/g, ' ').trim().toLowerCase()}`;
+      if (seen.has(normKey)) return;
+      seen.add(normKey);
+      out.push({ actor, at: it.at || '', note, telegramIds: tgIds, usernames: uNames, emails: ems });
+    };
+    for (const ev of (Array.isArray(fullCase?.timeline) ? fullCase.timeline : [])) {
+      if (!ev || (ev.type !== 'REPORT_MERGED' && ev.type !== 'PROOF_ADDED')) continue;
+      pushItem({ actor: ev.actor, at: ev.at, note: ev.note, telegramIds: ev.telegramIds, usernames: ev.usernames, emails: ev.emails });
+    }
+    for (const it of (Array.isArray(extraAdditions) ? extraAdditions : [])) pushItem(it);
+    return out;
+  }
+
+  function renderSummaryAdditionsHtml(additions) {
+    const list = Array.isArray(additions) ? additions : [];
+    if (!list.length) return '';
+    return `
+      <div class="proof-additions-box">
+        <div class="proof-additions-title">Дополнения к описанию (${list.length})</div>
+        ${list.map((it) => `
+          <div class="proof-addition-item">
+            <div class="proof-addition-head">
+              <strong>@${escapeHtml(it.actor || 'member')}</strong>
+              ${it.at ? `<span class="muted" style="font-size:11.5px;">${formatDate(it.at)}</span>` : ''}
+            </div>
+            ${it.note ? `<div class="proof-addition-text">${linkifySafeHtml(it.note)}</div>` : ''}
+            ${(it.telegramIds?.length || it.usernames?.length || it.emails?.length) ? `
+              <div class="proof-addition-meta">
+                ${it.telegramIds?.length ? `<span class="badge badge-orange">Доп. ID: ${escapeHtml(it.telegramIds.join(', '))}</span>` : ''}
+                ${it.usernames?.length ? `<span class="badge badge-blue">Доп. @: ${escapeHtml(it.usernames.map((u) => `@${u}`).join(', '))}</span>` : ''}
+                ${it.emails?.length ? `<span class="badge badge-purple">Email: ${escapeHtml(it.emails.join(', '))}</span>` : ''}
+              </div>
+            ` : ''}
+          </div>
+        `).join('')}
+      </div>
+    `;
   }
 
   function stopLivePolling() {
@@ -2578,50 +2677,139 @@
     const archive = (s.unbanned ?? 0) + (s.rejected ?? 0);
     const activeSrcs = (state.externalSources || []).filter((x) => x.enabled !== false).length || 1;
 
-    // Exact deduplicated active bans & unbanned counts across forum + external sources
+    // Exact deduplicated active bans, tiers, whitelist, unbans & consensus counts across forum + external sources
+    const whitelistSet = new Set();
+    for (const it of (Array.isArray(state.config?.systemWhitelist) ? state.config.systemWhitelist : [])) {
+      const clean = String(typeof it === 'object' ? it?.id : it || '').replace(/\D/g, '');
+      if (/^\d{4,15}$/.test(clean)) whitelistSet.add(clean);
+    }
+    const cfgTierMap = new Map(
+      (Array.isArray(state.config?.externalSources) ? state.config.externalSources : []).map((x) => [
+        String(x?.id || '').toLowerCase(),
+        String(x?.trustTier || '').toLowerCase() === 'verified' ? 'verified' : 'unverified',
+      ])
+    );
+    const consensusMin = Math.max(2, Number(state.config?.externalPolicy?.consensusMinSources) || 2);
+
     const caseByIdMap = getCaseByAnyIdMap();
     const dmActiveBanIds = new Set();
     const allUnbannedIds = new Set();
+    const acquittedIds = new Set();
+    const pardonedIds = new Set();
+    const verifiedOnlyUnbannedIds = new Set();
+    const activeEmailSet = new Set();
+    const nowMs = Date.now();
+    let tempBansCount = 0;
+    let recidivistCount = 0;
+
     for (const c of cases) {
+      if (c.isRecidivist || Number(c.banCount || 0) > 1) recidivistCount += 1;
+      if (c.status === 'BANNED' && c.expiresAt && Date.parse(c.expiresAt) > nowMs) tempBansCount += 1;
+      const cIds = getCaseTelegramIds(c).map((x) => String(x)).filter((x) => !whitelistSet.has(x));
       if (c.status === 'BANNED' || c.status === 'APPEALED') {
-        for (const oneId of getCaseTelegramIds(c)) dmActiveBanIds.add(String(oneId));
+        for (const oneId of cIds) dmActiveBanIds.add(oneId);
+        if (cIds.length > 0) {
+          for (const em of (c.emails || [])) {
+            const cleanEm = String(em || '').trim().toLowerCase();
+            if (cleanEm) activeEmailSet.add(cleanEm);
+          }
+        }
       } else if (c.status === 'UNBANNED') {
-        for (const oneId of getCaseTelegramIds(c)) allUnbannedIds.add(String(oneId));
+        const isAcq = isCaseAcquitted(c);
+        for (const oneId of cIds) {
+          allUnbannedIds.add(oneId);
+          if (isAcq) { acquittedIds.add(oneId); pardonedIds.delete(oneId); }
+          else if (!acquittedIds.has(oneId)) pardonedIds.add(oneId);
+        }
       }
     }
     for (const [rawUid, rec] of Object.entries(state.unbans?.entries || {})) {
       const cleanUid = String(rawUid || '').replace(/\D/g, '');
-      if (!/^\d{5,15}$/.test(cleanUid) || dmActiveBanIds.has(cleanUid)) continue;
+      if (!/^\d{5,15}$/.test(cleanUid) || whitelistSet.has(cleanUid) || dmActiveBanIds.has(cleanUid)) continue;
       const linked = caseByIdMap.get(cleanUid);
       if (linked && (linked.status === 'BANNED' || linked.status === 'APPEALED')) {
         const bMs = Date.parse(linked.updatedAt || '') || 0;
         const uMs = Date.parse(rec?.at || '') || 0;
         if (bMs > uMs + 5000) continue;
       }
-      allUnbannedIds.add(cleanUid);
+      const sc = rec?.scope === 'verified_only'
+        ? 'verified_only'
+        : (rec?.scope === 'all'
+          ? 'all'
+          : (/без доказательств|доказательств нет|ссылка не выдает доказательств|необоснован/i.test(String(rec?.reason || '')) ? 'verified_only' : 'all'));
+      if (sc === 'all') {
+        allUnbannedIds.add(cleanUid);
+        verifiedOnlyUnbannedIds.delete(cleanUid);
+        if (String(rec?.unbanReasonType || '').toLowerCase() === 'acquitted') {
+          acquittedIds.add(cleanUid);
+          pardonedIds.delete(cleanUid);
+        } else if (!acquittedIds.has(cleanUid)) {
+          pardonedIds.add(cleanUid);
+        }
+      } else if (!allUnbannedIds.has(cleanUid)) {
+        verifiedOnlyUnbannedIds.add(cleanUid);
+      }
     }
     for (const [optId, optV] of Object.entries(loadOptimisticVerdicts())) {
-      if (optV?.status === 'UNBANNED') allUnbannedIds.add(String(optId));
-      else if (optV?.status === 'BANNED' || optV?.status === 'APPEALED') {
-        allUnbannedIds.delete(String(optId));
-        dmActiveBanIds.add(String(optId));
+      const cleanOpt = String(optId || '').replace(/\D/g, '');
+      if (!cleanOpt || whitelistSet.has(cleanOpt)) continue;
+      if (optV?.status === 'UNBANNED') {
+        dmActiveBanIds.delete(cleanOpt);
+        verifiedOnlyUnbannedIds.delete(cleanOpt);
+        allUnbannedIds.add(cleanOpt);
+        const acq = String(optV?.unbanReasonType || optV?.lastVerdict?.unbanReasonType || '').toLowerCase() === 'acquitted';
+        if (acq) { acquittedIds.add(cleanOpt); pardonedIds.delete(cleanOpt); }
+        else if (!acquittedIds.has(cleanOpt)) pardonedIds.add(cleanOpt);
+      } else if (optV?.status === 'BANNED' || optV?.status === 'APPEALED') {
+        allUnbannedIds.delete(cleanOpt);
+        acquittedIds.delete(cleanOpt);
+        pardonedIds.delete(cleanOpt);
+        verifiedOnlyUnbannedIds.delete(cleanOpt);
+        dmActiveBanIds.add(cleanOpt);
       }
     }
 
+    const tier2ActiveSet = new Set();
+    const tier3ActiveSet = new Set();
+    const verifiedMergedSet = new Set(dmActiveBanIds);
+    const consensusSet = new Set(dmActiveBanIds);
+    const maxSet = new Set(dmActiveBanIds);
     const extRawTotal = state.externalIds.length || s.externalTotal || s.bedolagaCount || 0;
-    let extUnbannedCount = 0;
-    const totalRealActiveSet = new Set(dmActiveBanIds);
+
     for (const extId of state.externalIds) {
-      const cleanExt = String(extId);
-      if (allUnbannedIds.has(cleanExt)) {
-        extUnbannedCount += 1;
+      const cleanExt = String(extId || '').replace(/\D/g, '');
+      if (!cleanExt || whitelistSet.has(cleanExt) || allUnbannedIds.has(cleanExt)) continue;
+      const info = state.externalMap.get(cleanExt) || {};
+      const srcs = Array.isArray(info.sources) ? info.sources : [];
+      const hasVerifiedSrc = srcs.length
+        ? srcs.some((src) => (cfgTierMap.get(String(src?.id || '').toLowerCase()) || String(src?.trustTier || '').toLowerCase()) === 'verified')
+        : (String(info.trustTier || '').toLowerCase() === 'verified');
+      const srcCount = Math.max(1, Number(info.sourceCount || srcs.length || 1));
+      const isConsensus = Boolean(info.consensus || srcCount >= consensusMin);
+      if (hasVerifiedSrc) {
+        if (!verifiedOnlyUnbannedIds.has(cleanExt)) {
+          tier2ActiveSet.add(cleanExt);
+          verifiedMergedSet.add(cleanExt);
+          consensusSet.add(cleanExt);
+          maxSet.add(cleanExt);
+        }
       } else {
-        totalRealActiveSet.add(cleanExt);
+        tier3ActiveSet.add(cleanExt);
+        maxSet.add(cleanExt);
+        if (isConsensus) consensusSet.add(cleanExt);
       }
     }
-    const extActiveCount = Math.max(0, extRawTotal - extUnbannedCount);
-    const totalRealActiveBans = totalRealActiveSet.size;
-    const totalUnbannedCount = allUnbannedIds.size;
+
+    const tier1Count = dmActiveBanIds.size;
+    const tier2Count = tier2ActiveSet.size;
+    const tier3Count = tier3ActiveSet.size;
+    const verifiedMergedCount = verifiedMergedSet.size;
+    const consensusCount = consensusSet.size;
+    const maxCount = maxSet.size;
+    const extActiveCount = tier2Count + tier3Count;
+    const emailsCount = activeEmailSet.size;
+    const quarantinedCount = (state.externalSources || []).filter((x) => x.status === 'quarantined').length;
+    const extFullUnbannedCount = state.externalIds.filter((id) => allUnbannedIds.has(String(id))).length;
 
     $('cntAll').textContent = total;
     $('cntPending').textContent = pending;
@@ -2629,7 +2817,7 @@
     $('cntAppealed').textContent = appealed;
     $('cntArchive').textContent = archive;
     $('cntBedolaga').textContent = extActiveCount;
-    $('cntBedolaga')?.setAttribute('title', `Активных во внешних базах: ${extActiveCount} (снято: ${extUnbannedCount}, всего в выгрузке: ${extRawTotal})`);
+    $('cntBedolaga')?.setAttribute('title', `Активных во внешних базах: ${extActiveCount} (Tier 2: ${tier2Count}, Tier 3: ${tier3Count}; снято из чистых: ${verifiedOnlyUnbannedIds.size}, полных разбанов: ${extFullUnbannedCount}, всего в выгрузке: ${extRawTotal})`);
 
     // Accepted / Rejected complaint stats across forum cases
     const acceptedCases = cases.filter((c) => c.status === 'BANNED' || c.status === 'APPEALED' || (c.status === 'UNBANNED' && c.hadPastBan));
@@ -2640,14 +2828,50 @@
     const accPct = decidedTotal > 0 ? Math.round((acceptedCount / decidedTotal) * 100) : 0;
     const rejPct = decidedTotal > 0 ? (100 - accPct) : 0;
 
-    if ($('statTotalActiveBans')) $('statTotalActiveBans').textContent = totalRealActiveBans;
-    if ($('statTotalUnbanned')) $('statTotalUnbanned').textContent = totalUnbannedCount;
-    $('statBanned').textContent = banned;
-    $('statPending').textContent = pending;
-    $('statAppealed').textContent = appealed;
-    $('statBedolaga').textContent = extActiveCount;
-    if ($('statAcceptedComplaints')) $('statAcceptedComplaints').textContent = acceptedCount;
-    if ($('statRejectedComplaints')) $('statRejectedComplaints').textContent = rejectedCount;
+    const setElTxt = (id, v) => { const el = $(id); if (el) el.textContent = String(v); };
+    setElTxt('statTotalActiveBans', maxCount);
+    setElTxt('statBanned', tier1Count);
+    setElTxt('statBannedLabel', `Tier 1 · ${banned} кейс.`);
+    setElTxt('statTier2Ext', tier2Count);
+    setElTxt('statBedolaga', tier3Count);
+    setElTxt('statConsensus', consensusCount);
+    setElTxt('statConsensusLabel', `Консенсус (≥ ${consensusMin})`);
+    setElTxt('statWhitelist', whitelistSet.size);
+    setElTxt('statPending', pending);
+    setElTxt('statAppealed', appealed);
+    setElTxt('statAcquitted', acquittedIds.size);
+    setElTxt('statPardoned', pardonedIds.size);
+    setElTxt('statTempBans', tempBansCount);
+    setElTxt('statRecidivists', recidivistCount);
+    setElTxt('statAcceptedComplaints', acceptedCount);
+    setElTxt('statRejectedComplaints', rejectedCount);
+    setElTxt('statVerifiedOnlyUnbanned', verifiedOnlyUnbannedIds.size);
+    const effBanQ = s.effectiveBanQuorum ?? state.config?.governance?.banQuorumScore ?? 12;
+    const effAppQ = s.effectiveAppealQuorum ?? state.config?.governance?.appealQuorumScore ?? 12;
+    setElTxt('statQuorumInfo', `бан ${effBanQ} / апел. ${effAppQ}`);
+    const qPill = $('statQuarantinePill');
+    if (qPill) {
+      qPill.classList.toggle('hidden', quarantinedCount <= 0);
+      setElTxt('statQuarantinedSources', quarantinedCount);
+    }
+    const qModeLabel = (s.quorumMode || state.config?.governance?.quorumMode) === 'dynamic' ? 'динамический' : 'фиксированный';
+    $('statQuorumPill')?.setAttribute('title', `Режим кворума: ${qModeLabel} · бан: ${effBanQ}, апелляция: ${effAppQ}${s.activeUsersWindow ? ` · активных за ${s.quorumWindowDays || 7} дн.: ${s.activeUsersWindow}` : ''}`);
+
+    // Identical live counts & consensus label in BOTH #/integrate and right-sidebar «Экспорт и API-фиды»
+    setElTxt('intConsensusBadge', `Консенсус · ≥ ${consensusMin} баз`);
+    setElTxt('expConsensusLabel', `Консенсус (≥ ${consensusMin})`);
+    setElTxt('intCntTier1', `${tier1Count} ID`);
+    setElTxt('expCntTier1', tier1Count);
+    setElTxt('intCntVerifiedMerged', `${verifiedMergedCount} ID`);
+    setElTxt('expCntVerifiedMerged', verifiedMergedCount);
+    setElTxt('intCntConsensus', `${consensusCount} ID`);
+    setElTxt('expCntConsensus', consensusCount);
+    setElTxt('intCntMax', `${maxCount} ID`);
+    setElTxt('expCntMax', maxCount);
+    setElTxt('intCntEmails', `${emailsCount} Email`);
+    setElTxt('expCntEmails', emailsCount);
+    setElTxt('intCntJson', `${maxCount} записей`);
+    setElTxt('expCntJson', maxCount);
 
     $('kpiAcceptedCard')?.setAttribute('title', `Принятые жалобы: ${acceptedCount} (в ЧС: ${banned}, на апелляции: ${appealed}, позже разбанено: ${acceptedLaterUnbanned})`);
     $('kpiRejectedCard')?.setAttribute('title', `Отклонённые жалобы: ${rejectedCount}`);
@@ -2695,9 +2919,14 @@
       }
     }
 
-    $('kpiTotalActiveCard')?.setAttribute('title', `Всего реально в бане: ${totalRealActiveBans} (форум: ${dmActiveBanIds.size} · внешние активные: ${extActiveCount})`);
-    $('kpiTotalUnbannedCard')?.setAttribute('title', `Всего снято банов: ${totalUnbannedCount} (во внешних базах: ${extUnbannedCount})`);
-    $('kpiExtActiveCard')?.setAttribute('title', `Активных во внешних базах: ${extActiveCount} из ${extRawTotal} (разбанено: ${extUnbannedCount})`);
+    $('kpiTotalActiveCard')?.setAttribute('title', `Всего уникальных ID в Max-фиде: ${maxCount} (Tier 1: ${tier1Count} · Tier 2: ${tier2Count} · Tier 3: ${tier3Count} · снято только из чистых: ${verifiedOnlyUnbannedIds.size})`);
+    $('kpiForumTier1Card')?.setAttribute('title', `Tier 1 (DonMatteo с пруфами): ${tier1Count} уникальных ID в ${banned} кейсах`);
+    $('kpiExtTier2Card')?.setAttribute('title', `Внешние Tier 2 (проверенные с пруфами): ${tier2Count} активных ID`);
+    $('kpiExtActiveCard')?.setAttribute('title', `Внешние Tier 3 (без строгих пруфов, в Max): ${tier3Count} активных ID (снято только из чистых: ${verifiedOnlyUnbannedIds.size})`);
+    $('kpiConsensusCard')?.setAttribute('title', `Консенсус (≥ ${consensusMin} независимых баз + Tier 1/2): ${consensusCount} ID`);
+    $('kpiWhitelistCard')?.setAttribute('title', `Системный белый список: ${whitelistSet.size} ID (исключены из ВСЕХ фидов, включая Max)`);
+    $('kpiAcquittedCard')?.setAttribute('title', `Оправдано (невиновность доказана): ${acquittedIds.size} ID (полностью сняты)`);
+    $('kpiPardonedCard')?.setAttribute('title', `Помиловано / истёк срок: ${pardonedIds.size} ID (полностью сняты; ранее в ЧС)`);
 
     if (state.extVersion?.version) $('extVerSidebar').textContent = `v${state.extVersion.version}`;
     $('statSyncFooter').textContent = s.bedolagaSyncedAt
@@ -2713,15 +2942,23 @@
         mergedDescEl.innerHTML = 'Объединяет проверенную базу DonMatteo и внешние базы с доказательствами (<code>trustTier: "verified"</code>, пока не подключены). Зеркальный путь: <code>feeds/blacklist-verified.txt</code>.';
       }
     }
-    if (state.vpsMode && window.location?.origin) {
-      const origin = window.location.origin;
-      const setTxt = (id, v) => { const el = $(id); if (el) el.textContent = v; };
-      setTxt('urlVerifiedOnly', `${origin}/blacklist.txt`);
-      setTxt('urlMergedOnly', `${origin}/feeds/blacklist-merged.txt`);
-      setTxt('urlConsensusOnly', `${origin}/feeds/blacklist-consensus.txt`);
-      setTxt('urlMaxOnly', `${origin}/feeds/blacklist-max.txt`);
-      setTxt('jsonFeedCode', `${origin}/feeds/blacklist.json`);
-    }
+    const baseFeedUrl = (state.vpsMode && window.location?.origin)
+      ? window.location.origin
+      : `https://raw.githubusercontent.com/${state.repoFull}/refs/heads/main`;
+    setElTxt('urlVerifiedOnly', `${baseFeedUrl}/blacklist.txt`);
+    setElTxt('urlMergedOnly', `${baseFeedUrl}/feeds/blacklist-merged.txt`);
+    setElTxt('urlConsensusOnly', `${baseFeedUrl}/feeds/blacklist-consensus.txt`);
+    setElTxt('urlMaxOnly', `${baseFeedUrl}/feeds/blacklist-max.txt`);
+    setElTxt('urlEmailsOnly', `${baseFeedUrl}/feeds/emails-blacklist.txt`);
+    setElTxt('jsonFeedCode', `${baseFeedUrl}/feeds/blacklist.json`);
+    setElTxt('envVerifiedCode', `BLACKLIST_CHECK_ENABLED=true\nBLACKLIST_GITHUB_URL=${baseFeedUrl}/blacklist.txt`);
+    setElTxt('envMergedCode', `BLACKLIST_CHECK_ENABLED=true\nBLACKLIST_GITHUB_URL=${baseFeedUrl}/feeds/blacklist-merged.txt`);
+    setElTxt('envConsensusCode', `BLACKLIST_CHECK_ENABLED=true\nBLACKLIST_GITHUB_URL=${baseFeedUrl}/feeds/blacklist-consensus.txt`);
+    setElTxt('envMaxCode', `BLACKLIST_CHECK_ENABLED=true\nBLACKLIST_GITHUB_URL=${baseFeedUrl}/feeds/blacklist-max.txt`);
+    document.querySelectorAll('[data-copy-feed-url][data-feed-path]').forEach((btn) => {
+      const relPath = btn.getAttribute('data-feed-path');
+      if (relPath) btn.setAttribute('data-copy-feed-url', `${baseFeedUrl}/${relPath}`);
+    });
 
     if ($('heroKickerText')) {
       $('heroKickerText').textContent = state.vpsMode ? 'Режим VPS Real-Time (SQLite WAL + SSE)' : 'Открытый реестр сообщества с пруфами в Git';
@@ -2880,6 +3117,10 @@
       APPEALED: ['Открытые апелляции', 'Пересмотр блокировок с контрдоказательствами.'],
       ACCEPTED: ['Принятые жалобы', 'Кейсы, по которым жалоба подтвердилась и пользователь был внесён в чёрный список.'],
       REJECTED: ['Отклонённые жалобы', 'Жалобы, отклонённые голосованием или решением модерации.'],
+      ACQUITTED: ['Оправданные пользователи', 'Кейсы со снятым баном и доказанной невиновностью (через апелляцию или проверку).'],
+      PARDONED: ['Помилованные (ранее в ЧС)', 'Кейсы, где бан снят администрацией или истёк срок без доказательства невиновности.'],
+      TEMP: ['Временные баны', 'Активные блокировки с установленным сроком автоматического снятия.'],
+      RECIDIVIST: ['Рецидивисты', 'Кейсы с повторными нарушениями (banCount > 1).'],
       ARCHIVE: ['Архив и история разбанов', 'Неизменяемая история: разбаненные (исключены из активных списков ботов) и отклонённые жалобы.'],
     };
 
@@ -2892,6 +3133,10 @@
 
     if (state.feedStatus === 'ARCHIVE') list = list.filter((c) => c.status === 'UNBANNED' || c.status === 'REJECTED');
     else if (state.feedStatus === 'ACCEPTED') list = list.filter((c) => c.status === 'BANNED' || c.status === 'APPEALED' || (c.status === 'UNBANNED' && c.hadPastBan));
+    else if (state.feedStatus === 'ACQUITTED') list = list.filter((c) => c.status === 'UNBANNED' && isCaseAcquitted(c));
+    else if (state.feedStatus === 'PARDONED') list = list.filter((c) => c.status === 'UNBANNED' && !isCaseAcquitted(c));
+    else if (state.feedStatus === 'TEMP') list = list.filter((c) => c.status === 'BANNED' && Boolean(c.expiresAt) && Date.parse(c.expiresAt) > Date.now());
+    else if (state.feedStatus === 'RECIDIVIST') list = list.filter((c) => Boolean(c.isRecidivist) || Number(c.banCount || 0) > 1);
     else if (state.feedStatus !== 'ALL') list = list.filter((c) => c.status === state.feedStatus);
     if (state.feedCategory) list = list.filter((c) => c.category === state.feedCategory);
     if (state.feedReporter) list = list.filter((c) => caseMatchesReporterFilter(c, state.feedReporter));
@@ -3069,7 +3314,7 @@
   // ---------------------------------------------------------------------------
 
   function renderProofCardsHtml(proofs) {
-    return Array.from(new Set(proofs || [])).map((rawItem, idx) => {
+    return dedupeProofRefs(proofs || []).map((rawItem, idx) => {
       const url = resolveProofUrl(rawItem);
       const name = String(rawItem).split('/').pop() || `proof-${idx + 1}`;
       if (isImageProof(url)) {
@@ -3432,6 +3677,20 @@
     });
   }
 
+  function isSystemCaseComment(rawBody) {
+    const raw = String(rawBody || '').trim();
+    if (!raw) return true;
+    if (/<!--\s*DM_PROOF_ADDITION\s*[\s\S]*?-->/i.test(raw)) return true;
+    if (/<!--\s*DM_APP_CHAT\s*[\s\S]*?-->/i.test(raw)) return true;
+    const stripped = raw
+      .replace(/^Telegram\s*\([^)]*\)\s*·\s*привязан к GitHub\s*\*\*@?[^*]+\*\*\s*\n*/i, '')
+      .replace(/^Telegram:\s*[^\n]*\n*/i, '')
+      .trim();
+    if (/^\/(ban|unban|reject|deny|approve|reopen|delete)\b/i.test(stripped)) return true;
+    if (/^(?:📎|🔨|✅|🚫|⚖️)\s*\*\*(?:Жалоба и доказательства|Решение|Апелляция)/i.test(stripped)) return true;
+    return false;
+  }
+
   function formatCleanCommentBody(rawBody) {
     let s = String(rawBody || '')
       .replace(/<!--\s*DM_PROOF_ADDITION[\s\S]*?-->/g, '')
@@ -3458,23 +3717,29 @@
   }
 
   function renderSingleCommentHtml(c) {
+    const rawBody = String(c.body || '');
     const rawLogin = String(c.user?.login || 'user').trim();
-    const isTgBridge = /^tg:/i.test(rawLogin) || /telegram/i.test(String(c.body || '').slice(0, 120));
-    const displayLogin = isTgBridge ? 'Участник' : rawLogin.replace(/^@+/, '');
-    const roleDef = isTgBridge ? null : getAssignedRoleForLogin(rawLogin);
+    const linkedMatch = rawBody.match(/^Telegram\s*\([^)]*\)\s*·\s*привязан к GitHub\s*\*\*@?([A-Za-z0-9_-]+)\*\*/i);
+    const plainTgMatch = rawBody.match(/^Telegram:\s*([^(\n]+)/i);
+    const isTgBridge = !linkedMatch && (/^tg:/i.test(rawLogin) || Boolean(plainTgMatch));
+    const effectiveLogin = linkedMatch ? linkedMatch[1] : rawLogin.replace(/^@+/, '');
+    const displayLogin = linkedMatch
+      ? `@${linkedMatch[1]}`
+      : (plainTgMatch ? plainTgMatch[1].trim() : (isTgBridge ? 'Участник' : `@${rawLogin.replace(/^@+/, '')}`));
+    const roleDef = isTgBridge ? null : getAssignedRoleForLogin(effectiveLogin);
     const roleTag = roleDef ? renderRoleBadgeHtml(roleDef, true) : '<span class="badge badge-gray">Участник</span>';
-    const cleaned = formatCleanCommentBody(c.body || '');
+    const cleaned = formatCleanCommentBody(rawBody);
     const imgUrls = [];
     const textOnly = cleaned.replace(/!\[[^\]]*\]\((https?:\/\/[^)]+)\)/g, (_m, u) => { imgUrls.push(u); return ''; }).trim();
     const thumbsHtml = imgUrls.length
       ? `<div class="thread-thumbs" style="margin-top:8px;">${imgUrls.map((u) => `<img class="thread-thumb" src="${escapeHtml(u)}" alt="Пруф" data-lb-url="${escapeHtml(u)}" data-lb-name="proof" loading="lazy" style="cursor:zoom-in;" />`).join('')}</div>`
       : '';
     const avatarHtml = isTgBridge
-      ? `<span class="rep-tg-avatar rep-av-sm" title="Участник" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></span>`
-      : `<img class="mini-avatar" src="${escapeHtml(c.user?.avatar_url || `https://github.com/${encodeURIComponent(rawLogin)}.png?size=48`)}" alt="" />`;
+      ? `<span class="rep-tg-avatar rep-av-sm" title="${escapeHtml(displayLogin)}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></span>`
+      : `<img class="mini-avatar" src="${escapeHtml((linkedMatch ? `https://github.com/${encodeURIComponent(effectiveLogin)}.png?size=48` : c.user?.avatar_url) || `https://github.com/${encodeURIComponent(effectiveLogin)}.png?size=48`)}" alt="" onerror="this.onerror=null;this.src='assets/dm-blacklist-128.png'" />`;
     const quotePreview = textOnly.replace(/\s+/g, ' ').slice(0, 180);
     const quoteBtnHtml = state.token
-      ? `<button type="button" class="btn btn-xs btn-ghost case-quote-btn" data-case-quote-author="${escapeHtml(displayLogin)}" data-case-quote-text="${escapeHtml(quotePreview)}" title="Цитировать комментарий">❝ Цитировать</button>`
+      ? `<button type="button" class="btn btn-xs btn-ghost case-quote-btn" data-case-quote-author="${escapeHtml(displayLogin.replace(/^@/, ''))}" data-case-quote-text="${escapeHtml(quotePreview)}" title="Цитировать комментарий">❝ Цитировать</button>`
       : '';
     return `
       <div class="comment-item" data-comment-id="${escapeHtml(c.id || '')}">
@@ -3498,11 +3763,12 @@
   function renderCommentsIntoDom(comments) {
     const listEl = $('threadCommentsList');
     if (!listEl) return;
-    if (!Array.isArray(comments) || !comments.length) {
+    const visible = (Array.isArray(comments) ? comments : []).filter((c) => !isSystemCaseComment(c?.body));
+    if (!visible.length) {
       listEl.innerHTML = '<div class="muted">Комментариев пока нет — начните обсуждение первым.</div>';
       return;
     }
-    listEl.innerHTML = comments.map(renderSingleCommentHtml).join('');
+    listEl.innerHTML = visible.map(renderSingleCommentHtml).join('');
     bindLightboxOn(listEl);
     if (window.DM_MD?.bindInteractive) {
       window.DM_MD.bindInteractive(listEl, (src, alt) => openLightbox(src, alt));
@@ -3526,19 +3792,20 @@
 
   function applyLiveCommentsAndProofsToThreadDom(tgId, comments) {
     renderCommentsIntoDom(comments);
-    const { extraProofs, extraReporters, extraEmails } = extractProofsAndMetaFromComments(comments);
-    const overlay = state.liveOverlays.get(String(tgId)) || { evidence: [], reporters: [], emails: [] };
-    const allNewProofs = Array.from(new Set([...extraProofs, ...overlay.evidence]));
-    const allNewReporters = Array.from(new Set([...extraReporters, ...overlay.reporters]));
-    const allNewEmails = Array.from(new Set([...extraEmails, ...overlay.emails]));
+    const { extraProofs, extraReporters, extraEmails, extraTelegramIds, extraAdditions } = extractProofsAndMetaFromComments(comments);
+    const overlay = state.liveOverlays.get(String(tgId)) || { evidence: [], reporters: [], emails: [], telegramIds: [], additions: [] };
+    const allNewProofs = dedupeProofRefs([...extraProofs, ...(overlay.evidence || [])]);
+    const allNewReporters = Array.from(new Set([...extraReporters, ...(overlay.reporters || [])]));
+    const allNewEmails = Array.from(new Set([...extraEmails, ...(overlay.emails || [])]));
+    const allNewAdditions = [...(extraAdditions || []), ...(overlay.additions || [])];
 
-    // Update Evidence Gallery DOM live if new proofs arrived!
+    // Update Evidence Gallery DOM live using canonical deduplication (never duplicate raw vs relative paths!)
     const evWrap = $('threadEvidenceContainer');
     if (evWrap && allNewProofs.length) {
       const baseProofs = JSON.parse(evWrap.getAttribute('data-base-proofs') || '[]');
-      const combined = Array.from(new Set([...baseProofs, ...allNewProofs]));
+      const combined = dedupeProofRefs([...baseProofs, ...allNewProofs]);
       const curCount = Number(evWrap.getAttribute('data-rendered-count') || 0);
-      if (combined.length > curCount) {
+      if (combined.length !== curCount) {
         evWrap.setAttribute('data-rendered-count', String(combined.length));
         evWrap.innerHTML = `<div class="evidence-grid" style="margin-top:10px;">${renderProofCardsHtml(combined)}</div>`;
         bindLightboxOn(evWrap);
@@ -3546,11 +3813,21 @@
       }
     }
 
-    // Update Reporters Strip live if new complainants joined!
+    // Render proof additions directly inside the main description block (deduplicated!)
+    const addWrap = $('threadSummaryAdditions');
+    if (addWrap) {
+      const baseCaseObj = (state.index?.cases || []).find((x) => String(x.telegramId) === String(tgId)) || null;
+      const mergedAdds = collectCaseAdditions(baseCaseObj || { timeline: [] }, allNewAdditions);
+      addWrap.innerHTML = renderSummaryAdditionsHtml(mergedAdds);
+    }
+
+    // Update Reporters Strip live honoring reportersRemoved!
     const repBox = $('threadReportersBox');
     if (repBox && allNewReporters.length) {
       const baseReps = JSON.parse(repBox.getAttribute('data-base-reporters') || '[]');
-      const combinedReps = Array.from(new Set([...baseReps, ...allNewReporters]));
+      const removedSet = new Set(JSON.parse(repBox.getAttribute('data-removed-reporters') || '[]').map((x) => String(x).toLowerCase()));
+      const filteredNewReps = allNewReporters.filter((r) => !removedSet.has(String(r || '').replace(/^@+/, '').trim().toLowerCase()));
+      const combinedReps = Array.from(new Set([...baseReps, ...filteredNewReps]));
       const curReps = Number(repBox.getAttribute('data-rendered-reps') || 0);
       if (combinedReps.length > curReps) {
         repBox.setAttribute('data-rendered-reps', String(combinedReps.length));
@@ -3566,6 +3843,15 @@
           repBox.innerHTML = `<span id="threadReportersCountLabel" style="font-size:12px;font-weight:700;color:var(--text-2);">Заявители (${combinedReps.length}):</span><div id="threadReportersChipsList" class="reporters-chips-list">${renderReporterChipsHtml(combinedReps, false)}</div>`;
           bindReporterChipActions(repBox, tgId);
         }
+      }
+    }
+
+    if ((extraTelegramIds.length || overlay.telegramIds?.length) && $('threadIdsHeading')) {
+      const baseIds = JSON.parse($('threadIdsHeading').getAttribute('data-base-ids') || '[]');
+      const combinedIds = parseTelegramIdsInput([...baseIds, ...extraTelegramIds, ...(overlay.telegramIds || [])]);
+      if (combinedIds.length > baseIds.length) {
+        $('threadIdsHeading').setAttribute('data-base-ids', JSON.stringify(combinedIds));
+        $('threadIdsHeading').innerHTML = `Telegram ID: ${combinedIds.map((id) => `<code>${escapeHtml(id)}</code>`).join(' ')}${combinedIds.length > 1 ? ` <span class="badge badge-orange" style="vertical-align:middle;">Аккаунтов: ${combinedIds.length}</span>` : ''}`;
       }
     }
 
@@ -3900,30 +4186,20 @@
     const githubFolderUrl = `https://github.com/${state.repoFull}/tree/main/${folderRel}`;
     const discussionIssueNum = fullCase.activeIssue?.number || fullCase.latestIssueNumber || (fullCase.timeline || []).slice().reverse().find((e) => e.issueNumber)?.issueNumber || null;
 
-    const overlay = state.liveOverlays.get(String(fullCase.telegramId)) || { evidence: [], reporters: [], emails: [], telegramIds: [], usernames: [] };
-    if (overlay.reporters.length) fullCase.reporters = Array.from(new Set([...reporters, ...overlay.reporters]));
+    const overlay = state.liveOverlays.get(String(fullCase.telegramId)) || { evidence: [], reporters: [], emails: [], telegramIds: [], usernames: [], additions: [] };
+    const removedRepsSet = new Set((Array.isArray(fullCase.reportersRemoved) ? fullCase.reportersRemoved : []).map((x) => String(x).toLowerCase()));
+    if (overlay.reporters.length) {
+      const filteredOvReps = overlay.reporters.filter((r) => !removedRepsSet.has(String(r || '').replace(/^@+/, '').trim().toLowerCase()));
+      fullCase.reporters = Array.from(new Set([...reporters, ...filteredOvReps]));
+    }
     if (overlay.emails.length) fullCase.emails = Array.from(new Set([...(fullCase.emails || []), ...overlay.emails]));
     if (overlay.telegramIds?.length) fullCase.telegramIds = parseTelegramIdsInput([...getCaseTelegramIds(fullCase), ...overlay.telegramIds]);
     if (overlay.usernames?.length) fullCase.usernames = parseUsernamesInput([...(fullCase.usernames || []), ...overlay.usernames]);
     const allCaseIds = getCaseTelegramIds(fullCase);
     const mergedReporters = getCaseReporters(fullCase);
-    const proofs = Array.from(new Set([...(fullCase.evidence || []), ...overlay.evidence]));
-    const proofsHtml = proofs.map((rawItem, idx) => {
-      const url = resolveProofUrl(rawItem);
-      const name = rawItem.split('/').pop() || `proof-${idx + 1}`;
-      if (isImageProof(url)) {
-        return `
-          <div class="ev-card">
-            <img class="ev-img" src="${escapeHtml(url)}" alt="${escapeHtml(name)}" data-lb-url="${escapeHtml(url)}" data-lb-name="${escapeHtml(name)}" loading="lazy" />
-            <div class="ev-cap">
-              <span title="${escapeHtml(name)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(name)}</span>
-              <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">↗</a>
-            </div>
-          </div>
-        `;
-      }
-      return `<a class="ev-file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">📄 ${escapeHtml(name)} ↗</a>`;
-    }).join('');
+    const initialAdditions = collectCaseAdditions(fullCase, overlay.additions || []);
+    const proofs = dedupeProofRefs([...(fullCase.evidence || []), ...(overlay.evidence || [])]);
+    const proofsHtml = renderProofCardsHtml(proofs);
 
     const votersHtml = (fullCase.votes?.voters || []).length
       ? (fullCase.votes.voters || []).map((v) => `
@@ -3961,7 +4237,7 @@
                 <span class="badge badge-gray">${escapeHtml(cat.label)}</span>
                 ${extInfo ? `<span class="badge badge-blue">🌐 ${(extInfo.sources || []).map((s) => escapeHtml(s.name)).join(' + ')}</span>` : ''}
               </div>
-              <h1 class="op-title">Telegram ID: ${allCaseIds.map((id) => `<code>${escapeHtml(id)}</code>`).join(' ')}${allCaseIds.length > 1 ? ` <span class="badge badge-orange" style="vertical-align:middle;">Аккаунтов: ${allCaseIds.length}</span>` : ''}</h1>
+              <h1 id="threadIdsHeading" data-base-ids="${escapeHtml(JSON.stringify(allCaseIds))}" class="op-title">Telegram ID: ${allCaseIds.map((id) => `<code>${escapeHtml(id)}</code>`).join(' ')}${allCaseIds.length > 1 ? ` <span class="badge badge-orange" style="vertical-align:middle;">Аккаунтов: ${allCaseIds.length}</span>` : ''}</h1>
               <div class="muted" style="margin-top:4px;">
                 Username: ${(fullCase.usernames || []).length
                   ? fullCase.usernames.map((u) => {
@@ -3990,7 +4266,7 @@
           </div>
 
           <!-- All Complainants / Reporters Strip -->
-          <div id="threadReportersBox" class="reporters-detail-box" data-base-reporters="${escapeHtml(JSON.stringify(mergedReporters))}" data-rendered-reps="${mergedReporters.length}">
+          <div id="threadReportersBox" class="reporters-detail-box" data-base-reporters="${escapeHtml(JSON.stringify(mergedReporters))}" data-removed-reporters="${escapeHtml(JSON.stringify(fullCase.reportersRemoved || []))}" data-rendered-reps="${mergedReporters.length}">
             <div class="reporters-detail-head">
               <span id="threadReportersCountLabel" style="font-size:12px;font-weight:700;color:var(--text-2);">Заявители (${mergedReporters.length}):</span>
               ${canManageCaseReporters ? `<button id="toggleEditReportersBtn" class="btn btn-secondary btn-xs" type="button">+ Указать заявителя</button>` : ''}
@@ -4013,7 +4289,7 @@
             ` : ''}
           </div>
 
-          <div class="op-body">${linkifySafeHtml(fullCase.summary || '—')}</div>
+          <div class="op-body">${linkifySafeHtml(fullCase.summary || '—')}<div id="threadSummaryAdditions">${renderSummaryAdditionsHtml(initialAdditions)}</div></div>
           ${isClosedDecision ? `
           <div class="verdict-closed-card verdict-${fullCase.status.toLowerCase()}">
             <div class="verdict-closed-head">
@@ -4291,14 +4567,19 @@
             if (created?.number) fullCase.latestIssueNumber = created.number;
           }
 
-          const newProofRefs = uploaded.repoPaths.length ? uploaded.repoPaths : uploaded.urls;
+          const newProofRefs = dedupeProofRefs(uploaded.repoPaths.length ? uploaded.repoPaths : uploaded.urls);
+          const newAdds = (note || addedAccs.telegramIds.length || addedAccs.usernames.length || addedEmails.length)
+            ? [{ actor: state.user.login, at: new Date().toISOString(), note, telegramIds: addedAccs.telegramIds, usernames: addedAccs.usernames, emails: addedEmails }]
+            : [];
           recordLiveOverlay(fullCase.telegramId, {
             evidence: newProofRefs,
             reporters: [state.user.login],
             telegramIds: addedAccs.telegramIds,
             usernames: addedAccs.usernames,
             emails: addedEmails,
+            additions: newAdds,
           });
+          applyLiveCommentsAndProofsToThreadDom(fullCase.telegramId, []);
           invalidateEtagFor(`/issues/${discussionIssueNum}`);
 
           state.inlineProofFiles = [];
@@ -4801,29 +5082,12 @@
     if (!listEl) return;
     try {
       const comments = await ghApi(`/repos/${state.repoFull}/issues/${issueNum}/comments?per_page=100`);
-      if (!Array.isArray(comments) || !comments.length) {
+      const visible = (Array.isArray(comments) ? comments : []).filter((c) => !isSystemCaseComment(c?.body));
+      if (!visible.length) {
         listEl.innerHTML = '<div class="muted">Комментариев пока нет — начните обсуждение первым.</div>';
         return;
       }
-      listEl.innerHTML = comments.map((c) => {
-        const login = c.user?.login || 'user';
-        const roleDef = getAssignedRoleForLogin(login);
-        const roleTag = roleDef ? renderRoleBadgeHtml(roleDef, true) : '<span class="badge badge-gray">Участник</span>';
-        const cleanBody = String(c.body || '').replace(/<!--\s*DM_PROOF_ADDITION[\s\S]*?-->/g, '').trim();
-        return `
-          <div class="comment-item">
-            <div class="comment-head">
-              <div class="comment-user">
-                <img class="mini-avatar" src="${escapeHtml(c.user?.avatar_url || '')}" alt="" />
-                <span>@${escapeHtml(login)}</span>
-                ${roleTag}
-              </div>
-              <span class="muted" style="font-size:11.5px;">${formatDate(c.created_at)}</span>
-            </div>
-            <div class="comment-text">${escapeHtml(cleanBody)}</div>
-          </div>
-        `;
-      }).join('');
+      listEl.innerHTML = visible.map(renderSingleCommentHtml).join('');
     } catch {
       listEl.innerHTML = '<div class="muted">Не удалось загрузить комментарии из GitHub API.</div>';
     }
@@ -5042,10 +5306,17 @@
     const sourcesList = cfgSources;
 
     const caseById = getCaseByAnyIdMap();
+    const wlSet = new Set();
+    for (const it of (Array.isArray(state.config?.systemWhitelist) ? state.config.systemWhitelist : [])) {
+      const clean = String(typeof it === 'object' ? it?.id : it || '').replace(/\D/g, '');
+      if (/^\d{4,15}$/.test(clean)) wlSet.add(clean);
+    }
     const q = state.bedolagaQuery.trim().toLowerCase();
 
     const allRecords = state.externalIds.map((id) => {
+      const cleanId = String(id);
       const info = state.externalMap.get(id) || { reason: '', sources: [] };
+      const inWhitelist = wlSet.has(cleanId);
       const unbanRec = getUnbanRecordForId(id, caseById);
       const unbanned = Boolean(unbanRec);
       const reason = String(info.reason || '').trim();
@@ -5054,16 +5325,26 @@
       const trustTier = String(info.trustTier || '').toLowerCase() === 'verified' ? 'verified' : 'unverified';
       const sourceCount = Math.max(1, Number(info.sourceCount || srcs.length || 1));
       const consensus = Boolean(info.consensus || sourceCount >= 2);
-      const unbanScope = unbanRec ? (unbanRec.scope || state.unbans?.entries?.[String(id)]?.scope || 'all') : null;
-      return { id: String(id), info, reason, weakReason, unbanned, unbanRec, unbanScope, trustTier, sourceCount, consensus, srcs };
+      const rawEntry = state.unbans?.entries?.[cleanId];
+      const unbanScope = unbanRec
+        ? (unbanRec.scope || rawEntry?.scope || (/без доказательств|доказательств нет|ссылка не выдает доказательств|необоснован/i.test(String(unbanRec.reason || rawEntry?.reason || '')) ? 'verified_only' : 'all'))
+        : null;
+      const unbannedFull = Boolean(unbanRec && unbanScope !== 'verified_only');
+      const unbannedVerifiedOnly = Boolean(unbanRec && unbanScope === 'verified_only');
+      const isActiveInFeeds = !inWhitelist && !unbannedFull && !(trustTier === 'verified' && unbannedVerifiedOnly);
+      return { id: cleanId, info, reason, weakReason, inWhitelist, unbanned, unbannedFull, unbannedVerifiedOnly, isActiveInFeeds, unbanRec, unbanScope, trustTier, sourceCount, consensus, srcs };
     });
 
     const totalAll = allRecords.length;
     const totalUnbanned = allRecords.filter((r) => r.unbanned).length;
-    const totalActive = totalAll - totalUnbanned;
-    const totalNoReason = allRecords.filter((r) => !r.unbanned && r.weakReason).length;
+    const totalFullUnbanned = allRecords.filter((r) => r.unbannedFull).length;
+    const totalVerOnly = allRecords.filter((r) => r.unbannedVerifiedOnly).length;
+    const totalActive = allRecords.filter((r) => r.isActiveInFeeds).length;
+    const totalNoReason = allRecords.filter((r) => r.isActiveInFeeds && r.weakReason).length;
 
-    $('bedolagaSourceBadge').textContent = `Баз: ${sourcesList.length} · Активных: ${totalActive} · Разбанено: ${totalUnbanned}`;
+    $('bedolagaSourceBadge').textContent = totalVerOnly > 0
+      ? `Баз: ${sourcesList.length} · Активных (Max): ${totalActive} · В Max (снято из чистых): ${totalVerOnly} · Разбанено: ${totalFullUnbanned}`
+      : `Баз: ${sourcesList.length} · Активных: ${totalActive} · Разбанено: ${totalFullUnbanned}`;
     $('bedolagaSyncInfo').textContent = syncedAt
       ? `Синхронизация: ${formatDate(syncedAt)} · Всего записей: ${totalAll}`
       : `Подгружено записей: ${totalAll}`;
@@ -5084,8 +5365,8 @@
     if ($('extNormalizeReasonsCb')) $('extNormalizeReasonsCb').checked = Boolean(state.extNormalizeReasons);
 
     const filteredRecords = allRecords.filter((rec) => {
-      if (state.extFilterMode === 'active' && rec.unbanned) return false;
-      if (state.extFilterMode === 'no_reason' && (rec.unbanned || !rec.weakReason)) return false;
+      if (state.extFilterMode === 'active' && !rec.isActiveInFeeds) return false;
+      if (state.extFilterMode === 'no_reason' && (!rec.isActiveInFeeds || !rec.weakReason)) return false;
       if (state.extFilterMode === 'unbanned' && !rec.unbanned) return false;
       if (q) {
         const srcNames = rec.srcs.map((s) => `${s.name} ${s.id}`).join(' ');
@@ -5095,10 +5376,13 @@
       return true;
     });
 
-    const activeFilteredIds = filteredRecords.filter((r) => !r.unbanned).map((r) => r.id);
+    const activeFilteredIds = filteredRecords.filter((r) => !r.unbannedFull && !r.inWhitelist).map((r) => r.id);
 
     for (const selId of Array.from(state.selectedBulkExtIds)) {
-      if (getUnbanRecordForId(selId, caseById)) state.selectedBulkExtIds.delete(selId);
+      const recObj = allRecords.find((x) => x.id === selId);
+      if (recObj ? (recObj.unbannedFull || recObj.inWhitelist) : Boolean(getUnbanRecordForId(selId, caseById))) {
+        state.selectedBulkExtIds.delete(selId);
+      }
     }
 
     const bulkBar = $('extBulkBar');
@@ -5122,7 +5406,7 @@
     }
 
     const renderBedCardHtml = (rec, srcBadgeText, reasonText) => {
-      const canSelect = Boolean(state.canBulkUnban && !rec.unbanned);
+      const canSelect = Boolean(state.canBulkUnban && !rec.unbannedFull && !rec.inWhitelist);
       const isSel = canSelect && state.selectedBulkExtIds.has(rec.id);
       return `
         <div class="bed-card${isSel ? ' bulk-selected' : ''}" data-bed-id="${escapeHtml(rec.id)}">
@@ -5132,15 +5416,15 @@
               <span class="bed-id">${escapeHtml(rec.id)}</span>
             </div>
             <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-              ${rec.weakReason && !rec.unbanned ? '<span class="badge badge-amber" title="Слабое или пустое обоснование">Без обосн.</span>' : ''}
+              ${rec.weakReason && rec.isActiveInFeeds ? '<span class="badge badge-amber" title="Слабое или пустое обоснование">Без обосн.</span>' : ''}
               ${rec.unbanned ? `<span class="badge ${(() => { const ur = rec.unbanRec || state.unbans?.entries?.[String(rec.id)]; return ur?.unbanReasonType === 'acquitted' ? 'badge-acquitted' : (rec.unbanScope === 'verified_only' ? 'badge-amber' : 'badge-pardoned'); })()}">${(() => { const ur = rec.unbanRec || state.unbans?.entries?.[String(rec.id)]; return rec.unbanScope === 'verified_only' ? 'Снят (в Max)' : (ur?.unbanReasonType === 'acquitted' ? '✓ Оправдан' : '📜 Помилован'); })()}</span>` : `<span class="badge ${rec.trustTier === 'verified' ? 'badge-tier-verified' : 'badge-tier-unverified'}">${rec.trustTier === 'verified' ? '🟢 ' : '🟠 '}${escapeHtml(srcBadgeText)}</span>`}
-              ${!rec.unbanned && (rec.srcs?.length || 0) >= 2 ? `<span class="badge badge-consensus">🔥 ×${rec.srcs.length}</span>` : ''}
+              ${!rec.unbannedFull && (rec.srcs?.length || 0) >= 2 ? `<span class="badge badge-consensus">🔥 ×${rec.srcs.length}</span>` : ''}
             </div>
           </div>
           <div class="muted" style="font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;" title="${escapeHtml(reasonText)}">${linkifySafeHtml(reasonText || 'Причина не указана')}</div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding-top:4px;">
             <span style="font-size:12px;color:var(--accent);font-weight:700;">Открыть карточку →</span>
-            ${state.canDirectUnban && !rec.unbanned ? `<button class="btn btn-success btn-xs" data-quick-ext-unban="${escapeHtml(rec.id)}" type="button">${UI_ICONS.unlock}<span>Снять бан</span></button>` : ''}
+            ${state.canDirectUnban && !rec.unbannedFull && !rec.inWhitelist ? `<button class="btn btn-success btn-xs" data-quick-ext-unban="${escapeHtml(rec.id)}" type="button">${UI_ICONS.unlock}<span>Снять бан</span></button>` : ''}
           </div>
         </div>
       `;
@@ -5176,10 +5460,12 @@
     const sourcesHtml = groupedBySource.map(({ src, recs }) => {
       const isSourceOpen = state.openExternalAccordions.has(src.id);
       const syncLabel = src.syncedAt ? `Обновлено: ${formatDate(src.syncedAt)}` : 'Актуально';
-      const activeIdsInSrc = recs.filter((r) => !r.unbanned).map((r) => r.id);
-      sourceActiveIdsMap.set(src.id, activeIdsInSrc);
-      const unbannedInSrc = recs.length - activeIdsInSrc.length;
-      const allSrcSelected = activeIdsInSrc.length > 0 && activeIdsInSrc.every((id) => state.selectedBulkExtIds.has(id));
+      const activeIdsInSrc = recs.filter((r) => r.isActiveInFeeds).map((r) => r.id);
+      const selectableIdsInSrc = recs.filter((r) => !r.unbannedFull && !r.inWhitelist).map((r) => r.id);
+      sourceActiveIdsMap.set(src.id, selectableIdsInSrc);
+      const fullUnbannedInSrc = recs.filter((r) => r.unbannedFull).length;
+      const verOnlyInSrc = recs.filter((r) => r.unbannedVerifiedOnly).length;
+      const allSrcSelected = selectableIdsInSrc.length > 0 && selectableIdsInSrc.every((id) => state.selectedBulkExtIds.has(id));
 
       let innerBodyHtml = '';
 
@@ -5201,7 +5487,7 @@
           }
           const g = groupsMap.get(compositeKey);
           g.records.push(rec);
-          if (!rec.unbanned) g.activeIds.push(rec.id);
+          if (rec.isActiveInFeeds) g.activeIds.push(rec.id);
         }
 
         const sortedGroups = sortReasonGroupsInsideSource(Array.from(groupsMap.values()), state.extSortMode);
@@ -5309,8 +5595,9 @@
               <div class="ext-acc-left">
                 <div class="ext-acc-title-row">
                   <span class="ext-acc-title">${escapeHtml(src.name)}</span>
-                  <span class="badge badge-blue">Активных: ${activeIdsInSrc.length}</span>
-                  ${unbannedInSrc > 0 ? `<span class="badge badge-green">Разбанено: ${unbannedInSrc}</span>` : ''}
+                  <span class="badge ${String(src.trustTier || '').toLowerCase() === 'verified' ? 'badge-blue' : 'badge-tier-unverified'}">${String(src.trustTier || '').toLowerCase() === 'verified' ? `Активных: ${activeIdsInSrc.length}` : `Активных (Max): ${activeIdsInSrc.length}`}</span>
+                  ${verOnlyInSrc > 0 ? `<span class="badge badge-amber" title="Сняты только из чистых фидов (остаются в Max)">Снято из чистых: ${verOnlyInSrc}</span>` : ''}
+                  ${fullUnbannedInSrc > 0 ? `<span class="badge badge-green">Разбанено: ${fullUnbannedInSrc}</span>` : ''}
                   ${groupCountPill}
                   ${getSourceHealthBadgeHtml(src)}
                   ${getSourceQuarantineHtml(src, src)}
@@ -5322,7 +5609,7 @@
                 <span class="ext-acc-chevron">${isSourceOpen ? '▴' : '▾'}</span>
               </div>
             </button>
-            ${(canSyncExternalSources() || (state.canBulkUnban && activeIdsInSrc.length > 0)) ? `
+            ${(canSyncExternalSources() || (state.canBulkUnban && selectableIdsInSrc.length > 0)) ? `
               <div class="ext-src-actions">
                 ${(src.status === 'quarantined' && canSyncExternalSources()) ? `
                   <button class="btn btn-danger btn-xs" data-approve-quarantine="${escapeHtml(src.id)}" type="button" title="Принять новое содержимое базы, сняв авто-карантин">Одобрить обновление</button>
@@ -5330,8 +5617,8 @@
                 ${canSyncExternalSources() ? `
                   <button class="btn btn-secondary btn-xs" data-sync-ext-src="${escapeHtml(src.id)}" type="button" title="Синхронизировать эту внешнюю базу сейчас" ${state.syncingSources.has(src.id) ? 'disabled' : ''}>${UI_ICONS.sync}<span>${state.syncingSources.has(src.id) ? 'Синхр...' : 'Синхронизировать'}</span></button>
                 ` : ''}
-                ${state.canBulkUnban && activeIdsInSrc.length > 0 ? `
-                  <button class="btn btn-secondary btn-xs" data-select-src="${escapeHtml(src.id)}" type="button">${UI_ICONS.check}<span>${allSrcSelected ? 'Снять базу' : `Выбрать базу (${activeIdsInSrc.length})`}</span></button>
+                ${state.canBulkUnban && selectableIdsInSrc.length > 0 ? `
+                  <button class="btn btn-secondary btn-xs" data-select-src="${escapeHtml(src.id)}" type="button">${UI_ICONS.check}<span>${allSrcSelected ? 'Снять базу' : `Выбрать базу (${selectableIdsInSrc.length})`}</span></button>
                 ` : ''}
               </div>
             ` : ''}
@@ -5715,7 +6002,7 @@
     const existingCase = type === 'report' ? findExistingCaseById(telegramIds) : null;
     const primaryTargetId = existingCase ? String(existingCase.telegramId) : tgId;
     const folderRel = existingCase?.evidenceFolder || buildFolderPath(category, primaryTargetId, username);
-    const mergeIntoIssueNum = (existingCase && existingCase.activeIssue?.type === 'report') ? existingCase.activeIssue.number : null;
+    const mergeIntoIssueNum = (existingCase && (existingCase.activeIssue?.type === 'report' ? existingCase.activeIssue.number : (existingCase.status === 'BANNED' ? existingCase.latestIssueNumber : null))) || null;
 
     const btn = $('submitTopicBtn');
     btn.disabled = true;
@@ -5756,11 +6043,12 @@
         existingCase.telegramIds = parseTelegramIdsInput([...getCaseTelegramIds(existingCase), ...telegramIds]);
         existingCase.usernames = parseUsernamesInput([...(existingCase.usernames || []), ...usernames]);
         recordLiveOverlay(primaryTargetId, {
-          evidence: uploaded.repoPaths.length ? uploaded.repoPaths : allEvidence,
+          evidence: dedupeProofRefs(uploaded.repoPaths.length ? uploaded.repoPaths : allEvidence),
           reporters: [state.user.login],
           telegramIds,
           usernames,
           emails,
+          additions: [{ actor: state.user.login, at: new Date().toISOString(), note: reason, telegramIds, usernames, emails }],
         });
         invalidateEtagFor(`/issues/${mergeIntoIssueNum}`);
 
@@ -5788,7 +6076,6 @@
         emails.length ? `- **Email:** ${emails.join(', ')}` : null,
         `- **Категория:** ${getCategoryInfo(category).label}`,
         `- **Папка доказательств:** \`${folderRel}/\``,
-          emails.length ? `- **Email:** ${emails.join(', ')}` : '',
         '',
         '### Описание',
         reason,
@@ -6122,6 +6409,10 @@
         $('reqRoleReason').value = '';
         autofillTelegramContactFields();
         const isResub = resp.mode === 'resubmitted';
+        msgBox.textContent = isResub
+          ? `✅ Повторная заявка #${resp.number} отправлена (приватный чат)!`
+          : `✅ Приватная заявка на роль #${resp.number} отправлена! Переписка скрыта от GitHub.`;
+        msgBox.className = 'alert';
         showToast(isResub
           ? `Повторная заявка #${resp.number} отправлена (приватный чат)!`
           : `Приватная заявка на роль #${resp.number} отправлена! Переписка скрыта от GitHub.`);
@@ -10376,7 +10667,10 @@ ${desc}`;
 
 
   async function openFeedPreview(relPath, title, fmt) {
-    const rawUrl = `https://raw.githubusercontent.com/${state.repoFull}/refs/heads/main/${relPath}`;
+    const baseFeedUrl = (state.vpsMode && window.location?.origin)
+      ? window.location.origin
+      : `https://raw.githubusercontent.com/${state.repoFull}/refs/heads/main`;
+    const rawUrl = `${baseFeedUrl}/${relPath}`;
     const copyUrl = rawUrl;
 
     $('feedPreviewTitle').textContent = `${title} (${fmt})`;
