@@ -3,7 +3,7 @@
   "service": "DonMatteo Eco System — VPN Blacklist",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
   "repository": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist",
-  "generatedAt": "2026-12-21T00:36:01.247Z",
+  "generatedAt": "2026-12-21T02:00:14.190Z",
   "note": "Структурированный JSON API с уровнями доверия (Tier 1..3, консенсус, Whitelist). Для VPN-ботов выберите подходящий .txt фид в поле feeds.",
   "feeds": {
     "tier1Strict": "https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/blacklist.txt",
@@ -35297,7 +35297,7 @@
       "evidenceCount": 9,
       "evidenceFolder": "evidence/fraud/8864451188_leohate",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8864451188",
-      "updatedAt": "2026-12-18T13:52:50.139Z"
+      "updatedAt": "2026-12-21T01:59:50.803Z"
     },
     {
       "telegramId": "8883517587",
@@ -35383,7 +35383,7 @@
       "evidenceCount": 9,
       "evidenceFolder": "evidence/fraud/8864451188_leohate",
       "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8864451188",
-      "updatedAt": "2026-12-18T13:52:50.139Z"
+      "updatedAt": "2026-12-21T01:59:50.803Z"
     },
     {
       "telegramId": "8930780908",
