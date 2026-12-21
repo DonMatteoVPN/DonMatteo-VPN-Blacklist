@@ -1,10 +1,11 @@
 {
-  "version": "7.0.0",
+  "version": "7.0.1",
   "releasedAt": "2026-12-20T18:00:00.000Z",
   "downloadUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/releases/latest/download/DonMatteo-VPN-Blacklist-Chrome.zip",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/extension",
   "extensionId": "ijgdapkbdamnefboageaamjeejdpffhd",
   "changelog": [
+    "Исправлено перекрытие статуса в шапке всплывающей карточки, выравнивание кнопок действий и оранжевая тема Tier 3",
     "5 уровней подсветки (DonMatteo / Внешние с пруфами / Без пруфов + консенсус / На проверке / Ранее был в ЧС)",
     "Настройка минимального порога независимых баз для Tier 3 и мгновенная перерисовка вкладок без F5",
     "Системный Whitelist (777000 и др.) и раздельные области разбана (all vs verified_only)",

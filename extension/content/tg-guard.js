@@ -791,7 +791,7 @@
       * { box-sizing: border-box; margin: 0; padding: 0; }
       .dm-pop {
         position: fixed;
-        width: 372px;
+        width: 404px;
         max-width: calc(100vw - 24px);
         max-height: calc(100vh - 24px);
         border-radius: 15px;
@@ -816,6 +816,7 @@
         background: linear-gradient(90deg, #ef4444 0%, #f97316 55%, rgba(239, 68, 68, 0.15) 100%);
       }
       .dm-pop.amber::before { background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 55%, rgba(245, 158, 11, 0.15) 100%); }
+      .dm-pop.orange::before { background: linear-gradient(90deg, #f97316 0%, #fb923c 55%, rgba(249, 115, 22, 0.15) 100%); }
       .dm-pop.purple::before { background: linear-gradient(90deg, #8b5cf6 0%, #c4b5fd 55%, rgba(167, 139, 250, 0.15) 100%); }
       .dm-pop.blue::before { background: linear-gradient(90deg, #0ea5e9 0%, #7dd3fc 55%, rgba(56, 189, 248, 0.15) 100%); }
       .dm-pop.green::before { background: linear-gradient(90deg, #10b981 0%, #6ee7b7 55%, rgba(16, 185, 129, 0.15) 100%); }
@@ -828,13 +829,26 @@
       /* Header Bar with Close Button */
       .dm-pop-head {
         display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
+        flex-direction: column;
+        gap: 7px;
         padding: 10px 12px 10px 14px;
         background: rgba(10, 12, 17, 0.85);
         border-bottom: 1px solid rgba(255, 255, 255, 0.07);
         flex-shrink: 0;
+      }
+      .dm-pop-head-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        min-width: 0;
+      }
+      .dm-pop-status-row {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        min-width: 0;
       }
       .dm-pop-brand {
         display: inline-flex;
@@ -847,26 +861,25 @@
         text-transform: uppercase;
         white-space: nowrap;
         min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
-      .dm-pop-brand svg { color: #f97316; }
-      .dm-pop-head-right {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        flex-shrink: 0;
-      }
+      .dm-pop-brand svg { flex-shrink: 0; color: #f97316; }
       .dm-pop-status {
         display: inline-flex;
         align-items: center;
-        gap: 5px;
-        font-size: 10.5px;
+        gap: 6px;
+        max-width: 100%;
+        font-size: 10.8px;
         font-weight: 700;
-        padding: 2.5px 8px;
+        line-height: 1.3;
+        padding: 3.5px 9px;
         border-radius: 999px;
         background: rgba(239, 68, 68, 0.13);
         color: #fca5a5;
         border: 1px solid rgba(239, 68, 68, 0.36);
-        white-space: nowrap;
+        white-space: normal;
+        word-break: break-word;
       }
       .dm-sdot {
         width: 6px;
@@ -878,6 +891,8 @@
       }
       .dm-pop.amber .dm-pop-status { background: rgba(245, 158, 11, 0.13); color: #fcd34d; border-color: rgba(245, 158, 11, 0.36); }
       .dm-pop.amber .dm-sdot { background: #f59e0b; box-shadow: 0 0 6px #f59e0b; }
+      .dm-pop.orange .dm-pop-status { background: rgba(249, 115, 22, 0.14); color: #fdba74; border-color: rgba(249, 115, 22, 0.38); }
+      .dm-pop.orange .dm-sdot { background: #f97316; box-shadow: 0 0 6px #f97316; }
       .dm-pop.purple .dm-pop-status { background: rgba(167, 139, 250, 0.13); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.36); }
       .dm-pop.purple .dm-sdot { background: #a78bfa; box-shadow: 0 0 6px #a78bfa; }
       .dm-pop.blue .dm-pop-status { background: rgba(56, 189, 248, 0.13); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.36); }
@@ -1172,7 +1187,7 @@
       }
 
       /* Enterprise Action Buttons */
-      .dm-pop-actions { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
+      .dm-pop-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
       .dm-pop-tg {
         width: 34px;
         min-width: 34px;
@@ -1194,12 +1209,13 @@
       .dm-pop-btn {
         flex: 1;
         height: 34px;
-        padding: 0 12px;
+        padding: 0 10px;
         border-radius: 8px;
-        font-size: 12.2px;
+        font-size: 11.8px;
         font-weight: 700;
         font-family: inherit;
         text-decoration: none;
+        white-space: nowrap;
         color: #fff;
         background: linear-gradient(180deg, #f07624, #d95d11);
         border: 1px solid rgba(255, 255, 255, 0.14);
@@ -1208,17 +1224,18 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
+        gap: 5px;
         transition: filter 0.14s ease;
       }
       .dm-pop-btn:hover { filter: brightness(1.08); }
       .dm-pop-copy {
         height: 34px;
-        padding: 0 10px;
+        padding: 0 9px;
         border-radius: 8px;
-        font-size: 11.5px;
+        font-size: 11.3px;
         font-weight: 600;
         font-family: inherit;
+        text-decoration: none;
         background: rgba(255, 255, 255, 0.05);
         border: 1px solid rgba(255, 255, 255, 0.13);
         color: #e5e7eb;
@@ -1228,6 +1245,7 @@
         justify-content: center;
         gap: 5px;
         white-space: nowrap;
+        flex-shrink: 0;
         transition: background 0.14s ease, border-color 0.14s ease;
       }
       .dm-pop-copy:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.22); color: #fff; }
@@ -1516,9 +1534,11 @@
     popoverEl.className = `dm-pop ${payload.theme || 'red'}`;
     while (popoverEl.firstChild) popoverEl.removeChild(popoverEl.firstChild);
 
-    // Header Bar with Close button
+    // Header Bar with Close button (two-row layout prevents status pill from overlapping brand)
     const head = document.createElement('div');
     head.className = 'dm-pop-head';
+    const headTop = document.createElement('div');
+    headTop.className = 'dm-pop-head-top';
     const brand = document.createElement('span');
     brand.className = 'dm-pop-brand';
     brand.appendChild(SVG_SHIELD());
@@ -1526,8 +1546,8 @@
     brandTxt.textContent = 'DONMATTEO BLACKLIST';
     brand.appendChild(brandTxt);
 
-    const headRight = document.createElement('div');
-    headRight.className = 'dm-pop-head-right';
+    const statusRow = document.createElement('div');
+    statusRow.className = 'dm-pop-status-row';
     const st = document.createElement('span');
     st.className = 'dm-pop-status';
     const dot = document.createElement('span');
@@ -1536,6 +1556,7 @@
     stTxt.textContent = payload.statusLabel;
     st.appendChild(dot);
     st.appendChild(stTxt);
+    statusRow.appendChild(st);
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
@@ -1549,10 +1570,10 @@
       hidePopoverNow(true);
     });
 
-    headRight.appendChild(st);
-    headRight.appendChild(closeBtn);
-    head.appendChild(brand);
-    head.appendChild(headRight);
+    headTop.appendChild(brand);
+    headTop.appendChild(closeBtn);
+    head.appendChild(headTop);
+    head.appendChild(statusRow);
     popoverEl.appendChild(head);
 
     const inner = document.createElement('div');

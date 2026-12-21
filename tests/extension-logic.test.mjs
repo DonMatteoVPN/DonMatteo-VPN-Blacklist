@@ -8,11 +8,11 @@ import { execFileSync } from 'node:child_process';
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const EXT_DIR = path.join(REPO_ROOT, 'extension');
 
-test('extension manifest, version.json and JS syntax are valid v7.0.0', () => {
+test('extension manifest, version.json and JS syntax are valid v7.0.x', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
   const versionJson = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'version.json'), 'utf8'));
-  assert.equal(manifest.version, '7.0.0');
-  assert.equal(versionJson.version, '7.0.0');
+  assert.equal(manifest.version, versionJson.version);
+  assert.match(manifest.version, /^7\.0\.\d+$/);
 
   // Verify all JS files parse cleanly & have no cross-directory imports
   const jsFiles = [
