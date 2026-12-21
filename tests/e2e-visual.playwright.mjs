@@ -359,11 +359,29 @@ async function main() {
     await memberPage.waitForTimeout(450);
     assert.ok(await memberPage.locator('#roleRequestForm').isVisible(), '#/rules?apply=role must auto-open #roleRequestForm');
     assert.ok((await memberPage.locator('#view-rules').innerText()).includes('ненадёжные сервисы'), 'Rules page must explain broad anti-scam mission');
+    const rulesLookupTxt = await memberPage.locator('#view-rules .lookup-ways-card').innerText();
+    for (const kw of ['4 способа пробива', 'расширение', 'Mini App', 'перешлите боту', 'автора сообщения']) {
+      assert.ok(rulesLookupTxt.toLowerCase().includes(kw.toLowerCase()), `#/rules lookup guide missing "${kw}"`);
+    }
     await memberPage.screenshot({ path: path.join(SHOT_DIR, 'desktop-1440-rules.png'), fullPage: true });
     await memberPage.setViewportSize({ width: 390, height: 844 });
     await memberPage.waitForTimeout(250);
     await memberPage.screenshot({ path: path.join(SHOT_DIR, 'mobile-390-rules.png'), fullPage: false });
     await memberPage.setViewportSize({ width: 1440, height: 900 });
+
+    await memberPage.goto(`${baseUrl}/#/forum`, { waitUntil: 'networkidle' });
+    await memberPage.waitForTimeout(350);
+    const forumStripTxt = await memberPage.locator('#view-forum .lookup-ways-strip').innerText();
+    for (const kw of ['массовый пробив', 'Расширение', 'Mini App', 'Пересылка боту']) {
+      assert.ok(forumStripTxt.includes(kw), `#/forum lookup strip missing "${kw}"`);
+    }
+
+    await memberPage.goto(`${baseUrl}/#/bulk`, { waitUntil: 'networkidle' });
+    await memberPage.waitForTimeout(300);
+    const bulkStripTxt = await memberPage.locator('#view-bulk .lookup-ways-strip').innerText();
+    for (const kw of ['Расширение', 'Mini App', 'Пересылка боту']) {
+      assert.ok(bulkStripTxt.includes(kw), `#/bulk lookup strip missing "${kw}"`);
+    }
 
     await memberPage.goto(`${baseUrl}/#/extension`, { waitUntil: 'networkidle' });
     await memberPage.waitForTimeout(400);

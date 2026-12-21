@@ -302,6 +302,12 @@
           <div id="bulkCheckFilterRow" class="sort-tabs" style="margin:12px 0;"></div>
           <div id="bulkCheckResults" class="panel-card bulk-table-wrap"></div>
         </div>
+        <div class="lookup-ways-strip" style="margin-top:12px;">
+          <span class="lookup-ways-label">Другие способы пробива:</span>
+          <a href="#/extension" class="lookup-way-chip">🧩 Расширение (Tier 1–5)</a>
+          <a data-miniapp-href href="#/rules" class="lookup-way-chip">📱 Telegram Mini App</a>
+          <a data-bot-href href="#/rules" class="lookup-way-chip" title="Перешлите сообщение боту — проверит и автора, и всех упомянутых в тексте">🤖 Пересылка боту <span data-bot-handle>Telegram-бот</span></a>
+        </div>
       </section>
 
       <!-- VIEW 3: MULTI-SOURCE EXTERNAL BLACKLISTS (COLLAPSED ACCORDIONS BY DEFAULT) -->
@@ -859,6 +865,34 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
           </div>
         </div>
 
+        <!-- 4 Ways to Check / Lookup -->
+        <div class="panel-card lookup-ways-card" style="margin-bottom:14px;">
+          <span class="rule-idx">БЫСТРАЯ ПРОВЕРКА ПО ВСЕМ БАЗАМ TIER 1–5</span>
+          <h2 class="card-h2" style="margin-bottom:10px;">4 способа пробива нарушителей и мошенников</h2>
+          <div class="lookup-ways-grid">
+            <div class="lookup-way-item">
+              <span class="lookup-way-idx">01 · ЧЕРЕЗ ФОРУМ И ВЕБ-ПОРТАЛ</span>
+              <h3 class="card-h3">Лента, внешние базы и массовый пробив</h3>
+              <p class="card-desc">Ищите в <a href="#/feed">ленте жалоб</a>, проверяйте <a href="#/bedolaga">внешние базы</a> или вставьте до <strong>1 000 ID, <code>@username</code> и email</strong> сразу в <a href="#/bulk">массовый пробив</a> — мгновенно и прямо в браузере.</p>
+            </div>
+            <div class="lookup-way-item">
+              <span class="lookup-way-idx">02 · ЧЕРЕЗ РАСШИРЕНИЕ ДЛЯ БРАУЗЕРА</span>
+              <h3 class="card-h3">Автоподсветка Tier 1–5 в Telegram Web</h3>
+              <p class="card-desc">Установите <a href="#/extension">расширение Chrome/Edge</a>: оно автоматически подсвечивает опасные ID, <code>@username</code> и почты прямо в Telegram Web и на сайтах, даёт проверку в один клик и присылает живые уведомления.</p>
+            </div>
+            <div class="lookup-way-item">
+              <span class="lookup-way-idx">03 · ЧЕРЕЗ TELEGRAM MINI APP</span>
+              <h3 class="card-h3">Весь портал и форум внутри Telegram</h3>
+              <p class="card-desc">Открывается без браузера и паролей одной кнопкой в <a data-miniapp-href href="#/rules"><span data-bot-handle>Telegram-боте</span></a>: лента жалоб, форум, подача заявок, пробивка и уведомления всегда под рукой.</p>
+            </div>
+            <div class="lookup-way-item is-highlight">
+              <span class="lookup-way-idx">04 · ПЕРЕСЫЛКОЙ СООБЩЕНИЯ БОТУ</span>
+              <h3 class="card-h3">Проверка автора и всех из текста</h3>
+              <p class="card-desc">Просто <strong>перешлите боту <a data-bot-href href="#/rules"><span data-bot-handle>Telegram-бот</span></a> любое сообщение</strong> (от пользователя, скрытого профиля или из канала) либо отправьте ID, <code>@username</code>, ссылку <code>t.me/...</code>, email или <code>/check</code> — бот мгновенно проверит <strong>и автора сообщения, и всех упомянутых в тексте</strong>.</p>
+            </div>
+          </div>
+        </div>
+
         <!-- Prominent Action Hub: Apply for Role & Submit External Database -->
         <div class="rules-action-hub" style="margin-bottom:16px;">
           <div class="panel-card action-hub-card is-orange">
@@ -1005,7 +1039,14 @@ BLACKLIST_GITHUB_URL=https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VP
             </div>
             <button id="forumNewTopicBtn" class="btn btn-primary btn-sm" type="button">＋ Создать тему</button>
           </div>
-          <div id="forumCategoriesStrip" class="forum-cats-strip" style="margin-top:14px;"></div>
+          <div class="lookup-ways-strip" style="margin-top:12px;">
+            <span class="lookup-ways-label">Пробить человека:</span>
+            <a href="#/bulk" class="lookup-way-chip">🌐 Форум и массовый пробив</a>
+            <a href="#/extension" class="lookup-way-chip">🧩 Расширение (Tier 1–5)</a>
+            <a data-miniapp-href href="#/rules" class="lookup-way-chip">📱 Telegram Mini App</a>
+            <a data-bot-href href="#/rules" class="lookup-way-chip is-highlight" title="Перешлите боту любое сообщение — он проверит и автора, и всех упомянутых в тексте">🤖 Пересылка боту <span data-bot-handle>Telegram-бот</span></a>
+          </div>
+          <div id="forumCategoriesStrip" class="forum-cats-strip" style="margin-top:12px;"></div>
         </div>
         <div class="panel-card" style="padding:12px;margin-top:12px;">
           <div class="ext-audit-row" style="gap:8px;flex-wrap:wrap;">

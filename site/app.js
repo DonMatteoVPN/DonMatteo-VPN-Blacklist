@@ -1694,14 +1694,14 @@
     const bedItemMatch = pathPart.match(/^\/bedolaga\/(\d{5,15})$/);
     if (bedItemMatch) { activateView('view-thread', 'bedolaga', 'bedolaga'); await renderThreadPage(bedItemMatch[1], true); return; }
 
-    if (pathPart === '/forum') { activateView('view-forum', 'forum', 'forum'); await window.DM_FORUM?.renderForumListView(); return; }
+    if (pathPart === '/forum') { activateView('view-forum', 'forum', 'forum'); syncDynamicBotLinks(); await window.DM_FORUM?.renderForumListView(); return; }
     if (pathPart === '/forum/new') { activateView('view-forum-create', 'forum', 'forum'); await window.DM_FORUM?.renderForumCreateView(); return; }
     const forumTopicMatch = pathPart.match(/^\/forum\/topic\/(\d+)$/);
     if (forumTopicMatch) { activateView('view-forum-topic', 'forum', 'forum'); await window.DM_FORUM?.renderForumTopicView(forumTopicMatch[1]); return; }
     const profileMatch = pathPart.match(/^\/profile\/([^/]+)$/);
     if (profileMatch) { activateView('view-profile', 'forum', ''); await window.DM_FORUM?.renderProfileView(decodeURIComponent(profileMatch[1])); return; }
 
-    if (pathPart === '/bulk') { activateView('view-bulk', 'bulk', 'bulk'); renderBulkCheckPage(); return; }
+    if (pathPart === '/bulk') { activateView('view-bulk', 'bulk', 'bulk'); syncDynamicBotLinks(); renderBulkCheckPage(); return; }
     if (pathPart === '/bedolaga') {
       state.lastFeedRoute = '#/bedolaga';
       const wantsSrcApply = qs.get('apply') === 'source';
@@ -1735,6 +1735,7 @@
     if (pathPart === '/rules' || pathPart === '/governance') {
       const wantsRoleApply = qs.get('apply') === 'role';
       activateView('view-rules', wantsRoleApply ? 'apply-role' : 'rules', 'rules');
+      syncDynamicBotLinks();
       renderPublicRulesRoster();
       loadMyApplications('role-request');
       if (wantsRoleApply) {
@@ -1816,8 +1817,46 @@
       },
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok || data.ok === false) throw new Error(data.error || `Telegram Auth HTTP ${res.status}`);
+    if (!res.ok || data.ok === false) {
+      const err = new Error(data.error || `Telegram Auth HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
     return data;
+  }
+
+  function syncDynamicBotLinks() {
+    const botUser = String(state.config?.telegramBotUsername || '').trim().replace(/^@+/, '');
+    const botUrl = String(state.config?.notificationBotUrl || '').trim() || (botUser ? `https://t.me/${botUser}` : '');
+    const miniAppUrl = botUser ? `https://t.me/${botUser}?start=app` : botUrl;
+    const handleText = botUser ? `@${botUser}` : 'Telegram-бот';
+    document.querySelectorAll('[data-bot-handle]').forEach((el) => {
+      el.textContent = handleText;
+    });
+    document.querySelectorAll('[data-bot-href]').forEach((el) => {
+      if (botUrl) {
+        el.setAttribute('href', botUrl);
+        if (/^https?:\/\//i.test(botUrl)) {
+          el.setAttribute('target', '_blank');
+          el.setAttribute('rel', 'noopener');
+        }
+      } else {
+        el.setAttribute('href', '#/rules');
+        el.removeAttribute('target');
+      }
+    });
+    document.querySelectorAll('[data-miniapp-href]').forEach((el) => {
+      if (miniAppUrl) {
+        el.setAttribute('href', miniAppUrl);
+        if (/^https?:\/\//i.test(miniAppUrl)) {
+          el.setAttribute('target', '_blank');
+          el.setAttribute('rel', 'noopener');
+        }
+      } else {
+        el.setAttribute('href', '#/rules');
+        el.removeAttribute('target');
+      }
+    });
   }
 
   function usePrivateRequestsApi() {
@@ -1940,7 +1979,20 @@
         if (res && res.user) {
           u = { ...u, ...res.user };
         }
-      } catch {}
+      } catch (err) {
+        if (err && Number(err.status) === 401) {
+          localStorage.removeItem(TG_SESSION_KEY);
+          state.token = '';
+          state.authMode = '';
+          state.user = null;
+          if (extractTelegramWebAppInitData()) {
+            return await loginWithTelegramMiniApp(true);
+          }
+          renderAuthUi();
+          syncAuthGateAndGuards();
+          return false;
+        }
+      }
     }
 
     const linkedGh = u.linkedGithub || getLinkedGithubForTelegramId(u.id) || null;
@@ -2634,6 +2686,7 @@
       state.config = { ...state.config, ...cfg };
       if (cfg.repoOwner && cfg.repoName) state.repoFull = `${cfg.repoOwner}/${cfg.repoName}`;
     }
+    syncDynamicBotLinks();
     state.roles = normalizeRolesData(rawRoles);
     if (rawLinks && typeof rawLinks === 'object') {
       state.links = {
@@ -8555,6 +8608,7 @@ ${desc}`;
       state.config = data.config || nextCfg;
     }
 
+    syncDynamicBotLinks();
     renderSidebarAndStats();
     renderCategoriesManager();
     renderExternalSourcesManager();

@@ -5176,3 +5176,77 @@ pre.code-block, .md-pre {
 }
 .proof-addition-text { font-size: 13px; color: var(--text); line-height: 1.45; }
 .proof-addition-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+
+/* 4 lookup methods guide (Rules, Forum & Bulk) */
+.lookup-ways-card {
+  border-left: 3px solid #38bdf8;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.07), rgba(20, 22, 28, 0.94));
+}
+.lookup-ways-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.lookup-way-item {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(15, 17, 23, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.lookup-way-item.is-highlight {
+  border-color: rgba(249, 115, 22, 0.38);
+  background: rgba(249, 115, 22, 0.07);
+}
+.lookup-way-item a { color: #7dd3fc; text-decoration: none; font-weight: 600; }
+.lookup-way-item a:hover { text-decoration: underline; }
+.lookup-way-item.is-highlight a { color: #fdba74; }
+.lookup-way-idx {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+}
+.lookup-ways-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.lookup-ways-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #94a3b8;
+  margin-right: 2px;
+}
+.lookup-way-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #e2e8f0;
+  text-decoration: none;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(20, 22, 28, 0.85);
+  transition: border-color 0.15s ease, background 0.15s ease;
+  max-width: 100%;
+  word-break: break-word;
+}
+.lookup-way-chip:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(56, 189, 248, 0.12);
+}
+.lookup-way-chip.is-highlight {
+  border-color: rgba(249, 115, 22, 0.45);
+  background: rgba(249, 115, 22, 0.1);
+  color: #fdba74;
+}
+@media (max-width: 720px) {
+  .lookup-ways-grid { grid-template-columns: minmax(0, 1fr); }
+}
