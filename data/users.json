@@ -382,6 +382,24 @@
       "lastVisitBumpAt": "2026-12-21T19:55:41.070Z",
       "firstSeenAt": "2026-12-21T19:55:41.070Z",
       "lastSeenAt": "2026-12-21T19:55:41.070Z"
+    },
+    "tg:7139575270": {
+      "key": "tg:7139575270",
+      "githubLogin": "",
+      "telegramId": "7139575270",
+      "username": "rwp_shop",
+      "displayName": "Иисус",
+      "avatarUrl": "https://t.me/i/userpic/320/JUpAH_etUcZRxp4xRecGG0qbBRjCwem1_Z5dc5hH2HOa43AIJjFOy2Cm0uBoL5xB.jpg",
+      "methods": [
+        "telegram"
+      ],
+      "visitCount": 1,
+      "activeDays30": [
+        "2026-12-21"
+      ],
+      "lastVisitBumpAt": "2026-12-21T20:47:52.428Z",
+      "firstSeenAt": "2026-12-21T20:47:52.428Z",
+      "lastSeenAt": "2026-12-21T20:47:52.428Z"
     }
   },
   "bans": {}
