@@ -39,11 +39,7 @@
       "assignableRoles": [
         "trusted"
       ],
-      "system": true,
-      "canModerateForum": true,
-      "canPinTopics": true,
-      "canManageForumCategories": false,
-      "canAccessPrivateForum": true
+      "system": true
     },
     {
       "id": "trusted",
@@ -62,7 +58,11 @@
       "canBulkUnban": false,
       "canEditVerdictComment": false,
       "assignableRoles": [],
-      "system": true
+      "system": true,
+      "canModerateForum": false,
+      "canPinTopics": false,
+      "canManageForumCategories": false,
+      "canAccessPrivateForum": true
     }
   ],
   "assignments": {
