@@ -56,14 +56,6 @@ const TELEGRAM_WEBHOOK_SECRET = String(process.env.TELEGRAM_WEBHOOK_SECRET || ''
 let configuredWebhookSecret = '';
 const TELEGRAM_API_BASE = String(process.env.TELEGRAM_API_BASE || 'https://api.telegram.org').trim().replace(/\/+$/, '');
 
-const DERIVED_WEBHOOK_SECRET = (IS_SERVERLESS && BOT_TOKEN)
-  ? crypto.createHmac('sha256', JWT_SECRET).update('dm-tg-webhook-secret-v1').digest('hex').slice(0, 48)
-  : '';
-
-function getExpectedWebhookSecret() {
-  return TELEGRAM_WEBHOOK_SECRET || configuredWebhookSecret || DERIVED_WEBHOOK_SECRET;
-}
-
 function verifyWebhookSecretHeader(req, expected) {
   if (!expected) return true;
   const got = String(req?.headers?.['x-telegram-bot-api-secret-token'] || '');
@@ -76,6 +68,13 @@ const GITHUB_REPO = String(process.env.GITHUB_REPO || 'DonMatteoVPN/DonMatteo-VP
 const GITHUB_API_BASE = String(process.env.GITHUB_API_BASE || 'https://api.github.com').trim().replace(/\/+$/, '');
 const PORTAL_URL = String(process.env.PORTAL_URL || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist').replace(/\/+$/, '');
 const JWT_SECRET = String(process.env.JWT_SECRET || '').trim() || crypto.createHash('sha256').update(OIDC_CLIENT_SECRET || BOT_TOKEN || 'dev-secret').digest('hex');
+const DERIVED_WEBHOOK_SECRET = (IS_SERVERLESS && BOT_TOKEN)
+  ? crypto.createHmac('sha256', JWT_SECRET).update('dm-tg-webhook-secret-v1').digest('hex').slice(0, 48)
+  : '';
+
+function getExpectedWebhookSecret() {
+  return TELEGRAM_WEBHOOK_SECRET || configuredWebhookSecret || DERIVED_WEBHOOK_SECRET;
+}
 const STATE_AES_KEY = crypto.createHash('sha256').update(`dm-oidc-state:${JWT_SECRET}`).digest();
 const PRIVATE_REQ_KEY = crypto.createHash('sha256').update(`dm-private-requests-v1:${String(process.env.PRIVATE_DATA_KEY || JWT_SECRET).trim()}`).digest();
 const PRIVATE_REQS_FILE = 'data/private-requests.enc.json';
@@ -741,14 +740,30 @@ async function recordKnownPlatformUser({ githubLogin = '', telegramId = '', user
         const days = Array.from(new Set([...(Array.isArray(prev.activeDays30) ? prev.activeDays30 : []), today].filter((d) => String(d) >= cut30))).sort().slice(-30);
         const lastBump = Date.parse(prev.lastVisitBumpAt || '') || 0;
         const bump = nowMs - lastBump >= 30 * 60_000 || !prev.visitCount;
+        const lastSeenMs = Date.parse(prev.lastSeenAt || '') || 0;
+        const nextUsername = String(username || prev.username || '').replace(/^@+/, '');
+        const nextDisplay = String(displayName || prev.displayName || cleanGh || (cleanTg ? `TG ${cleanTg}` : key));
+        const nextAvatar = String(avatarUrl || prev.avatarUrl || '');
+        const nextMethods = Array.from(methodSet);
+        const prevMethods = Array.isArray(prev.methods) ? prev.methods : [];
+        const prevDays = Array.isArray(prev.activeDays30) ? prev.activeDays30 : [];
+        const profileChanged = !prev.key
+          || (cleanGh && cleanGh !== (prev.githubLogin || ''))
+          || (cleanTg && cleanTg !== (prev.telegramId || ''))
+          || nextUsername !== (prev.username || '')
+          || nextDisplay !== (prev.displayName || '')
+          || nextAvatar !== (prev.avatarUrl || '')
+          || nextMethods.length !== prevMethods.length
+          || days.length !== prevDays.length;
+        if (!bump && !profileChanged && lastSeenMs && (nowMs - lastSeenMs < 30 * 60_000)) return null;
         store.users[key] = {
           key,
           githubLogin: cleanGh || prev.githubLogin || '',
           telegramId: cleanTg || prev.telegramId || '',
-          username: String(username || prev.username || '').replace(/^@+/, ''),
-          displayName: String(displayName || prev.displayName || cleanGh || (cleanTg ? `TG ${cleanTg}` : key)),
-          avatarUrl: String(avatarUrl || prev.avatarUrl || ''),
-          methods: Array.from(methodSet),
+          username: nextUsername,
+          displayName: nextDisplay,
+          avatarUrl: nextAvatar,
+          methods: nextMethods,
           visitCount: Number(prev.visitCount || 0) + (bump ? 1 : 0),
           activeDays30: days,
           lastVisitBumpAt: bump ? nowIso : (prev.lastVisitBumpAt || nowIso),
@@ -757,7 +772,7 @@ async function recordKnownPlatformUser({ githubLogin = '', telegramId = '', user
         };
         return store;
       },
-      `chore(users): sync user ${key}`
+      `chore(users): sync user ${key} [skip ci]`
     );
   } catch (_) {}
 }

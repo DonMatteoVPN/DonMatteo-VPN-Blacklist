@@ -37,6 +37,7 @@ let mockGhServer;
 let mockFiles = new Map();
 let dispatchedWorkflows = [];
 let mockTgServer;
+let mockTgBaseUrl;
 let mockTgSent = [];
 let webhookServer;
 let webhookReceived = [];
@@ -161,6 +162,7 @@ before(async () => {
     });
   });
   const mockTgPort = await getFreePort();
+  mockTgBaseUrl = `http://127.0.0.1:${mockTgPort}`;
   await new Promise((r) => mockTgServer.listen(mockTgPort, '127.0.0.1', r));
 
   webhookServer = http.createServer((req, res) => {
@@ -246,6 +248,47 @@ test('telegram-miniapp-server has zero imports outside its own directory', () =>
       }
     }
   }
+});
+
+test('VERCEL=1 serverless cold-start import & /health succeed without TDZ ReferenceError', async () => {
+  const script = `
+    import handler from './api/index.mjs';
+    const req = { method: 'GET', url: '/health', headers: { host: 'serverless.test' } };
+    let statusCode = 0;
+    let body = '';
+    const res = {
+      writeHead(code) { statusCode = code; },
+      end(chunk) { body += chunk || ''; },
+    };
+    await handler(req, res);
+    process.stdout.write(JSON.stringify({ statusCode, body: JSON.parse(body) }));
+  `;
+  const result = await new Promise((resolve, reject) => {
+    const child = spawn('node', ['--input-type=module', '-e', script], {
+      cwd: TG_SERVER_DIR,
+      env: {
+        ...process.env,
+        VERCEL: '1',
+        PUBLIC_BASE_URL: 'https://serverless.test',
+        TELEGRAM_BOT_TOKEN: '654321:MOCK_VERCEL',
+        TELEGRAM_API_BASE: mockTgBaseUrl,
+        JWT_SECRET,
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { err += d; });
+    child.on('error', reject);
+    child.on('close', (code) => resolve({ code, out, err }));
+  });
+  assert.equal(result.code, 0, `VERCEL=1 cold start failed (exit ${result.code}): ${result.err}`);
+  const parsed = JSON.parse(result.out);
+  assert.equal(parsed.statusCode, 200);
+  assert.equal(parsed.body.ok, true);
+  assert.equal(parsed.body.runtime, 'serverless');
+  assert.equal(parsed.body.webhookSecretProtected, true);
 });
 
 test('sequential multi-request regression + ETag 304 on /api/live/pulse', async () => {
