@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T07:55:57.297Z",
+  "generatedAt": "2026-12-21T09:24:17.205Z",
   "stats": {
     "totalCases": 3,
     "banned": 3,
@@ -8,15 +8,15 @@
     "unbanned": 0,
     "rejected": 0,
     "bedolagaCount": 1214,
-    "externalTotal": 1214,
+    "externalTotal": 2145,
     "tier1Count": 65,
     "tier2Count": 0,
-    "tier3ActiveCount": 1214,
+    "tier3ActiveCount": 2145,
     "tier3ForumCount": 0,
     "tier3ForumCases": 0,
     "verifiedMergedCount": 65,
-    "consensusCount": 65,
-    "maxCount": 1278,
+    "consensusCount": 517,
+    "maxCount": 2209,
     "systemWhitelistCount": 4,
     "unbannedAllCount": 1,
     "unbannedVerifiedOnlyCount": 1213,
@@ -50,20 +50,50 @@
           "withProofUrlCount": 1121,
           "proofUrlPct": 92
         },
-        "syncedAt": "2026-12-21T00:36:00.948Z",
+        "syncedAt": "2026-12-21T09:24:16.732Z",
         "health": {
-          "score": 82,
-          "grade": "B",
+          "score": 89,
+          "grade": "A",
           "confirmedByDonMatteo": 1,
           "acquittedCount": 0,
           "pardonedCount": 0,
-          "overlapCount": 0,
-          "overlapPct": 0,
+          "overlapCount": 453,
+          "overlapPct": 37,
+          "acquittedPct": 0
+        }
+      },
+      {
+        "id": "shadowgatevpn",
+        "name": "shadowgatevpn/ban-vpn",
+        "url": "https://raw.githubusercontent.com/shadowgatevpn/ban-vpn/refs/heads/main/blacklist.txt",
+        "repoUrl": "https://github.com/shadowgatevpn/ban-vpn",
+        "author": "shadowgatevpn",
+        "contact": "@plin4ick",
+        "trustTier": "unverified",
+        "enabled": true,
+        "status": "ok",
+        "count": 1384,
+        "quality": {
+          "total": 1384,
+          "justifiedCount": 1384,
+          "justifiedPct": 100,
+          "withProofUrlCount": 0,
+          "proofUrlPct": 0
+        },
+        "syncedAt": "2026-12-21T09:24:16.732Z",
+        "health": {
+          "score": 52,
+          "grade": "C",
+          "confirmedByDonMatteo": 1,
+          "acquittedCount": 0,
+          "pardonedCount": 0,
+          "overlapCount": 453,
+          "overlapPct": 33,
           "acquittedPct": 0
         }
       }
     ],
-    "bedolagaSyncedAt": "2026-12-21T00:36:00.948Z"
+    "bedolagaSyncedAt": "2026-12-21T09:24:16.732Z"
   },
   "cases": [
     {

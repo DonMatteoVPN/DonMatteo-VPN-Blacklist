@@ -1,47 +1,498 @@
 # DonMatteo Eco System — VPN Blacklist — Консенсусный фид (DonMatteo + Tier 2 + совпадения в >= 2 независимых базах)
 # Портал и доказательства: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
-# Всего записей: 65 (DonMatteo: 65, Внешних: 0) | Обновлено (UTC): 2026-12-20T17:58:51.100Z
+# Всего записей: 517 (DonMatteo: 65, Внешних: 452) | Обновлено (UTC): 2026-12-21T09:24:17.205Z
 # Формат: <telegram_id> # <причина бана>
+79156181 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/121354 Багоюз (переход лимита трафика: 112 ГБ / 5 ГБ)
+85974946 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/289510 абуз триалки
+182512091 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+206090793 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шаринг подписок (117 ГБ за сутки)
+229274030 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+243217807 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] @luckyqwertysay https://t.me/c/2941121338/98424/367252 шеринг
+462519865 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+499029517 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/237852 абуз триалки
+504492615 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/316406 шаринг
+528940928 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/315538 скам
+623981199 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/286766 абуз триалки
+665170723 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+686592315 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+696784041 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+754378641 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+764254295 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+772492988 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] @pro100fila1 https://t.me/c/2941121338/98424/367723 шеринг
+805613896 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Вымогательство. Угроза DDoS атаками
+809867069 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+817634691 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+819674844 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+827834386 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг
+833250620 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+853952981 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг
+865326525 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+872713740 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+890161831 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Абуз триала
 919623746 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/919623746 (доп. аккаунт ID ЧС: 9047932141)
+940675418 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/248659 Вымогательство. Угроза DDoS атаками
+956243082 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+1012853284 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1013956581 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+1034738053 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+1039403179 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1059682308 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1062603889 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1074459895 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1098138098 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1106245382 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1114013568 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1142396161 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1143319183 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1155441573 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1183846763 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/286766 абуз триалки
+1189426171 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1194945381 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1197280864 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
 1203314109 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/1203314109 (доп. аккаунт ID ЧС: 9047932141)
+1208457666 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1230408977 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1232384960 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
 1235806283 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/1235806283 (доп. аккаунт ID ЧС: 9047932141)
+1246011480 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] @BAZA_CEO https://t.me/c/2941121338/98424/329933 скам
+1249567735 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1251609573 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
 1272269765 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/1272269765 (доп. аккаунт ID ЧС: 9047932141)
+1282577741 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+1289148457 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1291250435 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1294174316 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+1295107487 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1297742969 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1332630901 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+1353700460 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] @AWCFGWHTK https://t.me/c/2941121338/98424/344247 шаринг
+1375318010 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+1382261490 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+1398538409 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+1400608500 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+1458813834 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+1468013681 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+1484583382 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+1487499487 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+1505815935 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/261051 скам
+1505888249 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1580870068 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+1617619539 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1632756330 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Абуз триалки
+1634131475 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/257238 шаринг
+1676441982 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1683802147 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1696051808 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+1710401516 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
 1715807228 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/1715807228 (доп. аккаунт ID ЧС: 9047932141)
 1717468640 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/1717468640 (доп. аккаунт ID ЧС: 9047932141)
+1726236302 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+1737841445 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/286880 шаринг
+1804880924 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+1818426937 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+1829821933 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+1844880100 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1849951133 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/259117 шаринг
+1863611627 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шерийнг подписки
+1877576356 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1895560183 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/269781 шаринг
+1941320579 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+1947418013 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+1959301471 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1968172059 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг
+1972798510 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/123949 и Перепродажа
+1973871940 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/263580 шаринг
+1984307258 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] @maxonuos https://t.me/c/2941121338/98424/262883 скам и https://t.me/c/2941121338/98424/353258 дебилизм
+1995429220 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+1996233267 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/286766 абуз триалки
+2015460473 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] @TransHata https://t.me/c/2941121338/98424/349657 атака
+2051762028 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+2052547191 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+2056104333 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+2058508028 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+2066520809 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+2068817182 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+2094263171 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+2102745008 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+2118847126 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Перепродажа (152 устройства)
+5023751817 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+5029763335 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+5045141912 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+5053500366 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+5057839083 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+5065188878 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] @Leon_requiem https://t.me/c/2941121338/98424/334657 шаринг
+5065552880 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+5079894795 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
 5088235441 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/5088235441 (доп. аккаунт ID ЧС: 9047932141)
+5125775210 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+5138411741 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/286766 абуз триалки
+5147027089 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+5160341548 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+5165318200 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+5166581889 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+5177845207 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
 5194717181 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/5194717181 (доп. аккаунт ID ЧС: 9047932141)
+5200327505 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+5241212123 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+5267593516 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] шеринг
+5279727488 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+5281867249 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+5288722789 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+5374094585 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+5400814321 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+5406761372 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+5434916640 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
 5443689637 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/5443689637 (доп. аккаунт ID ЧС: 9047932141)
+5453432821 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/286766 абуз триалки
 5509689408 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/5509689408 (доп. аккаунт ID ЧС: 9047932141)
+5511727131 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+5512962966 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+5513725892 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+5526153235 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+5543783905 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/248275 абуз триалки
+5555444242 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+5556118710 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шаринг подписок
+5579093459 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
 5583379511 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/5583379511 (доп. аккаунт ID ЧС: 9047932141)
+5593865895 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+5624434580 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг
+5631862253 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+5642788847 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+5651761276 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+5676293415 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+5692080097 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+5693064853 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+5694507133 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+5709770312 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+5714684236 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+5720608782 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+5728226903 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+5768979225 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] @Ziga2451 https://t.me/c/2941121338/98424/368571 шеринг
+5770182074 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+5822790127 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+5839065733 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/313030 шаринг
+5860234592 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+5885217350 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/289510 абуз триалки
+5887703679 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+5961834304 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6011319840 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+6030355846 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6031087134 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+6042537483 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6043326144 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+6044305371 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] шеринг
+6049580876 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Перепродажа подписок (https://vk.ru/12wb12wb12)
+6101904907 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
 6113600159 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/6113600159 (доп. аккаунт ID ЧС: 9047932141)
+6114795444 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6136433501 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6142368315 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+6176645254 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] причина бана: скан сетей. https://t.me/c/2941121338/98424/146921
+6191445493 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/279081 шаринг
+6193843873 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
 6207796677 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/6207796677 (доп. аккаунт ID ЧС: 9047932141)
+6214042936 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
 6228364628 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/6228364628 (доп. аккаунт ID ЧС: 9047932141)
+6234101506 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6240131541 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Абуз триалки
+6288559194 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6299042427 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+6334005227 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
 6351453375 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/6351453375 (доп. аккаунт ID ЧС: 9047932141)
+6352851221 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6365180975 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Абуз триалки
+6400649390 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+6407901657 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] @sellerpremtg https://t.me/c/2941121338/98424/376786 скам
+6412824579 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6414955306 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
 6426374880 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/6426374880 (доп. аккаунт ID ЧС: 9047932141)
+6429715619 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+6438287929 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+6477008001 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+6477151206 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/269486 скам
+6495755810 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/286880 шаринг
+6503194736 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+6509043403 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6510073474 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/286766 абуз триалки
+6510313231 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/124319 и Сканирование сетей
+6511809182 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+6524487545 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+6532356222 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6536399435 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+6553514905 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6561049355 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+6575144139 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+6584306766 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6592251360 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6602578716 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] шеринг
+6607751859 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+6627278604 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+6642373566 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6642873898 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] @tigolook https://t.me/c/2941121338/98424/363779 шеринг
+6646550278 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+6665672617 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6683504225 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6715748047 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6734825164 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6741086936 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6742388969 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+6751676341 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
 6752262448 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/6752262448 (доп. аккаунт ID ЧС: 9047932141)
+6764732968 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/249458 Шеринг
+6798991231 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/259117 шаринг
+6810905621 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
 6825759691 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/6825759691 (доп. аккаунт ID ЧС: 9047932141)
 6867440444 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/6867440444 (доп. аккаунт ID ЧС: 9047932141)
+6869649499 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6876770530 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6923193113 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Причина бана: Сканировал адреса https://t.me/c/2941121338/98424/146101
+6954552235 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+6956352741 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+6966093174 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+6995053038 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
 7009399485 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/7009399485 (доп. аккаунт ID ЧС: 9047932141)
 7011805559 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/7011805559 (доп. аккаунт ID ЧС: 9047932141)
+7021477105 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/98431 и Перепродажа (1.35 ТБ)
+7021698919 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/274241 шаринг
+7022926517 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] @GOD_TEG_VR https://t.me/c/2941121338/98424/351758 скам
+7031490277 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+7033007868 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+7074086462 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/286766 абуз триалки
+7074673209 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+7076832873 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
+7077825462 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7138818187 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7145117452 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/254243 шеринг
+7152594209 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+7176974658 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/123935 и Перепродажа
+7182376877 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+7183302341 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
 7229212872 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/7229212872 (доп. аккаунт ID ЧС: 9047932141)
+7297648704 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/248275 абуз триалки
+7299205867 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+7318939449 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7337440580 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шаринг подписки
+7338298558 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+7354063333 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] @Revenge_editz https://t.me/c/2941121338/98424/372812 шеринг
+7357777960 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
 7361937347 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/7361937347 (доп. аккаунт ID ЧС: 9047932141)
+7375347929 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+7382320234 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7386509746 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7393066062 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7409010594 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7414873179 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7439414774 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7446382341 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+7447348212 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7450103154 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7454981073 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7466539384 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7495948172 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] шеринг
+7507114947 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+7515574449 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/286766 абуз триалки
 7527255928 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/7527255928 (доп. аккаунт ID ЧС: 9047932141)
+7528589284 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+7531683105 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+7536634169 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/271517 скам
+7545416958 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7550027247 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7568816413 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/286766 абуз триалки
+7572929516 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7582177134 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг
+7594558263 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7596278668 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241214 абуз триалки
+7596577496 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+7601726673 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] @httpmima https://t.me/c/2941121338/98424/325941 вымогательство
+7619987236 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7633899903 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7636350027 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+7636396197 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7638646885 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7645054215 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+7664194141 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7668429952 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7674871069 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7714356444 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7722487495 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7734949744 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/124319 и Сканирование сетей
+7737877928 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+7740813729 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7742780964 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+7749755121 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7763835256 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+7774991859 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Абуз триала
+7778772013 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
 7788298621 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/7788298621 (доп. аккаунт ID ЧС: 9047932141)
+7796688322 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7799211078 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/264277 скам
+7799277003 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7808167659 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7838265639 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7848306041 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/320656 шаринг
+7850691579 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/261604 скам
+7852083005 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/279082 шаринг
+7862383402 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7867331126 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7870948874 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+7884778781 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+7894817023 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] @remiuc https://t.me/c/2941121338/98424/286878 шаринг
+7908459573 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+7916300316 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7917127291 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+7955328016 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
 7964563526 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/7964563526 (доп. аккаунт ID ЧС: 9047932141)
+7969634965 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/289510 абуз триалки
+7975640034 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+7996987317 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+7998014909 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8001783649 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8002002007 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8021220023 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8024664257 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+8029502069 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8034796053 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
 8072916258 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8072916258 (доп. аккаунт ID ЧС: 9047932141)
+8073190641 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8074550740 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+8093984254 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8095981769 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+8102932804 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8116741280 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+8141522185 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8161516013 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/317123 атака
+8162136457 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8169175850 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8170108241 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8171112487 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
 8177624041 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8177624041 (доп. аккаунт ID ЧС: 9047932141)
+8184881911 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/269199 скам
+8190584176 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8200036403 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
 8207999407 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8207999407 (доп. аккаунт ID ЧС: 9047932141)
+8209269279 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8210475437 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8220455820 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8227742390 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8228208140 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] @swiftrace https://t.me/c/2941121338/98424/277418 и https://t.me/c/2941121338/98424/379215 скам
+8228371228 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8237114507 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8249126824 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/289510 абуз триалки
+8252739539 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8253368315 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
+8258114312 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/288884 скам
+8259464011 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8262496759 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8269729641 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8270617982 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8271513211 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8273816602 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8275109519 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8275493234 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8275748994 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8287147259 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8289669014 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8293651388 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8297572507 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8298391961 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/286766 абуз триалки
+8300319212 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
 8306947481 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8306947481 (доп. аккаунт ID ЧС: 9047932141)
+8307272064 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/312266 атака
+8309295321 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/286766 абуз триалки
+8309561040 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
 8310122968 # [DonMatteo] reselling — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8310122968
+8320862071 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8321248136 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8336499965 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/319532 шаринг
+8338880389 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8343934891 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8344092517 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8344601395 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8344998956 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8345711017 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8350777342 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/286766 абуз триалки
+8352927038 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8354109183 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
 8355017105 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8355017105 (доп. аккаунт ID ЧС: 9047932141)
+8357317802 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8361109823 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8365260096 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8365776599 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8366011157 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8366439328 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/248275 абуз триалки
 8366710255 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8366710255 (доп. аккаунт ID ЧС: 9047932141)
+8370597891 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8372439862 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Угрозы
+8374310206 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8377927223 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8380595685 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8381781808 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8388762219 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8393126799 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8393885234 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8396233025 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8397705396 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8403875692 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8406506913 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241472 шаринг
 8413031457 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8413031457 (доп. аккаунт ID ЧС: 9047932141)
+8416086538 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8419577031 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8423573023 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8428541438 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8436077064 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/150707 (за 2 дня пробной подписки израсходовала 720+ Гб на Яндекс клауде серверах бс)
+8441001612 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8442839445 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Шеринг/Абуз
 8443892063 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8443892063 (доп. аккаунт ID ЧС: 9047932141)
 8451080398 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8451080398 (доп. аккаунт ID ЧС: 9047932141)
+8455019662 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8458989379 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8459990241 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8461957652 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/286766 абуз триалки
+8469354644 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] шеринг
+8471587301 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
 8472323424 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8472323424 (доп. аккаунт ID ЧС: 9047932141)
+8474148466 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8478001319 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8480791690 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
 8485199993 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8485199993 (доп. аккаунт ID ЧС: 9047932141)
+8487435819 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8494660919 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8499450896 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Абьюз трафика (173 ТБ трафика)
+8500716375 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8505732056 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8507806520 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8509376798 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] Абьюз трафика (30 ТБ платного трафика)
+8509710858 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8512938062 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8515234729 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8529392585 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8533055548 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8534559751 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8536827478 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8542483928 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8542798887 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8542914117 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8551101218 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8553041194 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8553301740 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/115796
+8554565198 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8557502026 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8558117616 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8561900649 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8566633460 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8568724729 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] @luckyqwertyman https://t.me/c/2941121338/98424/369482 шеринг
+8574705476 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8575297113 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8576967900 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8578555443 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8580989790 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
 8583646345 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8583646345 (доп. аккаунт ID ЧС: 9047932141)
+8583973085 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8591269713 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/241460 абуз триалки
+8592284919 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
+8592649819 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
 8614854276 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8614854276 (доп. аккаунт ID ЧС: 9047932141)
+8646687182 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] https://t.me/c/2941121338/98424/256345 абуз триалки
 8698523754 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8698523754 (доп. аккаунт ID ЧС: 9047932141)
 8705445334 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8705445334 (доп. аккаунт ID ЧС: 9047932141)
 8739803863 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8739803863 (доп. аккаунт ID ЧС: 9047932141)
@@ -67,3 +518,4 @@
 9284679111 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9284679111 (доп. аккаунт ID ЧС: 9047932141)
 9297072560 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9297072560 (доп. аккаунт ID ЧС: 9047932141)
 9297927211 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/9297927211 (доп. аккаунт ID ЧС: 9047932141)
+55610547115 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn] багоюз, шаринг
