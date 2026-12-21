@@ -1,6 +1,6 @@
 # DonMatteo Eco System — VPN Blacklist — Зеркало BEDOLAGA-DEV/VPN-BLACKLIST
 # Источник: https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST/blob/main/blacklist.txt
-# Записей: 1214 | Обновлено (UTC): 2026-12-20T23:57:14.231Z
+# Записей: 1214 | Обновлено (UTC): 2026-12-21T00:36:00.948Z
 # Формат: <telegram_id> # <причина бана>
 79156181 # https://t.me/c/2941121338/98424/121354 Багоюз (переход лимита трафика: 112 ГБ / 5 ГБ)
 85974946 # https://t.me/c/2941121338/98424/289510 абуз триалки
