@@ -305,6 +305,24 @@
       "lastVisitBumpAt": "2026-12-21T04:57:20.739Z",
       "firstSeenAt": "2026-12-21T04:57:20.739Z",
       "lastSeenAt": "2026-12-21T04:57:20.739Z"
+    },
+    "jonemar": {
+      "key": "jonemar",
+      "githubLogin": "Jonemar",
+      "telegramId": "",
+      "username": "",
+      "displayName": "Jonemar",
+      "avatarUrl": "https://avatars.githubusercontent.com/u/74826082?v=4",
+      "methods": [
+        "github"
+      ],
+      "visitCount": 1,
+      "activeDays30": [
+        "2026-12-21"
+      ],
+      "lastVisitBumpAt": "2026-12-21T05:17:02.585Z",
+      "firstSeenAt": "2026-12-21T05:17:02.585Z",
+      "lastSeenAt": "2026-12-21T05:17:02.585Z"
     }
   },
   "bans": {}
