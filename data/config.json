@@ -68,6 +68,18 @@
       "system": true,
       "author": "",
       "contact": ""
+    },
+    {
+      "id": "shadowgatevpn",
+      "name": "shadowgatevpn/ban-vpn",
+      "url": "https://raw.githubusercontent.com/shadowgatevpn/ban-vpn/refs/heads/main/blacklist.txt",
+      "repoUrl": "https://github.com/shadowgatevpn/ban-vpn",
+      "author": "shadowgatevpn",
+      "contact": "@plin4ick",
+      "trustTier": "unverified",
+      "format": "auto",
+      "enabled": true,
+      "system": false
     }
   ],
   "governance": {
