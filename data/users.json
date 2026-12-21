@@ -187,6 +187,24 @@
       "lastVisitBumpAt": "2026-12-20T22:01:00.826Z",
       "firstSeenAt": "2026-12-20T22:01:00.826Z",
       "lastSeenAt": "2026-12-20T22:01:00.826Z"
+    },
+    "tg:345870536": {
+      "key": "tg:345870536",
+      "githubLogin": "",
+      "telegramId": "345870536",
+      "username": "i2skul",
+      "displayName": "Даниил",
+      "avatarUrl": "https://t.me/i/userpic/320/Ndc97QLx8dcyXwyQXlRszkQHuN3UfzyVf-KFha-CGy4.svg",
+      "methods": [
+        "telegram"
+      ],
+      "visitCount": 1,
+      "activeDays30": [
+        "2026-12-21"
+      ],
+      "lastVisitBumpAt": "2026-12-21T01:54:45.972Z",
+      "firstSeenAt": "2026-12-21T01:54:45.972Z",
+      "lastSeenAt": "2026-12-21T01:54:45.972Z"
     }
   },
   "bans": {}
