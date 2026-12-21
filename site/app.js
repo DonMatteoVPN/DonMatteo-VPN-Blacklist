@@ -2928,7 +2928,10 @@
     $('cntAll').textContent = total;
     $('cntPending').textContent = pending;
     $('cntBanned').textContent = banned;
-    if ($('cntTier3Forum')) $('cntTier3Forum').textContent = String(tier3ForumCasesCount);
+    if ($('cntTier3Forum')) {
+      $('cntTier3Forum').textContent = String(tier3ForumCasesCount);
+      $('cntTier3Forum').setAttribute('title', `Жалоб портала в статусе Tier 3 (мало пруфов): ${tier3ForumCasesCount}. Внешние Tier 3 (${tier3ActiveSet.size}) — в разделе «Внешние базы».`);
+    }
     $('cntAppealed').textContent = appealed;
     $('cntArchive').textContent = archive;
     $('cntBedolaga').textContent = extActiveCount;
@@ -2949,6 +2952,7 @@
     setElTxt('statBannedLabel', `Tier 1 · ${banned} кейс.`);
     setElTxt('statTier2Ext', tier2Count);
     setElTxt('statBedolaga', tier3Count);
+    $('kpiExtActiveCard')?.setAttribute('title', `Всего активных в Tier 3: ${tier3Count} (внешние базы: ${tier3ActiveSet.size}, жалобы портала: ${dmTier3ForumIds.size}). Включены в blacklist-max.txt.`);
     setElTxt('statConsensus', consensusCount);
     setElTxt('statConsensusLabel', `Консенсус (≥ ${consensusMin})`);
     setElTxt('statWhitelist', whitelistSet.size);
@@ -3229,7 +3233,7 @@
       ALL: ['Лента жалоб', 'Общий антифрод-реестр с доказательствами: фиксируются не только нарушители VPN, но и любые скамеры, мошенники и ненадёжные сервисы.'],
       PENDING: ['Активные голосования', 'Открытые жалобы, ожидающие кворума сообщества или решения модератора/управляющего.'],
       BANNED: ['Подтверждённый чёрный список', 'Пользователи и сервисы с доказанными нарушениями — включены в чистый blacklist.txt (Tier 1).'],
-      TIER3: ['Tier 3 — Мало пруфов / под наблюдением', 'Кейсы с недостаточными пруфами или недобором кворума: попадают ТОЛЬКО в blacklist-max.txt (и в консенсус при совпадении с внешней базой).'],
+      TIER3: ['Tier 3 · жалобы портала (мало пруфов)', 'Жалобы пользователей нашего портала, по которым не хватило доказательств для строгого ЧС (Tier 1) или не набрался кворум. Попадают только в blacklist-max.txt. Записи Tier 3 из сторонних списков находятся в разделе «Внешние базы».'],
       APPEALED: ['Открытые апелляции', 'Пересмотр блокировок с контрдоказательствами.'],
       ACCEPTED: ['Принятые жалобы', 'Кейсы, по которым жалоба подтвердилась и пользователь был внесён в чёрный список.'],
       REJECTED: ['Отклонённые жалобы', 'Жалобы, отклонённые голосованием или решением модерации.'],
@@ -3307,14 +3311,28 @@
     }
 
     if (!list.length) {
-      listWrap.innerHTML = `
-        <div class="empty-card">
-          
-          <div style="font-weight:800;color:#fff;font-size:15px;margin-bottom:6px;">В этом разделе пока нет записей</div>
-          <p class="muted" style="max-width:460px;margin:0 auto 14px;">Подайте первую жалобу с доказательствами — файлы сохранятся в папку пользователя в GitHub, а ниже доступны объединённые внешние базы.</p>
-          <a href="#/create" class="btn btn-primary btn-sm">+ Подать первую жалобу</a>
-        </div>
-      `;
+      if (state.feedStatus === 'TIER3' && !state.feedCategory && !state.feedReporter && !q) {
+        const extT3 = Number(state.index?.stats?.tier3ActiveCount || state.externalIds?.length || 0);
+        listWrap.innerHTML = `
+          <div class="empty-card">
+            <div style="font-weight:800;color:#fff;font-size:15px;margin-bottom:6px;">Среди жалоб портала пока нет записей уровня Tier 3</div>
+            <p class="muted" style="max-width:520px;margin:0 auto 14px;">Сюда попадают только жалобы с нашего портала, которым не хватило пруфов для строгого ЧС (Tier 1) или кворума на голосовании. Все записи Tier 3 из подключённых сторонних списков (сейчас ${extT3}) находятся в разделе «Внешние базы».</p>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+              <a href="#/bedolaga" class="btn btn-secondary btn-sm">🌐 Открыть внешние базы (${extT3})</a>
+              <a href="#/create" class="btn btn-primary btn-sm">+ Подать жалобу</a>
+            </div>
+          </div>
+        `;
+      } else {
+        listWrap.innerHTML = `
+          <div class="empty-card">
+            
+            <div style="font-weight:800;color:#fff;font-size:15px;margin-bottom:6px;">В этом разделе пока нет записей</div>
+            <p class="muted" style="max-width:460px;margin:0 auto 14px;">Подайте первую жалобу с доказательствами — файлы сохранятся в папку пользователя в GitHub, а ниже доступны объединённые внешние базы.</p>
+            <a href="#/create" class="btn btn-primary btn-sm">+ Подать первую жалобу</a>
+          </div>
+        `;
+      }
     } else {
       const eq = getEffectiveQuorumsClient();
       const banQuorum = eq.banQuorum;
@@ -5134,7 +5152,7 @@
 
           const toastMap = {
             BANNED: `ID ${fullCase.telegramId} перенесён в «Чёрный список»!`,
-            TIER3: `ID ${fullCase.telegramId} перенесён в «Tier 3 (мало пруфов · Max)»!`,
+            TIER3: `ID ${fullCase.telegramId} перенесён в «Tier 3 · жалобы (мало пруфов)»!`,
             REJECTED: `Жалоба по ID ${fullCase.telegramId} отклонена и перенесена в «Архив и разбаны»!`,
             UNBANNED: `Бан с ID ${fullCase.telegramId} снят — карточка перенесена в «Архив и разбаны»!`,
           };
