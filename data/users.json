@@ -12,13 +12,14 @@
         "github",
         "telegram"
       ],
-      "visitCount": 4,
+      "visitCount": 5,
       "activeDays30": [
-        "2026-12-20"
+        "2026-12-20",
+        "2026-12-21"
       ],
-      "lastVisitBumpAt": "2026-12-20T23:29:36.521Z",
+      "lastVisitBumpAt": "2026-12-21T00:02:01.847Z",
       "firstSeenAt": "2026-12-16T11:19:55.625Z",
-      "lastSeenAt": "2026-12-20T23:58:01.871Z"
+      "lastSeenAt": "2026-12-21T00:02:01.847Z"
     },
     "tg:5367956099": {
       "key": "tg:5367956099",
