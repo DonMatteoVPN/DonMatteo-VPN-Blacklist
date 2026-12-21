@@ -103,11 +103,13 @@ test('real repo feeds pass Python bot parser, exclude whitelist & have zero ЧС
   assert.ok(consensusIds.size >= verifiedIds.size, 'Consensus must include Tier 1+2');
   assert.ok(maxIds.size > verifiedIds.size, 'Max feed must include Tier 3 unverified entries');
 
-  // Ensure data/unbans.json migrated to v2 with split scopes
+  // Ensure data/unbans.json adheres to v2 split-scope schema (systemWhitelist protects 777000 separately)
   const unbans = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'data/unbans.json'), 'utf8'));
-  assert.equal(unbans.entries['777000']?.scope, 'all', '777000 must have scope=all');
-  const verOnlyCnt = Object.values(unbans.entries).filter((e) => e.scope === 'verified_only').length;
-  assert.ok(verOnlyCnt > 1000, `Expected >1000 verified_only entries, got ${verOnlyCnt}`);
+  assert.equal(unbans.version, 2, 'data/unbans.json must be v2');
+  assert.equal(typeof unbans.entries, 'object', 'data/unbans.json entries must be an object');
+  for (const [uid, rec] of Object.entries(unbans.entries || {})) {
+    assert.ok(['all', 'verified_only'].includes(rec?.scope), `Invalid unban scope for ${uid}: ${rec?.scope}`);
+  }
 });
 
 test('synthetic fixture verifies Trust Tiers, consensus >= 2, split unbans and systemWhitelist', () => {

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T09:29:23.058Z",
+  "generatedAt": "2026-12-21T09:35:11.314Z",
   "stats": {
     "totalCases": 3,
     "banned": 3,
@@ -18,8 +18,8 @@
     "consensusCount": 517,
     "maxCount": 2209,
     "systemWhitelistCount": 4,
-    "unbannedAllCount": 1,
-    "unbannedVerifiedOnlyCount": 1213,
+    "unbannedAllCount": 0,
+    "unbannedVerifiedOnlyCount": 0,
     "acquittedCount": 0,
     "pardonedCount": 0,
     "tempBanCount": 0,
