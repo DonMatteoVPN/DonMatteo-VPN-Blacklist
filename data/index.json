@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T09:24:17.205Z",
+  "generatedAt": "2026-12-21T09:29:23.058Z",
   "stats": {
     "totalCases": 3,
     "banned": 3,
@@ -37,7 +37,7 @@
         "name": "BEDOLAGA-DEV/VPN-BLACKLIST",
         "url": "https://raw.githubusercontent.com/BEDOLAGA-DEV/VPN-BLACKLIST/main/blacklist.txt",
         "repoUrl": "https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST",
-        "author": "",
+        "author": "BEDOLAGA-DEV",
         "contact": "",
         "trustTier": "unverified",
         "enabled": true,
@@ -50,7 +50,7 @@
           "withProofUrlCount": 1121,
           "proofUrlPct": 92
         },
-        "syncedAt": "2026-12-21T09:24:16.732Z",
+        "syncedAt": "2026-12-21T09:29:21.801Z",
         "health": {
           "score": 89,
           "grade": "A",
@@ -80,7 +80,7 @@
           "withProofUrlCount": 0,
           "proofUrlPct": 0
         },
-        "syncedAt": "2026-12-21T09:24:16.732Z",
+        "syncedAt": "2026-12-21T09:29:21.801Z",
         "health": {
           "score": 52,
           "grade": "C",
@@ -93,7 +93,7 @@
         }
       }
     ],
-    "bedolagaSyncedAt": "2026-12-21T09:24:16.732Z"
+    "bedolagaSyncedAt": "2026-12-21T09:29:21.801Z"
   },
   "cases": [
     {

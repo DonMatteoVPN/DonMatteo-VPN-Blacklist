@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T09:24:16.732Z",
+  "generatedAt": "2026-12-21T09:29:21.801Z",
   "totalUnique": 2145,
   "verifiedUnique": 0,
   "unverifiedUnique": 2145,
@@ -12,7 +12,7 @@
       "name": "BEDOLAGA-DEV/VPN-BLACKLIST",
       "url": "https://raw.githubusercontent.com/BEDOLAGA-DEV/VPN-BLACKLIST/main/blacklist.txt",
       "repoUrl": "https://github.com/BEDOLAGA-DEV/VPN-BLACKLIST",
-      "author": "",
+      "author": "BEDOLAGA-DEV",
       "contact": "",
       "trustTier": "unverified",
       "enabled": true,
@@ -25,7 +25,7 @@
         "withProofUrlCount": 1121,
         "proofUrlPct": 92
       },
-      "syncedAt": "2026-12-21T09:24:16.732Z",
+      "syncedAt": "2026-12-21T09:29:21.801Z",
       "health": {
         "score": 89,
         "grade": "A",
@@ -55,7 +55,7 @@
         "withProofUrlCount": 0,
         "proofUrlPct": 0
       },
-      "syncedAt": "2026-12-21T09:24:16.732Z",
+      "syncedAt": "2026-12-21T09:29:21.801Z",
       "health": {
         "score": 52,
         "grade": "C",
