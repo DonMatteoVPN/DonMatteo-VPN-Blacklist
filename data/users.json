@@ -323,6 +323,24 @@
       "lastVisitBumpAt": "2026-12-21T05:17:02.585Z",
       "firstSeenAt": "2026-12-21T05:17:02.585Z",
       "lastSeenAt": "2026-12-21T05:17:02.585Z"
+    },
+    "tg:855152230": {
+      "key": "tg:855152230",
+      "githubLogin": "",
+      "telegramId": "855152230",
+      "username": "quad99",
+      "displayName": "SWEDEN",
+      "avatarUrl": "https://t.me/i/userpic/320/h3_4yJpebwPjkhEnnwrhB_jdFehF5l71hld48heoLlY.svg",
+      "methods": [
+        "telegram"
+      ],
+      "visitCount": 1,
+      "activeDays30": [
+        "2026-12-21"
+      ],
+      "lastVisitBumpAt": "2026-12-21T05:32:54.422Z",
+      "firstSeenAt": "2026-12-21T05:32:54.422Z",
+      "lastSeenAt": "2026-12-21T05:32:54.422Z"
     }
   },
   "bans": {}
