@@ -43,9 +43,9 @@
   const BEDOLAGA_PAGE_SIZE = 24;
 
   const DEFAULT_ROLE_DEFS = [
-    { id: 'admin', name: 'Главный управляющий', icon: '👑', color: '#ef4444', voteWeight: 3, canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, canDirectUnban: true, canBulkUnban: true, canEditVerdictComment: true, canManageUsers: true, canBanUsers: true, assignableRoles: [], system: true },
-    { id: 'moderator', name: 'Модератор / Судья', icon: '🛡', color: '#f97316', voteWeight: 2, canDecideBans: true, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, canDirectUnban: false, canBulkUnban: false, canEditVerdictComment: false, assignableRoles: ['trusted'], system: true },
-    { id: 'trusted', name: 'Верифицированный админ VPN', icon: '⭐', color: '#a855f7', voteWeight: 3, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, canDirectUnban: false, canBulkUnban: false, canEditVerdictComment: false, assignableRoles: [], system: true },
+    { id: 'admin', name: 'Главный управляющий', icon: '👑', color: '#ef4444', voteWeight: 3, canDecideBans: true, canManageRoles: true, canManageCategories: true, canManageSources: true, canManageSettings: true, canApproveRoleRequests: true, canApproveSourceRequests: true, canDirectUnban: true, canBulkUnban: true, canEditVerdictComment: true, canManageUsers: true, canBanUsers: true, canModerateForum: true, canPinTopics: true, canManageForumCategories: true, canAccessPrivateForum: true, assignableRoles: [], system: true },
+    { id: 'moderator', name: 'Модератор / Судья', icon: '🛡', color: '#f97316', voteWeight: 2, canDecideBans: true, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, canDirectUnban: false, canBulkUnban: false, canEditVerdictComment: false, canManageUsers: false, canBanUsers: false, canModerateForum: true, canPinTopics: true, canManageForumCategories: false, canAccessPrivateForum: true, assignableRoles: ['trusted'], system: true },
+    { id: 'trusted', name: 'Верифицированный админ VPN', icon: '⭐', color: '#a855f7', voteWeight: 3, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, canDirectUnban: false, canBulkUnban: false, canEditVerdictComment: false, canManageUsers: false, canBanUsers: false, canModerateForum: false, canPinTopics: false, canManageForumCategories: false, canAccessPrivateForum: true, assignableRoles: [], system: true },
   ];
 
   const MANDATORY_EVENT_OPTIONS = [
@@ -1477,6 +1477,12 @@
           canDirectUnban: Boolean(d.canDirectUnban ?? prev.canDirectUnban ?? d.canManageRoles),
           canBulkUnban: Boolean(d.canBulkUnban ?? prev.canBulkUnban ?? d.canManageRoles),
           canEditVerdictComment: Boolean(d.canEditVerdictComment ?? prev.canEditVerdictComment ?? d.canManageRoles),
+          canManageUsers: Boolean(d.canManageUsers ?? prev.canManageUsers ?? d.canManageRoles),
+          canBanUsers: Boolean(d.canBanUsers ?? prev.canBanUsers ?? d.canManageRoles),
+          canModerateForum: Boolean(d.canModerateForum ?? prev.canModerateForum ?? d.canManageRoles),
+          canPinTopics: Boolean(d.canPinTopics ?? prev.canPinTopics ?? d.canManageRoles),
+          canManageForumCategories: Boolean(d.canManageForumCategories ?? prev.canManageForumCategories ?? d.canManageRoles),
+          canAccessPrivateForum: Boolean(d.canAccessPrivateForum ?? prev.canAccessPrivateForum ?? d.canManageRoles),
           assignableRoles: Array.isArray(d.assignableRoles)
             ? Array.from(new Set(d.assignableRoles.map((x) => String(x).toLowerCase()).filter(Boolean)))
             : (Array.isArray(prev.assignableRoles) ? prev.assignableRoles.slice() : []),
@@ -2285,16 +2291,23 @@
         canDirectUnban: Boolean(fullRoles || assigned.canDirectUnban),
         canBulkUnban: Boolean(fullRoles || assigned.canBulkUnban),
         canEditVerdictComment: Boolean(fullRoles || assigned.canEditVerdictComment),
+        canManageUsers: Boolean(fullRoles || assigned.canManageUsers || assigned.canBanUsers),
+        canBanUsers: Boolean(fullRoles || assigned.canBanUsers),
+        canModerateForum: Boolean(fullRoles || assigned.canModerateForum),
+        canPinTopics: Boolean(fullRoles || assigned.canPinTopics || assigned.canModerateForum),
+        canManageForumCategories: Boolean(fullRoles || assigned.canManageForumCategories),
+        canAccessPrivateForum: Boolean(fullRoles || assigned.canAccessPrivateForum || assigned.canModerateForum),
         assignableRoles: fullRoles
           ? (state.roles.roleDefinitions || []).map((d) => d.id)
           : (Array.isArray(assigned.assignableRoles) ? assigned.assignableRoles.slice() : []),
         label: `${assigned.icon} ${assigned.name} (+${assigned.voteWeight})`,
       };
     }
+    const noPerms = { roleObj: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, canApproveRoleRequests: false, canApproveSourceRequests: false, canDirectUnban: false, canBulkUnban: false, canEditVerdictComment: false, canManageUsers: false, canBanUsers: false, canModerateForum: false, canPinTopics: false, canManageForumCategories: false, canAccessPrivateForum: false, assignableRoles: [] };
     if (ageDays >= minAge) {
-      return { roleObj: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: [], label: 'Участник (+1)' };
+      return { ...noPerms, label: 'Участник (+1)' };
     }
-    return { roleObj: null, canDecideBans: false, canManageRoles: false, canManageCategories: false, canManageSources: false, canManageSettings: false, assignableRoles: [], label: `Новичок (<${minAge} дн.)` };
+    return { ...noPerms, label: `Новичок (<${minAge} дн.)` };
   }
 
   function applyResolvedPermissions(perm) {
@@ -6331,6 +6344,13 @@
     if (def.canDirectUnban || def.canBulkUnban) pills.push('Прямой разбан');
     if (def.canEditVerdictComment) pills.push('Правка вердиктов');
     if (def.canManageSettings) pills.push('Настройки');
+    if (def.canManageUsers && def.canBanUsers) pills.push('Пользователи и баны');
+    else if (def.canManageUsers) pills.push('Пользователи');
+    else if (def.canBanUsers) pills.push('Бан доступа');
+    if (def.canModerateForum) pills.push('Модерация форума');
+    else if (def.canPinTopics) pills.push('Закреп тем');
+    if (def.canManageForumCategories) pills.push('Разделы форума');
+    if (def.canAccessPrivateForum) pills.push('Закрытые разделы');
     if (!pills.length) pills.push(`Повышенный вес голоса (+${def.voteWeight})`);
     return pills;
   }
@@ -9550,6 +9570,12 @@ ${desc}`;
           def.canEditVerdictComment ? 'Правка вердикта' : null,
           def.canManageSources ? 'Внешние списки' : null,
           def.canManageSettings ? '⚙️ Настройки' : null,
+          def.canManageUsers ? '👥 Пользователи' : null,
+          def.canBanUsers ? '🚫 Бан доступа' : null,
+          def.canModerateForum ? '💬 Модерация форума' : null,
+          def.canPinTopics ? '📌 Закреп тем' : null,
+          def.canManageForumCategories ? '📂 Разделы форума' : null,
+          def.canAccessPrivateForum ? '🔒 Закрытые разделы' : null,
         ].filter(Boolean);
         return `
           <div class="member-row">
@@ -9584,6 +9610,8 @@ ${desc}`;
           $('newRoleCanEditVerdict').checked = Boolean(def.canEditVerdictComment);
           $('newRoleCanManageSources').checked = Boolean(def.canManageSources);
           $('newRoleCanManageSettings').checked = Boolean(def.canManageSettings);
+          if ($('newRoleCanManageUsers')) $('newRoleCanManageUsers').checked = Boolean(def.canManageUsers);
+          if ($('newRoleCanBanUsers')) $('newRoleCanBanUsers').checked = Boolean(def.canBanUsers);
           if ($('newRoleCanModerateForum')) $('newRoleCanModerateForum').checked = Boolean(def.canModerateForum);
           if ($('newRoleCanPinTopics')) $('newRoleCanPinTopics').checked = Boolean(def.canPinTopics);
           if ($('newRoleCanManageForumCategories')) $('newRoleCanManageForumCategories').checked = Boolean(def.canManageForumCategories);
@@ -9628,6 +9656,8 @@ ${desc}`;
     $('newRoleCanApproveRoleReqs').checked = false; $('newRoleCanApproveSourceReqs').checked = false;
     $('newRoleCanDirectUnban').checked = false; $('newRoleCanBulkUnban').checked = false; $('newRoleCanEditVerdict').checked = false;
     $('newRoleCanManageSources').checked = false; $('newRoleCanManageSettings').checked = false;
+    if ($('newRoleCanManageUsers')) $('newRoleCanManageUsers').checked = false;
+    if ($('newRoleCanBanUsers')) $('newRoleCanBanUsers').checked = false;
     if ($('newRoleCanModerateForum')) $('newRoleCanModerateForum').checked = false;
     if ($('newRoleCanPinTopics')) $('newRoleCanPinTopics').checked = false;
     if ($('newRoleCanManageForumCategories')) $('newRoleCanManageForumCategories').checked = false;
@@ -12663,6 +12693,8 @@ ${desc}`;
       const canEditVerdictComment = canManageRoles || $('newRoleCanEditVerdict').checked;
       const canManageSources = canManageRoles || $('newRoleCanManageSources').checked;
       const canManageSettings = canManageRoles || $('newRoleCanManageSettings').checked;
+      const canManageUsers = canManageRoles || Boolean($('newRoleCanManageUsers')?.checked);
+      const canBanUsers = canManageRoles || Boolean($('newRoleCanBanUsers')?.checked);
       const canModerateForum = canManageRoles || Boolean($('newRoleCanModerateForum')?.checked);
       const canPinTopics = canManageRoles || Boolean($('newRoleCanPinTopics')?.checked);
       const canManageForumCategories = canManageRoles || Boolean($('newRoleCanManageForumCategories')?.checked);
@@ -12673,7 +12705,7 @@ ${desc}`;
       const btn = $('saveRoleDefBtn'); btn.disabled = true; btn.textContent = 'Сохранение...';
       try {
         const nextDefs = state.roles.roleDefinitions.map((d) => ({ ...d }));
-        const permFields = { name, icon, voteWeight, color, canDecideBans, canManageRoles, canManageCategories, canManageSources, canManageSettings, canApproveRoleRequests, canApproveSourceRequests, canDirectUnban, canBulkUnban, canEditVerdictComment, canModerateForum, canPinTopics, canManageForumCategories, canAccessPrivateForum, assignableRoles };
+        const permFields = { name, icon, voteWeight, color, canDecideBans, canManageRoles, canManageCategories, canManageSources, canManageSettings, canApproveRoleRequests, canApproveSourceRequests, canDirectUnban, canBulkUnban, canEditVerdictComment, canManageUsers, canBanUsers, canModerateForum, canPinTopics, canManageForumCategories, canAccessPrivateForum, assignableRoles };
         if (editId) {
           const idx = nextDefs.findIndex((d) => d.id === editId);
           if (idx >= 0) nextDefs[idx] = { ...nextDefs[idx], ...permFields };

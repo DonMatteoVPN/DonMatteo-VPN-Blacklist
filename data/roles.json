@@ -17,6 +17,12 @@
       "canDirectUnban": true,
       "canBulkUnban": true,
       "canEditVerdictComment": true,
+      "canManageUsers": true,
+      "canBanUsers": true,
+      "canModerateForum": true,
+      "canPinTopics": true,
+      "canManageForumCategories": true,
+      "canAccessPrivateForum": true,
       "assignableRoles": [
         "moderator",
         "trusted"
@@ -39,6 +45,12 @@
       "canDirectUnban": false,
       "canBulkUnban": false,
       "canEditVerdictComment": true,
+      "canManageUsers": false,
+      "canBanUsers": false,
+      "canModerateForum": true,
+      "canPinTopics": true,
+      "canManageForumCategories": false,
+      "canAccessPrivateForum": true,
       "assignableRoles": [
         "trusted"
       ],
@@ -60,12 +72,14 @@
       "canDirectUnban": false,
       "canBulkUnban": false,
       "canEditVerdictComment": false,
-      "assignableRoles": [],
-      "system": true,
+      "canManageUsers": false,
+      "canBanUsers": false,
       "canModerateForum": false,
       "canPinTopics": false,
       "canManageForumCategories": false,
-      "canAccessPrivateForum": true
+      "canAccessPrivateForum": true,
+      "assignableRoles": [],
+      "system": true
     }
   ],
   "assignments": {

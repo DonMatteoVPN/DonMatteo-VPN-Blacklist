@@ -413,3 +413,64 @@ test('Wave 2: TIER3 forum case routing (Max only, consensus overlap, appeal prot
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('role constructor preserves all 16 permissions across normalizeRolesData and form bindings', () => {
+  const appSrc = fs.readFileSync(path.join(REPO_ROOT, 'site/app.js'), 'utf8');
+  const htmlSrc = fs.readFileSync(path.join(REPO_ROOT, 'site/index.html'), 'utf8');
+
+  // Verify every checkbox in #createRoleDefForm is bound at least 3 times in app.js (edit, reset, submit)
+  const formMatch = htmlSrc.match(/<form id="createRoleDefForm"[\s\S]*?<\/form>/);
+  assert.ok(formMatch, 'createRoleDefForm missing in site/index.html');
+  const cbIds = [...formMatch[0].matchAll(/id="(newRoleCan[A-Za-z0-9]+)"/g)].map((m) => m[1]);
+  assert.equal(cbIds.length, 16, `Expected 16 role permission checkboxes, found ${cbIds.length}: ${cbIds.join(', ')}`);
+  for (const id of cbIds) {
+    const hits = (appSrc.match(new RegExp(`\\$\\('${id}'\\)`, 'g')) || []).length;
+    assert.ok(hits >= 3, `Checkbox ${id} only referenced ${hits} time(s) in site/app.js (expected edit/reset/submit >= 3)`);
+  }
+
+  // Extract DEFAULT_ROLE_DEFS and normalizeRolesData and verify round-trip of all 16 flags
+  const defStart = appSrc.indexOf('  const DEFAULT_ROLE_DEFS = [');
+  const defEnd = appSrc.indexOf('];', defStart) + 2;
+  const normStart = appSrc.indexOf('  function normalizeRolesData(raw) {');
+  const normEnd = appSrc.indexOf('  function getRoleDefById(', normStart);
+  assert.ok(defStart > 0 && normStart > 0 && normEnd > normStart);
+
+  const allFlags = [
+    'canDecideBans', 'canManageRoles', 'canManageCategories', 'canManageSources',
+    'canManageSettings', 'canApproveRoleRequests', 'canApproveSourceRequests',
+    'canDirectUnban', 'canBulkUnban', 'canEditVerdictComment', 'canManageUsers',
+    'canBanUsers', 'canModerateForum', 'canPinTopics', 'canManageForumCategories',
+    'canAccessPrivateForum',
+  ];
+
+  const fn = new Function(`
+    ${appSrc.slice(defStart, defEnd)}
+    ${appSrc.slice(normStart, normEnd)}
+    return { DEFAULT_ROLE_DEFS, normalizeRolesData };
+  `);
+  const { normalizeRolesData } = fn();
+
+  const toggledTrue = Object.fromEntries(allFlags.map((k) => [k, true]));
+  const toggledFalse = Object.fromEntries(allFlags.map((k) => [k, false]));
+  const out = normalizeRolesData({
+    owner: 'DonMatteoVPN',
+    roleDefinitions: [
+      { id: 'moderator', name: 'Mod', icon: 'M', color: '#f97316', voteWeight: 3, ...toggledFalse, canManageUsers: true, canBanUsers: true, canModerateForum: true, canPinTopics: true, canManageForumCategories: true, canAccessPrivateForum: true, assignableRoles: ['trusted'], system: true },
+      { id: 'custom_helper', name: 'Helper', icon: 'H', color: '#38bdf8', voteWeight: 1, ...toggledTrue, canManageRoles: false, assignableRoles: [], system: false },
+      { id: 'custom_basic', name: 'Basic', icon: 'B', color: '#64748b', voteWeight: 1, ...toggledFalse, assignableRoles: [], system: false },
+    ],
+    assignments: { DonMatteoVPN: 'admin' },
+  });
+
+  const mod = out.roleDefinitions.find((d) => d.id === 'moderator');
+  const helper = out.roleDefinitions.find((d) => d.id === 'custom_helper');
+  const basic = out.roleDefinitions.find((d) => d.id === 'custom_basic');
+  for (const k of ['canManageUsers', 'canBanUsers', 'canModerateForum', 'canPinTopics', 'canManageForumCategories', 'canAccessPrivateForum']) {
+    assert.equal(mod[k], true, `moderator.${k} was dropped by normalizeRolesData`);
+  }
+  assert.equal(mod.canDecideBans, false, 'moderator.canDecideBans must persist false');
+  for (const k of allFlags) {
+    assert.equal(helper[k], k !== 'canManageRoles', `custom_helper.${k} mismatch`);
+    assert.equal(basic[k], false, `custom_basic.${k} mismatch`);
+  }
+});
