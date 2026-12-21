@@ -241,6 +241,24 @@
       "lastVisitBumpAt": "2026-12-21T02:14:58.757Z",
       "firstSeenAt": "2026-12-21T02:14:58.757Z",
       "lastSeenAt": "2026-12-21T02:14:58.757Z"
+    },
+    "tg:474132230": {
+      "key": "tg:474132230",
+      "githubLogin": "",
+      "telegramId": "474132230",
+      "username": "Chetyrko",
+      "displayName": "エックス",
+      "avatarUrl": "https://t.me/i/userpic/320/yptXkfIQV0TwM306ahz9No_nd2sf6ICzOkYdgrk-o8g.svg",
+      "methods": [
+        "telegram"
+      ],
+      "visitCount": 1,
+      "activeDays30": [
+        "2026-12-21"
+      ],
+      "lastVisitBumpAt": "2026-12-21T02:41:25.932Z",
+      "firstSeenAt": "2026-12-21T02:41:25.932Z",
+      "lastSeenAt": "2026-12-21T02:41:25.932Z"
     }
   },
   "bans": {}
