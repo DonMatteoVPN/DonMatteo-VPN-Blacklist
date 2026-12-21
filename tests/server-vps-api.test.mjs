@@ -571,6 +571,7 @@ test('Phase B: audience analytics, temp ban + recidivism, acquittal, audit log, 
   assert.match(mockTgSent[0].body.text, /ext_scam_handle/);
   assert.match(mockTgSent[0].body.text, /833444555/);
   assert.match(mockTgSent[0].body.text, /Оправдан/i);
+  assert.match(mockTgSent[0].body.text, /<blockquote>/);
   assert.match(mockTgSent[0].body.text, /Упомянутые в сообщении \(2\)/);
   assert.ok(!mockTgSent[0].body.text.includes('<code>2941121338</code>'), 'URL channel ID from t.me/c/... must NOT be extracted');
   assert.ok(!mockTgSent[0].body.text.includes('<code>367252</code>'), 'URL message ID from t.me/c/... must NOT be extracted');

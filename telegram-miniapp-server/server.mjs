@@ -978,26 +978,28 @@ async function sendBotStartWelcome(chatId) {
   if (!BOT_TOKEN || !cid) return;
   const isPrivate = /^\d+$/.test(cid);
   const text = [
-    `<b>DonMatteo Eco System — VPN Blacklist</b>`,
-    `━━━━━━━━━━━━━━━━━━━━`,
-    `Единая база нарушителей и мошенников: проверка по Telegram ID, @username, ссылкам t.me и Email, жалобы с доказательствами, апелляции и уведомления.`,
+    `🛡 <b>DonMatteo Eco System — VPN Blacklist</b>`,
+    `Единая база нарушителей, скамеров, мошенников и ненадёжных сервисов с честными уровнями доверия <b>Tier 1–5</b>.`,
     ``,
-    `<b>Как проверить:</b> отправьте ID, @username, email, команду <code>/check</code> или <b>перешлите сообщение</b> — бот проверит и автора, и всех упомянутых в тексте.`,
-    ``,
-    `<b>Ваш Chat ID:</b> <code>${cid}</code>`,
-    isPrivate ? `Откройте Mini App по кнопке ниже:` : `Откройте портал по кнопке ниже:`,
+    `<blockquote>• <b>Перешлите сообщение</b> — бот проверит автора и всех упомянутых в тексте\n• Отправьте <code>ID</code>, <code>@username</code>, <code>t.me/...</code>, <code>email</code> или <code>/check</code>\n• <b>Mini App</b> — портал, жалобы, апелляции и форум в Telegram\n• <b>Расширение</b> — автоподсветка Tier 1–5 в Telegram Web</blockquote>`,
+    `🆔 <b>Ваш Chat ID:</b> <code>${cid}</code>`,
   ].join('\n');
 
   await tgBotApi('sendMessage', {
     chat_id: cid,
     parse_mode: 'HTML',
+    disable_web_page_preview: true,
     text,
     reply_markup: {
-      inline_keyboard: [
-        isPrivate
-          ? [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=7.0.0` } }]
-          : [{ text: '🌐 Открыть VPN Blacklist ↗', url: `${PORTAL_URL}/#/feed` }],
-      ],
+      inline_keyboard: isPrivate
+        ? [
+            [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PORTAL_URL}/?v=7.0.0` } }],
+            [
+              { text: '🌐 Веб-портал', url: `${PORTAL_URL}/#/feed` },
+              { text: '🧩 Расширение', url: `${PORTAL_URL}/#/extension` },
+            ],
+          ]
+        : [[{ text: '🌐 Открыть VPN Blacklist ↗', url: `${PORTAL_URL}/#/feed` }]],
     },
   });
 }
@@ -1288,14 +1290,14 @@ async function sendPrivateReqTelegramDm(chatId, { text, routeHash = '#/feed', bu
   const fullUrl = `${PORTAL_URL}/${routeHash.replace(/^\/+/, '')}`;
   const miniUrl = `${PORTAL_URL}/?v=7.0.0${routeHash.startsWith('#') ? routeHash : `#${routeHash}`}`;
   try {
-    const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+    const sendDm = (useHtml) => fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chat_id: cid,
-        parse_mode: 'HTML',
+        ...(useHtml ? { parse_mode: 'HTML' } : {}),
         disable_web_page_preview: true,
-        text,
+        text: useHtml ? text : String(text || '').replace(/<\/?blockquote[^>]*>/gi, '\n').replace(/<[^>]+>/g, '').replace(/\n{3,}/g, '\n\n').trim(),
         reply_markup: {
           inline_keyboard: [
             isPrivate
@@ -1308,9 +1310,14 @@ async function sendPrivateReqTelegramDm(chatId, { text, routeHash = '#/feed', bu
         },
       }),
     });
-    const json = await res.json().catch(() => ({}));
+    let res = await sendDm(true);
+    let json = await res.json().catch(() => ({}));
     if (!res.ok || !json.ok) {
-      return { ok: false, error: json.description || `HTTP ${res.status}` };
+      res = await sendDm(false);
+      json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        return { ok: false, error: json.description || `HTTP ${res.status}` };
+      }
     }
     return { ok: true };
   } catch (err) {
@@ -2164,11 +2171,9 @@ export async function handleRequest(req, res) {
             : (kind === 'role-request' ? '🙋 Новая приватная заявка на роль' : '🌐 Новая приватная заявка на базу'));
         const tgText = [
           `<b>${headText} (#${outcome.item.number})</b>`,
-          `━━━━━━━━━━━━━━━━━━━━`,
-          `<b>От:</b> @${escapeHtmlServer(caller.login)}${caller.username ? ` (@${escapeHtmlServer(caller.username)})` : ''}`,
-          `<b>Тема:</b> ${escapeHtmlServer(outcome.item.title)}`,
-          outcome.previousRejectReason ? `<b>Прошлый отказ:</b> <i>«${escapeHtmlServer(outcome.previousRejectReason.slice(0, 180))}»</i>` : '',
-          `\n<i>Переписка полностью приватна (не публикуется на GitHub)</i>`,
+          `<blockquote><b>От:</b> @${escapeHtmlServer(caller.login)}${caller.username ? ` (@${escapeHtmlServer(caller.username)})` : ''}\n<b>Тема:</b> ${escapeHtmlServer(outcome.item.title)}</blockquote>`,
+          outcome.previousRejectReason ? `<blockquote><b>Прошлый отказ:</b> <i>«${escapeHtmlServer(outcome.previousRejectReason.slice(0, 180))}»</i></blockquote>` : '',
+          `🔒 <i>Переписка полностью приватна (не публикуется на GitHub)</i>`,
         ].filter(Boolean).join('\n');
 
         let sentApprovers = 0;
@@ -2282,11 +2287,9 @@ export async function handleRequest(req, res) {
           const headLabel = actionLabels[action] || '💬 Сообщение по заявке';
           const msgText = [
             `<b>${headLabel} (#${targetItem.number})</b>`,
-            `━━━━━━━━━━━━━━━━━━━━`,
-            `<b>Заявка:</b> ${escapeHtmlServer(targetItem.title || '')}`,
-            `<b>От:</b> @${escapeHtmlServer(caller.login)}`,
-            `\n<i>«${escapeHtmlServer(message.slice(0, 420))}»</i>`,
-            `\n<i>Приватный чат (скрыто от посторонних и GitHub)</i>`,
+            `<blockquote><b>Заявка:</b> ${escapeHtmlServer(targetItem.title || '')}\n<b>От:</b> @${escapeHtmlServer(caller.login)}</blockquote>`,
+            `<blockquote><i>«${escapeHtmlServer(message.slice(0, 420))}»</i></blockquote>`,
+            `🔒 <i>Приватный чат (скрыто от посторонних и GitHub)</i>`,
           ].join('\n');
 
           if (isReviewerSender) {
@@ -3442,7 +3445,7 @@ export async function handleRequest(req, res) {
       await tgBotApi('sendMessage', {
         chat_id: chatId,
         parse_mode: 'HTML',
-        text: `<b>Тест уведомлений — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\nПользователь: <b>${tgUser.displayName}</b>${tgUser.linkedGithub ? ` (GitHub: <code>@${tgUser.linkedGithub}</code>)` : ''}\nTelegram OIDC и Mini App работают корректно.`,
+        text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n<blockquote>👤 <b>Пользователь:</b> ${escapeHtmlServer(tgUser.displayName)}${tgUser.linkedGithub ? `\n🔗 <b>GitHub:</b> <code>@${escapeHtmlServer(tgUser.linkedGithub)}</code>` : ''}\n⚡ Telegram OIDC и Mini App работают корректно.</blockquote>`,
         reply_markup: {
           inline_keyboard: [
             isPrivate

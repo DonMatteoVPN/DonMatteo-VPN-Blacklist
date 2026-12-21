@@ -145,21 +145,27 @@ async function sendTelegramRich(chatId, payload, useMiniApp = false, cacheVer = 
       ]
     : [{ text: payload.buttonText, url: payload.eventUrl }];
 
-  const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+  const sendPayload = (useHtml) => fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       chat_id: cidStr,
-      text: payload.text,
-      parse_mode: 'HTML',
+      text: useHtml ? payload.text : String(payload.text || '').replace(/<\/?blockquote[^>]*>/gi, '\n').replace(/<[^>]+>/g, '').replace(/\n{3,}/g, '\n\n').trim(),
+      ...(useHtml ? { parse_mode: 'HTML' } : {}),
       disable_web_page_preview: true,
       reply_markup: { inline_keyboard: [inlineRow] },
     }),
   });
-  const json = await res.json().catch(() => ({}));
+  let res = await sendPayload(true);
+  let json = await res.json().catch(() => ({}));
   if (!res.ok || !json.ok) {
-    console.warn(`Telegram send failed for ${chatId}: ${json.description || res.status}`);
-    return { ok: false, error: json.description || `HTTP ${res.status}` };
+    console.warn(`Telegram HTML send failed for ${chatId}: ${json.description || res.status}, retrying plain text`);
+    res = await sendPayload(false);
+    json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.ok) {
+      console.warn(`Telegram send failed for ${chatId}: ${json.description || res.status}`);
+      return { ok: false, error: json.description || `HTTP ${res.status}` };
+    }
   }
   return { ok: true };
 }
@@ -228,7 +234,7 @@ async function processServerlessSubscriptionIssues(notifStore, rolesJson, config
         let tgNote = '✅ Настройки подписки сохранены.';
         if (chatId && BOT_TOKEN && (parsed.sendTest || parsed.action === 'test_only')) {
           const sendRes = await sendTelegramRich(chatId, {
-            text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n👤 GitHub: <code>@${escapeHtml(login)}</code>\n🔔 Подписка активна (работает без сервера через GitHub Actions)!`,
+            text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n<blockquote>👤 <b>GitHub:</b> <code>@${escapeHtml(login)}</code>\n🔔 Подписка активна (работает без сервера через GitHub Actions)!</blockquote>`,
             eventUrl: `${pagesUrl}/#/feed`,
             buttonText: 'Открыть форум ↗',
           });
@@ -303,10 +309,8 @@ function formatRichMessage(ev, config, pagesUrl, isMandatoryForUser, stakeholder
   if (ev.kind === 'externalSync') {
     const text = [
       `🌐 <b>Обновлены внешние базы чёрных списков</b>`,
-      `━━━━━━━━━━━━━━━━━━━━`,
-      `📦 <b>Всего записей:</b> <code>${ev.totalExternal}</code>`,
-      `🔗 <b>Источников:</b> ${escapeHtml(ev.sourcesSummary)}`,
-      mandatoryBadge,
+      `<blockquote>📦 <b>Всего записей:</b> <code>${ev.totalExternal}</code>\n🔗 <b>Источников:</b> ${escapeHtml(ev.sourcesSummary)}</blockquote>`,
+      mandatoryBadge ? mandatoryBadge.trim() : '',
     ].filter(Boolean).join('\n');
     return { text, eventUrl: `${cleanBase}/#/bedolaga`, buttonText: 'Открыть внешние базы ↗' };
   }
@@ -331,41 +335,36 @@ function formatRichMessage(ev, config, pagesUrl, isMandatoryForUser, stakeholder
   const reporters = Array.isArray(ev.reporters) && ev.reporters.length ? ev.reporters : (ev.author ? [ev.author] : []);
 
   let headerLine = `${ev.badgeIcon || '🔔'} <b>${escapeHtml(ev.title)}</b>`;
-  let dividerLine = `━━━━━━━━━━━━━━━━━━━━`;
   let specialLeadLine = '';
   let btnLabel = ev.buttonText || 'Открыть событие на форуме ↗';
 
   if (stakeholderCtx) {
-    dividerLine = `════════════════════`;
     btnLabel = '🚨 Проверить апелляцию ↗';
     const srcListStr = (stakeholderCtx.sourceNames || []).map((s) => escapeHtml(s)).join(', ');
     if (stakeholderCtx.type === 'both') {
-      headerLine = `🚨⚖️ <b>[АПЕЛЛЯЦИЯ: ВАША ЖАЛОБА И ВНЕШНЯЯ БАЗА]</b>`;
+      headerLine = `🚨⚖️ <b>Апелляция: ваша жалоба и внешняя база</b>`;
       specialLeadLine = `⚡ <b>Подана апелляция по вашей жалобе и записи из вашего списка (${srcListStr})!</b> Проверьте контрдоказательства и проголосуйте.`;
     } else if (stakeholderCtx.type === 'complaint_author') {
-      headerLine = `🚨⚖️ <b>[АПЕЛЛЯЦИЯ ПО ВАШЕЙ ЖАЛОБЕ]</b>`;
+      headerLine = `🚨⚖️ <b>Апелляция по вашей жалобе</b>`;
       specialLeadLine = `⚡ <b>На поданную вами жалобу открыта апелляция!</b> Проверьте контрдоказательства и примите участие в голосовании.`;
     } else {
-      headerLine = `🚨🌐 <b>[АПЕЛЛЯЦИЯ ПО ВАШЕЙ ВНЕШНЕЙ БАЗЕ]</b>`;
+      headerLine = `🚨🌐 <b>Апелляция по вашей внешней базе</b>`;
       specialLeadLine = `⚡ <b>По записи из вашего стороннего списка (${srcListStr}) открыта апелляция!</b> Проверьте обоснование и статус записи.`;
     }
   }
 
-  const lines = [
-    headerLine,
-    dividerLine,
-    ...(specialLeadLine ? [specialLeadLine, ''] : []),
+  const metaLines = [
     `👤 <b>Telegram ID:</b> <code>${idDisplay}</code>${userPart}`,
     `📂 <b>Категория:</b> ${escapeHtml(catText)}`,
     `📌 <b>Статус:</b> <code>${escapeHtml(ev.status || '—')}</code>`,
     `🗳 <b>Голоса:</b> 👍 <b>${votesFor}</b> · 👎 <b>${votesAgainst}</b> · 📎 Пруфов: <b>${ev.evidenceCount ?? 0}</b>`,
   ];
   if (stakeholderCtx?.sourceNames?.length) {
-    lines.push(`🌐 <b>Ваша внешняя база:</b> ${stakeholderCtx.sourceNames.map((s) => `<code>${escapeHtml(s)}</code>`).join(', ')}`);
+    metaLines.push(`🌐 <b>Ваша внешняя база:</b> ${stakeholderCtx.sourceNames.map((s) => `<code>${escapeHtml(s)}</code>`).join(', ')}`);
   } else if (Array.isArray(ev.externalSources) && ev.externalSources.length) {
-    lines.push(`🌐 <b>Внешние базы:</b> ${ev.externalSources.map((s) => escapeHtml(typeof s === 'object' ? (s.name || s.id) : s)).join(', ')}`);
+    metaLines.push(`🌐 <b>Внешние базы:</b> ${ev.externalSources.map((s) => escapeHtml(typeof s === 'object' ? (s.name || s.id) : s)).join(', ')}`);
   }
-  if (Array.isArray(ev.emails) && ev.emails.length) lines.push(`📧 <b>Email:</b> <code>${escapeHtml(ev.emails.join(', '))}</code>`);
+  if (Array.isArray(ev.emails) && ev.emails.length) metaLines.push(`📧 <b>Email:</b> <code>${escapeHtml(ev.emails.join(', '))}</code>`);
   if (reporters.length) {
     const fmtRep = (raw) => {
       const s = String(raw || '').trim();
@@ -375,10 +374,17 @@ function formatRichMessage(ev, config, pagesUrl, isMandatoryForUser, stakeholder
       if (mU) return `@${escapeHtml(mU[1])} (TG)`;
       return `@${escapeHtml(s.replace(/^@+/, ''))}`;
     };
-    lines.push(`👥 <b>Пожаловались (${reporters.length}):</b> ${reporters.slice(0, 5).map(fmtRep).join(', ')}${reporters.length > 5 ? ` +${reporters.length - 5}` : ''}`);
+    metaLines.push(`👥 <b>Пожаловались (${reporters.length}):</b> ${reporters.slice(0, 5).map(fmtRep).join(', ')}${reporters.length > 5 ? ` +${reporters.length - 5}` : ''}`);
   }
-  if (ev.summary) lines.push('', `💬 <i>«${escapeHtml(String(ev.summary).replace(/\s+/g, ' ').trim().slice(0, 240))}»</i>`);
-  if (mandatoryBadge) lines.push(mandatoryBadge.trim());
+  const cleanSummary = ev.summary ? String(ev.summary).replace(/\s+/g, ' ').trim().slice(0, 320) : '';
+  const summaryTag = cleanSummary.length > 180 ? 'blockquote expandable' : 'blockquote';
+  const lines = [
+    headerLine,
+    ...(specialLeadLine ? [`<blockquote>${specialLeadLine}</blockquote>`] : []),
+    `<blockquote>${metaLines.join('\n')}</blockquote>`,
+    ...(cleanSummary ? [`<${summaryTag}>💬 <i>«${escapeHtml(cleanSummary)}»</i></blockquote>`] : []),
+    ...(mandatoryBadge ? [mandatoryBadge.trim()] : []),
+  ];
 
   return { text: lines.join('\n'), eventUrl, buttonText: btnLabel };
 }
@@ -488,11 +494,9 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
             const roleDef = resolveUserRoleDef(rolesJson, login);
             const isMand = roleDef && Array.isArray(mandatoryMap[roleDef.id]) && mandatoryMap[roleDef.id].includes('incomingRequest');
             const text = [
-              `<b>${title}</b>`,
-              `━━━━━━━━━━━━━━━━━━━━`,
-              `<b>От:</b> @${escapeHtml(realApplicant)}`,
-              `<b>Тема:</b> ${escapeHtml(iss.title || '')}`,
-              isMand ? `<i>Обязательное уведомление для вашей роли</i>` : `<i>Рассмотрите заявку в панели управления</i>`,
+              `<b>${isRoleReq ? '🙋' : '🌐'} ${title}</b>`,
+              `<blockquote><b>От:</b> @${escapeHtml(realApplicant)}\n<b>Тема:</b> ${escapeHtml(iss.title || '')}</blockquote>`,
+              isMand ? `🔒 <i>Обязательное уведомление для вашей роли</i>` : `<i>Рассмотрите заявку в панели управления</i>`,
             ].join('\n');
             await sendTelegramRich(cid, {
               text,
@@ -547,12 +551,10 @@ async function dispatchApplicationIssueAlerts(notifStore, rolesJson, sentSet, pa
             const headLabel = actionLabels[actionName] || 'Новое сообщение по заявке';
             const targetRoute = isRoleReq ? '#/rules' : '#/bedolaga';
             const msgText = [
-              `<b>${headLabel} (#${iss.number})</b>`,
-              `━━━━━━━━━━━━━━━━━━━━`,
-              `<b>Заявка:</b> ${escapeHtml(iss.title || '')}`,
-              `<b>От:</b> @${escapeHtml(senderLogin)}`,
-              chatObj.message ? `\n<i>«${escapeHtml(String(chatObj.message).slice(0, 320))}»</i>` : '',
-              `\n<i>Личное сообщение по заявке (доставляется всегда)</i>`,
+              `<b>💬 ${headLabel} (#${iss.number})</b>`,
+              `<blockquote><b>Заявка:</b> ${escapeHtml(iss.title || '')}\n<b>От:</b> @${escapeHtml(senderLogin)}</blockquote>`,
+              chatObj.message ? `<blockquote><i>«${escapeHtml(String(chatObj.message).slice(0, 320))}»</i></blockquote>` : '',
+              `🔒 <i>Личное сообщение по заявке (доставляется всегда)</i>`,
             ].filter(Boolean).join('\n');
 
             const sentChatIds = new Set();
@@ -619,7 +621,7 @@ async function run() {
 
   if (TEST_CHAT_ID && /^-?\d{5,20}$/.test(TEST_CHAT_ID) && BOT_TOKEN) {
     await sendTelegramRich(TEST_CHAT_ID, {
-      text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n${TEST_LOGIN ? `👤 Аккаунт: <code>@${escapeHtml(TEST_LOGIN)}</code>\n` : ''}🔔 Telegram-бот работает корректно!`,
+      text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist</b>\n<blockquote>${TEST_LOGIN ? `👤 <b>Аккаунт:</b> <code>@${escapeHtml(TEST_LOGIN)}</code>\n` : ''}🔔 Telegram-бот работает корректно!</blockquote>`,
       eventUrl: `${pagesUrl}/#/feed`,
       buttonText: 'Открыть форум ↗',
     }, Boolean(config?.telegramMiniAppEnabled), String(config?.version || '7.0.0'));

@@ -36,11 +36,29 @@ function escapeAttr(s) {
 function stripHtmlToPlain(html) {
   return String(html || '')
     .replace(/<a\s+href="([^"]+)"[^>]*>([^<]+)<\/a>/gi, '$2 ($1)')
+    .replace(/<\/?blockquote[^>]*>/gi, '\n')
     .replace(/<[^>]+>/g, '')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, '&');
+    .replace(/&amp;/g, '&')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function buildActionButton(text, url, { isPrivate = false, miniAppEnabled = true } = {}) {
+  if (isPrivate && miniAppEnabled && /^https:\/\//i.test(String(url || ''))) {
+    return { text, web_app: { url } };
+  }
+  return { text, url };
+}
+
+function toMiniAppUrl(url, portalUrl) {
+  const u = String(url || '');
+  const p = trimPortal(portalUrl);
+  if (!u || !/^https:\/\//i.test(u)) return u;
+  if (p && u.startsWith(`${p}/#`)) return u.replace(`${p}/#`, `${p}/?v=7.0.0#`);
+  return u;
 }
 
 function cleanUser(raw) {
@@ -678,37 +696,45 @@ export function lookupSingleTarget(target, indexes, portalUrl, categoryLabelFn) 
   };
 }
 
-function formatSingleCard(res) {
-  const lines = [`<b>${res.badge}</b>`];
+function formatSingleCard(res, ctx = {}) {
+  const { isPrivate = false, miniAppEnabled = true, portalUrl = '' } = ctx;
+  const meta = [];
   if (res.level === 'whitelist') {
-    lines.push(`ID: <code>${escapeHtml(res.matchedId)}</code>`);
-    lines.push(`Защищён от попадания во все фиды.`);
+    meta.push(`<b>ID:</b> <code>${escapeHtml(res.matchedId)}</code>`);
+    meta.push(`Защищён от попадания во все фиды и базы ЧС.`);
   } else if (res.level === 'clean') {
     const qt = targetQueryToken(res.target);
-    lines.push(`Запрос: <code>${escapeHtml(qt.val.replace(/^@/, ''))}</code>`);
-    lines.push(`Совпадений в DonMatteo и внешних базах нет.`);
+    meta.push(`<b>Запрос:</b> <code>${escapeHtml(qt.val.replace(/^@/, ''))}</code>`);
+    meta.push(`Совпадений в DonMatteo и подключённых внешних базах нет.`);
   } else if (res.level.startsWith('case_')) {
-    lines.push(`ID: <code>${escapeHtml(res.matchedId)}</code>`);
-    if (res.categoryLabel) lines.push(`Категория: ${escapeHtml(res.categoryLabel)}`);
-    if (res.expiresAt) lines.push(`⏳ Срок до: ${escapeHtml(res.expiresAt)}`);
-    if (res.reason) lines.push(`Причина: ${escapeHtml(res.reason.slice(0, 200))}`);
+    meta.push(`<b>ID:</b> <code>${escapeHtml(res.matchedId)}</code>`);
+    if (res.categoryLabel) meta.push(`<b>Категория:</b> ${escapeHtml(res.categoryLabel)}`);
+    if (res.expiresAt) meta.push(`⏳ <b>Срок до:</b> <code>${escapeHtml(res.expiresAt)}</code>`);
+    if (res.reason) meta.push(`<b>Причина:</b> <i>${escapeHtml(res.reason.slice(0, 220))}</i>`);
   } else if (res.level === 'unbanned_all') {
-    lines.push(`ID: <code>${escapeHtml(res.matchedId)}</code>`);
-    if (res.reason) lines.push(`Причина: ${escapeHtml(res.reason.slice(0, 180))}`);
+    meta.push(`<b>ID:</b> <code>${escapeHtml(res.matchedId)}</code>`);
+    if (res.reason) meta.push(`<b>Причина:</b> <i>${escapeHtml(res.reason.slice(0, 200))}</i>`);
   } else {
-    lines.push(`ID: <code>${escapeHtml(res.matchedId)}</code>`);
-    if (res.sources) lines.push(`Источники: ${escapeHtml(res.sources)}`);
-    if (res.reason) lines.push(`Причина: ${escapeHtml(res.reason.slice(0, 180))}`);
+    meta.push(`<b>ID:</b> <code>${escapeHtml(res.matchedId)}</code>`);
+    if (res.sources) meta.push(`<b>Источники:</b> ${escapeHtml(res.sources)}`);
+    if (res.reason) meta.push(`<b>Причина:</b> <i>${escapeHtml(res.reason.slice(0, 200))}</i>`);
   }
-  const text = lines.join('\n');
+  const text = `<b>${res.badge}</b>\n<blockquote>${meta.join('\n')}</blockquote>`;
+  const row = (isPrivate && miniAppEnabled && /^https:\/\//i.test(res.url))
+    ? [
+        buildActionButton(res.level === 'clean' ? '⚠️ Подать жалобу' : '📱 Открыть в Mini App', toMiniAppUrl(res.url, portalUrl), { isPrivate, miniAppEnabled }),
+        { text: '🌐 Браузер ↗', url: res.url },
+      ]
+    : [{ text: res.btnText, url: res.url }];
   return {
     text,
     plainText: stripHtmlToPlain(text),
-    replyMarkup: { inline_keyboard: [[{ text: res.btnText, url: res.url }]] },
+    replyMarkup: { inline_keyboard: [row] },
   };
 }
 
-function buildCompactButtons(allResults, portalUrl) {
+function buildCompactButtons(allResults, portalUrl, ctx = {}) {
+  const { isPrivate = false, miniAppEnabled = true } = ctx;
   const portal = trimPortal(portalUrl);
   const seen = new Set();
   const hitBtns = [];
@@ -724,7 +750,7 @@ function buildCompactButtons(allResults, portalUrl) {
     const shortLbl = r.target.username
       ? `@${r.target.username}`
       : (r.matchedId ? `ID ${r.matchedId}` : (r.target.email || 'Карточка'));
-    hitBtns.push({ text: `↗ ${shortLbl.slice(0, 20)}`, url: r.url });
+    hitBtns.push(buildActionButton(`↗ ${shortLbl.slice(0, 20)}`, toMiniAppUrl(r.url, portal), { isPrivate, miniAppEnabled }));
     if (hitBtns.length >= 3) break;
   }
 
@@ -733,9 +759,11 @@ function buildCompactButtons(allResults, portalUrl) {
     rows.push(hitBtns.slice(i, i + 2));
   }
   if (allResults.length === 1 && allResults[0].level === 'clean') {
-    rows.push([{ text: '⚠ Подать жалобу', url: allResults[0].url }]);
+    rows.push([buildActionButton('⚠️ Подать жалобу', toMiniAppUrl(allResults[0].url, portal), { isPrivate, miniAppEnabled })]);
   } else {
-    rows.push([{ text: '🌐 Открыть портал ↗', url: `${portal}/#/feed` }]);
+    rows.push([
+      buildActionButton(isPrivate && miniAppEnabled ? '🚀 Открыть портал' : '🌐 Открыть портал ↗', toMiniAppUrl(`${portal}/#/feed`, portal), { isPrivate, miniAppEnabled }),
+    ]);
   }
   return { inline_keyboard: rows };
 }
@@ -785,17 +813,24 @@ export function evaluateBotLookupMessage(msg, {
 
   const portal = trimPortal(portalUrl);
   const idx = indexes || buildBotLookupIndexes({ cfg, cases, ext, unbans });
+  const isPrivate = /^\d+$/.test(String(msg?.chat?.id || '')) && String(msg?.chat?.type || 'private').toLowerCase() === 'private';
+  const miniAppEnabled = cfg?.telegramMiniAppEnabled !== false;
+  const ctx = { isPrivate, miniAppEnabled, portalUrl: portal };
 
   // /check without arguments and not forwarded
   if (plan.isCheckCmd && !plan.forwarded && !plan.author && plan.mentions.length === 0) {
     const help = [
-      '<b>Проверка по базам DonMatteo VPN Blacklist</b>',
-      'Отправьте <code>/check ID</code>, <code>/check @username</code>, <code>/check email</code> или просто <b>перешлите сообщение</b> — я проверю и автора, и всех упомянутых в тексте.',
+      '🔍 <b>Проверка по базам DonMatteo VPN Blacklist</b>',
+      '<blockquote>• <b>Перешлите сообщение</b> — проверю автора и всех упомянутых\n• Отправьте <code>ID</code>, <code>@username</code>, <code>t.me/...</code> или <code>email</code>\n• Команда: <code>/check 123456789</code> или <code>/check @user</code>\n• Массово (до 1 000 записей) — в портале или Mini App</blockquote>',
     ].join('\n');
     return {
       text: help,
       plainText: stripHtmlToPlain(help),
-      replyMarkup: { inline_keyboard: [[{ text: '🌐 Открыть портал ↗', url: `${portal}/#/feed` }]] },
+      replyMarkup: {
+        inline_keyboard: [[
+          buildActionButton(isPrivate && miniAppEnabled ? '🚀 Открыть портал' : '🌐 Открыть портал ↗', toMiniAppUrl(`${portal}/#/feed`, portal), ctx),
+        ]],
+      },
       plan,
       results: [],
     };
@@ -804,7 +839,7 @@ export function evaluateBotLookupMessage(msg, {
   // Single non-forwarded lookup -> rich single card
   if (!plan.forwarded && !plan.author && plan.mentions.length === 1) {
     const res = lookupSingleTarget(plan.mentions[0], idx, portal, categoryLabelFn);
-    const card = formatSingleCard(res);
+    const card = formatSingleCard(res, ctx);
     return { ...card, plan, results: [res] };
   }
 
@@ -826,7 +861,10 @@ export function evaluateBotLookupMessage(msg, {
     }
   }
 
-  const mentionResults = plan.mentions.map((t) => lookupSingleTarget(t, idx, portal, categoryLabelFn));
+  const mentionRank = { danger: 0, warn: 1, review: 2, safe: 3, neutral: 4, clean: 5 };
+  const mentionResults = plan.mentions
+    .map((t) => lookupSingleTarget(t, idx, portal, categoryLabelFn))
+    .sort((a, b) => (mentionRank[a.risk] ?? 9) - (mentionRank[b.risk] ?? 9));
   const allResults = [
     ...(authorRes ? [authorRes] : []),
     ...mentionResults,
@@ -847,70 +885,76 @@ export function evaluateBotLookupMessage(msg, {
     if (flaggedCount > 0) {
       const extra = [];
       if (cleanCount > 0) extra.push(`🟢 Чистых: ${cleanCount}`);
-      if (safeCount > 0) extra.push(`🛡 Защищено/снято: ${safeCount}`);
+      if (safeCount > 0) extra.push(`🛡 Снято/БС: ${safeCount}`);
       lines.push(`🚨 <b>Совпадений в ЧС / под наблюдением: ${flaggedCount}</b>${extra.length ? ` · ${extra.join(' · ')}` : ''}`);
     } else {
-      const extra = safeCount > 0 ? ` · 🛡 Защищено/снято: ${safeCount}` : '';
-      lines.push(`🟢 <b>Совпадений в ЧС не найдено</b> (проверено: ${allResults.length}${extra})`);
+      const extra = safeCount > 0 ? ` · 🛡 Снято/БС: ${safeCount}` : '';
+      lines.push(`🟢 <b>Совпадений в ЧС не найдено</b> · проверено: ${allResults.length}${extra}`);
     }
   }
 
   if (plan.author) {
-    lines.push('');
-    lines.push('<b>👤 Автор сообщения</b>');
+    const aLines = [];
     if (plan.author.kind === 'hidden_user') {
-      lines.push(`Имя: ${escapeHtml(plan.author.displayName)}`);
-      lines.push('⚠️ Профиль скрыт настройками приватности Telegram (ID недоступен). Чтобы проверить автора, отправьте его @username или ID отдельно.');
+      aLines.push(`<b>Имя:</b> ${escapeHtml(plan.author.displayName)}`);
+      aLines.push('⚠️ Профиль скрыт настройками приватности Telegram (ID недоступен). Чтобы проверить автора, отправьте его <code>@username</code> или <code>ID</code> отдельно.');
       if (authorRes) {
-        lines.push(`Проверка по нику: <b>${authorRes.badge}</b>${authorRes.level !== 'clean' ? ` · <a href="${escapeAttr(authorRes.url)}">карточка ↗</a>` : ''}`);
+        aLines.push(`<b>Проверка по нику:</b> <b>${authorRes.badge}</b>${authorRes.level !== 'clean' ? ` · <a href="${escapeAttr(authorRes.url)}">карточка ↗</a>` : ''}`);
         if (authorRes.level !== 'clean' && authorRes.reason) {
-          lines.push(`<i>${escapeHtml(authorRes.reason.slice(0, 140))}</i>`);
+          aLines.push(`<i>${escapeHtml(authorRes.reason.slice(0, 140))}</i>`);
         }
       }
     } else {
-      lines.push(formatAuthorHeader(plan.author));
+      aLines.push(formatAuthorHeader(plan.author));
       if (authorRes) {
         const cardLink = authorRes.level !== 'clean' ? ` · <a href="${escapeAttr(authorRes.url)}">карточка ↗</a>` : '';
-        lines.push(`Вердикт: <b>${authorRes.badge}</b>${cardLink}`);
+        aLines.push(`<b>Вердикт:</b> <b>${authorRes.badge}</b>${cardLink}`);
         if (authorRes.level.startsWith('external_') && authorRes.sources) {
-          lines.push(`Источники: ${escapeHtml(authorRes.sources.slice(0, 100))}`);
+          aLines.push(`<b>Источники:</b> ${escapeHtml(authorRes.sources.slice(0, 100))}`);
         }
         if (authorRes.level !== 'clean' && authorRes.reason) {
-          lines.push(`<i>${escapeHtml(authorRes.reason.slice(0, 160))}</i>`);
+          aLines.push(`<i>${escapeHtml(authorRes.reason.slice(0, 160))}</i>`);
         }
       }
     }
+    lines.push('');
+    lines.push('<b>👤 Автор сообщения</b>');
+    lines.push(`<blockquote>${aLines.join('\n')}</blockquote>`);
   }
 
   if (mentionResults.length > 0) {
     lines.push('');
     lines.push(`<b>🔎 Упомянутые в сообщении (${mentionResults.length}${plan.overflowCount > 0 ? ` из ${mentionResults.length + plan.overflowCount}` : ''})</b>`);
     const bulletLines = mentionResults.map(formatMentionBullet);
-    let currentLen = lines.join('\n').length;
+    const openTag = mentionResults.length >= 5 ? '<blockquote expandable>' : '<blockquote>';
+    const closeTag = '</blockquote>';
+    const kept = [];
+    let currentLen = lines.join('\n').length + openTag.length + closeTag.length + 2;
     let omitted = 0;
     for (let i = 0; i < bulletLines.length; i += 1) {
       const b = bulletLines[i];
-      if (currentLen + b.length + 1 > MAX_MESSAGE_LEN - 180) {
+      if (currentLen + b.length + 1 > MAX_MESSAGE_LEN - 200) {
         omitted = bulletLines.length - i;
         break;
       }
-      lines.push(b);
+      kept.push(b);
       currentLen += b.length + 1;
     }
+    lines.push(`${openTag}${kept.join('\n')}${closeTag}`);
     const totalOverflow = omitted + plan.overflowCount;
     if (totalOverflow > 0) {
       lines.push(`… и ещё ${totalOverflow} — проверьте целиком через <a href="${escapeAttr(`${portal}/#/bulk`)}">массовую проверку ↗</a>`);
     }
   } else if (plan.forwarded && plan.author?.kind === 'hidden_user') {
     lines.push('');
-    lines.push('ℹ️ В тексте сообщения не найдено Telegram ID, @username, ссылок t.me или email для дополнительной проверки.');
+    lines.push('<blockquote>ℹ️ В тексте сообщения не найдено Telegram ID, @username, ссылок t.me или email для дополнительной проверки.</blockquote>');
   }
 
   const text = lines.join('\n');
   return {
     text,
     plainText: stripHtmlToPlain(text),
-    replyMarkup: buildCompactButtons(allResults, portal),
+    replyMarkup: buildCompactButtons(allResults, portal, ctx),
     plan,
     results: allResults,
   };

@@ -1184,8 +1184,13 @@ async function handleTelegramBotMessage(msg) {
   if (!isForwardedMessage(msg) && /^\/(start|id|app)\b/i.test(txt)) {
     await tgBotApi('sendMessage', {
       chat_id: cid, parse_mode: 'HTML',
-      text: `<b>DonMatteo Eco System — VPN Blacklist</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Ваш Telegram Chat ID:</b> <code>${cid}</code>\n\nОтправьте ID, @username, email, команду <code>/check</code> или <b>перешлите сообщение</b> — бот проверит и автора, и всех упомянутых в тексте!`,
-      reply_markup: { inline_keyboard: [[{ text: 'Открыть VPN Blacklist (Mini App)', web_app: { url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}` } }]] },
+      text: `🛡 <b>DonMatteo Eco System — VPN Blacklist</b>\n<blockquote>• <b>Перешлите сообщение</b> — бот проверит автора и всех упомянутых\n• Отправьте <code>ID</code>, <code>@username</code>, <code>t.me/...</code>, <code>email</code> или <code>/check</code>\n• <b>Mini App</b> — портал, жалобы и форум прямо в Telegram\n• <b>Расширение</b> — подсветка Tier 1–5 в Telegram Web</blockquote>\n🆔 <b>Ваш Telegram Chat ID:</b> <code>${cid}</code>`,
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: '🚀 Открыть VPN Blacklist (Mini App)', web_app: { url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}` } }],
+          [{ text: '🌐 Веб-портал', url: `${PUBLIC_BASE_URL}/#/feed` }, { text: '🧩 Расширение', url: `${PUBLIC_BASE_URL}/#/extension` }],
+        ],
+      },
     }).catch((err) => console.error('[BOT] welcome error:', err?.message || err));
     return;
   }
@@ -1280,7 +1285,7 @@ async function notifyTelegramEvent(kind, payload) {
       lead = `⚡ <b>По записи из вашего стороннего списка (${srcStr}) открыта апелляция!</b> Проверьте обоснование.`;
       foot = '🚨 <b>Обязательное персональное уведомление автору внешнего списка</b>';
     }
-    return `${head}\n════════════════════\n${lead}\n\n${payload.text}\n${foot}`;
+    return `${head}\n<blockquote>${lead}</blockquote>\n${payload.text}\n${foot}`;
   };
 
   const sentChatIds = new Set();
@@ -1499,7 +1504,7 @@ function evaluateCaseQuorum(caseObj) {
       notifyTelegramEvent(nextStatus === 'BANNED' ? 'banDecided' : (nextStatus === 'UNBANNED' ? 'unbanDecided' : 'newReport'), {
         telegramId: caseObj.telegramId, category: caseObj.category,
         url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/case/${caseObj.telegramId}`,
-        text: `<b>${nextStatus === 'BANNED' ? 'Вынесен бан (в ЧС)' : (nextStatus === 'TIER3' ? 'Перенесён в Tier 3 (мало пруфов · Max)' : 'Бан снят (Разбанен)')}</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Telegram ID:</b> <code>${escapeHtml(caseObj.telegramId)}</code>\n<b>Голоса:</b> ЗА ${tally.scoreFor} / ПРОТИВ ${tally.scoreAgainst}${pausedForRevote ? `\n<i>Повторный раунд через ${Math.round(revoteDelayMs / 3600_000)} ч (голоса сохранены)</i>` : ''}`,
+        text: `<b>${nextStatus === 'BANNED' ? '🔴 Вынесен бан (в ЧС)' : (nextStatus === 'TIER3' ? '🟠 Перенесён в Tier 3 (мало пруфов · Max)' : '✅ Бан снят (Разбанен)')}</b>\n<blockquote><b>Telegram ID:</b> <code>${escapeHtml(caseObj.telegramId)}</code>\n<b>Голоса:</b> 👍 <b>${tally.scoreFor}</b> · 👎 <b>${tally.scoreAgainst}</b>${pausedForRevote ? `\n<i>Повторный раунд через ${Math.round(revoteDelayMs / 3600_000)} ч (голоса сохранены)</i>` : ''}</blockquote>`,
       });
     }
     return true;
@@ -2299,7 +2304,7 @@ const server = http.createServer(async (req, res) => {
             requestKind: kind,
             url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/roles`,
             buttonText: 'Открыть панель управления ↗',
-            text: `<b>${kind === 'role-request' ? 'Новая входящая заявка на роль' : 'Новая заявка на добавление внешнего списка'}</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>От:</b> @${escapeHtml(actorName)}\n<b>Тема:</b> ${escapeHtml(title)}`,
+            text: `<b>${kind === 'role-request' ? '🙋 Новая входящая заявка на роль' : '🌐 Новая заявка на добавление внешнего списка'}</b>\n<blockquote><b>От:</b> @${escapeHtml(actorName)}\n<b>Тема:</b> ${escapeHtml(title)}</blockquote>`,
           });
           return json(200, { ok: true, number: issueNumber, html_url: `${PUBLIC_BASE_URL}/#/roles` });
         }
@@ -2383,7 +2388,7 @@ const server = http.createServer(async (req, res) => {
           reporters: Array.isArray(caseObj.reporters) ? caseObj.reporters : [],
           externalSources: matchedExtSources,
           url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/case/${tgId}`,
-          text: `<b>${isAppeal ? 'Подана апелляция на разбан' : 'Новая жалоба на блокировку'}</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Telegram ID:</b> <code>${escapeHtml(tgId)}</code>${uname ? ` (@${escapeHtml(uname)})` : ''}\n<b>Категория:</b> ${escapeHtml(getCategoryLabel(caseObj.category))}\n<b>От:</b> @${escapeHtml(actorName)}\n\n<i>«${escapeHtml(cleanLine(reason, 220))}»</i>`,
+          text: `<b>${isAppeal ? '🟣 Подана апелляция на разбан' : '🚨 Новая жалоба на блокировку'}</b>\n<blockquote><b>Telegram ID:</b> <code>${escapeHtml(tgId)}</code>${uname ? ` (@${escapeHtml(uname)})` : ''}\n<b>Категория:</b> ${escapeHtml(getCategoryLabel(caseObj.category))}\n<b>От:</b> @${escapeHtml(actorName)}</blockquote>\n<blockquote><i>«${escapeHtml(cleanLine(reason, 220))}»</i></blockquote>`,
         });
         return json(200, { ok: true, number: issueNumber, html_url: `${PUBLIC_BASE_URL}/#/case/${tgId}` });
       }
@@ -2467,7 +2472,7 @@ const server = http.createServer(async (req, res) => {
             notifyTelegramEvent('newProof', {
               telegramId: caseObj.telegramId, category: caseObj.category,
               url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/case/${caseObj.telegramId}`,
-              text: `<b>Добавлены новые доказательства (заявителей: ${caseObj.reporters.length})</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Telegram ID:</b> <code>${escapeHtml(caseObj.telegramId)}</code>\n<b>От:</b> @${escapeHtml(actorName)}`,
+              text: `<b>📎 Добавлены новые доказательства (заявителей: ${caseObj.reporters.length})</b>\n<blockquote><b>Telegram ID:</b> <code>${escapeHtml(caseObj.telegramId)}</code>\n<b>От:</b> @${escapeHtml(actorName)}</blockquote>`,
             });
           } catch {}
         }
@@ -2539,7 +2544,7 @@ const server = http.createServer(async (req, res) => {
             telegramId: tgId,
             category: 'appeals',
             url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/bedolaga/${tgId}`,
-            text: `<b>Бан из сторонних баз снят напрямую</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Telegram ID:</b> <code>${escapeHtml(tgId)}</code>\n<b>Тип:</b> ${unbanType === 'acquitted' ? 'Оправдан (невиновность доказана)' : (scope === 'verified_only' ? 'Только базы с пруфами' : 'Помилован')}\n<b>Решение:</b> @${escapeHtml(actorName)}${note ? `\n<i>«${escapeHtml(note)}»</i>` : ''}`,
+            text: `<b>✅ Бан из сторонних баз снят напрямую</b>\n<blockquote><b>Telegram ID:</b> <code>${escapeHtml(tgId)}</code>\n<b>Тип:</b> ${unbanType === 'acquitted' ? 'Оправдан (невиновность доказана)' : (scope === 'verified_only' ? 'Только базы с пруфами' : 'Помилован')}\n<b>Решение:</b> @${escapeHtml(actorName)}</blockquote>${note ? `\n<blockquote><i>«${escapeHtml(note)}»</i></blockquote>` : ''}`,
           });
           return json(200, { ok: true, status: 'UNBANNED', createdFromExternal: true, scope, unbanReasonType: unbanType, unbans: unbansStore });
         }
@@ -2658,7 +2663,7 @@ const server = http.createServer(async (req, res) => {
           notifyTelegramEvent(nextStatus === 'BANNED' ? 'banDecided' : 'unbanDecided', {
             telegramId: tgId, telegramIds: allCaseIds, usernames: allUsers, category: caseObj.category,
             url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/case/${tgId}`,
-            text: `<b>${nextStatus === 'BANNED' ? 'Вынесен бан (в ЧС)' : 'Бан снят (Разбанен)'}</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Telegram ID:</b> <code>${idDisplay}</code>${userPart}\n<b>Решение:</b> @${escapeHtml(actorName)}${note ? `\n<i>«${escapeHtml(note)}»</i>` : ''}`,
+            text: `<b>${nextStatus === 'BANNED' ? '🔴 Вынесен бан (в ЧС)' : '✅ Бан снят (Разбанен)'}</b>\n<blockquote><b>Telegram ID:</b> <code>${idDisplay}</code>${userPart}\n<b>Решение:</b> @${escapeHtml(actorName)}</blockquote>${note ? `\n<blockquote><i>«${escapeHtml(note)}»</i></blockquote>` : ''}`,
           });
         }
         return json(200, {
@@ -2946,7 +2951,7 @@ const server = http.createServer(async (req, res) => {
         const notifStore = kvGet('notifications', { subscribers: {} });
         const links = kvGet('links', { byGithub: {} });
         const targetRoute = reqRow.kind === 'role-request' ? '#/rules' : '#/bedolaga';
-        const txt = `<b>Сообщение по заявке #${issNum}</b>\n━━━━━━━━━━━━━━━━━━━━\n<b>Заявка:</b> ${escapeHtml(reqRow.title)}\n<b>От:</b> @${escapeHtml(actorName)}${message ? `\n<i>«${escapeHtml(message.slice(0, 300))}»</i>` : ''}`;
+        const txt = `<b>💬 Сообщение по заявке #${issNum}</b>\n<blockquote><b>Заявка:</b> ${escapeHtml(reqRow.title)}\n<b>От:</b> @${escapeHtml(actorName)}</blockquote>${message ? `\n<blockquote><i>«${escapeHtml(message.slice(0, 300))}»</i></blockquote>` : ''}`;
         if (isApplicant && (!isApprover || action === 'message')) {
           notifyTelegramEvent('incomingRequest', { requestKind: reqRow.kind, url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/roles`, buttonText: 'Ответить в чате ↗', text: txt });
         } else {
@@ -3151,7 +3156,7 @@ const server = http.createServer(async (req, res) => {
         await tgBotApi('sendMessage', {
           chat_id: chatId,
           parse_mode: 'HTML',
-          text: `<b>Тестовое уведомление — DonMatteo VPN Blacklist (VPS)</b>\n━━━━━━━━━━━━━━━━━━━━\nПользователь: <code>@${escapeHtml(actorName)}</code>\nСервер работает в режиме реального времени!`,
+          text: `✅ <b>Тестовое уведомление — DonMatteo VPN Blacklist (VPS)</b>\n<blockquote>👤 <b>Пользователь:</b> <code>@${escapeHtml(actorName)}</code>\n⚡ Сервер работает в режиме реального времени!</blockquote>`,
           reply_markup: { inline_keyboard: [isPrivate ? [{ text: 'Открыть в Mini App', web_app: { url: `${PUBLIC_BASE_URL}/?v=${APP_VERSION}#/feed` } }] : [{ text: 'Открыть портал ↗', url: `${PUBLIC_BASE_URL}/#/feed` }]] },
         });
         return json(200, { ok: true });

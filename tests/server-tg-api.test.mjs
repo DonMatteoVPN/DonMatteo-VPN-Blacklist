@@ -614,6 +614,7 @@ test('Phase B: encrypted audit-log.enc.json, audience summary, enriched users, w
   assert.match(rMulti, /999888777/);
   assert.match(rMulti, /833444555/);
   assert.match(rMulti, /Оправдан/i);
+  assert.match(rMulti, /<blockquote>/);
   assert.match(rMulti, /Упомянутые в сообщении \(3\)/);
   assert.ok(!rMulti.includes('<code>2941121338</code>'), 'URL channel ID from t.me/c/... must NOT be extracted');
   assert.ok(!rMulti.includes('<code>367252</code>'), 'URL message ID from t.me/c/... must NOT be extracted');

@@ -643,7 +643,7 @@ export function createForumHandler(deps) {
         targetKey: m,
         routeHash: `#/forum/topic/${createdTopic.id}`,
         buttonText: 'Открыть тему ↗',
-        text: `<b>💬 Вас упомянули на форуме</b>\nТема: <b>${escapeHtmlBasic(title)}</b>\nОт: <code>@${escapeHtmlBasic(auth.caller.login)}</code>`,
+        text: `🔔 <b>Вас упомянули на форуме</b>\n<blockquote><b>Тема:</b> ${escapeHtmlBasic(title)}\n<b>От:</b> <code>@${escapeHtmlBasic(auth.caller.login)}</code></blockquote>\n<blockquote><i>${escapeHtmlBasic(textBody.slice(0, 220))}</i></blockquote>`,
       }));
       await emitInboxEvents(events, dms);
 
@@ -754,7 +754,7 @@ export function createForumHandler(deps) {
           targetKey: tgt,
           routeHash: `#/forum/topic/${rec.topic.id}#post-${newPost.id}`,
           buttonText: 'Открыть ответ ↗',
-          text: `<b>💬 Новый ответ на форуме</b>\nТема: <b>${escapeHtmlBasic(rec.topic.title)}</b>\nОт: <code>@${escapeHtmlBasic(auth.caller.login)}</code>\n\n${escapeHtmlBasic(textBody.slice(0, 200))}`,
+          text: `${isMention ? '🔔 <b>Вас упомянули в ответе на форуме</b>' : '💬 <b>Новый ответ на форуме</b>'}\n<blockquote><b>Тема:</b> ${escapeHtmlBasic(rec.topic.title)}\n<b>От:</b> <code>@${escapeHtmlBasic(auth.caller.login)}</code></blockquote>\n<blockquote><i>${escapeHtmlBasic(textBody.slice(0, 220))}</i></blockquote>`,
         });
       }
       for (const m of mentions) {
@@ -767,6 +767,12 @@ export function createForumHandler(deps) {
           title: `@${auth.caller.displayName || auth.caller.login} упомянул вас в «${rec.topic.title.slice(0, 80)}»`,
           body: textBody.slice(0, 140),
           route: `/forum/topic/${rec.topic.id}#post-${newPost.id}`,
+        });
+        dms.push({
+          targetKey: m,
+          routeHash: `#/forum/topic/${rec.topic.id}#post-${newPost.id}`,
+          buttonText: 'Открыть ответ ↗',
+          text: `🔔 <b>Вас упомянули на форуме</b>\n<blockquote><b>Тема:</b> ${escapeHtmlBasic(rec.topic.title)}\n<b>От:</b> <code>@${escapeHtmlBasic(auth.caller.login)}</code></blockquote>\n<blockquote><i>${escapeHtmlBasic(textBody.slice(0, 220))}</i></blockquote>`,
         });
       }
       await emitInboxEvents(events, dms);
@@ -818,6 +824,11 @@ export function createForumHandler(deps) {
               title: `Ваш ответ отмечен как решение в «${rec.topic.title.slice(0, 70)}»`,
               body: sanitizeQuoteSnippet(sp.body),
               route: `/forum/topic/${rec.topic.id}#post-${sp.id}`,
+            }], [{
+              targetKey: sp.author,
+              routeHash: `#/forum/topic/${rec.topic.id}#post-${sp.id}`,
+              buttonText: 'Открыть решение ↗',
+              text: `🏆 <b>Ваш ответ отмечен как решение</b>\n<blockquote><b>Тема:</b> ${escapeHtmlBasic(rec.topic.title)}\n<b>Отметил:</b> <code>@${escapeHtmlBasic(auth.caller.login)}</code></blockquote>\n<blockquote><i>${escapeHtmlBasic(sanitizeQuoteSnippet(sp.body).slice(0, 220))}</i></blockquote>`,
             }]);
           }
         }
