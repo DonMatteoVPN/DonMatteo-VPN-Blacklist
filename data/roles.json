@@ -21,11 +21,7 @@
         "moderator",
         "trusted"
       ],
-      "system": true,
-      "canModerateForum": true,
-      "canPinTopics": true,
-      "canManageForumCategories": true,
-      "canAccessPrivateForum": true
+      "system": true
     },
     {
       "id": "moderator",
@@ -46,7 +42,11 @@
       "assignableRoles": [
         "trusted"
       ],
-      "system": true
+      "system": true,
+      "canModerateForum": false,
+      "canPinTopics": false,
+      "canManageForumCategories": false,
+      "canAccessPrivateForum": true
     },
     {
       "id": "trusted",
