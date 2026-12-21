@@ -13,7 +13,6 @@
   "category": "fraud",
   "author": "DonMatteoVPN",
   "reporters": [
-    "DonMatteoVPN",
     "tg:8993636379"
   ],
   "authorAvatar": "https://avatars.githubusercontent.com/u/203658654?v=4",
@@ -42,7 +41,7 @@
     "voters": []
   },
   "createdAt": "2026-12-18T11:23:38Z",
-  "updatedAt": "2026-12-18T13:52:50.139Z",
+  "updatedAt": "2026-12-21T01:59:50.803Z",
   "timeline": [
     {
       "eventKey": "report-open-7",
@@ -89,6 +88,14 @@
       "actor": "DonMatteoVPN",
       "targetReporter": "tg:8993636379",
       "note": "Указан заявитель: tg:8993636379"
+    },
+    {
+      "eventKey": "tg-rep-rm-1797818390803-p7cu",
+      "type": "REPORTER_REMOVED",
+      "at": "2026-12-21T01:59:50.803Z",
+      "actor": "DonMatteoVPN",
+      "targetReporter": "DonMatteoVPN",
+      "note": "Убран заявитель: DonMatteoVPN"
     }
   ],
   "notifiedKeys": [
