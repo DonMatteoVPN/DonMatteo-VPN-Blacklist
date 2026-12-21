@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-21T03:51:00.919Z",
+  "generatedAt": "2026-12-21T07:55:57.297Z",
   "stats": {
     "totalCases": 3,
     "banned": 3,
@@ -27,9 +27,9 @@
     "quarantinedSourcesCount": 0,
     "emailsCount": 0,
     "quorumMode": "dynamic",
-    "effectiveBanQuorum": 7,
-    "effectiveAppealQuorum": 9,
-    "activeUsersWindow": 18,
+    "effectiveBanQuorum": 8,
+    "effectiveAppealQuorum": 10,
+    "activeUsersWindow": 21,
     "quorumWindowDays": 7,
     "externalSources": [
       {
