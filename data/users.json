@@ -161,13 +161,14 @@
       "methods": [
         "telegram"
       ],
-      "visitCount": 5,
+      "visitCount": 6,
       "activeDays30": [
-        "2026-12-20"
+        "2026-12-20",
+        "2026-12-21"
       ],
-      "lastVisitBumpAt": "2026-12-20T23:30:09.155Z",
+      "lastVisitBumpAt": "2026-12-21T00:04:08.377Z",
       "firstSeenAt": "2026-12-19T23:48:09.177Z",
-      "lastSeenAt": "2026-12-20T23:58:08.220Z"
+      "lastSeenAt": "2026-12-21T00:04:08.377Z"
     },
     "tg:886971306": {
       "key": "tg:886971306",
