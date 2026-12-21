@@ -291,6 +291,58 @@ test('VERCEL=1 serverless cold-start import & /health succeed without TDZ Refere
   assert.equal(parsed.body.webhookSecretProtected, true);
 });
 
+test('VPS webhook mode registers setWebhook with secret_token on /bot/setup', async () => {
+  mockTgSent = [];
+  const whPort = await getFreePort();
+  const whBase = `http://127.0.0.1:${whPort}`;
+  const whProc = spawn('node', ['server.mjs'], {
+    cwd: TG_SERVER_DIR,
+    env: {
+      ...process.env,
+      PORT: String(whPort),
+      PUBLIC_BASE_URL: 'https://vps-hook.test',
+      TELEGRAM_BOT_TOKEN: '654321:MOCK_VPS_HOOK',
+      TELEGRAM_API_BASE: mockTgBaseUrl,
+      ENABLE_BOT_POLLING: 'false',
+      JWT_SECRET,
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  try {
+    let ready = false;
+    for (let i = 0; i < 40; i++) {
+      try {
+        const r = await fetch(`${whBase}/health`);
+        if (r.ok) { ready = true; break; }
+      } catch {}
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    assert.ok(ready, 'VPS webhook server failed to start');
+
+    const health = await (await fetch(`${whBase}/health`)).json();
+    assert.equal(health.ok, true);
+    assert.equal(health.runtime, 'server');
+    assert.equal(health.botWebhookConfigured, true);
+    assert.equal(health.webhookSecretProtected, true);
+    assert.equal(health.webhookUrl, 'https://vps-hook.test/bot/webhook');
+
+    mockTgSent = [];
+    const setupRes = await fetch(`${whBase}/bot/setup`, { method: 'POST' });
+    assert.equal(setupRes.status, 200);
+    const setupJson = await setupRes.json();
+    assert.equal(setupJson.ok, true);
+    assert.equal(setupJson.webhookUrl, 'https://vps-hook.test/bot/webhook');
+    assert.equal(setupJson.secretProtected, true);
+
+    const setWhCall = mockTgSent.find((c) => c.url.includes('/setWebhook'));
+    assert.ok(setWhCall, 'Expected setWebhook call to Telegram API');
+    assert.equal(setWhCall.body.url, 'https://vps-hook.test/bot/webhook');
+    assert.ok(setWhCall.body.secret_token && setWhCall.body.secret_token.length >= 24, 'Expected non-empty secret_token on setWebhook');
+  } finally {
+    whProc.kill('SIGTERM');
+  }
+});
+
 test('sequential multi-request regression + ETag 304 on /api/live/pulse', async () => {
   // Runs 10+ consecutive requests through forumHandler to prove send/headers closures never stick to req #1
   for (let i = 0; i < 6; i++) {

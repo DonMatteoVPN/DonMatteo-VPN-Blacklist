@@ -68,18 +68,19 @@ const GITHUB_REPO = String(process.env.GITHUB_REPO || 'DonMatteoVPN/DonMatteo-VP
 const GITHUB_API_BASE = String(process.env.GITHUB_API_BASE || 'https://api.github.com').trim().replace(/\/+$/, '');
 const PORTAL_URL = String(process.env.PORTAL_URL || 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist').replace(/\/+$/, '');
 const JWT_SECRET = String(process.env.JWT_SECRET || '').trim() || crypto.createHash('sha256').update(OIDC_CLIENT_SECRET || BOT_TOKEN || 'dev-secret').digest('hex');
-const DERIVED_WEBHOOK_SECRET = (IS_SERVERLESS && BOT_TOKEN)
+const STATE_AES_KEY = crypto.createHash('sha256').update(`dm-oidc-state:${JWT_SECRET}`).digest();
+const PRIVATE_REQ_KEY = crypto.createHash('sha256').update(`dm-private-requests-v1:${String(process.env.PRIVATE_DATA_KEY || JWT_SECRET).trim()}`).digest();
+const PRIVATE_REQS_FILE = 'data/private-requests.enc.json';
+const SESSION_TTL_SEC = Math.max(3600, Number(process.env.SESSION_TTL_HOURS || 168) * 3600);
+const ENABLE_BOT_POLLING = !IS_SERVERLESS && String(process.env.ENABLE_BOT_POLLING || 'true').toLowerCase() === 'true';
+const USE_BOT_WEBHOOK = Boolean(BOT_TOKEN && (IS_SERVERLESS || (!ENABLE_BOT_POLLING && /^https:\/\//i.test(STATIC_PUBLIC_BASE))));
+const DERIVED_WEBHOOK_SECRET = USE_BOT_WEBHOOK
   ? crypto.createHmac('sha256', JWT_SECRET).update('dm-tg-webhook-secret-v1').digest('hex').slice(0, 48)
   : '';
 
 function getExpectedWebhookSecret() {
   return TELEGRAM_WEBHOOK_SECRET || configuredWebhookSecret || DERIVED_WEBHOOK_SECRET;
 }
-const STATE_AES_KEY = crypto.createHash('sha256').update(`dm-oidc-state:${JWT_SECRET}`).digest();
-const PRIVATE_REQ_KEY = crypto.createHash('sha256').update(`dm-private-requests-v1:${String(process.env.PRIVATE_DATA_KEY || JWT_SECRET).trim()}`).digest();
-const PRIVATE_REQS_FILE = 'data/private-requests.enc.json';
-const SESSION_TTL_SEC = Math.max(3600, Number(process.env.SESSION_TTL_HOURS || 168) * 3600);
-const ENABLE_BOT_POLLING = !IS_SERVERLESS && String(process.env.ENABLE_BOT_POLLING || 'true').toLowerCase() === 'true';
 const AUTO_SET_MENU_BUTTON = String(process.env.AUTO_SET_MENU_BUTTON || 'false').toLowerCase() === 'true';
 
 let ALLOWED_CORS_ORIGIN = 'https://donmatteovpn.github.io';
@@ -1018,9 +1019,9 @@ async function configureBotMenuButton() {
   } catch (err) { console.warn('[BOT] setChatMenuButton warning:', err.message); }
 }
 
-async function ensureServerlessBotWebhook(req, force = false) {
-  if (!BOT_TOKEN || !IS_SERVERLESS) return { ok: false, skipped: true };
-  const baseUrl = resolvePublicBaseUrl(req);
+async function ensureBotWebhook(req = null, force = false) {
+  if (!BOT_TOKEN || (!IS_SERVERLESS && ENABLE_BOT_POLLING)) return { ok: false, skipped: true };
+  const baseUrl = req ? resolvePublicBaseUrl(req) : STATIC_PUBLIC_BASE;
   if (!baseUrl || !/^https:\/\//i.test(baseUrl)) return { ok: false, error: 'Non-HTTPS base URL' };
   const targetWebhook = `${baseUrl}/bot/webhook`;
   if (!force && configuredWebhookUrl === targetWebhook) {
@@ -1428,8 +1429,8 @@ export async function handleRequest(req, res) {
     if (url.pathname === '/health' || url.pathname === '/') {
       const forceSetup = url.searchParams.get('setup_bot') === '1';
       let webhookRes = null;
-      if (IS_SERVERLESS && BOT_TOKEN && (forceSetup || !configuredWebhookUrl)) {
-        webhookRes = await ensureServerlessBotWebhook(req, forceSetup).catch(() => null);
+      if (USE_BOT_WEBHOOK && (forceSetup || !configuredWebhookUrl)) {
+        webhookRes = await ensureBotWebhook(req, forceSetup).catch(() => null);
       }
       return send(200, {
         ok: true,
@@ -1439,17 +1440,17 @@ export async function handleRequest(req, res) {
         oidcConfigured: Boolean(OIDC_CLIENT_ID && OIDC_CLIENT_SECRET),
         miniAppConfigured: Boolean(BOT_TOKEN),
         githubConfigured: Boolean(GITHUB_REPO_TOKEN),
-        botWebhookConfigured: IS_SERVERLESS ? Boolean(configuredWebhookUrl || webhookRes?.ok) : Boolean(BOT_TOKEN),
+        botWebhookConfigured: USE_BOT_WEBHOOK ? Boolean(configuredWebhookUrl || webhookRes?.ok) : Boolean(BOT_TOKEN),
         webhookSecretProtected: Boolean(getExpectedWebhookSecret()),
-        webhookUrl: IS_SERVERLESS ? (configuredWebhookUrl || `${resolvePublicBaseUrl(req)}/bot/webhook`) : null,
+        webhookUrl: USE_BOT_WEBHOOK ? (configuredWebhookUrl || `${resolvePublicBaseUrl(req)}/bot/webhook`) : null,
         redirectUri: resolveRedirectUri(req),
         allowedOrigin: ALLOWED_CORS_ORIGIN,
       });
     }
 
     if (url.pathname === '/bot/setup' && (req.method === 'GET' || req.method === 'POST')) {
-      const resSetup = IS_SERVERLESS
-        ? await ensureServerlessBotWebhook(req, true)
+      const resSetup = USE_BOT_WEBHOOK
+        ? await ensureBotWebhook(req, true)
         : (await configureBotMenuButton(), { ok: Boolean(BOT_TOKEN), mode: 'polling' });
       return send(resSetup.ok ? 200 : 500, resSetup);
     }
@@ -3466,7 +3467,13 @@ if (!IS_SERVERLESS) {
   const server = http.createServer(handleRequest);
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`[DonMatteo TG OIDC + Mini App v7.0.0] Listening on :${PORT} | Base: ${STATIC_PUBLIC_BASE || 'auto'} | CORS: ${ALLOWED_CORS_ORIGIN}`);
-    configureBotMenuButton();
-    startBotPollingLoop();
+    if (USE_BOT_WEBHOOK) {
+      ensureBotWebhook(null, true)
+        .then((r) => console.log('[BOT] Webhook setup:', JSON.stringify(r)))
+        .catch((e) => console.error('[BOT] Webhook setup error:', e?.message || e));
+    } else {
+      configureBotMenuButton();
+      startBotPollingLoop();
+    }
   });
 }

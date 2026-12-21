@@ -342,8 +342,6 @@ async function clearStoredTgAuth() {
 }
 
 async function resolveTelegramAuthServerUrl() {
-  const tgSaved = await getStoredTgAuth();
-  if (tgSaved?.authServerUrl) return tgSaved.authServerUrl;
   const dbStored = (await chrome.storage.local.get(BL_SYNC.storageKey))[BL_SYNC.storageKey];
   if (dbStored?.telegramAuthUrl) return String(dbStored.telegramAuthUrl).trim().replace(/\/+$/, '');
   try {
@@ -353,6 +351,8 @@ async function resolveTelegramAuthServerUrl() {
       if (cfg?.telegramAuthUrl) return String(cfg.telegramAuthUrl).trim().replace(/\/+$/, '');
     }
   } catch (_) {}
+  const tgSaved = await getStoredTgAuth();
+  if (tgSaved?.authServerUrl) return tgSaved.authServerUrl;
   return '';
 }
 
@@ -879,7 +879,7 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
 
   if (canApproveRoleRequests || canApproveSourceRequests || myIdentities.size > 0) {
     const ghHeaders = { Accept: 'application/vnd.github+json', ...(authRec?.token ? { Authorization: `Bearer ${authRec.token}` } : {}) };
-    const tgBase = String(tgAuth?.authServerUrl || config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
+    const tgBase = String(config?.telegramAuthUrl || tgAuth?.authServerUrl || '').trim().replace(/\/+$/, '');
     const privateBearer = tgAuth?.sessionToken || authRec?.token || '';
 
     const fetchPrivateRequestsAll = async () => {
@@ -1023,7 +1023,7 @@ async function processExtensionNotifications(cases, config, rolesJson, prefs, ve
   const existingKeys = new Set(alerts.map((a) => normalizeUnifiedAlertKey(a.eventKey || a.id) || String(a.eventKey || '')));
 
   // Unified Server Inbox merge (forum replies, @mentions, solutions, moderation reports)
-  const tgBaseInbox = String(tgAuth?.authServerUrl || config?.telegramAuthUrl || '').trim().replace(/\/+$/, '');
+  const tgBaseInbox = String(config?.telegramAuthUrl || tgAuth?.authServerUrl || '').trim().replace(/\/+$/, '');
   const inboxBearer = tgAuth?.sessionToken || authRec?.token || '';
   if (tgBaseInbox && inboxBearer) {
     try {

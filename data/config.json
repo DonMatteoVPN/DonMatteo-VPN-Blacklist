@@ -162,7 +162,7 @@
     }
   ],
   "githubClientId": "Ov23lif06ltZDxe1pZPP",
-  "telegramAuthUrl": "https://donmatteo-blacklist-tg-auth.vercel.app",
+  "telegramAuthUrl": "https://bl-auth.donmatteo.monster",
   "telegramBotUsername": "DonMatteoVPNBlacklist_bot",
   "telegramMiniAppEnabled": true,
   "forumConfig": {
