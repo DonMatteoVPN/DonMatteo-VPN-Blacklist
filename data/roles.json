@@ -17,8 +17,15 @@
       "canDirectUnban": true,
       "canBulkUnban": true,
       "canEditVerdictComment": true,
-      "assignableRoles": [],
-      "system": true
+      "assignableRoles": [
+        "moderator",
+        "trusted"
+      ],
+      "system": true,
+      "canModerateForum": true,
+      "canPinTopics": true,
+      "canManageForumCategories": true,
+      "canAccessPrivateForum": true
     },
     {
       "id": "moderator",
@@ -58,11 +65,7 @@
       "canBulkUnban": false,
       "canEditVerdictComment": false,
       "assignableRoles": [],
-      "system": true,
-      "canModerateForum": false,
-      "canPinTopics": false,
-      "canManageForumCategories": false,
-      "canAccessPrivateForum": true
+      "system": true
     }
   ],
   "assignments": {
