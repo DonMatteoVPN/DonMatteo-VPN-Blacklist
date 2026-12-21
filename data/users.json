@@ -114,8 +114,13 @@
       "methods": [
         "telegram"
       ],
+      "visitCount": 1,
+      "activeDays30": [
+        "2026-12-21"
+      ],
+      "lastVisitBumpAt": "2026-12-21T15:59:49.335Z",
       "firstSeenAt": "2026-12-18T15:12:19.556Z",
-      "lastSeenAt": "2026-12-18T15:12:19.556Z"
+      "lastSeenAt": "2026-12-21T15:59:49.335Z"
     },
     "tg:528126853": {
       "key": "tg:528126853",
