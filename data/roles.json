@@ -65,7 +65,7 @@
       "canModerateForum": false,
       "canPinTopics": false,
       "canManageForumCategories": false,
-      "canAccessPrivateForum": false
+      "canAccessPrivateForum": true
     }
   ],
   "assignments": {
