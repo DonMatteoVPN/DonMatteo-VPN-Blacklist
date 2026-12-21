@@ -364,6 +364,24 @@
       "lastVisitBumpAt": "2026-12-21T13:12:30.217Z",
       "firstSeenAt": "2026-12-21T13:12:30.217Z",
       "lastSeenAt": "2026-12-21T13:12:30.217Z"
+    },
+    "tg:6886579334": {
+      "key": "tg:6886579334",
+      "githubLogin": "",
+      "telegramId": "6886579334",
+      "username": "FortexVPN_support",
+      "displayName": "FortexVPN_support",
+      "avatarUrl": "https://t.me/i/userpic/320/-P1U-3Z6GPNbml1hwgfTJC4ksi8v2zW3Mfv6zTdlkkxw8JhXzrzqmFi9Ewa4gNi_.svg",
+      "methods": [
+        "telegram"
+      ],
+      "visitCount": 1,
+      "activeDays30": [
+        "2026-12-21"
+      ],
+      "lastVisitBumpAt": "2026-12-21T19:55:41.070Z",
+      "firstSeenAt": "2026-12-21T19:55:41.070Z",
+      "lastSeenAt": "2026-12-21T19:55:41.070Z"
     }
   },
   "bans": {}
