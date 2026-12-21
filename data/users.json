@@ -287,6 +287,24 @@
       "lastVisitBumpAt": "2026-12-21T03:12:43.646Z",
       "firstSeenAt": "2026-12-21T03:12:43.646Z",
       "lastSeenAt": "2026-12-21T03:12:43.646Z"
+    },
+    "tg:577437701": {
+      "key": "tg:577437701",
+      "githubLogin": "",
+      "telegramId": "577437701",
+      "username": "danilvolkov666",
+      "displayName": "Danil Volkov",
+      "avatarUrl": "https://t.me/i/userpic/320/kJMETfhchs1J-STKkqXQymbrazGD2Sxd7rDBMtyAZSY.jpg",
+      "methods": [
+        "telegram"
+      ],
+      "visitCount": 1,
+      "activeDays30": [
+        "2026-12-21"
+      ],
+      "lastVisitBumpAt": "2026-12-21T04:57:20.739Z",
+      "firstSeenAt": "2026-12-21T04:57:20.739Z",
+      "lastSeenAt": "2026-12-21T04:57:20.739Z"
     }
   },
   "bans": {}
