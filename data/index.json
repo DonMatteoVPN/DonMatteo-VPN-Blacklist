@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T05:25:50.414Z",
+  "generatedAt": "2026-12-22T13:04:29.641Z",
   "stats": {
     "totalCases": 3,
     "banned": 3,
@@ -8,15 +8,15 @@
     "unbanned": 0,
     "rejected": 0,
     "bedolagaCount": 1214,
-    "externalTotal": 2145,
+    "externalTotal": 15495,
     "tier1Count": 65,
     "tier2Count": 0,
-    "tier3ActiveCount": 2145,
+    "tier3ActiveCount": 15495,
     "tier3ForumCount": 0,
     "tier3ForumCases": 0,
     "verifiedMergedCount": 65,
-    "consensusCount": 517,
-    "maxCount": 2209,
+    "consensusCount": 2209,
+    "maxCount": 15558,
     "systemWhitelistCount": 4,
     "unbannedAllCount": 0,
     "unbannedVerifiedOnlyCount": 0,
@@ -27,9 +27,9 @@
     "quarantinedSourcesCount": 0,
     "emailsCount": 0,
     "quorumMode": "dynamic",
-    "effectiveBanQuorum": 9,
+    "effectiveBanQuorum": 10,
     "effectiveAppealQuorum": 12,
-    "activeUsersWindow": 25,
+    "activeUsersWindow": 26,
     "quorumWindowDays": 7,
     "externalSources": [
       {
@@ -50,15 +50,15 @@
           "withProofUrlCount": 1121,
           "proofUrlPct": 92
         },
-        "syncedAt": "2026-12-21T09:29:21.801Z",
+        "syncedAt": "2026-12-22T13:04:28.872Z",
         "health": {
-          "score": 89,
+          "score": 97,
           "grade": "A",
           "confirmedByDonMatteo": 1,
           "acquittedCount": 0,
           "pardonedCount": 0,
-          "overlapCount": 453,
-          "overlapPct": 37,
+          "overlapCount": 1214,
+          "overlapPct": 100,
           "acquittedPct": 0
         }
       },
@@ -80,20 +80,50 @@
           "withProofUrlCount": 0,
           "proofUrlPct": 0
         },
-        "syncedAt": "2026-12-21T09:29:21.801Z",
+        "syncedAt": "2026-12-22T13:04:28.872Z",
         "health": {
-          "score": 52,
+          "score": 60,
           "grade": "C",
           "confirmedByDonMatteo": 1,
           "acquittedCount": 0,
           "pardonedCount": 0,
-          "overlapCount": 453,
-          "overlapPct": 33,
+          "overlapCount": 1384,
+          "overlapPct": 100,
+          "acquittedPct": 0
+        }
+      },
+      {
+        "id": "remnashop",
+        "name": "remnashop/blacklist",
+        "url": "https://raw.githubusercontent.com/remnashop/blacklist/refs/heads/main/blacklist.txt",
+        "repoUrl": "https://github.com/remnashop/blacklist",
+        "author": "remnashop",
+        "contact": "",
+        "trustTier": "unverified",
+        "enabled": true,
+        "status": "ok",
+        "count": 15494,
+        "quality": {
+          "total": 15494,
+          "justifiedCount": 15470,
+          "justifiedPct": 100,
+          "withProofUrlCount": 1232,
+          "proofUrlPct": 8
+        },
+        "syncedAt": "2026-12-22T13:04:28.872Z",
+        "health": {
+          "score": 56,
+          "grade": "C",
+          "confirmedByDonMatteo": 2,
+          "acquittedCount": 0,
+          "pardonedCount": 0,
+          "overlapCount": 2144,
+          "overlapPct": 14,
           "acquittedPct": 0
         }
       }
     ],
-    "bedolagaSyncedAt": "2026-12-21T09:29:21.801Z"
+    "bedolagaSyncedAt": "2026-12-22T13:04:28.872Z"
   },
   "cases": [
     {
