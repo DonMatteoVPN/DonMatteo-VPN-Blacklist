@@ -1,6 +1,6 @@
 # DonMatteo Eco System — VPN Blacklist — Консенсусный фид (DonMatteo + Tier 2 + совпадения в >= 2 независимых базах)
 # Портал и доказательства: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
-# Всего записей: 2209 (DonMatteo: 65, Внешних: 2144) | Обновлено (UTC): 2026-12-22T13:04:29.641Z
+# Всего записей: 2209 (DonMatteo: 68, Внешних: 2141) | Обновлено (UTC): 2026-12-22T13:45:13.026Z
 # Формат: <telegram_id> # <причина бана>
 2593769 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Шаринг
 50688452 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Шаринг
@@ -1775,7 +1775,7 @@
 8478986994 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Абуз пробного периода
 8479693412 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Абуз пробного периода
 8480791690 # [Unverified x3: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn + remnashop/blacklist] https://t.me/c/2941121338/98424/256345 абуз триалки
-8480795705 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Скам
+8480795705 # [DonMatteo] fraud — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8480795705 (доп. аккаунт ID ЧС: 8734952704)
 8483833208 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + remnashop/blacklist] https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок
 8485199993 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8485199993 (доп. аккаунт ID ЧС: 9047932141)
 8485967692 # [Unverified x2: BEDOLAGA-DEV/VPN-BLACKLIST + remnashop/blacklist] https://t.me/c/2941121338/98424/368656 состоят в группе по сливам подписок
@@ -2012,7 +2012,7 @@
 8729919126 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Абуз трафика
 8730580150 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Абуз пробного периода
 8731928289 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Абуз пробного периода
-8734952704 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Скам
+8734952704 # [DonMatteo] fraud — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8734952704
 8738338440 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Шаринг
 8739604779 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Абуз трафика
 8739803863 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8739803863 (доп. аккаунт ID ЧС: 9047932141)
@@ -2133,7 +2133,7 @@
 8930780908 # [DonMatteo] sharing — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8930780908 (доп. аккаунт ID ЧС: 9047932141)
 8934125670 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Шаринг
 8934585400 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Шаринг
-8939177262 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Скам
+8939177262 # [DonMatteo] fraud — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8939177262 (доп. аккаунт ID ЧС: 8734952704)
 8939535646 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Шаринг
 8941782328 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Абуз пробного периода
 8941877772 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Шаринг

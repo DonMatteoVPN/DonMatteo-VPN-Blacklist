@@ -10,7 +10,7 @@
     "lsyton"
   ],
   "emails": [],
-  "status": "PENDING",
+  "status": "BANNED",
   "category": "fraud",
   "author": "DonMatteoVPN",
   "reporters": [
@@ -40,15 +40,7 @@
     }
   ],
   "latestIssueNumber": 10,
-  "activeIssue": {
-    "number": 10,
-    "type": "report",
-    "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/10",
-    "author": "DonMatteoVPN",
-    "authorEligible": true,
-    "createdAt": "2026-12-22T13:43:37Z",
-    "expiresAt": "2026-12-24T13:43:37.000Z"
-  },
+  "activeIssue": null,
   "commentCount": 0,
   "votes": {
     "scoreFor": 0,
@@ -56,7 +48,7 @@
     "voters": []
   },
   "createdAt": "2026-12-22T13:43:37Z",
-  "updatedAt": "2026-12-22T13:43:58.470Z",
+  "updatedAt": "2026-12-22T13:44:37.824Z",
   "timeline": [
     {
       "eventKey": "report-open-10",
@@ -71,6 +63,38 @@
         "evidence/fraud/8734952704_bedolaga_cassh/20261222134331_image.png",
         "evidence/fraud/8734952704_bedolaga_cassh/20261222134334_image.png"
       ]
+    },
+    {
+      "eventKey": "tg-staff-1797947077824",
+      "type": "ADMIN_BANNED",
+      "at": "2026-12-22T13:44:37.824Z",
+      "actor": "DonMatteoVPN",
+      "note": "Скам. Создание фейк гарантов",
+      "unbanReasonType": null,
+      "expiresAt": null,
+      "tier3ExpiresAt": null
     }
-  ]
+  ],
+  "notifiedKeys": [
+    "report:8734952704:2026-12-22T13:43:37Z"
+  ],
+  "banCount": 1,
+  "hadPastBan": true,
+  "isRecidivist": false,
+  "unbanReasonType": null,
+  "nextRevoteAt": null,
+  "tier3ExpiresAt": null,
+  "tier3Reason": null,
+  "appealFromStatus": null,
+  "expiresAt": null,
+  "lastVerdict": {
+    "eventKey": "tg-staff-1797947077824",
+    "type": "ADMIN_BANNED",
+    "at": "2026-12-22T13:44:37.824Z",
+    "actor": "DonMatteoVPN",
+    "note": "Скам. Создание фейк гарантов",
+    "unbanReasonType": null,
+    "expiresAt": null,
+    "tier3ExpiresAt": null
+  }
 }

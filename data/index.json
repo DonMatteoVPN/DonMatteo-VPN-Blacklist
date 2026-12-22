@@ -1,20 +1,20 @@
 {
-  "generatedAt": "2026-12-22T13:43:58.607Z",
+  "generatedAt": "2026-12-22T13:45:13.026Z",
   "stats": {
     "totalCases": 4,
-    "banned": 3,
-    "pending": 1,
+    "banned": 4,
+    "pending": 0,
     "appealed": 0,
     "unbanned": 0,
     "rejected": 0,
     "bedolagaCount": 1214,
     "externalTotal": 15495,
-    "tier1Count": 65,
+    "tier1Count": 68,
     "tier2Count": 0,
     "tier3ActiveCount": 15495,
     "tier3ForumCount": 0,
     "tier3ForumCases": 0,
-    "verifiedMergedCount": 65,
+    "verifiedMergedCount": 68,
     "consensusCount": 2209,
     "maxCount": 15558,
     "systemWhitelistCount": 4,
@@ -138,8 +138,8 @@
         "lsyton"
       ],
       "emails": [],
-      "status": "PENDING",
-      "hadPastBan": false,
+      "status": "BANNED",
+      "hadPastBan": true,
       "unbanReasonType": null,
       "expiresAt": null,
       "revoteRound": 0,
@@ -147,7 +147,7 @@
       "tier3ExpiresAt": null,
       "tier3Reason": null,
       "appealFromStatus": null,
-      "banCount": 0,
+      "banCount": 1,
       "isRecidivist": false,
       "inBedolagaUpstream": false,
       "externalSources": [
@@ -173,7 +173,12 @@
       "reporterCount": 1,
       "evidenceFolder": "evidence/fraud/8734952704_bedolaga_cassh",
       "summary": "Cкам. продает платных пользователей в бота, соглашается идти через гаранта бедолаги и при создании группы создает фейковую с другими людьми и не офф. гарантом бедолаги.",
-      "lastVerdict": null,
+      "lastVerdict": {
+        "type": "ADMIN_BANNED",
+        "actor": "DonMatteoVPN",
+        "at": "2026-12-22T13:44:37.824Z",
+        "note": "Скам. Создание фейк гарантов"
+      },
       "evidenceCount": 2,
       "lastProofAt": null,
       "previewImages": [
@@ -182,23 +187,15 @@
       ],
       "commentCount": 0,
       "latestIssueNumber": 10,
-      "timelineCount": 1,
-      "activeIssue": {
-        "number": 10,
-        "type": "report",
-        "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/10",
-        "author": "DonMatteoVPN",
-        "authorEligible": true,
-        "createdAt": "2026-12-22T13:43:37Z",
-        "expiresAt": "2026-12-24T13:43:37.000Z"
-      },
+      "timelineCount": 2,
+      "activeIssue": null,
       "votes": {
         "scoreFor": 0,
         "scoreAgainst": 0,
         "voterCount": 0
       },
       "createdAt": "2026-12-22T13:43:37Z",
-      "updatedAt": "2026-12-22T13:43:58.470Z"
+      "updatedAt": "2026-12-22T13:44:37.824Z"
     },
     {
       "telegramId": "8864451188",

@@ -3,7 +3,7 @@
   "service": "DonMatteo Eco System — VPN Blacklist",
   "portalUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist",
   "repository": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist",
-  "generatedAt": "2026-12-22T13:04:29.641Z",
+  "generatedAt": "2026-12-22T13:45:13.026Z",
   "note": "Структурированный JSON API с уровнями доверия (Tier 1..3, консенсус, Whitelist). Для VPN-ботов выберите подходящий .txt фид в поле feeds.",
   "feeds": {
     "tier1Strict": "https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/refs/heads/main/blacklist.txt",
@@ -17,15 +17,15 @@
   },
   "stats": {
     "totalActive": 15558,
-    "donmatteoVerified": 65,
-    "verifiedMerged": 65,
+    "donmatteoVerified": 68,
+    "verifiedMerged": 68,
     "tier2ExternalVerified": 0,
     "tier3ExternalUnverified": 15495,
     "consensusCount": 2209,
     "consensusMinSources": 2,
     "maxCount": 15558,
-    "externalUpstreamOnly": 15493,
-    "bothSources": 2,
+    "externalUpstreamOnly": 15490,
+    "bothSources": 5,
     "systemWhitelistCount": 4,
     "unbannedAllCount": 0,
     "unbannedVerifiedOnlyCount": 0,
@@ -405288,33 +405288,35 @@
     },
     {
       "telegramId": "8480795705",
-      "usernames": [],
+      "usernames": [
+        "bedolaga_cassh",
+        "lsyton"
+      ],
       "emails": [],
-      "status": "EXTERNAL_UPSTREAM",
-      "trustTier": "unverified",
-      "sourceCount": 2,
+      "status": "BANNED",
+      "trustTier": "verified",
+      "sourceCount": 3,
       "consensus": true,
-      "verifiedSources": [],
-      "unverifiedSources": [
-        "shadowgatevpn/ban-vpn",
-        "remnashop/blacklist"
+      "reporters": [
+        "DonMatteoVPN"
       ],
-      "verifiedOnlyUnbanned": false,
-      "source": "shadowgatevpn+remnashop",
+      "reporterCount": 1,
+      "source": "donmatteo+shadowgatevpn+remnashop",
       "sources": [
+        "DonMatteo Eco System",
         "shadowgatevpn/ban-vpn",
         "remnashop/blacklist"
       ],
-      "inDonMatteo": false,
+      "inDonMatteo": true,
       "inBedolaga": false,
-      "category": "upstream",
-      "categoryLabel": "shadowgatevpn/ban-vpn + remnashop/blacklist",
-      "reason": "Скам",
+      "category": "fraud",
+      "categoryLabel": "Фрод / чарджбэк / скам",
+      "reason": "Фрод / чарджбэк / скам — Cкам. продает платных пользователей в бота, соглашается идти через гаранта бедолаги и при создании группы соз…",
       "externalReason": "Скам",
-      "evidenceCount": 0,
-      "evidenceFolder": null,
-      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/bedolaga/8480795705",
-      "updatedAt": "2026-12-22T13:04:28.872Z"
+      "evidenceCount": 2,
+      "evidenceFolder": "evidence/fraud/8734952704_bedolaga_cassh",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8734952704",
+      "updatedAt": "2026-12-22T13:44:37.824Z"
     },
     {
       "telegramId": "8480896009",
@@ -431360,33 +431362,35 @@
     },
     {
       "telegramId": "8734952704",
-      "usernames": [],
+      "usernames": [
+        "bedolaga_cassh",
+        "lsyton"
+      ],
       "emails": [],
-      "status": "EXTERNAL_UPSTREAM",
-      "trustTier": "unverified",
-      "sourceCount": 2,
+      "status": "BANNED",
+      "trustTier": "verified",
+      "sourceCount": 3,
       "consensus": true,
-      "verifiedSources": [],
-      "unverifiedSources": [
-        "shadowgatevpn/ban-vpn",
-        "remnashop/blacklist"
+      "reporters": [
+        "DonMatteoVPN"
       ],
-      "verifiedOnlyUnbanned": false,
-      "source": "shadowgatevpn+remnashop",
+      "reporterCount": 1,
+      "source": "donmatteo+shadowgatevpn+remnashop",
       "sources": [
+        "DonMatteo Eco System",
         "shadowgatevpn/ban-vpn",
         "remnashop/blacklist"
       ],
-      "inDonMatteo": false,
+      "inDonMatteo": true,
       "inBedolaga": false,
-      "category": "upstream",
-      "categoryLabel": "shadowgatevpn/ban-vpn + remnashop/blacklist",
-      "reason": "Скам",
+      "category": "fraud",
+      "categoryLabel": "Фрод / чарджбэк / скам",
+      "reason": "Фрод / чарджбэк / скам — Cкам. продает платных пользователей в бота, соглашается идти через гаранта бедолаги и при создании группы соз…",
       "externalReason": "Скам",
-      "evidenceCount": 0,
-      "evidenceFolder": null,
-      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/bedolaga/8734952704",
-      "updatedAt": "2026-12-22T13:04:28.872Z"
+      "evidenceCount": 2,
+      "evidenceFolder": "evidence/fraud/8734952704_bedolaga_cassh",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8734952704",
+      "updatedAt": "2026-12-22T13:44:37.824Z"
     },
     {
       "telegramId": "8736719374",
@@ -437750,33 +437754,35 @@
     },
     {
       "telegramId": "8939177262",
-      "usernames": [],
+      "usernames": [
+        "bedolaga_cassh",
+        "lsyton"
+      ],
       "emails": [],
-      "status": "EXTERNAL_UPSTREAM",
-      "trustTier": "unverified",
-      "sourceCount": 2,
+      "status": "BANNED",
+      "trustTier": "verified",
+      "sourceCount": 3,
       "consensus": true,
-      "verifiedSources": [],
-      "unverifiedSources": [
-        "shadowgatevpn/ban-vpn",
-        "remnashop/blacklist"
+      "reporters": [
+        "DonMatteoVPN"
       ],
-      "verifiedOnlyUnbanned": false,
-      "source": "shadowgatevpn+remnashop",
+      "reporterCount": 1,
+      "source": "donmatteo+shadowgatevpn+remnashop",
       "sources": [
+        "DonMatteo Eco System",
         "shadowgatevpn/ban-vpn",
         "remnashop/blacklist"
       ],
-      "inDonMatteo": false,
+      "inDonMatteo": true,
       "inBedolaga": false,
-      "category": "upstream",
-      "categoryLabel": "shadowgatevpn/ban-vpn + remnashop/blacklist",
-      "reason": "Скам",
+      "category": "fraud",
+      "categoryLabel": "Фрод / чарджбэк / скам",
+      "reason": "Фрод / чарджбэк / скам — Cкам. продает платных пользователей в бота, соглашается идти через гаранта бедолаги и при создании группы соз…",
       "externalReason": "Скам",
-      "evidenceCount": 0,
-      "evidenceFolder": null,
-      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/bedolaga/8939177262",
-      "updatedAt": "2026-12-22T13:04:28.872Z"
+      "evidenceCount": 2,
+      "evidenceFolder": "evidence/fraud/8734952704_bedolaga_cassh",
+      "caseUrl": "https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8734952704",
+      "updatedAt": "2026-12-22T13:44:37.824Z"
     },
     {
       "telegramId": "8939535646",

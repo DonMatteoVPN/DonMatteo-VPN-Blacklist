@@ -1,6 +1,6 @@
 # DonMatteo Eco System — VPN Blacklist — Tier 3 Max (DonMatteo + все подключённые внешние базы вкл. без строгих пруфов; без Whitelist и подтверждённых апелляций)
 # Портал и доказательства: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
-# Всего записей: 15558 (DonMatteo: 65, Внешние всего: 15493) | Обновлено (UTC): 2026-12-22T13:04:29.641Z
+# Всего записей: 15558 (DonMatteo: 68, Внешние всего: 15490) | Обновлено (UTC): 2026-12-22T13:45:13.026Z
 # Формат: <telegram_id> # <причина бана>
 2593769 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Шаринг
 13289882 # [Unverified: remnashop/blacklist] Накрученный реферал (бот)
@@ -14318,7 +14318,7 @@
 8480321060 # [Unverified: remnashop/blacklist] Абуз пробного периода: устройство забаненного tg:8552339736 (M2103K19C)
 8480396939 # [Unverified: remnashop/blacklist] Накрученный реферал (бот)
 8480791690 # [Unverified x3: BEDOLAGA-DEV/VPN-BLACKLIST + shadowgatevpn/ban-vpn + remnashop/blacklist] https://t.me/c/2941121338/98424/256345 абуз триалки
-8480795705 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Скам
+8480795705 # [DonMatteo] fraud — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8480795705 (доп. аккаунт ID ЧС: 8734952704)
 8480896009 # [Unverified: remnashop/blacklist] Накрученный реферал (бот)
 8481000482 # [Unverified: remnashop/blacklist] Накрученный реферал (бот)
 8481477412 # [Unverified: remnashop/blacklist] Накрученный реферал (бот)
@@ -15230,7 +15230,7 @@
 8731928289 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Абуз пробного периода
 8733610871 # [Unverified: remnashop/blacklist] Ферма аккаунтов: 12 акк. на устройстве (23028RNCAG / Happ), зачистка 13.11
 8734848505 # [Unverified: remnashop/blacklist] Абуз пробного периода: устройство забаненного tg:8552339736 (M2103K19C)
-8734952704 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Скам
+8734952704 # [DonMatteo] fraud — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8734952704
 8736719374 # [Unverified: remnashop/blacklist] Абуз пробного периода: повторные пробники: 6 пробных на устройстве (SOG09)
 8737344432 # [Unverified: remnashop/blacklist] Абуз пробного периода: повторные пробники: 8 пробных на устройстве (Infinix X6882)
 8738338440 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Шаринг
@@ -15450,7 +15450,7 @@
 8934125670 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Шаринг
 8934585400 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Шаринг
 8937729276 # [Unverified: remnashop/blacklist] Ферма аккаунтов: 7 акк. на устройстве (Infinix X6532 / Happ), зачистка 13.11
-8939177262 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Скам
+8939177262 # [DonMatteo] fraud — https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/8939177262 (доп. аккаунт ID ЧС: 8734952704)
 8939535646 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Шаринг
 8940060439 # [Unverified: remnashop/blacklist] Абуз пробного периода: устройство забаненного tg:8707130190 (SM-X216B)
 8940575757 # [Unverified: remnashop/blacklist] Ферма аккаунтов: 8 акк. на устройстве (TECNO CH6n / Happ), зачистка 13.11
