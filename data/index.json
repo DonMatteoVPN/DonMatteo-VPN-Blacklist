@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-22T13:04:29.641Z",
+  "generatedAt": "2026-12-22T13:43:58.607Z",
   "stats": {
-    "totalCases": 3,
+    "totalCases": 4,
     "banned": 3,
-    "pending": 0,
+    "pending": 1,
     "appealed": 0,
     "unbanned": 0,
     "rejected": 0,
@@ -126,6 +126,80 @@
     "bedolagaSyncedAt": "2026-12-22T13:04:28.872Z"
   },
   "cases": [
+    {
+      "telegramId": "8734952704",
+      "telegramIds": [
+        "8734952704",
+        "8939177262",
+        "8480795705"
+      ],
+      "usernames": [
+        "bedolaga_cassh",
+        "lsyton"
+      ],
+      "emails": [],
+      "status": "PENDING",
+      "hadPastBan": false,
+      "unbanReasonType": null,
+      "expiresAt": null,
+      "revoteRound": 0,
+      "nextRevoteAt": null,
+      "tier3ExpiresAt": null,
+      "tier3Reason": null,
+      "appealFromStatus": null,
+      "banCount": 0,
+      "isRecidivist": false,
+      "inBedolagaUpstream": false,
+      "externalSources": [
+        {
+          "id": "shadowgatevpn",
+          "name": "shadowgatevpn/ban-vpn",
+          "reason": "Скам",
+          "trustTier": "unverified"
+        },
+        {
+          "id": "remnashop",
+          "name": "remnashop/blacklist",
+          "reason": "Скам",
+          "trustTier": "unverified"
+        }
+      ],
+      "bedolagaReason": "Скам",
+      "category": "fraud",
+      "author": "DonMatteoVPN",
+      "reporters": [
+        "DonMatteoVPN"
+      ],
+      "reporterCount": 1,
+      "evidenceFolder": "evidence/fraud/8734952704_bedolaga_cassh",
+      "summary": "Cкам. продает платных пользователей в бота, соглашается идти через гаранта бедолаги и при создании группы создает фейковую с другими людьми и не офф. гарантом бедолаги.",
+      "lastVerdict": null,
+      "evidenceCount": 2,
+      "lastProofAt": null,
+      "previewImages": [
+        "evidence/fraud/8734952704_bedolaga_cassh/20261222134331_image.png",
+        "evidence/fraud/8734952704_bedolaga_cassh/20261222134334_image.png"
+      ],
+      "commentCount": 0,
+      "latestIssueNumber": 10,
+      "timelineCount": 1,
+      "activeIssue": {
+        "number": 10,
+        "type": "report",
+        "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/10",
+        "author": "DonMatteoVPN",
+        "authorEligible": true,
+        "createdAt": "2026-12-22T13:43:37Z",
+        "expiresAt": "2026-12-24T13:43:37.000Z"
+      },
+      "votes": {
+        "scoreFor": 0,
+        "scoreAgainst": 0,
+        "voterCount": 0
+      },
+      "createdAt": "2026-12-22T13:43:37Z",
+      "updatedAt": "2026-12-22T13:43:58.470Z"
+    },
     {
       "telegramId": "8864451188",
       "telegramIds": [

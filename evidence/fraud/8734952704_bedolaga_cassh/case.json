@@ -1,0 +1,76 @@
+{
+  "telegramId": "8734952704",
+  "telegramIds": [
+    "8734952704",
+    "8939177262",
+    "8480795705"
+  ],
+  "usernames": [
+    "bedolaga_cassh",
+    "lsyton"
+  ],
+  "emails": [],
+  "status": "PENDING",
+  "category": "fraud",
+  "author": "DonMatteoVPN",
+  "reporters": [
+    "DonMatteoVPN"
+  ],
+  "authorAvatar": "https://avatars.githubusercontent.com/u/203658654?v=4",
+  "evidenceFolder": "evidence/fraud/8734952704_bedolaga_cassh",
+  "summary": "Cкам. продает платных пользователей в бота, соглашается идти через гаранта бедолаги и при создании группы создает фейковую с другими людьми и не офф. гарантом бедолаги.",
+  "evidence": [
+    "evidence/fraud/8734952704_bedolaga_cassh/20261222134331_image.png",
+    "evidence/fraud/8734952704_bedolaga_cassh/20261222134334_image.png"
+  ],
+  "inBedolagaUpstream": false,
+  "bedolagaReason": "Скам",
+  "externalSources": [
+    {
+      "id": "shadowgatevpn",
+      "name": "shadowgatevpn/ban-vpn",
+      "reason": "Скам",
+      "trustTier": "unverified"
+    },
+    {
+      "id": "remnashop",
+      "name": "remnashop/blacklist",
+      "reason": "Скам",
+      "trustTier": "unverified"
+    }
+  ],
+  "latestIssueNumber": 10,
+  "activeIssue": {
+    "number": 10,
+    "type": "report",
+    "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/10",
+    "author": "DonMatteoVPN",
+    "authorEligible": true,
+    "createdAt": "2026-12-22T13:43:37Z",
+    "expiresAt": "2026-12-24T13:43:37.000Z"
+  },
+  "commentCount": 0,
+  "votes": {
+    "scoreFor": 0,
+    "scoreAgainst": 0,
+    "voters": []
+  },
+  "createdAt": "2026-12-22T13:43:37Z",
+  "updatedAt": "2026-12-22T13:43:58.470Z",
+  "timeline": [
+    {
+      "eventKey": "report-open-10",
+      "type": "REPORT_OPENED",
+      "at": "2026-12-22T13:43:37Z",
+      "actor": "DonMatteoVPN",
+      "issueNumber": 10,
+      "issueUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/10",
+      "category": "fraud",
+      "note": "Cкам. продает платных пользователей в бота, соглашается идти через гаранта бедолаги и при создании группы создает фейковую с другими людьми и не офф. гарантом бедолаги.",
+      "evidence": [
+        "evidence/fraud/8734952704_bedolaga_cassh/20261222134331_image.png",
+        "evidence/fraud/8734952704_bedolaga_cassh/20261222134334_image.png"
+      ]
+    }
+  ]
+}
