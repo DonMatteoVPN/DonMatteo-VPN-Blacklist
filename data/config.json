@@ -80,6 +80,18 @@
       "format": "auto",
       "enabled": true,
       "system": false
+    },
+    {
+      "id": "remnashop",
+      "name": "remnashop/blacklist",
+      "url": "https://raw.githubusercontent.com/remnashop/blacklist/refs/heads/main/blacklist.txt",
+      "repoUrl": "https://github.com/remnashop/blacklist",
+      "author": "remnashop",
+      "contact": "",
+      "trustTier": "unverified",
+      "format": "auto",
+      "enabled": true,
+      "system": false
     }
   ],
   "governance": {
