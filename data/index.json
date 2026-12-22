@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T13:48:16.844Z",
+  "generatedAt": "2026-12-22T15:32:01.247Z",
   "stats": {
     "totalCases": 4,
     "banned": 4,
@@ -50,7 +50,7 @@
           "withProofUrlCount": 1121,
           "proofUrlPct": 92
         },
-        "syncedAt": "2026-12-22T13:04:28.872Z",
+        "syncedAt": "2026-12-22T15:31:59.521Z",
         "health": {
           "score": 97,
           "grade": "A",
@@ -80,11 +80,11 @@
           "withProofUrlCount": 0,
           "proofUrlPct": 0
         },
-        "syncedAt": "2026-12-22T13:04:28.872Z",
+        "syncedAt": "2026-12-22T15:31:59.521Z",
         "health": {
           "score": 60,
           "grade": "C",
-          "confirmedByDonMatteo": 1,
+          "confirmedByDonMatteo": 4,
           "acquittedCount": 0,
           "pardonedCount": 0,
           "overlapCount": 1384,
@@ -110,11 +110,11 @@
           "withProofUrlCount": 1232,
           "proofUrlPct": 8
         },
-        "syncedAt": "2026-12-22T13:04:28.872Z",
+        "syncedAt": "2026-12-22T15:31:59.521Z",
         "health": {
-          "score": 56,
+          "score": 63,
           "grade": "C",
-          "confirmedByDonMatteo": 2,
+          "confirmedByDonMatteo": 5,
           "acquittedCount": 0,
           "pardonedCount": 0,
           "overlapCount": 2144,
@@ -123,7 +123,7 @@
         }
       }
     ],
-    "bedolagaSyncedAt": "2026-12-22T13:04:28.872Z"
+    "bedolagaSyncedAt": "2026-12-22T15:31:59.521Z"
   },
   "cases": [
     {
