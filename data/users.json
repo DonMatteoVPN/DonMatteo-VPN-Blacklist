@@ -420,6 +420,24 @@
       "lastVisitBumpAt": "2026-12-22T03:36:22.390Z",
       "firstSeenAt": "2026-12-22T03:36:22.390Z",
       "lastSeenAt": "2026-12-22T03:36:22.390Z"
+    },
+    "tg:851834390": {
+      "key": "tg:851834390",
+      "githubLogin": "",
+      "telegramId": "851834390",
+      "username": "kopysovleonid",
+      "displayName": "𝐿𝑒𝑜𝓃𝒾𝒹 𝒦𝑜𝓅𝓎𝓈𝑜𝓋",
+      "avatarUrl": "https://t.me/i/userpic/320/ovEie2nAVFQy3NWtrtB7FqzGrhWC_QZIKaKiuov8K_E.svg",
+      "methods": [
+        "telegram"
+      ],
+      "visitCount": 1,
+      "activeDays30": [
+        "2026-12-22"
+      ],
+      "lastVisitBumpAt": "2026-12-22T12:49:01.655Z",
+      "firstSeenAt": "2026-12-22T12:49:01.655Z",
+      "lastSeenAt": "2026-12-22T12:49:01.655Z"
     }
   },
   "bans": {}
