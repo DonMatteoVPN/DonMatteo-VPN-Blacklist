@@ -1,5 +1,5 @@
 # DonMatteo Eco System — VPN Blacklist — Tier 3: Внешние источники без строгих пруфов (за вычетом подтверждённых апелляций и Whitelist)
-# Подключено Tier 3 источников: 3 | Активных ID: 15495 | Обновлено (UTC): 2026-12-22T15:32:01.247Z
+# Подключено Tier 3 источников: 3 | Активных ID: 15495 | Обновлено (UTC): 2026-12-22T21:13:41.618Z
 # Формат: <telegram_id> # [Unverified: Источник] <причина бана>
 2593769 # [Unverified x2: shadowgatevpn/ban-vpn + remnashop/blacklist] Шаринг
 13289882 # [Unverified: remnashop/blacklist] Накрученный реферал (бот)
