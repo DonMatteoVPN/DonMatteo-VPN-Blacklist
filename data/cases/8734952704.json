@@ -21,7 +21,10 @@
   "summary": "Cкам. продает платных пользователей в бота, соглашается идти через гаранта бедолаги и при создании группы создает фейковую с другими людьми и не офф. гарантом бедолаги.",
   "evidence": [
     "evidence/fraud/8734952704_bedolaga_cassh/20261222134331_image.png",
-    "evidence/fraud/8734952704_bedolaga_cassh/20261222134334_image.png"
+    "evidence/fraud/8734952704_bedolaga_cassh/20261222134334_image.png",
+    "evidence/fraud/8734952704_bedolaga_cassh/20261222134751_photo_2026-12-22_16-47-01.jpg",
+    "evidence/fraud/8734952704_bedolaga_cassh/20261222134753_photo_2026-12-22_16-47-23.jpg",
+    "evidence/fraud/8734952704_bedolaga_cassh/20261222134755_photo_2026-12-22_16-47-37.jpg"
   ],
   "inBedolagaUpstream": false,
   "bedolagaReason": "Скам",
@@ -48,7 +51,7 @@
     "voters": []
   },
   "createdAt": "2026-12-22T13:43:37Z",
-  "updatedAt": "2026-12-22T13:44:37.824Z",
+  "updatedAt": "2026-12-22T13:48:16.293Z",
   "timeline": [
     {
       "eventKey": "report-open-10",
@@ -73,11 +76,26 @@
       "unbanReasonType": null,
       "expiresAt": null,
       "tier3ExpiresAt": null
+    },
+    {
+      "eventKey": "proof-comment-7953339878",
+      "type": "REPORT_MERGED",
+      "at": "2026-12-22T13:47:58Z",
+      "actor": "DonMatteoVPN",
+      "issueNumber": 10,
+      "issueUrl": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/10",
+      "note": "Добавлены новые доказательства в закрытую ветку",
+      "evidence": [
+        "evidence/fraud/8734952704_bedolaga_cassh/20261222134751_photo_2026-12-22_16-47-01.jpg",
+        "evidence/fraud/8734952704_bedolaga_cassh/20261222134753_photo_2026-12-22_16-47-23.jpg",
+        "evidence/fraud/8734952704_bedolaga_cassh/20261222134755_photo_2026-12-22_16-47-37.jpg"
+      ]
     }
   ],
   "notifiedKeys": [
     "report:8734952704:2026-12-22T13:43:37Z",
-    "banned:8734952704:2026-12-22T13:44:37.824Z"
+    "banned:8734952704:2026-12-22T13:44:37.824Z",
+    "proof:8734952704:2026-12-22T13:47:58Z"
   ],
   "banCount": 1,
   "hadPastBan": true,
@@ -97,5 +115,6 @@
     "unbanReasonType": null,
     "expiresAt": null,
     "tier3ExpiresAt": null
-  }
+  },
+  "lastProofAt": "2026-12-22T13:47:58Z"
 }

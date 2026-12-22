@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T13:45:13.026Z",
+  "generatedAt": "2026-12-22T13:48:16.844Z",
   "stats": {
     "totalCases": 4,
     "banned": 4,
@@ -179,15 +179,16 @@
         "at": "2026-12-22T13:44:37.824Z",
         "note": "Скам. Создание фейк гарантов"
       },
-      "evidenceCount": 2,
-      "lastProofAt": null,
+      "evidenceCount": 5,
+      "lastProofAt": "2026-12-22T13:47:58Z",
       "previewImages": [
         "evidence/fraud/8734952704_bedolaga_cassh/20261222134331_image.png",
-        "evidence/fraud/8734952704_bedolaga_cassh/20261222134334_image.png"
+        "evidence/fraud/8734952704_bedolaga_cassh/20261222134334_image.png",
+        "evidence/fraud/8734952704_bedolaga_cassh/20261222134751_photo_2026-12-22_16-47-01.jpg"
       ],
       "commentCount": 0,
       "latestIssueNumber": 10,
-      "timelineCount": 2,
+      "timelineCount": 3,
       "activeIssue": null,
       "votes": {
         "scoreFor": 0,
@@ -195,7 +196,7 @@
         "voterCount": 0
       },
       "createdAt": "2026-12-22T13:43:37Z",
-      "updatedAt": "2026-12-22T13:44:37.824Z"
+      "updatedAt": "2026-12-22T13:48:16.293Z"
     },
     {
       "telegramId": "8864451188",
