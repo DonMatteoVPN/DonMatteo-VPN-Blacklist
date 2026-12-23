@@ -493,6 +493,24 @@
       "lastVisitBumpAt": "2026-12-23T14:57:59.836Z",
       "firstSeenAt": "2026-12-23T14:57:59.836Z",
       "lastSeenAt": "2026-12-23T14:57:59.836Z"
+    },
+    "tg:210912665": {
+      "key": "tg:210912665",
+      "githubLogin": "",
+      "telegramId": "210912665",
+      "username": "bug0ff",
+      "displayName": "bug0ff",
+      "avatarUrl": "https://t.me/i/userpic/320/C5t8n5BMIdNaWF0CfDafmtigPFqjRhxGMcXdLDO_pjg.svg",
+      "methods": [
+        "telegram"
+      ],
+      "visitCount": 1,
+      "activeDays30": [
+        "2026-12-23"
+      ],
+      "lastVisitBumpAt": "2026-12-23T16:43:11.674Z",
+      "firstSeenAt": "2026-12-23T16:43:11.674Z",
+      "lastSeenAt": "2026-12-23T16:43:11.674Z"
     }
   },
   "bans": {}
