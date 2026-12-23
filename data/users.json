@@ -504,13 +504,13 @@
       "methods": [
         "telegram"
       ],
-      "visitCount": 1,
+      "visitCount": 2,
       "activeDays30": [
         "2026-12-23"
       ],
-      "lastVisitBumpAt": "2026-12-23T16:43:11.674Z",
+      "lastVisitBumpAt": "2026-12-23T17:14:11.720Z",
       "firstSeenAt": "2026-12-23T16:43:11.674Z",
-      "lastSeenAt": "2026-12-23T16:43:11.674Z"
+      "lastSeenAt": "2026-12-23T17:14:11.720Z"
     }
   },
   "bans": {}
