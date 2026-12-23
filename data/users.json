@@ -475,6 +475,24 @@
       "lastVisitBumpAt": "2026-12-23T14:06:22.764Z",
       "firstSeenAt": "2026-12-23T14:06:22.764Z",
       "lastSeenAt": "2026-12-23T14:06:22.764Z"
+    },
+    "tg:331806822": {
+      "key": "tg:331806822",
+      "githubLogin": "",
+      "telegramId": "331806822",
+      "username": "dimasco",
+      "displayName": "DimasCo",
+      "avatarUrl": "https://t.me/i/userpic/320/Wz9juMQUKQcymi-E7u8_DPTVSLGZTH67t53L7rsMTTE.svg",
+      "methods": [
+        "telegram"
+      ],
+      "visitCount": 1,
+      "activeDays30": [
+        "2026-12-23"
+      ],
+      "lastVisitBumpAt": "2026-12-23T14:57:59.836Z",
+      "firstSeenAt": "2026-12-23T14:57:59.836Z",
+      "lastSeenAt": "2026-12-23T14:57:59.836Z"
     }
   },
   "bans": {}
