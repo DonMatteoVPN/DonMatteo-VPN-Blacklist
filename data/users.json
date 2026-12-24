@@ -512,6 +512,24 @@
       "lastVisitBumpAt": "2026-12-23T19:46:20.028Z",
       "firstSeenAt": "2026-12-23T16:43:11.674Z",
       "lastSeenAt": "2026-12-23T19:46:20.028Z"
+    },
+    "tg:6304148505": {
+      "key": "tg:6304148505",
+      "githubLogin": "",
+      "telegramId": "6304148505",
+      "username": "sizex",
+      "displayName": "@AzaSize",
+      "avatarUrl": "https://t.me/i/userpic/320/AufRNvniJgkugG5yUVMWB8mKOrDJTEGalUXyuPUotoO7Izu4-LrBzGvZ1Y4MnI99.svg",
+      "methods": [
+        "telegram"
+      ],
+      "visitCount": 1,
+      "activeDays30": [
+        "2026-12-24"
+      ],
+      "lastVisitBumpAt": "2026-12-24T02:47:25.323Z",
+      "firstSeenAt": "2026-12-24T02:47:25.323Z",
+      "lastSeenAt": "2026-12-24T02:47:25.323Z"
     }
   },
   "bans": {}
