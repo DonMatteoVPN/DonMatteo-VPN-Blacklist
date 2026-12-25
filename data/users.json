@@ -7,22 +7,23 @@
       "telegramId": "447355632",
       "username": "DonMatteoRU",
       "displayName": "Дмитрий",
-      "avatarUrl": "https://t.me/i/userpic/320/wULwXLwJceTXVCmsauLaB0UKxUCdODozW50LpLNzf6E.jpg",
+      "avatarUrl": "https://t.me/i/userpic/320/wULwXLwJceTXVCmsauLaB0UKxUCdODozW50LpLNzf6E.svg",
       "methods": [
         "github",
         "telegram"
       ],
-      "visitCount": 47,
+      "visitCount": 48,
       "activeDays30": [
         "2026-12-20",
         "2026-12-21",
         "2026-12-22",
         "2026-12-23",
-        "2026-12-24"
+        "2026-12-24",
+        "2026-12-25"
       ],
-      "lastVisitBumpAt": "2026-12-24T07:20:15.765Z",
+      "lastVisitBumpAt": "2026-12-25T06:51:50.332Z",
       "firstSeenAt": "2026-12-16T11:19:55.625Z",
-      "lastSeenAt": "2026-12-24T07:20:15.765Z"
+      "lastSeenAt": "2026-12-25T06:51:50.332Z"
     },
     "tg:5367956099": {
       "key": "tg:5367956099",
