@@ -534,6 +534,24 @@
       "lastVisitBumpAt": "2026-12-24T02:47:25.323Z",
       "firstSeenAt": "2026-12-24T02:47:25.323Z",
       "lastSeenAt": "2026-12-24T02:47:25.323Z"
+    },
+    "tg:8450618572": {
+      "key": "tg:8450618572",
+      "githubLogin": "",
+      "telegramId": "8450618572",
+      "username": "Z3ff3",
+      "displayName": "︎︎︎︎ ︎︎︎︎ ︎︎ ︎︎ ︎︎︎︎ ︎︎ ︎︎ ︎︎︎︎ ︎︎",
+      "avatarUrl": "https://t.me/i/userpic/320/dYSF2v5lu9UeGXRuxks-M-0-Jt5RCjWOeyzsRf5JbIwd_SIbkE_YBklxuR5VqQTe.svg",
+      "methods": [
+        "telegram"
+      ],
+      "visitCount": 1,
+      "activeDays30": [
+        "2026-12-26"
+      ],
+      "lastVisitBumpAt": "2026-12-26T18:34:38.471Z",
+      "firstSeenAt": "2026-12-26T18:34:38.471Z",
+      "lastSeenAt": "2026-12-26T18:34:38.471Z"
     }
   },
   "bans": {}
