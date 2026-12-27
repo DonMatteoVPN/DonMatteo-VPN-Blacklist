@@ -115,17 +115,18 @@
       "telegramId": "223823683",
       "username": "i3ladik",
       "displayName": "Vladislav",
-      "avatarUrl": "https://t.me/i/userpic/320/Y5my-S8PAssu24pLSnkQQ_5FUXl6nZW52UFCNsIYWkw.svg",
+      "avatarUrl": "https://t.me/i/userpic/320/Y5my-S8PAssu24pLSnkQQ_5FUXl6nZW52UFCNsIYWkw.jpg",
       "methods": [
         "telegram"
       ],
-      "visitCount": 1,
+      "visitCount": 2,
       "activeDays30": [
-        "2026-12-21"
+        "2026-12-21",
+        "2026-12-27"
       ],
-      "lastVisitBumpAt": "2026-12-21T15:59:49.335Z",
+      "lastVisitBumpAt": "2026-12-27T08:26:56.270Z",
       "firstSeenAt": "2026-12-18T15:12:19.556Z",
-      "lastSeenAt": "2026-12-21T15:59:49.335Z"
+      "lastSeenAt": "2026-12-27T08:26:56.270Z"
     },
     "tg:528126853": {
       "key": "tg:528126853",
