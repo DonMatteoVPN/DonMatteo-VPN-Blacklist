@@ -555,6 +555,24 @@
       "lastVisitBumpAt": "2026-12-26T18:34:38.471Z",
       "firstSeenAt": "2026-12-26T18:34:38.471Z",
       "lastSeenAt": "2026-12-26T18:34:38.471Z"
+    },
+    "tg:8086942430": {
+      "key": "tg:8086942430",
+      "githubLogin": "",
+      "telegramId": "8086942430",
+      "username": "",
+      "displayName": "రా మ్",
+      "avatarUrl": "https://t.me/i/userpic/320/jZALrx-WyQx8oZffkutEFLSgRxuEPOQyxjVMaKQCN9HnRiMk1YNvcanSW3p9R5qJ.svg",
+      "methods": [
+        "telegram"
+      ],
+      "visitCount": 1,
+      "activeDays30": [
+        "2026-12-28"
+      ],
+      "lastVisitBumpAt": "2026-12-28T02:57:27.581Z",
+      "firstSeenAt": "2026-12-28T02:57:27.581Z",
+      "lastSeenAt": "2026-12-28T02:57:27.581Z"
     }
   },
   "bans": {}
