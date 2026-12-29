@@ -1,0 +1,161 @@
+ДОСЬЕ НА НАРУШИТЕЛЯ И ДОКАЗАТЕЛЬСТВА ДЛЯ ЧЁРНОГО СПИСКА
+========================================================
+
+1. ДАННЫЕ УЧЁТНОЙ ЗАПИСИ НАРУШИТЕЛЯ ДЛЯ БЛОКИРОВКИ
+---------------------------------------------------------------
+• Имя / ник:              Mad Rheeza
+• Email:                  madrheeza@gmail.com
+• ID в боте:              1009
+• ID в панели:            925
+• Статус аккаунта:        blocked
+• Дата регистрации:       2026-12-28 12:25 UTC
+• Платежи (сводка):       2× platega (400 ₽)
+• Устройства (HWID):
+    - Windows 11 amd64 (INCY 3.9.12, HWID 6D95938B-7BD4-A31F-86E1-2AB63CECD12C)
+    - HONOR DNY-NX9 · Android 17 (INCY, HWID 6BF1C037-D638-726E-99D1-E6C904EAE2AF)
+
+2. ВСЕ IP-АДРЕСА НАРУШИТЕЛЯ (НАШИ НОДЫ И СЕРВЕРЫ ИСКЛЮЧЕНЫ)
+-----------------------------------------------------------------------
+1) 156.240.236.28  [ОСНОВНОЙ IP АТАКИ]
+• Геолокация:          HK Hong Kong
+   • Провайдер / ASN:     AS399077 Tcloudnet
+   • Тип IP:              hosting=True, proxy=False, mobile=False
+   • PTR (rDNS):          отсутствует
+   • Открытые порты:      22, 8787
+   • Shodan InternetDB:   теги=pqc,self-signed · ПО=cpe:/o:canonical:ubuntu_linux, cpe:/a:f5:nginx, cpe:/a:openbsd:openssh:8.9p1
+
+2) 157.173.7.14  [СВЯЗАННЫЙ IP (подключения клиента, не наша нода)]
+• Геолокация:          Germany Frankfurt am Main
+   • Провайдер / ASN:     AS49592 Pipe Networks GmbH
+   • Тип IP:              hosting=True, proxy=True, mobile=False
+   • PTR (rDNS):          отсутствует
+   • Открытые порты:      22, 80, 443
+   • Shodan InternetDB:   теги=mptcp,pqc · ПО=cpe:/a:f5:nginx:1.31.9, cpe:/o:canonical:ubuntu_linux, cpe:/a:openbsd:openssh:9.6p1
+   • Веб-баннер:          :80 http=200 · nginx/1.31.9
+   • Веб-баннер:          :443 https=200 · nginx/1.31.9
+   • TLS :443:          subject= | issuer=C=US, O=Let's Encrypt, CN=YE2 | X509v3 Subject Alternative Name: critical | IP Address:157.173.7.14
+
+3) 45.136.250.221  [СВЯЗАННЫЙ IP (подключения клиента, не наша нода)]
+• Геолокация:          Russia Sochi
+   • Провайдер / ASN:     AS213348 PE Andrey Slesarev
+   • Тип IP:              hosting=False, proxy=False, mobile=False
+   • PTR (rDNS):          отсутствует
+   • Открытые порты:      не обнаружены
+
+3. ЧТО КОНКРЕТНО ДЕЛАЛ НАРУШИТЕЛЬ
+---------------------------------
+• Период (UTC):          2026-12-28 19:32:02 UTC — 2026-12-29 00:09:38 UTC
+• Категория нарушения:   Подбор паролей / брутфорс входа и OAuth2/админ-эндпоинтов (auth_bruteforce)
+• Число нарушений:       656
+• Что смог получить:     УТЕЧКА ПО API (HTTP 200 ×79): получены данные клиентов панели, технические данные системного API, список нод, хосты и SNI/домены, подписки клиентов (shortUuid и ссылки), настройки подписок и провайдеров, профили и ключи Reality / Xray-конфиги и ещё 3. Отклонено запросов: 481. Требуется ротация затронутых ключей/токенов.
+• Применённая защита:    автобан (365d, страйк #3)
+• Основной User-Agent:   curl/7.88.1
+• Детали / причины отказов:
+    - Взлом через токен TP-Ai-Bot (656 запросов, 79 успешных API 200 до отзыва токена)
+    - github state mismatch (11), подбор TinyAuth /api/user/login (68), перебор OAuth2/tokens/backups
+
+ПРИМЕЧАНИЕ О КОНФИДЕНЦИАЛЬНОСТИ:
+  • Из отчёта полностью исключены все наши домены, IP-адреса серверов и VPN-нод,
+    API-ключи, JWT-токены и ссылки подписок.
+
+4. ПРИМЕРЫ ОБЕЗЛИЧЕННЫХ ЗАПРОСОВ ИЗ ЛОГОВ (UTC)
+-----------------------------------------------
+  28/Dec/2026:19:32:03 +0000|156.240.236.28|[panel]|200|GET|/api/users?size=1|curl/7.88.1
+  28/Dec/2026:19:49:04 +0000|156.240.236.28|[panel]|200|GET|/api/system/stats|curl/7.88.1
+  28/Dec/2026:19:49:05 +0000|156.240.236.28|[panel]|200|GET|/api/system/configuration|curl/7.88.1
+  28/Dec/2026:19:49:06 +0000|156.240.236.28|[panel]|200|GET|/api/nodes|curl/7.88.1
+  28/Dec/2026:19:49:07 +0000|156.240.236.28|[panel]|200|GET|/api/subscriptions|curl/7.88.1
+  28/Dec/2026:19:49:09 +0000|156.240.236.28|[panel]|200|GET|/api/hosts|curl/7.88.1
+  28/Dec/2026:19:49:10 +0000|156.240.236.28|[panel]|403|GET|/api/tokens|curl/7.88.1
+  28/Dec/2026:19:50:37 +0000|156.240.236.28|[panel]|200|GET|/api/internal-squads|curl/7.88.1
+  28/Dec/2026:19:50:38 +0000|156.240.236.28|[panel]|200|GET|/api/external-squads|curl/7.88.1
+  28/Dec/2026:19:50:39 +0000|156.240.236.28|[panel]|200|GET|/api/[REDACTED_ID]|curl/7.88.1
+  28/Dec/2026:19:50:40 +0000|156.240.236.28|[panel]|403|GET|/api/remnawave-settings|curl/7.88.1
+  28/Dec/2026:19:50:41 +0000|156.240.236.28|[panel]|200|GET|/api/snippets|curl/7.88.1
+  28/Dec/2026:19:50:44 +0000|156.240.236.28|[panel]|200|GET|/api/users/[ID]|curl/7.88.1
+  28/Dec/2026:19:50:45 +0000|156.240.236.28|[panel]|200|GET|/api/nodes/tags|curl/7.88.1
+  28/Dec/2026:20:37:38 +0000|156.240.236.28|[panel]|500|GET|/api/oauth/url/github|curl/7.88.1
+  28/Dec/2026:20:37:38 +0000|156.240.236.28|[panel]|500|GET|/api/oauth/url/telegram|curl/7.88.1
+  28/Dec/2026:20:37:39 +0000|156.240.236.28|[panel]|500|GET|/api/oauth/url/password|curl/7.88.1
+  28/Dec/2026:20:38:23 +0000|156.240.236.28|[panel]|500|GET|/api/oauth/url/local?redirect_uri=[REDACTED]|curl/7.88.1
+  28/Dec/2026:20:41:30 +0000|156.240.236.28|[panel]|500|GET|/.well-known/jwks.json|curl/7.88.1
+  28/Dec/2026:20:43:52 +0000|156.240.236.28|[panel]|401|POST|/api/user/login|curl/7.88.1
+  28/Dec/2026:20:43:55 +0000|156.240.236.28|[panel]|429|POST|/api/user/login|curl/7.88.1
+  28/Dec/2026:20:46:24 +0000|156.240.236.28|[panel]|500|GET|/api/oauth/url/google?redirect_uri=[REDACTED]|curl/7.88.1
+  28/Dec/2026:20:46:25 +0000|156.240.236.28|[panel]|500|GET|/api/oauth/url/generic?redirect_uri=[REDACTED]|curl/7.88.1
+  28/Dec/2026:20:46:25 +0000|156.240.236.28|[panel]|500|GET|/api/oauth/url/ldap?redirect_uri=[REDACTED]|curl/7.88.1
+  28/Dec/2026:20:46:26 +0000|156.240.236.28|[panel]|500|GET|/api/oauth/url/yandex?redirect_uri=[REDACTED]|curl/7.88.1
+  28/Dec/2026:20:46:27 +0000|156.240.236.28|[panel]|500|GET|/api/oauth/url/discord?redirect_uri=[REDACTED]|curl/7.88.1
+  28/Dec/2026:20:46:52 +0000|156.240.236.28|[panel]|401|GET|/api/system/health|curl/7.88.1
+  28/Dec/2026:21:23:56 +0000|156.240.236.28|[panel]|200|GET|/api/external-squads/[REDACTED_UUID]|curl/7.88.1
+  28/Dec/2026:21:23:56 +0000|156.240.236.28|[panel]|200|GET|/api/hwid/devices|curl/7.88.1
+  28/Dec/2026:21:23:57 +0000|156.240.236.28|[panel]|403|GET|/api/passkeys|curl/7.88.1
+  28/Dec/2026:21:23:58 +0000|156.240.236.28|[panel]|200|GET|/api/hwid/devices/stats|curl/7.88.1
+  28/Dec/2026:21:23:59 +0000|156.240.236.28|[panel]|200|GET|/api/internal-squads/[REDACTED_UUID]|curl/7.88.1
+  28/Dec/2026:21:24:00 +0000|156.240.236.28|[panel]|200|GET|/api/nodes/[REDACTED_UUID]|curl/7.88.1
+  28/Dec/2026:21:24:33 +0000|156.240.236.28|[panel]|200|GET|/api/[REDACTED_ID]|curl/7.88.1
+  28/Dec/2026:21:26:34 +0000|156.240.236.28|[panel]|204|OPTIONS|/api/users|curl/7.88.1
+  28/Dec/2026:21:26:34 +0000|156.240.236.28|[panel]|200|PATCH|/api/users|curl/7.88.1
+  28/Dec/2026:21:27:08 +0000|156.240.236.28|[panel]|403|GET|/api/tokens/|curl/7.88.1
+  28/Dec/2026:21:27:09 +0000|156.240.236.28|[panel]|403|GET|/api/Tokens|curl/7.88.1
+  28/Dec/2026:21:27:10 +0000|156.240.236.28|[panel]|403|GET|/api/TOKENS|curl/7.88.1
+  28/Dec/2026:21:27:14 +0000|156.240.236.28|[panel]|403|POST|/api/tokens|curl/7.88.1
+  28/Dec/2026:21:27:17 +0000|156.240.236.28|[panel]|403|HEAD|/api/tokens|curl/7.88.1
+  28/Dec/2026:21:27:17 +0000|156.240.236.28|[panel]|204|OPTIONS|/api/tokens|curl/7.88.1
+  28/Dec/2026:21:27:45 +0000|156.240.236.28|[panel]|403|GET|/api/remnawave-settings/|curl/7.88.1
+  28/Dec/2026:21:27:46 +0000|156.240.236.28|[panel]|403|GET|/api/Remnawave-Settings|curl/7.88.1
+  28/Dec/2026:21:27:50 +0000|156.240.236.28|[panel]|403|PATCH|/api/remnawave-settings|curl/7.88.1
+  28/Dec/2026:21:27:51 +0000|156.240.236.28|[panel]|401|GET|/api/tokens|curl/7.88.1
+  28/Dec/2026:21:27:52 +0000|156.240.236.28|[panel]|401|GET|/api/remnawave-settings|curl/7.88.1
+  28/Dec/2026:21:29:18 +0000|156.240.236.28|[panel]|200|GET|/api/config-profiles|curl/7.88.1
+  28/Dec/2026:21:29:20 +0000|156.240.236.28|[panel]|200|GET|/api/[REDACTED_ID]|curl/7.88.1
+  28/Dec/2026:21:29:22 +0000|156.240.236.28|[panel]|200|GET|/api/node-plugins|curl/7.88.1
+  28/Dec/2026:21:29:24 +0000|156.240.236.28|[panel]|200|GET|/api/system/stats/nodes|curl/7.88.1
+  28/Dec/2026:21:30:01 +0000|156.240.236.28|[panel]|200|GET|/api/bandwidth-stats/nodes?start=2026-12-01&end=2026-12-28|curl/7.88.1
+  28/Dec/2026:22:12:33 +0000|156.240.236.28|[panel]|403|POST|/api/auth/login|curl/7.88.1
+  28/Dec/2026:22:14:05 +0000|156.240.236.28|[panel]|403|POST|/api/auth/register|curl/7.88.1
+  28/Dec/2026:23:08:54 +0000|156.240.236.28|[panel]|403|GET|/api/sub/[REDACTED_ID]|curl/7.88.1
+  28/Dec/2026:23:08:55 +0000|156.240.236.28|[panel]|403|GET|/api/sub/[REDACTED_ID]|curl/7.88.1
+  28/Dec/2026:23:08:55 +0000|156.240.236.28|[panel]|403|GET|/api/sub/[REDACTED_ID]|curl/7.88.1
+  28/Dec/2026:23:08:56 +0000|156.240.236.28|[panel]|403|GET|/api/sub/[REDACTED_ID]|curl/7.88.1
+  28/Dec/2026:23:38:52 +0000|156.240.236.28|[panel]|403|POST|/api/auth/oauth2/callback|curl/7.88.1
+  28/Dec/2026:23:57:07 +0000|156.240.236.28|[panel]|200|GET|/api/system/stats/http|curl/7.88.1
+  28/Dec/2026:23:57:08 +0000|156.240.236.28|[panel]|200|GET|/api/system/nodes/metrics|curl/7.88.1
+  28/Dec/2026:23:57:09 +0000|156.240.236.28|[panel]|200|GET|/api/system/tools/x25519/generate|curl/7.88.1
+  28/Dec/2026:23:57:09 +0000|156.240.236.28|[panel]|403|GET|/api/tokens/scopes|curl/7.88.1
+  28/Dec/2026:23:57:11 +0000|156.240.236.28|[panel]|200|GET|/api/users/tags|curl/7.88.1
+  28/Dec/2026:23:57:16 +0000|156.240.236.28|[panel]|200|GET|/api/[REDACTED_ID]|curl/7.88.1
+  28/Dec/2026:23:57:16 +0000|156.240.236.28|[panel]|200|GET|/api/node-integrations|curl/7.88.1
+  29/Dec/2026:00:03:31 +0000|156.240.236.28|[panel]|403|GET|/api/backend-tools/swagger-json|curl/7.88.1
+  29/Dec/2026:00:03:31 +0000|156.240.236.28|[panel]|403|GET|/api/backend-tools/swagger|curl/7.88.1
+  29/Dec/2026:00:03:32 +0000|156.240.236.28|[panel]|403|GET|/api/backend-tools/scalar|curl/7.88.1
+  29/Dec/2026:00:03:32 +0000|156.240.236.28|[panel]|403|GET|/api/backend-tools/swagger-json/|curl/7.88.1
+  29/Dec/2026:00:03:33 +0000|156.240.236.28|[panel]|403|GET|/api/backend-tools/swagger.json|curl/7.88.1
+  29/Dec/2026:00:05:39 +0000|156.240.236.28|[panel]|200|GET|/api/keygen|curl/7.88.1
+  29/Dec/2026:00:05:39 +0000|156.240.236.28|[panel]|200|GET|/api/infra-billing/providers|curl/7.88.1
+  28/Dec/2026:19:32:02 +0000|156.240.236.28|[panel]|200|GET|/api/system/health|curl/7.88.1
+  28/Dec/2026:19:49:05 +0000|156.240.236.28|[panel]|404|GET|/api/system/info|curl/7.88.1
+
+5. СВЯЗАННЫЕ АККАУНТЫ И МУЛЬТИАККАУНТЫ (ОБЩИЕ IP / HWID / ПОЧТА)
+----------------------------------------------------------------------------
+• Связанные клиенты по общим внешним IP, HWID и почте не обнаружены.
+
+6. ГОТОВЫЕ ПОЛЯ ДЛЯ ВНЕСЕНИЯ В ЧЁРНЫЙ СПИСОК (VPN-BLACKLIST)
+-------------------------------------------------------------
+• Telegram ID:            (нет — оставьте пустым)
+• Telegram @username:     (нет)
+• Email нарушителя:       madrheeza@gmail.com
+• Категория нарушения:    🛡 Скан нод / DDoS / абуз [scanning]
+
+• Готовый текст в поле «Подробное описание нарушения»:
+  Нарушитель зафиксирован системой защиты сервиса в период 2026-12-28 19:32:02 UTC — 2026-12-29 00:09:38 UTC.
+  • Категория / характер действий: Подбор паролей / брутфорс входа и OAuth2/админ-эндпоинтов (попыток: 656).
+  • Итог проверки воздействия: УТЕЧКА ПО API (HTTP 200 ×79): получены данные клиентов панели, технические данные системного API, список нод, хосты и SNI/домены, подписки клиентов (shortUuid и ссылки), настройки подписок и провайдеров, профили и ключи Reality / Xray-конфиги и ещё 3. Отклонено запросов: 481. Требуется ротация затронутых ключей/токенов.
+  • Учётные данные: ID #1009; Email: madrheeza@gmail.com
+  • Устройства (HWID): Windows 11 amd64 (INCY 3.9.12, HWID 6D95938B-7BD4-A31F-86E1-2AB63CECD12C); HONOR DNY-NX9 · Android 17 (INCY, HWID 6BF1C037-D638-726E-99D1-E6C904EAE2AF)
+  • Платежи нарушителя: 2× platega (400 ₽)
+  • Задействованные внешние IP нарушителя (исключая VPN-узлы сервиса):
+    - 156.240.236.28 | Hong Kong Hong Kong AS399077 Tcloudnet | порты: 22,8787 | теги: pqc,self-signed
+    - 157.173.7.14 | Germany Frankfurt am Main AS49592 Pipe Networks GmbH | порты: 22,80,443 | теги: mptcp,pqc
+    - 45.136.250.221 | Russia Sochi AS213348 PE Andrey Slesarev
+  • Подробные обезличенные логи запросов, OSINT-сводка и доказательства приложены в .txt-файле.
