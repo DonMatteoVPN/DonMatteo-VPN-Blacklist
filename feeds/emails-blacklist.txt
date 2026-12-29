@@ -1,5 +1,5 @@
 # DonMatteo Eco System — VPN Blacklist — Заблокированные Email-адреса
 # Портал и доказательства: https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist
-# Активных email в ЧС: 1 | Обновлено (UTC): 2026-12-29T14:30:10.400Z
+# Активных email в ЧС: 1 | Обновлено (UTC): 2026-12-29T14:30:30.493Z
 # Формат: <email> # ID <telegram_id> — <причина бана>
 madrheeza@gmail.com # Скан нод / DDoS / абуз — Нарушитель зафиксирован системой защиты сервиса в период 2026-12-28 19:32:02 UTC — 2026-12-29 00:09:38 UTC. •…
