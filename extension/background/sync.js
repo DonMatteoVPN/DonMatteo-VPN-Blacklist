@@ -1136,18 +1136,21 @@ function mergeLiveIssuesIntoExtCases(baseCases, liveIssues) {
       try {
         const p = JSON.parse(mData[1]);
         const rawIds = [p.telegramId, ...(Array.isArray(p.telegramIds) ? p.telegramIds : [])];
-        telegramIds = Array.from(new Set(rawIds.map((x) => String(x || '').replace(/\D/g, '')).filter((x) => /^\d{5,15}$/.test(x))));
-        tgId = telegramIds[0] || '';
+        telegramIds = Array.from(new Set(rawIds.map((x) => String(x || '').trim()).filter((x) => /^\d{5,15}$/.test(x))));
         const rawUsers = [p.username, ...(Array.isArray(p.usernames) ? p.usernames : [])];
         usernames = Array.from(new Set(rawUsers.map((u) => String(u || '').replace(/^@+/, '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 64)).filter((u) => u.length >= 3)));
         emails = Array.isArray(p.emails) ? p.emails.map((e) => String(e).trim().toLowerCase()).filter((e) => e.includes('@')) : [];
+        const explicitKey = String(p.caseKey || p.telegramId || '').trim();
+        tgId = telegramIds[0] || (/^(?:email|tg)-[a-z0-9._-]{2,64}$/i.test(explicitKey) ? explicitKey.toLowerCase() : (emails[0] ? `email-${emails[0].split('@')[0].replace(/[^a-z0-9_-]/g, '').slice(0, 18) || 'user'}` : (usernames[0] ? `tg-${usernames[0].toLowerCase()}` : '')));
         if (p.category) category = String(p.category);
         reason = String(p.reason || '').trim();
       } catch {}
     }
     if (!tgId) {
-      const mId = (iss.title || '').match(/\b([0-9]{5,15})\b/) || body.match(/\b([0-9]{5,15})\b/);
+      const sanitizedBody = body.replace(/^Telegram\s*\([^\n]*tg:[0-9]{4,15}[^\n]*$/gim, '').replace(/https?:\/\/\S+/gi, ' ');
+      const mId = (iss.title || '').match(/\b([0-9]{5,15})\b/) || sanitizedBody.match(/(?:Telegram\s*ID|TG\s*ID)\s*[:\n]+\s*`?([0-9]{5,15})`?/i);
       tgId = mId ? mId[1] : '';
+      if (mId && !telegramIds.length) telegramIds = [mId[1]];
     }
     if (!tgId) continue;
 
@@ -1157,7 +1160,7 @@ function mergeLiveIssuesIntoExtCases(baseCases, liveIssues) {
     if (!cur) {
       byId.set(tgId, {
         telegramId: tgId,
-        telegramIds: telegramIds.length ? telegramIds : [tgId],
+        telegramIds,
         usernames,
         emails,
         status: isAppeal ? 'APPEALED' : 'PENDING',

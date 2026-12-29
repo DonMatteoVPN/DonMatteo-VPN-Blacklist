@@ -213,3 +213,87 @@ test('Phase B: zero-hardcode whitelist, Tier 5 acquitted vs pardoned split, reci
   assert.equal(rec.expiresAt, '2027-01-15T00:00:00Z');
   assert.ok(rec.headerTag.includes('Рецидив ×2'), `Expected Рецидив ×2 in headerTag: ${rec.headerTag}`);
 });
+
+test('Live issue merge ignores reporter Telegram ID header when parsing email-only report', () => {
+  const src = fs.readFileSync(path.join(REPO_ROOT, 'site', 'app.js'), 'utf8');
+  const helperStart = src.indexOf('function isSyntheticCaseKey(raw)');
+  const helperEnd = src.indexOf('function formatCasePrimaryTitle');
+  const mergeStart = src.indexOf('function mergeLiveIssuesIntoIndex(liveIssues)');
+  const mergeEnd = src.indexOf('async function loadAllData()');
+  assert.ok(helperStart > 0 && helperEnd > helperStart);
+  assert.ok(mergeStart > 0 && mergeEnd > mergeStart);
+
+  const snippet = `
+    function sanitizeUsername(raw) { return String(raw || '').replace(/^@+/, '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 64); }
+    function buildFolderPath(c, k) { return "evidence/" + c + "/" + k; }
+    function isImageProof() { return false; }
+    function resolveProofUrl(u) { return u; }
+    function dedupeProofRefs(arr) { return Array.from(new Set(arr.filter(Boolean))); }
+    function getCaseReporters(c) { return Array.isArray(c.reporters) ? c.reporters.slice() : []; }
+    function loadOptimisticDeletedIds() { return new Set(); }
+    function loadOptimisticCases() { return {}; }
+    function loadOptimisticVerdicts() { return {}; }
+    function recomputeIndexStatsFromCases(arr) { return arr; }
+    const state = {
+      index: {
+        cases: [{
+          telegramId: 'email-madrheeza-9eef9b4dc2ef',
+          telegramIds: [],
+          usernames: [],
+          emails: ['madrheeza@gmail.com'],
+          status: 'PENDING',
+          category: 'scanning',
+          reporters: ['DonMatteoVPN'],
+          evidence: ['evidence/scanning/email-madrheeza-9eef9b4dc2ef/dossier.txt'],
+          updatedAt: '2026-12-29T09:28:20Z',
+        }],
+        stats: {},
+      },
+      liveOverlays: new Map(),
+    };
+    function parseTelegramIdsInput(raw) {
+      const arr = Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/);
+      return arr.map((x) => String(x || '').replace(/\D/g, '')).filter((x) => /^\d{5,15}$/.test(x));
+    }
+    function parseUsernamesInput(raw) {
+      const arr = Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/);
+      return arr.map((x) => sanitizeUsername(x)).filter(Boolean);
+    }
+    function parseEmailsInput(raw) {
+      return String(raw || '').split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter((x) => x.includes('@'));
+    }
+    ${src.slice(helperStart, helperEnd)}
+    ${src.slice(mergeStart, mergeEnd)}
+    globalThis.__run = (issues) => {
+      mergeLiveIssuesIntoIndex(issues);
+      return state.index.cases;
+    };
+  `;
+  const ctx = vm.createContext({ URL, Set, Map, RegExp, Object, Array, String, Number, Boolean, Math, Date, JSON });
+  vm.runInContext(snippet, ctx);
+  const cases = ctx.__run([{
+    number: 11,
+    title: '[REPORT] Блокировка Email madrheeza@gmail.com',
+    labels: [{ name: 'report' }],
+    user: { login: 'DonMatteoVPN' },
+    created_at: '2026-12-29T09:28:05Z',
+    updated_at: '2026-12-29T09:28:05Z',
+    html_url: 'https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/11',
+    comments: 0,
+    body: "Telegram (Дмитрий, `tg:447355632`) · привязан к GitHub **@DonMatteoVPN**\n\n### 🔴 Жалоба\n<!-- DM_BLACKLIST_DATA {\"type\":\"report\",\"telegramId\":\"email-madrheeza-9eef9b4dc2ef\",\"caseKey\":\"email-madrheeza-9eef9b4dc2ef\",\"telegramIds\":[],\"emails\":[\"madrheeza@gmail.com\"],\"category\":\"scanning\",\"repoFiles\":[\"evidence/scanning/email-madrheeza-9eef9b4dc2ef/dossier.txt\"],\"evidence\":[\"https://raw.githubusercontent.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/main/evidence/scanning/email-madrheeza-9eef9b4dc2ef/dossier.txt\"]} -->",
+  }]);
+  assert.equal(cases.length, 1);
+  assert.equal(cases[0].telegramId, 'email-madrheeza-9eef9b4dc2ef');
+  assert.ok(!cases.some((c) => c.telegramId === '447355632'), 'Author Telegram ID must never create a duplicate case');
+});
+
+test('Hash router and renderThreadPage support synthetic email-* and tg-* case keys', () => {
+  const src = fs.readFileSync(path.join(REPO_ROOT, 'site', 'app.js'), 'utf8');
+  const routeMatch = src.match(/const caseMatch = pathPart\.match\((\/[^;]+\/[a-z]*)\);/);
+  assert.ok(routeMatch, 'caseMatch regex must exist in site/app.js');
+  const re = eval(routeMatch[1]);
+  assert.equal('/case/email-madrheeza-9eef9b4dc2ef'.match(re)?.[1], 'email-madrheeza-9eef9b4dc2ef');
+  assert.equal('/case/tg-evil_user'.match(re)?.[1], 'tg-evil_user');
+  assert.equal('/case/123456789'.match(re)?.[1], '123456789');
+  assert.ok(src.includes('String(c.telegramId).toLowerCase() === String(tgId).toLowerCase()'));
+});

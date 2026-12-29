@@ -1757,7 +1757,7 @@
     const [pathPart, queryPart] = normalized.split('?');
     const qs = new URLSearchParams(queryPart || '');
 
-    const caseMatch = pathPart.match(/^\/case\/(\d{5,15})$/);
+    const caseMatch = pathPart.match(/^\/case\/([0-9]{5,15}|(?:email|tg)-[a-z0-9._-]{2,64})$/i);
     if (caseMatch) { activateView('view-thread', 'feed-ALL', 'feed'); await renderThreadPage(caseMatch[1], false); return; }
 
     const bedItemMatch = pathPart.match(/^\/bedolaga\/(\d{5,15})$/);
@@ -2617,26 +2617,32 @@
       if (!labels.includes('report') && !labels.includes('appeal')) continue;
 
       const body = String(iss.body || '');
-      let tgId = ''; let telegramIds = []; let usernames = []; let emails = []; let category = labels.includes('appeal') ? 'appeals' : 'other'; let reason = ''; let evidence = [];
+      let tgId = ''; let telegramIds = []; let usernames = []; let emails = []; let category = labels.includes('appeal') ? 'appeals' : 'other'; let reason = ''; let evidence = []; let folderOverride = '';
       const mData = body.match(/<!--\s*DM_BLACKLIST_DATA\s*([\s\S]*?)\s*-->/);
       if (mData) {
         try {
           const p = JSON.parse(mData[1]);
           telegramIds = parseTelegramIdsInput([p.telegramId, ...(Array.isArray(p.telegramIds) ? p.telegramIds : [])]);
-          tgId = telegramIds[0] || '';
           usernames = parseUsernamesInput([p.username, ...(Array.isArray(p.usernames) ? p.usernames : [])]);
-          emails = parseEmailsInput((p.emails || []).join(','));
+          emails = parseEmailsInput((p.emails || p.email || []).join ? (p.emails || []).join(',') : String(p.emails || p.email || ''));
+          const explicitKey = String(p.caseKey || p.telegramId || '').trim();
+          tgId = telegramIds[0] || (isSyntheticCaseKey(explicitKey) ? explicitKey.toLowerCase() : computeSyntheticCaseKey({ emails, usernames }));
           if (p.category) category = String(p.category);
+          if (p.evidenceFolder && /^evidence\//.test(String(p.evidenceFolder))) folderOverride = String(p.evidenceFolder).trim();
           reason = String(p.reason || '').trim();
-          evidence = Array.from(new Set([...(p.repoFiles || []), ...(p.evidence || [])].filter(Boolean)));
+          const rawEv = (Array.isArray(p.repoFiles) && p.repoFiles.length) ? p.repoFiles : (Array.isArray(p.evidence) ? p.evidence : []);
+          evidence = dedupeProofRefs ? dedupeProofRefs(rawEv) : Array.from(new Set(rawEv.filter(Boolean)));
         } catch {}
       }
       if (!tgId) {
-        const mId = (iss.title || '').match(/\b([0-9]{5,15})\b/) || body.match(/\b([0-9]{5,15})\b/);
-        tgId = mId ? mId[1] : '';
+        const sanitizedBody = body
+          .replace(/^Telegram\s*\([^\n]*tg:[0-9]{4,15}[^\n]*$/gim, '')
+          .replace(/https?:\/\/\S+/gi, ' ');
+        const mId = (iss.title || '').match(/\b([0-9]{5,15})\b/) || sanitizedBody.match(/(?:Telegram\s*ID|TG\s*ID)\s*[:\n]+\s*`?([0-9]{5,15})`?/i);
+        tgId = mId ? mId[1] : computeSyntheticCaseKey({ emails, usernames });
+        if (mId && !telegramIds.length) telegramIds = [mId[1]];
       }
       if (!tgId || deletedSet.has(tgId)) continue;
-      if (!telegramIds.length) telegramIds = [tgId];
 
       const isAppeal = labels.includes('appeal') || /^\[APPEAL\]/i.test(iss.title || '');
       const reporter = iss.user?.login || 'DonMatteoVPN';
@@ -2654,7 +2660,7 @@
           author: reporter,
           reporters: [reporter],
           reporterCount: 1,
-          evidenceFolder: buildFolderPath(category, tgId, usernames[0] || ''),
+          evidenceFolder: folderOverride || buildFolderPath(category, tgId, usernames[0] || ''),
           summary: reason || (iss.title || '').replace(/^\[(REPORT|APPEAL)\]\s*/i, '').slice(0, 280),
           evidence,
           evidenceCount: evidence.length || (body.match(/https?:\/\/[^\s)>\"']+/g) || []).length,
@@ -2884,7 +2890,8 @@
       const cIds = getCaseTelegramIds(c).map((x) => String(x)).filter((x) => !whitelistSet.has(x));
       if (c.status === 'BANNED' || (c.status === 'APPEALED' && c.appealFromStatus !== 'TIER3')) {
         for (const oneId of cIds) dmActiveBanIds.add(oneId);
-        if (cIds.length > 0) {
+        const hasSynthetic = isSyntheticCaseKey(c.telegramId);
+        if (cIds.length > 0 || hasSynthetic) {
           for (const em of (c.emails || [])) {
             const cleanEm = String(em || '').trim().toLowerCase();
             if (cleanEm) activeEmailSet.add(cleanEm);
@@ -4207,13 +4214,13 @@
     state.activeCaseId = String(tgId || '');
     state.activeIsExternalRoute = Boolean(isExternalRoute);
     state.inlineProofFiles = [];
+    const liveEntry = (state.index.cases || []).find((c) => String(c.telegramId).toLowerCase() === String(tgId).toLowerCase() || getCaseTelegramIds(c).includes(String(tgId)))
+      || Object.values(loadOptimisticCases()).find((c) => String(c.telegramId).toLowerCase() === String(tgId).toLowerCase() || getCaseTelegramIds(c).includes(String(tgId))) || null;
+    const breadcrumbLabel = liveEntry ? formatCasePrimaryTitle(liveEntry) : (isSyntheticCaseKey(tgId) ? `Кейс ${tgId}` : `ID ${tgId}`);
     $('threadBreadcrumb').textContent = isExternalRoute
       ? `Внешние базы / Telegram ID ${tgId}`
-      : `Лента жалоб / Досье ID ${tgId}`;
+      : `Лента жалоб / ${breadcrumbLabel}`;
     wrap.innerHTML = '<div class="empty-card">Загрузка карточки, доказательств и истории...</div>';
-
-    const liveEntry = (state.index.cases || []).find((c) => getCaseTelegramIds(c).includes(String(tgId)))
-      || Object.values(loadOptimisticCases()).find((c) => getCaseTelegramIds(c).includes(String(tgId))) || null;
     const canonicalId = liveEntry ? String(liveEntry.telegramId) : String(tgId);
     state.activeCaseId = canonicalId;
     const extInfo = state.externalMap.get(String(tgId)) || state.externalMap.get(canonicalId) || null;
