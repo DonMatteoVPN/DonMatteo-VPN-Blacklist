@@ -1,12 +1,12 @@
 # Досье нарушителя — Email `madrheeza@gmail.com`
 
-- **Статус:** `PENDING`
+- **Статус:** `BANNED`
 - **Категория:** Скан нод / DDoS / абуз (`scanning`)
 - **Username:** не указан
 - **Email:** madrheeza@gmail.com
 - **Пожаловались (1):** @DonMatteoVPN
 - **Карточка на форуме:** https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist/#/case/email-madrheeza-9eef9b4dc2ef
-- **Обновлено:** 2026-12-29T14:29:40.178Z
+- **Обновлено:** 2026-12-29T14:29:48.030Z
 
 ## Описание
 Нарушитель зафиксирован системой защиты сервиса в период 2026-12-28 19:32:02 UTC — 2026-12-29 00:09:38 UTC.
@@ -36,3 +36,4 @@
   - 157.173.7.14 | Germany Frankfurt am Main AS49592 Pipe Networks GmbH | порты: 22,80,443 | теги: mptcp,pqc
   - 45.136.250.221 | Russia Sochi AS213348 PE Andrey Slesarev
 • Подробные обезличенные логи запросов, OSINT-сводка и доказательства приложены в .txt-файле.
+- **2026-12-29T14:29:48.030Z** — `ADMIN_BANNED` (@DonMatteoVPN): Подбор паролей / брутфорс

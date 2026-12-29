@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-29T14:29:40.284Z",
+  "generatedAt": "2026-12-29T14:30:10.400Z",
   "stats": {
     "totalCases": 5,
-    "banned": 4,
-    "pending": 1,
+    "banned": 5,
+    "pending": 0,
     "appealed": 0,
     "unbanned": 0,
     "rejected": 0,
@@ -25,7 +25,7 @@
     "tempBanCount": 0,
     "recidivistCount": 0,
     "quarantinedSourcesCount": 0,
-    "emailsCount": 0,
+    "emailsCount": 1,
     "quorumMode": "dynamic",
     "effectiveBanQuorum": 4,
     "effectiveAppealQuorum": 5,
@@ -133,8 +133,8 @@
       "emails": [
         "madrheeza@gmail.com"
       ],
-      "status": "PENDING",
-      "hadPastBan": false,
+      "status": "BANNED",
+      "hadPastBan": true,
       "unbanReasonType": null,
       "expiresAt": null,
       "revoteRound": 0,
@@ -142,7 +142,7 @@
       "tier3ExpiresAt": null,
       "tier3Reason": null,
       "appealFromStatus": null,
-      "banCount": 0,
+      "banCount": 1,
       "isRecidivist": false,
       "inBedolagaUpstream": false,
       "externalSources": [],
@@ -155,29 +155,26 @@
       "reporterCount": 1,
       "evidenceFolder": "evidence/scanning/email-madrheeza-9eef9b4dc2ef",
       "summary": "Нарушитель зафиксирован системой защиты сервиса в период 2026-12-28 19:32:02 UTC — 2026-12-29 00:09:38 UTC.\n• Категория / характер действий: Подбор паролей / брутфорс входа и OAuth2/админ-эндпоинтов (попыток: 656).\n• Итог проверки воздействия: УТЕЧКА ПО API (HTTP 200 ×79): получе",
-      "lastVerdict": null,
+      "lastVerdict": {
+        "type": "ADMIN_BANNED",
+        "actor": "DonMatteoVPN",
+        "at": "2026-12-29T14:29:48.030Z",
+        "note": "Подбор паролей / брутфорс"
+      },
       "evidenceCount": 1,
       "lastProofAt": null,
       "previewImages": [],
       "commentCount": 0,
       "latestIssueNumber": 12,
-      "timelineCount": 1,
-      "activeIssue": {
-        "number": 12,
-        "type": "report",
-        "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/12",
-        "author": "DonMatteoVPN",
-        "authorEligible": true,
-        "createdAt": "2026-12-29T14:29:04Z",
-        "expiresAt": "2026-12-31T14:29:04.000Z"
-      },
+      "timelineCount": 2,
+      "activeIssue": null,
       "votes": {
         "scoreFor": 0,
         "scoreAgainst": 0,
         "voterCount": 0
       },
       "createdAt": "2026-12-29T14:29:04Z",
-      "updatedAt": "2026-12-29T14:29:40.178Z"
+      "updatedAt": "2026-12-29T14:29:48.030Z"
     },
     {
       "telegramId": "8734952704",

@@ -56,7 +56,8 @@
     }
   ],
   "notifiedKeys": [
-    "report:email-madrheeza-9eef9b4dc2ef:2026-12-29T14:29:04Z"
+    "report:email-madrheeza-9eef9b4dc2ef:2026-12-29T14:29:04Z",
+    "banned:email-madrheeza-9eef9b4dc2ef:2026-12-29T14:29:48.030Z"
   ],
   "banCount": 1,
   "hadPastBan": true,

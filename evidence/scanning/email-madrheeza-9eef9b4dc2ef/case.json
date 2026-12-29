@@ -5,7 +5,7 @@
   "emails": [
     "madrheeza@gmail.com"
   ],
-  "status": "PENDING",
+  "status": "BANNED",
   "category": "scanning",
   "author": "DonMatteoVPN",
   "reporters": [
@@ -21,15 +21,7 @@
   "bedolagaReason": "",
   "externalSources": [],
   "latestIssueNumber": 12,
-  "activeIssue": {
-    "number": 12,
-    "type": "report",
-    "url": "https://github.com/DonMatteoVPN/DonMatteo-VPN-Blacklist/issues/12",
-    "author": "DonMatteoVPN",
-    "authorEligible": true,
-    "createdAt": "2026-12-29T14:29:04Z",
-    "expiresAt": "2026-12-31T14:29:04.000Z"
-  },
+  "activeIssue": null,
   "commentCount": 0,
   "votes": {
     "scoreFor": 0,
@@ -37,7 +29,7 @@
     "voters": []
   },
   "createdAt": "2026-12-29T14:29:04Z",
-  "updatedAt": "2026-12-29T14:29:40.178Z",
+  "updatedAt": "2026-12-29T14:29:48.030Z",
   "timeline": [
     {
       "eventKey": "report-open-12",
@@ -51,6 +43,38 @@
       "evidence": [
         "evidence/scanning/email-madrheeza-9eef9b4dc2ef/20261229142902_dossier-ban-156.240.236.28.txt"
       ]
+    },
+    {
+      "eventKey": "tg-staff-1798554588030",
+      "type": "ADMIN_BANNED",
+      "at": "2026-12-29T14:29:48.030Z",
+      "actor": "DonMatteoVPN",
+      "note": "Подбор паролей / брутфорс",
+      "unbanReasonType": null,
+      "expiresAt": null,
+      "tier3ExpiresAt": null
     }
-  ]
+  ],
+  "notifiedKeys": [
+    "report:email-madrheeza-9eef9b4dc2ef:2026-12-29T14:29:04Z"
+  ],
+  "banCount": 1,
+  "hadPastBan": true,
+  "isRecidivist": false,
+  "unbanReasonType": null,
+  "nextRevoteAt": null,
+  "tier3ExpiresAt": null,
+  "tier3Reason": null,
+  "appealFromStatus": null,
+  "expiresAt": null,
+  "lastVerdict": {
+    "eventKey": "tg-staff-1798554588030",
+    "type": "ADMIN_BANNED",
+    "at": "2026-12-29T14:29:48.030Z",
+    "actor": "DonMatteoVPN",
+    "note": "Подбор паролей / брутфорс",
+    "unbanReasonType": null,
+    "expiresAt": null,
+    "tier3ExpiresAt": null
+  }
 }
