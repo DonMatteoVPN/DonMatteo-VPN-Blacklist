@@ -152,29 +152,74 @@ function normalizeUsernamesList(raw) {
   return out;
 }
 
+function isSyntheticCaseKey(raw) {
+  return /^(?:email|tg)-[a-z0-9._-]{2,64}$/i.test(String(raw || '').trim());
+}
+
+function isValidCaseKey(raw) {
+  const clean = String(raw || '').trim();
+  return /^\d{5,15}$/.test(clean) || isSyntheticCaseKey(clean);
+}
+
+function fnv1aHex(str) {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i += 1) {
+    const ch = s.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= (ch + i) & 0xff;
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+  }
+  return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0').slice(0, 4);
+}
+
+function computeSyntheticCaseKey({ emails = [], usernames = [] } = {}) {
+  const cleanEmails = normalizeEmailList(emails);
+  if (cleanEmails.length) {
+    const primary = cleanEmails[0];
+    const localSlug = primary.split('@')[0].replace(/[^a-z0-9_-]/g, '').slice(0, 18) || 'user';
+    return `email-${localSlug}-${fnv1aHex(primary)}`;
+  }
+  const cleanUsers = normalizeUsernamesList(usernames);
+  if (cleanUsers.length) {
+    return `tg-${cleanUsers[0].toLowerCase().slice(0, 40)}`;
+  }
+  return '';
+}
+
 function getCaseAllTelegramIds(caseObj) {
   if (!caseObj) return [];
   return normalizeTelegramIdsList([caseObj.telegramId, ...(Array.isArray(caseObj.telegramIds) ? caseObj.telegramIds : [])]);
 }
 
-function findExistingCaseByAnyId(idList) {
-  const wanted = new Set(normalizeTelegramIdsList(idList));
-  if (!wanted.size) return null;
-  for (const id of wanted) {
-    const direct = loadCase(id);
+function findExistingCaseByAnyId(idList, { emails = [], usernames = [] } = {}) {
+  const rawArr = Array.isArray(idList) ? idList : String(idList || '').split(/[\s,;]+/);
+  const directKeys = rawArr.map((x) => String(x || '').trim()).filter((x) => isValidCaseKey(x));
+  for (const dk of directKeys) {
+    const direct = loadCase(dk);
     if (direct) return direct;
   }
+  const wanted = new Set(normalizeTelegramIdsList(idList));
+  const wantEmails = new Set(normalizeEmailList(emails));
+  const wantUsers = new Set(normalizeUsernamesList(usernames).map((u) => u.toLowerCase()));
+  if (!wanted.size && !wantEmails.size && !wantUsers.size) return null;
+
   for (const f of fs.readdirSync(CASES_DIR).filter((x) => x.endsWith('.json'))) {
     const c = readJson(path.join(CASES_DIR, f), null);
     if (!c || !c.telegramId) continue;
     const cIds = getCaseAllTelegramIds(c);
-    if (cIds.some((id) => wanted.has(id))) return c;
+    if (wanted.size && cIds.some((id) => wanted.has(id))) return c;
+    if (wantEmails.size && normalizeEmailList(c.emails || []).some((e) => wantEmails.has(e))) return c;
+    if (!wanted.size && !wantEmails.size && wantUsers.size && normalizeUsernamesList(c.usernames || []).some((u) => wantUsers.has(u.toLowerCase()))) return c;
   }
   return null;
 }
 
 function eraseCaseCompletelyFromDisk(tgId, caseObj) {
-  const primaryId = String(caseObj?.telegramId || tgId || '').replace(/\D/g, '');
+  const rawPrimary = String(caseObj?.telegramId || tgId || '').trim();
+  const primaryId = /^\d{5,15}$/.test(rawPrimary) ? rawPrimary : (isSyntheticCaseKey(rawPrimary) ? rawPrimary : rawPrimary.replace(/\D/g, ''));
   if (primaryId) {
     const p = path.join(CASES_DIR, `${primaryId}.json`);
     if (fs.existsSync(p)) fs.rmSync(p, { force: true });
@@ -532,14 +577,17 @@ function parseIssuePayload(issue) {
       const parsed = JSON.parse(markerMatch[1]);
       const allIds = normalizeTelegramIdsList([parsed?.telegramId, ...(Array.isArray(parsed?.telegramIds) ? parsed.telegramIds : [])]);
       const allUsers = normalizeUsernamesList([parsed?.username, ...(Array.isArray(parsed?.usernames) ? parsed.usernames : [])]);
-      if (parsed && allIds.length) {
+      const allEmails = normalizeEmailList(parsed?.emails || parsed?.email || []);
+      const explicitKey = String(parsed?.caseKey || parsed?.telegramId || '').trim();
+      const caseKey = allIds[0] || (isSyntheticCaseKey(explicitKey) ? explicitKey.toLowerCase() : computeSyntheticCaseKey({ emails: allEmails, usernames: allUsers }));
+      if (parsed && (allIds.length || allEmails.length || allUsers.length)) {
         return {
           type: parsed.type === 'appeal' ? 'appeal' : 'report',
-          telegramId: allIds[0],
+          telegramId: caseKey,
           telegramIds: allIds,
           username: allUsers[0] || '',
           usernames: allUsers,
-          emails: normalizeEmailList(parsed.emails || parsed.email || []),
+          emails: allEmails,
           category: sanitizeCategory(parsed.category || 'other'),
           reason: String(parsed.reason || '').trim(),
           evidence: Array.isArray(parsed.evidence) ? parsed.evidence.map((e) => String(e).trim()).filter(Boolean) : [],
@@ -556,12 +604,17 @@ function parseIssuePayload(issue) {
   const catMatch = body.match(/(?:Категория|Category)\s*\n+([^\n]+)/i);
   const reasonMatch = body.match(/(?:Описание|Причина|Reason|Контрдоказательства)\s*\n+([\s\S]*?)(?:\n### |\n<!--|$)/i);
   const urls = Array.from(new Set((body.match(/https?:\/\/[^\s)>"']+/g) || [])));
+  const fbUser = sanitizeUsername(userMatch ? userMatch[1] : '');
+  const fbEmails = normalizeEmailList((body.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || []));
+  const fbKey = idMatch ? idMatch[1] : computeSyntheticCaseKey({ emails: fbEmails, usernames: fbUser ? [fbUser] : [] });
 
   return {
     type: isAppeal ? 'appeal' : 'report',
-    telegramId: idMatch ? idMatch[1] : '',
-    username: sanitizeUsername(userMatch ? userMatch[1] : ''),
-    emails: normalizeEmailList((body.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || [])),
+    telegramId: fbKey,
+    telegramIds: idMatch ? [idMatch[1]] : [],
+    username: fbUser,
+    usernames: fbUser ? [fbUser] : [],
+    emails: fbEmails,
     category: sanitizeCategory(catMatch ? catMatch[1].trim() : 'other'),
     reason: reasonMatch ? reasonMatch[1].trim() : body.slice(0, 600).trim(),
     evidence: urls,
@@ -644,7 +697,7 @@ function writeFolderDossier(caseObj) {
 
   const localFiles = fs.readdirSync(folderAbs).filter((f) => f !== 'README.md' && f !== 'case.json').sort();
   const mdLines = [
-    `# Досье нарушителя — Telegram ID \`${caseObj.telegramId}\``,
+    `# Досье нарушителя — ${isSyntheticCaseKey(caseObj.telegramId) && (caseObj.emails || []).length ? `Email \`${caseObj.emails[0]}\`` : `Telegram ID \`${caseObj.telegramId}\``}`,
     '',
     `- **Статус:** \`${caseObj.status}\``,
     `- **Категория:** ${getCategoryLabel(caseObj.category)} (\`${caseObj.category}\`)`,
@@ -843,7 +896,7 @@ async function handleClosedIssueReopenIfRequested() {
 
     const parsed = parseIssuePayload(iss);
     const tgId = parsed.telegramId;
-    if (!/^\d{5,15}$/.test(tgId)) return;
+    if (!isValidCaseKey(tgId)) return;
 
     // Reopen the GitHub issue so processOpenIssues() tracks it live
     await ghApi(`/repos/${REPOSITORY}/issues/${EVENT_ISSUE_NUMBER}`, {
@@ -893,8 +946,8 @@ async function handleClosedIssueProofAdditionsIfAny() {
     if (!labels.includes('report') && !labels.includes('appeal')) return;
     const parsed = parseIssuePayload(iss);
     const tgId = parsed.telegramId;
-    if (!/^\d{5,15}$/.test(tgId)) return;
-    const caseObj = findExistingCaseByAnyId(parsed.telegramIds && parsed.telegramIds.length ? parsed.telegramIds : [tgId]);
+    if (!isValidCaseKey(tgId)) return;
+    const caseObj = findExistingCaseByAnyId(parsed.telegramIds && parsed.telegramIds.length ? parsed.telegramIds : [tgId], { emails: parsed.emails, usernames: parsed.usernames });
     if (!caseObj) return;
     const { proofAdditions, commentCount } = await inspectIssueComments(EVENT_ISSUE_NUMBER);
     let changed = caseObj.commentCount !== commentCount;
@@ -986,8 +1039,8 @@ async function processOpenIssues() {
     if (!labels.includes('report') && !labels.includes('appeal')) continue;
 
     const parsed = parseIssuePayload(issue);
-    if (!/^\d{5,15}$/.test(parsed.telegramId)) {
-      await finalizeIssue(issue.number, 'status:invalid', '⚠️ **Автоматический отказ:** не указан корректный числовой Telegram ID (5–15 цифр).');
+    if (!isValidCaseKey(parsed.telegramId)) {
+      await finalizeIssue(issue.number, 'status:invalid', '⚠️ **Автоматический отказ:** не указан Telegram ID (5–15 цифр), Email или @username нарушителя.');
       continue;
     }
 
@@ -995,16 +1048,16 @@ async function processOpenIssues() {
     const createdMs = Date.parse(issue.created_at || '') || now;
     const reporter = issue.user?.login || 'unknown';
     const reporterAge = await getUserAccountAgeDays(reporter);
-    const extInfo = externalMap.get(tgId) || null;
+    const extInfo = /^\d{5,15}$/.test(tgId) ? (externalMap.get(tgId) || null) : null;
     const inBedolaga = Boolean(extInfo && extInfo.sources.some((s) => s.id === 'bedolaga'));
 
-    let caseObj = findExistingCaseByAnyId(parsed.telegramIds && parsed.telegramIds.length ? parsed.telegramIds : [tgId]);
+    let caseObj = findExistingCaseByAnyId(parsed.telegramIds && parsed.telegramIds.length ? parsed.telegramIds : [tgId], { emails: parsed.emails, usernames: parsed.usernames });
     const beforeCaseSnapshot = caseObj ? JSON.stringify({ ...caseObj, updatedAt: '' }) : '';
     if (!caseObj) {
       const initCat = parsed.type === 'appeal' ? 'appeals' : parsed.category;
       caseObj = {
         telegramId: tgId,
-        telegramIds: normalizeTelegramIdsList([tgId, ...(parsed.telegramIds || [])]),
+        telegramIds: normalizeTelegramIdsList([...(isSyntheticCaseKey(tgId) ? [] : [tgId]), ...(parsed.telegramIds || [])]),
         usernames: normalizeUsernamesList([parsed.username, ...(parsed.usernames || [])]),
         emails: normalizeEmailList(parsed.emails || []),
         status: parsed.type === 'appeal' && extInfo ? 'APPEALED' : 'PENDING',
@@ -1031,7 +1084,7 @@ async function processOpenIssues() {
     caseObj.inBedolagaUpstream = inBedolaga;
     caseObj.externalSources = extInfo ? extInfo.sources : [];
     if (extInfo) caseObj.bedolagaReason = extInfo.reason;
-    caseObj.telegramIds = normalizeTelegramIdsList([caseObj.telegramId, ...(caseObj.telegramIds || []), ...(parsed.telegramIds || [])]);
+    caseObj.telegramIds = normalizeTelegramIdsList([...(isSyntheticCaseKey(caseObj.telegramId) ? [] : [caseObj.telegramId]), ...(caseObj.telegramIds || []), ...(parsed.telegramIds || [])]);
     caseObj.usernames = normalizeUsernamesList([...(caseObj.usernames || []), parsed.username, ...(parsed.usernames || [])]);
     caseObj.emails = normalizeEmailList([...(caseObj.emails || []), ...(parsed.emails || [])]);
     if (!caseObj.evidenceFolder) {
@@ -1712,6 +1765,7 @@ function rebuildFeedsAndIndex() {
 
   const bannedEmailLines = [];
   const seenBannedEmails = new Set();
+  const nonTgBannedCases = [];
   for (const id of verifiedSorted) {
     const c = activeBannedMap.get(id);
     const reason = buildCaseReasonLine(c);
@@ -1719,6 +1773,17 @@ function rebuildFeedsAndIndex() {
       if (seenBannedEmails.has(em)) continue;
       seenBannedEmails.add(em);
       bannedEmailLines.push(`${em} # ID ${id} — ${reason}`);
+    }
+  }
+  for (const c of activeBanned) {
+    const cIds = getCaseAllTelegramIds(c);
+    if (cIds.length > 0) continue;
+    nonTgBannedCases.push(c);
+    const reason = buildCaseReasonLine(c);
+    for (const em of normalizeEmailList(c.emails || [])) {
+      if (seenBannedEmails.has(em)) continue;
+      seenBannedEmails.add(em);
+      bannedEmailLines.push(`${em} # ${reason}`);
     }
   }
   bannedEmailLines.sort();
@@ -1955,6 +2020,35 @@ function rebuildFeedsAndIndex() {
         updatedAt: externalSyncedAt || nowIso,
       });
     }
+  }
+
+  for (const c of nonTgBannedCases) {
+    const cEmails = normalizeEmailList(c.emails || []);
+    if (!cEmails.length && !(c.usernames || []).length) continue;
+    richEntries.push({
+      telegramId: null,
+      caseKey: c.telegramId,
+      usernames: c.usernames || [],
+      emails: cEmails,
+      status: c.status,
+      trustTier: 'verified',
+      sourceCount: 1,
+      consensus: false,
+      reporters: c.reporters || [c.author || 'DonMatteoVPN'],
+      reporterCount: (c.reporters || [c.author || 'DonMatteoVPN']).length,
+      source: 'donmatteo',
+      sources: ['DonMatteo Eco System'],
+      inDonMatteo: true,
+      inBedolaga: false,
+      category: c.category || 'other',
+      categoryLabel: getCategoryLabel(c.category),
+      reason: buildCaseReasonLine(c),
+      externalReason: null,
+      evidenceCount: (c.evidence || []).length,
+      evidenceFolder: c.evidenceFolder || null,
+      caseUrl: `${cleanPagesUrl}/#/case/${c.telegramId}`,
+      updatedAt: c.updatedAt || nowIso,
+    });
   }
 
   const rawBase = `https://raw.githubusercontent.com/${REPOSITORY}/refs/heads/main`;

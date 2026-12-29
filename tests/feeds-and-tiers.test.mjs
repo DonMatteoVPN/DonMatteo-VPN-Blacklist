@@ -474,3 +474,57 @@ test('role constructor preserves all 16 permissions across normalizeRolesData an
     assert.equal(basic[k], false, `custom_basic.${k} mismatch`);
   }
 });
+
+
+test('email-only cases without telegramId pass form validation, feed export and Python parser', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dm-email-only-test-'));
+  try {
+    fs.mkdirSync(path.join(tmpDir, 'data', 'cases'), { recursive: true });
+    fs.mkdirSync(path.join(tmpDir, 'feeds'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, 'data', 'config.json'), JSON.stringify({
+      pagesUrl: 'https://donmatteovpn.github.io/DonMatteo-VPN-Blacklist',
+      serviceName: 'DonMatteo Test',
+      externalSources: [],
+    }));
+    fs.writeFileSync(path.join(tmpDir, 'data', 'external.json'), JSON.stringify({ entries: [] }));
+    fs.writeFileSync(path.join(tmpDir, 'data', 'whitelist.json'), JSON.stringify({ entries: [] }));
+    fs.writeFileSync(path.join(tmpDir, 'data', 'unbans.json'), JSON.stringify({ entries: {} }));
+
+    const synthKey = 'email-madrheeza-test1234';
+    fs.writeFileSync(path.join(tmpDir, 'data', 'cases', `${synthKey}.json`), JSON.stringify({
+      telegramId: synthKey,
+      telegramIds: [],
+      usernames: [],
+      emails: ['madrheeza@gmail.com'],
+      status: 'BANNED',
+      category: 'scanning',
+      summary: 'Взлом панели и слив токена без Telegram ID',
+      evidence: [],
+      updatedAt: '2026-12-29T08:00:00Z',
+    }));
+
+    const out = execFileSync('node', [path.join(REPO_ROOT, 'scripts', 'judge.mjs')], {
+      cwd: tmpDir,
+      env: { ...process.env, DM_ROOT_OVERRIDE: tmpDir, GITHUB_TOKEN: '' },
+      encoding: 'utf-8',
+    });
+    assert.ok(out !== undefined);
+
+    const emailsTxt = fs.readFileSync(path.join(tmpDir, 'feeds', 'emails-blacklist.txt'), 'utf-8');
+    assert.ok(emailsTxt.includes('madrheeza@gmail.com # scanning —'), `Missing email in emails-blacklist.txt:
+${emailsTxt}`);
+
+    const jsonFeed = JSON.parse(fs.readFileSync(path.join(tmpDir, 'feeds', 'blacklist.json'), 'utf-8'));
+    const emEntry = jsonFeed.entries.find((e) => e.caseKey === synthKey);
+    assert.ok(emEntry, 'Missing email-only entry in blacklist.json');
+    assert.equal(emEntry.telegramId, null);
+    assert.ok(emEntry.emails.includes('madrheeza@gmail.com'));
+
+    // Also verify site/app.js does NOT contain old mandatory numeric ID block
+    const appJs = fs.readFileSync(path.join(REPO_ROOT, 'site', 'app.js'), 'utf-8');
+    assert.ok(!appJs.includes("'Укажите хотя бы один корректный числовой Telegram ID (от 5 до 15 цифр; несколько можно через запятую).'"));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

@@ -561,6 +561,66 @@
     return { id: catId || 'other', icon: '📎', label: catId || 'Другое' };
   }
 
+  function isSyntheticCaseKey(raw) {
+    return /^(?:email|tg)-[a-z0-9._-]{2,64}$/i.test(String(raw || '').trim());
+  }
+
+  function isValidCaseKey(raw) {
+    const clean = String(raw || '').trim();
+    return /^\d{5,15}$/.test(clean) || isSyntheticCaseKey(clean);
+  }
+
+  function fnv1aHex(str) {
+    let h1 = 0x811c9dc5;
+    let h2 = 0x01000193;
+    const s = String(str || '');
+    for (let i = 0; i < s.length; i += 1) {
+      const ch = s.charCodeAt(i);
+      h1 ^= ch;
+      h1 = Math.imul(h1, 0x01000193) >>> 0;
+      h2 ^= (ch + i) & 0xff;
+      h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+    }
+    return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0').slice(0, 4);
+  }
+
+  function computeSyntheticCaseKey({ emails = [], usernames = [] } = {}) {
+    const cleanEmails = Array.isArray(emails) ? emails.map((e) => String(e || '').trim().toLowerCase()).filter(Boolean) : [];
+    if (cleanEmails.length) {
+      const primary = cleanEmails[0];
+      const localSlug = primary.split('@')[0].replace(/[^a-z0-9_-]/g, '').slice(0, 18) || 'user';
+      return `email-${localSlug}-${fnv1aHex(primary)}`;
+    }
+    const cleanUsers = Array.isArray(usernames) ? usernames.map((u) => sanitizeUsername(u).toLowerCase()).filter(Boolean) : [];
+    if (cleanUsers.length) {
+      return `tg-${cleanUsers[0].slice(0, 40)}`;
+    }
+    return '';
+  }
+
+  function formatCasePrimaryTitle(c, { htmlMode = false } = {}) {
+    const ids = getCaseTelegramIds(c);
+    const key = String(c?.telegramId || '');
+    if (ids.length) {
+      if (!htmlMode) return `Telegram ID ${ids[0]}`;
+      const extraIds = ids.length > 1 ? ` <span class="badge badge-orange" title="Связанные ID: ${escapeHtml(ids.join(', '))}">+${ids.length - 1} ID</span>` : '';
+      return `Telegram ID <span class="mono-id">${escapeHtml(key || ids[0])}</span>${extraIds}`;
+    }
+    const em = Array.isArray(c?.emails) && c.emails.length ? String(c.emails[0]) : '';
+    const un = Array.isArray(c?.usernames) && c.usernames.length ? `@${String(c.usernames[0]).replace(/^@+/, '')}` : '';
+    if (em) {
+      return htmlMode
+        ? `Email <span class="mono-id">${escapeHtml(em)}</span>`
+        : `Email ${em}`;
+    }
+    if (un) {
+      return htmlMode
+        ? `Telegram <span class="mono-id">${escapeHtml(un)}</span>`
+        : `Telegram ${un}`;
+    }
+    return htmlMode ? `Кейс <span class="mono-id">${escapeHtml(key)}</span>` : `Кейс ${key}`;
+  }
+
   function parseTelegramIdsInput(raw) {
     const arr = Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/);
     const out = [];
@@ -629,7 +689,10 @@
   }
 
   function buildFolderPath(category, tgId, username) {
-    const cleanId = String(tgId || '').replace(/\D/g, '') || '000000000';
+    const raw = String(tgId || '').trim();
+    const cleanId = /^\d{5,15}$/.test(raw)
+      ? raw
+      : (isSyntheticCaseKey(raw) ? raw.toLowerCase() : (raw.replace(/\D/g, '') || '000000000'));
     const cleanUser = sanitizeUsername(username);
     return `evidence/${category || 'other'}/${cleanUser ? `${cleanId}_${cleanUser}` : cleanId}`;
   }
@@ -3406,7 +3469,7 @@
                     ${(() => { const sNames = getCaseExternalSourceNames(c); return sNames.length ? `<span class="badge badge-blue" title="Источник: ${escapeHtml(sNames.join(' + '))}">База: ${escapeHtml(sNames.join(' + '))}</span>` : ''; })()}
                   </div>
                 </div>
-                ${(() => { const ids = getCaseTelegramIds(c); const extraIds = ids.length > 1 ? ` <span class="badge badge-orange" title="Связанные ID: ${escapeHtml(ids.join(', '))}">+${ids.length - 1} ID</span>` : ''; return `<h3 class="thread-title">Telegram ID <span class="mono-id">${escapeHtml(c.telegramId)}</span>${extraIds}${escapeHtml(userLabel)}</h3>`; })()}
+                ${(() => `<h3 class="thread-title">${formatCasePrimaryTitle(c, { htmlMode: true })}${escapeHtml(userLabel)}</h3>`)()}
                 <p class="thread-excerpt">${linkifySafeHtml(c.summary || 'Откройте карточку для просмотра доказательств и истории.')}</p>
                 ${c.lastVerdict ? `
                   <div class="verdict-history-banner ${c.status === 'BANNED' ? 'banned' : ''}">
@@ -4387,7 +4450,7 @@
                 <span class="badge badge-gray">${escapeHtml(cat.label)}</span>
                 ${extInfo ? `<span class="badge badge-blue">🌐 ${(extInfo.sources || []).map((s) => escapeHtml(s.name)).join(' + ')}</span>` : ''}
               </div>
-              <h1 id="threadIdsHeading" data-base-ids="${escapeHtml(JSON.stringify(allCaseIds))}" class="op-title">Telegram ID: ${allCaseIds.map((id) => `<code>${escapeHtml(id)}</code>`).join(' ')}${allCaseIds.length > 1 ? ` <span class="badge badge-orange" style="vertical-align:middle;">Аккаунтов: ${allCaseIds.length}</span>` : ''}</h1>
+              <h1 id="threadIdsHeading" data-base-ids="${escapeHtml(JSON.stringify(allCaseIds))}" class="op-title">${isSyntheticCaseKey(fullCase.telegramId) && !(allCaseIds.some((x) => /^\d{5,15}$/.test(String(x)))) ? ((fullCase.emails || []).length ? `Email: <code>${escapeHtml(fullCase.emails[0])}</code>` : `Аккаунт: <code>${escapeHtml(fullCase.telegramId)}</code>`) : `Telegram ID: ${allCaseIds.map((id) => `<code>${escapeHtml(id)}</code>`).join(' ')}`}${allCaseIds.length > 1 ? ` <span class="badge badge-orange" style="vertical-align:middle;">Аккаунтов: ${allCaseIds.length}</span>` : ''}</h1>
               <div class="muted" style="margin-top:4px;">
                 Username: ${(fullCase.usernames || []).length
                   ? fullCase.usernames.map((u) => {
@@ -5960,18 +6023,40 @@
   // VIEW 4: Submit Complaint / Appeal (Auto-Merges Duplicate IDs into Same Folder & Branch!)
   // ---------------------------------------------------------------------------
   function findExistingCaseById(tgIdOrList) {
+    const arr = Array.isArray(tgIdOrList) ? tgIdOrList : String(tgIdOrList || '').split(/[\s,;]+/);
+    const rawKeys = new Set(arr.map((x) => String(x || '').trim().toLowerCase()).filter(Boolean));
     const wanted = new Set(parseTelegramIdsInput(tgIdOrList));
-    if (!wanted.size) return null;
-    return (state.index.cases || []).find((c) => getCaseTelegramIds(c).some((id) => wanted.has(id))) || null;
+    if (!wanted.size && !rawKeys.size) return null;
+    return (state.index.cases || []).find((c) => {
+      if (rawKeys.has(String(c.telegramId || '').toLowerCase())) return true;
+      return getCaseTelegramIds(c).some((id) => wanted.has(id));
+    }) || null;
+  }
+
+  function findExistingCaseByIdentity({ telegramIds = [], emails = [], usernames = [] } = {}) {
+    const byId = findExistingCaseById(telegramIds);
+    if (byId) return byId;
+    const wantEmails = new Set((emails || []).map((e) => String(e || '').trim().toLowerCase()).filter(Boolean));
+    if (wantEmails.size) {
+      const byEm = (state.index.cases || []).find((c) => Array.isArray(c.emails) && c.emails.some((e) => wantEmails.has(String(e).trim().toLowerCase())));
+      if (byEm) return byEm;
+    }
+    const wantUsers = new Set((usernames || []).map((u) => sanitizeUsername(u).toLowerCase()).filter(Boolean));
+    if (wantUsers.size && !telegramIds.length && !wantEmails.size) {
+      const byUn = (state.index.cases || []).find((c) => Array.isArray(c.usernames) && c.usernames.some((u) => wantUsers.has(sanitizeUsername(u).toLowerCase())));
+      if (byUn) return byUn;
+    }
+    return null;
   }
 
   function updateTargetFolderPreview() {
     const type = $('formType').value;
     const tgIds = parseTelegramIdsInput($('formTgId').value);
-    const tgId = tgIds[0] || '';
     const users = parseUsernamesInput($('formUsername').value);
+    const emails = parseEmailsInput($('formEmail')?.value || '');
+    const tgId = tgIds[0] || computeSyntheticCaseKey({ emails, usernames: users });
     const user = users[0] || '';
-    const existing = type === 'report' ? findExistingCaseById(tgIds) : null;
+    const existing = type === 'report' ? findExistingCaseByIdentity({ telegramIds: tgIds, emails, usernames: users }) : null;
     const banner = $('existingCaseBanner');
 
     if (existing && existing.evidenceFolder) {
@@ -5994,7 +6079,7 @@
     banner?.classList.add('hidden');
     if ($('submitTopicBtn')) $('submitTopicBtn').textContent = type === 'appeal' ? 'Подать апелляцию' : 'Отправить жалобу';
     const cat = type === 'appeal' ? 'appeals' : $('formCategory').value;
-    $('targetFolderPreview').textContent = `evidence/${cat}/${user ? `${tgId || '<TelegramID>'}_${user}` : (tgId || '<TelegramID>')}/`;
+    $('targetFolderPreview').textContent = `evidence/${cat}/${user && !isSyntheticCaseKey(tgId) ? `${tgId || '<ID_или_Email>'}_${user}` : (tgId || '<ID_или_Email>')}/`;
   }
 
   function setupCreatePage(mode, prefillId = '', prefillUser = '') {
@@ -6154,17 +6239,18 @@
 
     const type = $('formType').value;
     const telegramIds = parseTelegramIdsInput($('formTgId').value);
-    const tgId = telegramIds[0] || '';
     const usernames = parseUsernamesInput($('formUsername').value);
     const username = usernames[0] || '';
     const emails = parseEmailsInput($('formEmail')?.value || '');
+    const syntheticKey = !telegramIds.length ? computeSyntheticCaseKey({ emails, usernames }) : '';
+    const tgId = telegramIds[0] || syntheticKey;
     const category = type === 'appeal' ? 'appeals' : $('formCategory').value;
     const reason = $('formReason').value.trim();
     const extraLinks = $('formEvidenceLinks').value.split(/\r?\n/).map((l) => l.trim()).filter((l) => /^https?:\/\//i.test(l));
 
     const notice = $('createFormNotice');
-    if (!telegramIds.length) {
-      notice.textContent = 'Укажите хотя бы один корректный числовой Telegram ID (от 5 до 15 цифр; несколько можно через запятую).';
+    if (!telegramIds.length && !(emails.length || (type === 'report' && usernames.length))) {
+      notice.textContent = 'Укажите корректный числовой Telegram ID (5–15 цифр) или Email нарушителя (можно также @username для жалобы).';
       notice.className = 'alert alert-err';
       return;
     }
@@ -6174,7 +6260,7 @@
       return;
     }
 
-    const existingCase = type === 'report' ? findExistingCaseById(telegramIds) : null;
+    const existingCase = type === 'report' ? findExistingCaseByIdentity({ telegramIds, emails, usernames }) : null;
     const primaryTargetId = existingCase ? String(existingCase.telegramId) : tgId;
     const folderRel = existingCase?.evidenceFolder || buildFolderPath(category, primaryTargetId, username);
     const mergeIntoIssueNum = (existingCase && (existingCase.activeIssue?.type === 'report' ? existingCase.activeIssue.number : (existingCase.status === 'BANNED' ? existingCase.latestIssueNumber : null))) || null;
@@ -6238,15 +6324,20 @@
 
       // Create brand-new Issue
       btn.textContent = 'Отправка жалобы...';
-      const payload = { type, telegramId: tgId, telegramIds, username, usernames, emails, category, evidenceFolder: folderRel, reason, evidence: allEvidence, repoFiles: uploaded.repoPaths };
+      const payload = { type, telegramId: tgId, caseKey: tgId, telegramIds, username, usernames, emails, category, evidenceFolder: folderRel, reason, evidence: allEvidence, repoFiles: uploaded.repoPaths };
+      const targetTitleLabel = telegramIds.length
+        ? `Telegram ID ${telegramIds[0]}${username ? ` (@${username})` : ''}`
+        : (emails.length ? `Email ${emails[0]}${username ? ` (@${username})` : ''}` : `Telegram @${username}`);
       const title = type === 'appeal'
-        ? `[APPEAL] Разблокировка Telegram ID ${tgId}`
-        : `[REPORT] Блокировка Telegram ID ${tgId}${username ? ` (@${username})` : ''}`;
+        ? `[APPEAL] Разблокировка ${targetTitleLabel}`
+        : `[REPORT] Блокировка ${targetTitleLabel}`;
 
       const issueBody = [
         `### ${type === 'appeal' ? '🟣 Апелляция на разблокировку' : '🔴 Жалоба на блокировку'}`,
         '',
-        `- **Telegram ID:** ${telegramIds.map((id) => `\`${id}\``).join(', ')}`,
+        telegramIds.length
+          ? `- **Telegram ID:** ${telegramIds.map((id) => `\`${id}\``).join(', ')}`
+          : `- **Telegram ID:** — (без Telegram, ключ кейса: \`${tgId}\`)`,
         usernames.length ? `- **Username:** ${usernames.map((u) => `@${u}`).join(', ')}` : null,
         emails.length ? `- **Email:** ${emails.join(', ')}` : null,
         `- **Категория:** ${getCategoryInfo(category).label}`,

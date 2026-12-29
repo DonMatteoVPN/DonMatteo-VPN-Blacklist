@@ -2540,13 +2540,17 @@ export async function handleRequest(req, res) {
     // 8. Upload evidence directly into canonical evidence/ folder
     if (url.pathname === '/api/upload-evidence' && req.method === 'POST') {
       const body = await readJsonBody(req, 15 * 1024 * 1024);
-      const tgId = String(body?.telegramId || '').replace(/\D/g, '');
-      if (!/^\d{5,15}$/.test(tgId)) return send(400, { ok: false, error: 'Некорректный Telegram ID' });
+      const rawKey = String(body?.telegramId || '').trim();
+      const digitsId = rawKey.replace(/\D/g, '');
+      const tgId = /^\d{5,15}$/.test(rawKey)
+        ? rawKey
+        : (/^(?:email|tg)-[a-z0-9._-]{2,64}$/i.test(rawKey) ? rawKey.toLowerCase() : (/^\d{5,15}$/.test(digitsId) ? digitsId : ''));
+      if (!tgId) return send(400, { ok: false, error: 'Некорректный идентификатор кейса' });
       const b64 = String(body?.contentBase64 || '').replace(/^data:[^;]+;base64,/, '');
       if (!b64 || b64.length > 14 * 1024 * 1024) return send(400, { ok: false, error: 'Файл пустой или > 10 МБ' });
 
       let folderRel = '';
-      if (body?.targetFolder && /^evidence\/[a-z0-9_-]{2,32}\/[0-9]{5,15}(?:_[A-Za-z0-9_]{1,64})?$/.test(String(body.targetFolder))) {
+      if (body?.targetFolder && /^evidence\/[a-z0-9_-]{2,32}\/(?:[0-9]{5,15}|(?:email|tg)-[a-z0-9._-]{2,64})(?:_[A-Za-z0-9_]{1,64})?$/.test(String(body.targetFolder))) {
         folderRel = String(body.targetFolder);
       } else {
         const cat = sanitizeSlug(body?.category, 'other');
@@ -2633,11 +2637,15 @@ export async function handleRequest(req, res) {
       if (!perms.canDecideBans) return send(403, { ok: false, error: 'У вашего аккаунта нет прав на выдачу/снятие банов.' });
 
       const body = await readJsonBody(req, 64 * 1024);
-      const tgId = String(body?.telegramId || '').replace(/\D/g, '');
+      const rawCase = String(body?.telegramId || '').trim();
+      const tgDigits = rawCase.replace(/\D/g, '');
+      const tgId = /^\d{5,15}$/.test(rawCase)
+        ? rawCase
+        : (/^(?:email|tg)-[a-z0-9._-]{2,64}$/i.test(rawCase) ? rawCase.toLowerCase() : (/^\d{5,15}$/.test(tgDigits) ? tgDigits : ''));
       const cmd = String(body?.command || '').trim().toLowerCase();
       const note = String(body?.note || '').trim();
       const issueNumber = Number(body?.issueNumber || 0);
-      if (!/^\d{5,15}$/.test(tgId) || !['/ban', '/unban', '/reject', '/deny', '/approve', '/reopen'].includes(cmd)) {
+      if (!tgId || !['/ban', '/unban', '/reject', '/deny', '/approve', '/reopen'].includes(cmd)) {
         return send(400, { ok: false, error: 'Некорректная команда решения' });
       }
 
@@ -2994,7 +3002,11 @@ export async function handleRequest(req, res) {
         return send(403, { ok: false, error: 'Недостаточно прав для редактирования заявителей.' });
       }
       const body = await readJsonBody(req, 32 * 1024);
-      const tgId = String(body?.telegramId || '').replace(/\D/g, '');
+      const rawCase = String(body?.telegramId || '').trim();
+      const tgDigits = rawCase.replace(/\D/g, '');
+      const tgId = /^\d{5,15}$/.test(rawCase)
+        ? rawCase
+        : (/^(?:email|tg)-[a-z0-9._-]{2,64}$/i.test(rawCase) ? rawCase.toLowerCase() : (/^\d{5,15}$/.test(tgDigits) ? tgDigits : ''));
       const action = body?.action === 'remove' ? 'remove' : 'add';
       const rawList = Array.isArray(body?.reporters) ? body.reporters : [];
       const cleanTokens = Array.from(new Set(rawList.map((r) => {
@@ -3006,7 +3018,7 @@ export async function handleRequest(req, res) {
         const mGh = s.replace(/^@+/, '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
         return mGh || '';
       }).filter(Boolean)));
-      if (!/^\d{5,15}$/.test(tgId) || !cleanTokens.length) {
+      if (!tgId || !cleanTokens.length) {
         return send(400, { ok: false, error: 'Некорректные данные заявителя' });
       }
       const casePath = `data/cases/${tgId}.json`;

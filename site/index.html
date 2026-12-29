@@ -523,8 +523,8 @@
 
               <div class="create-grid-2">
                 <label class="field-modern">
-                  <span class="field-label">Telegram ID нарушителя (можно несколько через запятую) <b class="req-star">*</b></span>
-                  <input id="formTgId" class="input input-modern" type="text" placeholder="123456789, 987654321 (первый — основной)" required />
+                  <span class="field-label">Telegram ID нарушителя (если есть; можно несколько через запятую)</span>
+                  <input id="formTgId" class="input input-modern" type="text" placeholder="123456789, 987654321 — необязательно, если есть Email" />
                 </label>
 
                 <label class="field-modern">
@@ -533,7 +533,7 @@
                 </label>
 
                 <label class="field-modern" id="emailFieldWrap">
-                  <span class="field-label">Email нарушителя</span>
+                  <span class="field-label">Email нарушителя (обязателен, если нет Telegram ID)</span>
                   <input id="formEmail" class="input input-modern" type="text" placeholder="user@mail.ru, bad@gmail.com" />
                 </label>
 

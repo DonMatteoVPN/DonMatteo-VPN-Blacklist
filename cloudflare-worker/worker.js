@@ -195,14 +195,18 @@ export default {
       if (auth.error) return jsonResp({ error: auth.error }, auth.status);
 
       const body = await request.json();
-      const tgId = String(body?.telegramId || '').replace(/\D/g, '');
-      if (!/^\d{5,15}$/.test(tgId)) return jsonResp({ error: 'Invalid telegramId' }, 400);
+      const rawKey = String(body?.telegramId || '').trim();
+      const digitsId = rawKey.replace(/\D/g, '');
+      const tgId = /^\d{5,15}$/.test(rawKey)
+        ? rawKey
+        : (/^(?:email|tg)-[a-z0-9._-]{2,64}$/i.test(rawKey) ? rawKey.toLowerCase() : (/^\d{5,15}$/.test(digitsId) ? digitsId : ''));
+      if (!tgId) return jsonResp({ error: 'Invalid telegramId or caseKey' }, 400);
 
       const rawB64 = String(body?.contentBase64 || '').replace(/^data:[^;]+;base64,/, '');
       if (!rawB64 || rawB64.length > 14 * 1024 * 1024) return jsonResp({ error: 'File empty or >10MB' }, 400);
 
       let folderRel = '';
-      if (body?.targetFolder && /^evidence\/[a-z0-9_-]{2,32}\/[0-9]{5,15}(?:_[A-Za-z0-9_]{1,64})?$/.test(String(body.targetFolder))) {
+      if (body?.targetFolder && /^evidence\/[a-z0-9_-]{2,32}\/(?:[0-9]{5,15}|(?:email|tg)-[a-z0-9._-]{2,64})(?:_[A-Za-z0-9_]{1,64})?$/.test(String(body.targetFolder))) {
         folderRel = String(body.targetFolder);
       } else {
         const category = sanitizeCategorySlug(body?.category || 'other');

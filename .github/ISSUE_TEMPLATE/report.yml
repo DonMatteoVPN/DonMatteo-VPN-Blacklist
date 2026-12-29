@@ -5,11 +5,11 @@ body:
   - type: input
     id: telegram_id
     attributes:
-      label: Telegram ID
-      description: Числовой ID нарушителя (только цифры, например 123456789)
+      label: Telegram ID (если известен)
+      description: Числовой ID нарушителя (или оставьте пустым, если указан Email)
       placeholder: "123456789"
     validations:
-      required: true
+      required: false
   - type: input
     id: username
     attributes:
