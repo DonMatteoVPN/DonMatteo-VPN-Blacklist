@@ -593,6 +593,24 @@
       "lastVisitBumpAt": "2026-12-31T04:37:50.629Z",
       "firstSeenAt": "2026-12-31T04:37:50.629Z",
       "lastSeenAt": "2026-12-31T04:37:50.629Z"
+    },
+    "tg:60618290": {
+      "key": "tg:60618290",
+      "githubLogin": "",
+      "telegramId": "60618290",
+      "username": "sseiche",
+      "displayName": "Сейш",
+      "avatarUrl": "https://t.me/i/userpic/320/wPC9W3r1omL0F8NtwfcmqWW2zg7n4psdyppDrVpWFpI.jpg",
+      "methods": [
+        "telegram"
+      ],
+      "visitCount": 1,
+      "activeDays30": [
+        "2026-12-31"
+      ],
+      "lastVisitBumpAt": "2026-12-31T19:42:59.847Z",
+      "firstSeenAt": "2026-12-31T19:42:59.847Z",
+      "lastSeenAt": "2026-12-31T19:42:59.847Z"
     }
   },
   "bans": {}
