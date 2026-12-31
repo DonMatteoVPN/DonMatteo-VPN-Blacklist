@@ -575,6 +575,24 @@
       "lastVisitBumpAt": "2026-12-28T08:08:39.547Z",
       "firstSeenAt": "2026-12-28T02:57:27.581Z",
       "lastSeenAt": "2026-12-28T08:08:39.547Z"
+    },
+    "tg:422738349": {
+      "key": "tg:422738349",
+      "githubLogin": "",
+      "telegramId": "422738349",
+      "username": "Maka911",
+      "displayName": "Макка",
+      "avatarUrl": "https://t.me/i/userpic/320/Qgy1bq7rQ_LgvJ-5VgC2-eAZNpOZB47AtfSCg-My2e8.svg",
+      "methods": [
+        "telegram"
+      ],
+      "visitCount": 1,
+      "activeDays30": [
+        "2026-12-31"
+      ],
+      "lastVisitBumpAt": "2026-12-31T04:37:50.629Z",
+      "firstSeenAt": "2026-12-31T04:37:50.629Z",
+      "lastSeenAt": "2026-12-31T04:37:50.629Z"
     }
   },
   "bans": {}
