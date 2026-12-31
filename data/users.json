@@ -604,13 +604,13 @@
       "methods": [
         "telegram"
       ],
-      "visitCount": 1,
+      "visitCount": 2,
       "activeDays30": [
         "2026-12-31"
       ],
-      "lastVisitBumpAt": "2026-12-31T19:42:59.847Z",
+      "lastVisitBumpAt": "2026-12-31T20:14:00.171Z",
       "firstSeenAt": "2026-12-31T19:42:59.847Z",
-      "lastSeenAt": "2026-12-31T19:42:59.847Z"
+      "lastSeenAt": "2026-12-31T20:14:00.171Z"
     }
   },
   "bans": {}
